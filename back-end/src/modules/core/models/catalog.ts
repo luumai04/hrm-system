@@ -36,6 +36,9 @@ export const FUNCTIONS: FunctionDef[] = [
   F('home.board', 'Trang số liệu công ty', 'v', { BOARD: 'ALL:v' }),
   // HOME-01: HR đăng tin (quyết định của chủ dự án); mọi người đọc qua trang Tổng quan, không cần quyền này.
   F('core.announcement', 'Bảng tin nội bộ', 'vcud', { HR: 'ALL:vcud' }),
+  // Tài liệu công ty: HR quản lý; mọi người đọc văn bản đang áp dụng, không cần quyền này (chủ dự án chốt 18/11/2026).
+  F('core.document', 'Tài liệu công ty', 'vcud', { HR: 'ALL:vcud' }),
+  F('document.settings', 'Loại văn bản', 'vu', { HR: 'ALL:vu' }),
   // SHR-04: HR đặt ngưỡng cảnh báo quá tải.
   F('alerts.settings', 'Ngưỡng cảnh báo quá tải', 'vu', { HR: 'ALL:vu' }),
 

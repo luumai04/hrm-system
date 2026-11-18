@@ -14,6 +14,7 @@ import { setting } from '../../../shared/settings.ts';
 import { criteriaProblem, type RecApi, type RecCriterion, type RecJob } from '../../rec/index.ts';
 import * as repo from '../models/aie.repo.ts';
 import type { ModelService, UsableModel } from './ai-model.service.ts';
+import { currentScoreMap } from './model-call.ts';
 import {
   detectLanguage,
   EVALUATION_ERRORS,
@@ -24,7 +25,9 @@ import {
   maskContacts,
   maskPersonal,
   normalizeWeights,
+  profileText,
   requiredWarnings,
+  withoutContacts,
   settleLevel,
   splitChunks,
   totalScore,
@@ -34,7 +37,7 @@ import {
   type MatchLevel,
   type ScoreMap,
 } from '../models/policy.ts';
-import { analyzePrompt, extractPrompt, jobAnalysisSchema, matchPrompt, matchSchema, profileSchema, PROMPT_VERSION, suggestionSchema, suggestPrompt, summaryPrompt, summarySchema, type CvProfile } from './prompts.ts';
+import { analyzePrompt, extractPrompt, jobAnalysisSchema, matchPrompt, matchSchema, profileSchema, profileSummaryPrompt, PROMPT_VERSION, suggestionSchema, suggestPrompt, summaryPrompt, summarySchema, type CvProfile, type JobAnalysis } from './prompts.ts';
 import type { AieDocument, AieEvaluation } from '../models/schema.ts';
 
 const TOP_PASSAGES = 5; // F03.1
@@ -44,13 +47,6 @@ const RERUN_ON_CRITERIA = ['REVIEW', 'CONFIRMED', 'FAILED', 'PROCESSING'];
 
 const MSG_CRITERIA = 'Vị trí chưa có bộ tiêu chí hợp lệ (tổng trọng số 100%).';
 
-const scoreMap = (): ScoreMap => ({
-  EXCEEDS: setting('aie.score_exceeds'),
-  MEETS: setting('aie.score_meets'),
-  PARTIAL: setting('aie.score_partial'),
-  NOT_MET: setting('aie.score_not_met'),
-  UNKNOWN: setting('aie.score_unknown'),
-});
 
 export type Pipeline = ReturnType<typeof createPipeline>;
 
@@ -109,22 +105,35 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     return row ?? fail('VALIDATION', 'Hồ sơ chưa có CV.');
   }
 
-  async function rerunJob(actor: Actor, jobId: number) {
+  // AC-02.20: onlyNew chỉ phân tích hồ sơ chưa có kết quả (chưa từng chạy hoặc đang Lỗi).
+  async function rerunJob(actor: Actor, jobId: number, onlyNew = false) {
     await assertRunnable(jobId);
     return tx(async () => {
       let queued = 0;
       for (const application of await rec.openApplicationsOfJob(jobId)) {
         const current = await repo.currentEvaluation(application.id);
         if (application.stage === 'CONFIRMING' || (current && CONCURRENT_STATES.includes(current.status))) continue;
+        if (onlyNew && current && current.status !== 'FAILED') continue;
         if (await enqueue(application.id)) queued += 1;
       }
-      await audit(actor, 'Chạy lại đánh giá AI cả vị trí', 'aie.evaluation', jobId, null, { queued });
+      await audit(actor, onlyNew ? 'Phân tích hồ sơ chưa phân tích' : 'Chạy lại đánh giá AI cả vị trí', 'aie.evaluation', jobId, null, { queued });
       return { queued };
     });
   }
 
+  // AC-01.11, AC-01.9: phần phụ, lỗi thì để trống chứ không làm hỏng lượt chấm.
+  async function profileExtras(profile: CvProfile, llm: UsableModel, embedding: UsableModel, signal: AbortSignal) {
+    const summary = await chatJson(llm, profileSummaryPrompt(withoutContacts(profile)), summarySchema, signal).then(
+      (r) => maskPersonal(r.summary.trim(), profile.fullName) || null,
+      () => null,
+    );
+    const text = profileText(profile);
+    const vector = text ? await embed(embedding, [text], signal).then((v) => v[0], () => null) : null;
+    return { profileSummary: summary, embedding: vector };
+  }
+
   // BR-AIE-01..03. Cùng phiên bản CV và cùng mô hình thì dùng lại, không OCR và trích xuất lại.
-  async function documentFor(evaluation: AieEvaluation, llm: UsableModel, signal: AbortSignal) {
+  async function documentFor(evaluation: AieEvaluation, llm: UsableModel, embedding: UsableModel, signal: AbortSignal) {
     const saved = await repo.findDocument(evaluation.cvId, llm.name);
     if (saved) return saved;
     const cv = await rec.currentCv(evaluation.applicationId);
@@ -148,21 +157,24 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
       profile: clean,
       experienceMonths: experienceMonths(profile.experience, nowStr().slice(0, 7)),
       warning: read.pages > read.pagesRead ? `CV dài ${read.pages} trang; chỉ ${read.pagesRead} đầu được phân tích.` : null,
+      ...(await profileExtras(clean, llm, embedding, signal)),
     });
   }
 
-  // F02.2: JD đổi thì lần chấm kế tiếp tự phân tích lại.
-  async function jobAnalysis(job: RecJob, llm: ModelEndpoint, signal: AbortSignal) {
+  // F02.2: JD đổi thì lần chấm kế tiếp tự phân tích lại. AC-01.10: lưu kèm vector JD cho AIE-04.
+  async function jobAnalysis(job: RecJob, llm: ModelEndpoint, embedding: ModelEndpoint, signal: AbortSignal) {
     const hash = createHash('sha1').update(`${job.description}\n${job.requirements}`).digest('hex');
     const saved = await repo.findJobAnalysis(job.id);
-    if (saved?.hash === hash) return saved.data;
-    const data = await chatJson(llm, analyzePrompt(job), jobAnalysisSchema, signal);
-    await repo.saveJobAnalysis(job.id, hash, data);
-    return data;
+    if (saved?.hash === hash && saved.embedding) return saved;
+    const data = saved?.hash === hash ? saved.data : await chatJson(llm, analyzePrompt(job), jobAnalysisSchema, signal);
+    const text = [job.title, job.requirements, ...data.keywords, ...data.technologies].filter(Boolean).join('\n');
+    const vector = await embed(embedding, [text], signal).then((v) => v[0], () => null);
+    await repo.saveJobAnalysis(job.id, hash, data, vector);
+    return { data, embedding: vector };
   }
 
   // BR-AIE-06, 07: LLM kết luận, code kiểm tra bằng chứng và tự cộng tháng kinh nghiệm.
-  async function matchCriterion(evaluationId: number, criterion: RecCriterion, vector: number[], doc: AieDocument, context: { text: string; llm: ModelEndpoint; analysis: Awaited<ReturnType<typeof jobAnalysis>>; signal: AbortSignal }) {
+  async function matchCriterion(evaluationId: number, criterion: RecCriterion, vector: number[], doc: AieDocument, context: { text: string; llm: ModelEndpoint; analysis: JobAnalysis; signal: AbortSignal }) {
     const passages = await repo.nearestChunks(evaluationId, vector, TOP_PASSAGES);
     const { experience } = doc.profile;
     const decision = await chatJson(context.llm, matchPrompt(criterion, passages, experience, context.analysis), matchSchema, context.signal);
@@ -172,7 +184,8 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
       const relevant = decision.relevantExperience.flatMap((i) => (experience[i] ? [experience[i]] : []));
       level = experienceLevel(experienceMonths(relevant, nowStr().slice(0, 7)), decision.requiredMonths);
     }
-    return { criterion, level: settleLevel(level, evidence), evidence, reason: decision.reason };
+    // AC-M.13: lý do không được lộ thông tin cá nhân dù mô hình có chép vào.
+    return { criterion, level: settleLevel(level, evidence), evidence, reason: maskPersonal(decision.reason, doc.profile.fullName) };
   }
 
   async function notifyOwner(job: RecJob, notice: Parameters<Notifier['toRole']>[1]) {
@@ -194,23 +207,22 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
 
   // AIE mục 6.1. Gọi mô hình nằm ngoài transaction; kết quả chỉ ghi khi lượt chưa bị thay thế.
   async function evaluate(evaluation: AieEvaluation, llm: UsableModel, embedding: UsableModel, signal: AbortSignal) {
-    const doc = await documentFor(evaluation, llm, signal);
+    const doc = await documentFor(evaluation, llm, embedding, signal);
     const application = (await rec.findApplication(evaluation.applicationId)) ?? notFound('Hồ sơ');
-    if (application.stage === 'CONFIRMING') {
-      await rec.fillExtracted(application.id, doc.profile);
-      return pause(evaluation, 'WAIT_CONFIRM');
-    }
+    // AC-01.12: email, SĐT trên CV điền vào ô còn trống để gửi thư mời, offer.
+    await rec.fillExtracted(application.id, doc.profile);
+    if (application.stage === 'CONFIRMING') return pause(evaluation, 'WAIT_CONFIRM');
     const job = (await rec.findJob(evaluation.jobId)) ?? notFound('Vị trí');
     const criteria = await rec.criteriaOf(job.id);
     if (criteriaProblem(criteria)) return pause(evaluation, 'WAIT_CRITERIA');
 
     const anonymized = setting<boolean>('aie.anonymize') || llm.external || embedding.external;
     const text = anonymized ? maskPersonal(doc.text, doc.profile.fullName) : doc.text;
-    const map = scoreMap();
+    const map = currentScoreMap();
     const chunks = splitChunks(text);
     const vectors = await embed(embedding, [...chunks, ...criteria.map((c) => `${c.name}: ${c.level}`)], signal);
     await repo.replaceChunks(evaluation.id, chunks.map((chunk, i) => ({ text: chunk, embedding: vectors[i] })));
-    const analysis = await jobAnalysis(job, llm, signal);
+    const { data: analysis } = await jobAnalysis(job, llm, embedding, signal);
 
     const matches: Awaited<ReturnType<typeof matchCriterion>>[] = [];
     for (const [i, criterion] of criteria.entries()) {
@@ -218,7 +230,8 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     }
     const scored = matches.map((m) => ({ name: m.criterion.name, weight: m.criterion.weight, kind: m.criterion.kind, level: m.level }));
     const score = totalScore(scored, map);
-    const { summary } = await chatJson(llm, summaryPrompt(matches.map((m) => ({ name: m.criterion.name, level: m.level, reason: m.reason })), score), summarySchema, signal);
+    const reply = await chatJson(llm, summaryPrompt(matches.map((m) => ({ name: m.criterion.name, level: m.level, reason: m.reason })), score), summarySchema, signal);
+    const summary = maskPersonal(reply.summary, doc.profile.fullName);
 
     await tx(async () => {
       const finished = await repo.updateIfStatus(evaluation.id, 'PROCESSING', {
@@ -320,5 +333,5 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     return items.map((c, i) => ({ name: c.name.trim().slice(0, 100), groupName: groups.includes(c.groupName) ? c.groupName : groups[0], level: c.level.trim().slice(0, 200), kind: c.kind, weight: weights[i] }));
   }
 
-  return { enqueue, onConfirmed, onCriteriaChanged, rerun, rerunJob, tick, drain, requeueInterrupted, suggestCriteria, forget: repo.deleteOfApplication };
+  return { jobAnalysis, enqueue, onConfirmed, onCriteriaChanged, rerun, rerunJob, tick, drain, requeueInterrupted, suggestCriteria, forget: repo.deleteOfApplication };
 }

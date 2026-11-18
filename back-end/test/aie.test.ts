@@ -83,6 +83,8 @@ before(async () => {
   await f.person('board@test.vn', 'BOARD');
   fake = await startFakeLlm();
   await saveSetting('aie.retries', 0);
+  // Các test cũ kiểm luồng tự chạy; luồng bấm nút (mặc định) có test riêng.
+  await saveSetting('aie.auto_run', true);
 
   const actor = await hr();
   const job = await rec().hiring.createJob(actor, { title: 'Lập trình viên Backend', departmentId: f.department.id, positionId: f.position.id, quantity: 50, description: 'Xây API', requirements: 'Node.js', benefits: 'Lương tốt', deadline: null, ownerId: f.hr.id, requestId: null });
@@ -411,6 +413,8 @@ test('BR-AIE-02, AIE mục 6.1: kết quả sai schema hoặc mô hình lỗi đ
   fake.state.badJsonNext = 1;
   const row = await evaluated();
   await saveSetting('aie.retries', 0);
+  // Các test cũ kiểm luồng tự chạy; luồng bấm nút (mặc định) có test riêng.
+  await saveSetting('aie.auto_run', true);
   const evaluation = await current(row.id);
   assert.equal(evaluation.status, 'REVIEW');
   assert.equal(evaluation.attempts, 2);
@@ -453,6 +457,8 @@ test('BR-AIE-01, MSG-AIE-01: file hỏng báo Lỗi ngay, không thử lại, kh
   const row = await rec().candidates.create(await hr(), jobId, candidate(), file(Buffer.from('%PDF hỏng')), true);
   await aie().pipeline.drain();
   await saveSetting('aie.retries', 0);
+  // Các test cũ kiểm luồng tự chạy; luồng bấm nút (mặc định) có test riêng.
+  await saveSetting('aie.auto_run', true);
   const evaluation = await current(row.id);
   assert.deepEqual([evaluation.status, evaluation.errorCode, evaluation.attempts], ['FAILED', 'MSG-AIE-01', 1]);
   assert.equal(fake.state.requests.length, 0);

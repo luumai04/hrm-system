@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   BriefcaseBusiness,
   FileText,
   Fingerprint,
@@ -57,6 +58,8 @@ export const NAV: NavItem[] = [
       { label: 'Quỹ phép', to: '/don-tu/quy-phep', access: [['lvo.balance', 'update'], ['home.board']] },
     ],
   },
+  // Nội quy, quy chế của công ty: mọi người xem, HR đăng.
+  { label: 'Tài liệu', icon: BookOpen, to: '/tai-lieu' },
   {
     label: 'Nhân sự',
     icon: Users,
@@ -94,6 +97,8 @@ export const NAV: NavItem[] = [
       { label: 'Ứng viên', to: '/tuyen-dung/ung-vien', access: [['rec.candidate']] },
       { label: 'Phỏng vấn', to: '/tuyen-dung/phong-van', access: [['rec.interview']] },
       { label: 'Báo cáo', to: '/tuyen-dung/bao-cao', access: [['rec.report']] },
+      // AC-06.10: HR, Ban giám đốc (cùng nhóm quyền báo cáo tuyển dụng); Manager không xem.
+      { label: 'Chất lượng AI', to: '/tuyen-dung/chat-luong-ai', access: [['rec.report']] },
     ],
   },
   {

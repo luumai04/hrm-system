@@ -1,10 +1,10 @@
 import { boolean, doublePrecision, index, integer, jsonb, pgTable, real, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { at } from '../../../shared/schema.ts';
-import { recApplications, recJobs } from '../../rec/models/schema.ts';
+import { recApplications, recCandidates, recInterviews, recJobs } from '../../rec/models/schema.ts';
 import type { CriterionKind } from '../../rec/models/policy.ts';
-import type { EvaluationStatus, MatchLevel, ModelKind, ModelStatus, ScoreMap } from './policy.ts';
-import type { CvProfile, JobAnalysis } from './ai-output.ts';
+import type { EvaluationStatus, MatchLevel, ModelKind, ModelStatus, QuestionReason, QuestionStatus, ScoreMap, TalentStatus } from './policy.ts';
+import type { CvProfile, Divergence, JobAnalysis, MatchedCriterion } from './ai-output.ts';
 
 export const aieModels = pgTable('aie_models', {
   id: serial('id').primaryKey(),
@@ -34,6 +34,9 @@ export const aieDocuments = pgTable(
     profile: jsonb('profile').$type<CvProfile>().notNull(),
     experienceMonths: integer('experience_months').notNull(),
     warning: text('warning'),
+    // AC-01.11: tóm tắt ứng viên đã bỏ thông tin cá nhân. AC-01.9: vector để AIE-04 lọc nhanh hồ sơ trong kho.
+    profileSummary: text('profile_summary'),
+    embedding: real('embedding').array(),
     createdAt: at('created_at').notNull(),
   },
   (t) => [index('idx_aie_documents_cv').on(t.cvId)],
@@ -43,6 +46,7 @@ export const aieJobAnalyses = pgTable('aie_job_analyses', {
   jobId: integer('job_id').primaryKey().references(() => recJobs.id, { onDelete: 'cascade' }),
   hash: text('hash').notNull(),
   data: jsonb('data').$type<JobAnalysis>().notNull(),
+  embedding: real('embedding').array(),
   createdAt: at('created_at').notNull(),
 });
 
@@ -120,7 +124,72 @@ export const aieChunks = pgTable(
   (t) => [index('idx_aie_chunks_evaluation').on(t.evaluationId)],
 );
 
+// AIE-03: câu hỏi xác minh sinh từ tiêu chí chưa đạt; interviewer chỉ thấy câu hỏi đã gán vào vòng của mình.
+export const aieQuestions = pgTable(
+  'aie_questions',
+  {
+    id: serial('id').primaryKey(),
+    evaluationId: integer('evaluation_id').references(() => aieEvaluations.id, { onDelete: 'cascade' }),
+    applicationId: integer('application_id').notNull().references(() => recApplications.id, { onDelete: 'cascade' }),
+    resultId: integer('result_id'),
+    criterionName: text('criterion_name').notNull(),
+    reason: text('reason').$type<QuestionReason>().notNull(),
+    question: text('question').notNull(),
+    expected: text('expected'),
+    interviewId: integer('interview_id').references(() => recInterviews.id, { onDelete: 'set null' }),
+    status: text('status').$type<QuestionStatus>().notNull().default('SUGGESTED'),
+    decidedBy: text('decided_by'),
+    llmModel: text('llm_model'),
+    createdAt: at('created_at').notNull(),
+  },
+  (t) => [index('idx_aie_questions_application').on(t.applicationId), index('idx_aie_questions_interview').on(t.interviewId)],
+);
+
+// AIE-04: ứng viên cũ trong kho được gợi ý cho vị trí mới. score rỗng và errorCode rỗng nghĩa là đang chờ chấm nhanh.
+export const aieTalentMatches = pgTable(
+  'aie_talent_matches',
+  {
+    id: serial('id').primaryKey(),
+    jobId: integer('job_id').notNull().references(() => recJobs.id, { onDelete: 'cascade' }),
+    candidateId: integer('candidate_id').notNull().references(() => recCandidates.id),
+    sourceApplicationId: integer('source_application_id').notNull().references(() => recApplications.id, { onDelete: 'cascade' }),
+    criteriaVersion: integer('criteria_version').notNull(),
+    similarity: doublePrecision('similarity').notNull(),
+    score: doublePrecision('score'),
+    matched: jsonb('matched').$type<MatchedCriterion[]>().notNull().default([]),
+    warnings: jsonb('warnings').$type<string[]>().notNull().default([]),
+    status: text('status').$type<TalentStatus>().notNull().default('SUGGESTED'),
+    decidedBy: text('decided_by'),
+    errorCode: text('error_code'),
+    attempts: integer('attempts').notNull().default(0),
+    createdAt: at('created_at').notNull(),
+  },
+  (t) => [uniqueIndex('aie_talent_once').on(t.jobId, t.candidateId), index('idx_aie_talent_status').on(t.status, t.score)],
+);
+
+// AIE-05: một bản mới nhất cho mỗi (hồ sơ, vòng); interviewId rỗng là tổng hợp mọi vòng.
+export const aieInterviewSummaries = pgTable(
+  'aie_interview_summaries',
+  {
+    id: serial('id').primaryKey(),
+    applicationId: integer('application_id').notNull().references(() => recApplications.id, { onDelete: 'cascade' }),
+    interviewId: integer('interview_id').references(() => recInterviews.id, { onDelete: 'cascade' }),
+    summary: text('summary').notNull(),
+    divergences: jsonb('divergences').$type<Divergence[]>().notNull(),
+    recommendations: jsonb('recommendations').$type<Record<string, number>>().notNull(),
+    evaluationId: integer('evaluation_id').references(() => aieEvaluations.id, { onDelete: 'set null' }),
+    scorecardCount: integer('scorecard_count').notNull(),
+    stale: boolean('stale').notNull().default(false),
+    llmModel: text('llm_model').notNull(),
+    createdAt: at('created_at').notNull(),
+  },
+  (t) => [index('idx_aie_summaries_application').on(t.applicationId)],
+);
+
 export type AieModel = typeof aieModels.$inferSelect;
 export type AieEvaluation = typeof aieEvaluations.$inferSelect;
 export type AieResult = typeof aieResults.$inferSelect;
 export type AieDocument = typeof aieDocuments.$inferSelect;
+export type AieQuestion = typeof aieQuestions.$inferSelect;
+export type AieTalentMatch = typeof aieTalentMatches.$inferSelect;
+export type AieInterviewSummary = typeof aieInterviewSummaries.$inferSelect;

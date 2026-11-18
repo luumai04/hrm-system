@@ -10,6 +10,7 @@ export interface DomainEvents {
   'rec.application.confirmed': { applicationId: number };
   'rec.criteria.changed': { jobId: number };
   'rec.application.anonymized': { applicationId: number };
+  'rec.scorecard.changed': { applicationId: number };
 }
 
 type Handler<K extends keyof DomainEvents> = (payload: DomainEvents[K]) => Promise<void>;

@@ -5,7 +5,7 @@ import { addDays, nowStr, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import type { EventBus } from '../../../shared/events.ts';
-import { checkFiles, deleteFile, saveFile, type UploadedFile } from '../../../shared/files.ts';
+import { checkFiles, deleteFile, readStoredFile, saveFile, type UploadedFile } from '../../../shared/files.ts';
 import { setting } from '../../../shared/settings.ts';
 import { actorDepartmentIds, hasRole, seesEverything } from '../../core/index.ts';
 import type { EducationLevel } from '../../core/models/schema.ts';
@@ -43,6 +43,8 @@ const PERSONAL_EMPTY = { birthDate: null, gender: null, address: null, currentCo
 
 export type CandidateEnder = (actor: Actor, jobId: number) => Promise<void>;
 export type CandidateService = ReturnType<typeof createCandidateService>;
+
+const POOL_STAGES: ApplicationStage[] = ['REJECTED', 'WITHDRAWN'];
 
 export function createCandidateService({ events }: { events: EventBus }) {
   const cvRule = () => ({ types: ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'], maxMb: setting<number>('rec.cv_max_mb') });
@@ -159,12 +161,46 @@ export function createCandidateService({ events }: { events: EventBus }) {
     });
   }
 
-  // AIE gửi lại thông tin trích được; chỉ điền hồ sơ chờ xác nhận và không ghi đè điều HR đã nhập.
+  // AIE gửi lại thông tin trích được, không ghi đè điều HR đã nhập. Họ tên chỉ thay ở hồ sơ chờ xác nhận (tên tạm lấy từ tên file);
+  // email, SĐT điền cho mọi hồ sơ còn trống để gửi thư mời, offer (AIE AC-01.12).
   async function fillExtracted(applicationId: number, data: { fullName: string | null; email: string | null; phone: string | null }) {
     const application = await repo.findApplication(applicationId);
-    if (application?.stage !== 'CONFIRMING') return;
+    if (!application || application.stage === 'ANONYMIZED') return;
     const candidate = (await repo.findCandidate(application.candidateId)) ?? notFound('Ứng viên');
-    await repo.updateCandidate(candidate.id, { fullName: data.fullName ?? candidate.fullName, email: candidate.email ?? data.email, phone: candidate.phone ?? data.phone });
+    if (candidate.anonymized) return;
+    const fullName = application.stage === 'CONFIRMING' ? (data.fullName ?? candidate.fullName) : candidate.fullName;
+    await repo.updateCandidate(candidate.id, { fullName, email: candidate.email ?? data.email, phone: candidate.phone ?? data.phone });
+  }
+
+  // AIE-04: ứng viên đã Loại hoặc Rút ở vị trí khác, chưa có hồ sơ ở vị trí này và không còn hồ sơ nào đang xử lý hoặc đã tuyển.
+  async function talentPool(jobId: number) {
+    const byCandidate = Map.groupBy(await repo.poolApplications(), (a) => a.candidateId);
+    const pool = [];
+    for (const [candidateId, apps] of byCandidate) {
+      if (apps.some((a) => a.jobId === jobId || !POOL_STAGES.includes(a.stage))) continue;
+      const source = apps.toSorted((a, b) => (b.endedAt ?? '').localeCompare(a.endedAt ?? ''))[0];
+      const cv = (await repo.cvsOf(source.id))[0];
+      if (cv) pool.push({ candidateId, fullName: source.fullName, sourceApplicationId: source.id, sourceJobTitle: source.jobTitle, endStage: source.stage, endReason: source.endReason, endedAt: source.endedAt, cvId: cv.id });
+    }
+    return pool;
+  }
+
+  // AIE-04: HR đã hỏi và ứng viên đồng ý ứng tuyển vị trí mới (chủ dự án chốt 18/11/2026). CV được sao thành file riêng của hồ sơ mới,
+  // để quyền xem file và việc ẩn danh hồ sơ cũ không ảnh hưởng hồ sơ mới.
+  async function addFromTalent(actor: Actor, input: { candidateId: number; sourceApplicationId: number; jobId: number }) {
+    await assertOpenJob(input.jobId);
+    const candidate = (await repo.findCandidate(input.candidateId)) ?? notFound('Ứng viên');
+    if (candidate.anonymized) fail('VALIDATION', 'Ứng viên đã ẩn danh.');
+    const cv = (await repo.cvsOf(input.sourceApplicationId))[0];
+    const stored = cv ? await readStoredFile(cv.fileId) : undefined;
+    if (!stored) return fail('VALIDATION', 'Hồ sơ cũ không còn CV.');
+    const file = { buffer: await stored.read(), originalname: Buffer.from(stored.name, 'utf8').toString('latin1'), mimetype: stored.mime, size: stored.size } as UploadedFile;
+    return tx(async () => {
+      await repo.updateCandidate(candidate.id, { consentAt: nowStr() });
+      const application = await createApplication(actor, candidate.id, input.jobId, file, 'NEW');
+      await audit(actor, 'Thêm ứng viên từ kho hồ sơ', 'rec.candidate', candidate.id, null, { jobId: input.jobId, sourceApplicationId: input.sourceApplicationId });
+      return application;
+    });
   }
 
   // Quyền xem theo REC mục 2.2 và 2.3.
@@ -225,5 +261,5 @@ export function createCandidateService({ events }: { events: EventBus }) {
     }
   }
 
-  return { moveStage, create, attach, update, replaceCv, bulkUpload, confirm, fillExtracted, search, canSee, detail, visible, withScores, anonymizeExpired, applicationScope };
+  return { moveStage, create, attach, update, replaceCv, bulkUpload, confirm, fillExtracted, talentPool, addFromTalent, search, canSee, detail, visible, withScores, anonymizeExpired, applicationScope };
 }

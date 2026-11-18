@@ -3,3 +3,8 @@
 export interface AvailabilityPort {
   workingWindows(employeeIds: number[], from: string, to: string): Promise<{ employeeId: number; date: string; start: string; end: string }[]>;
 }
+
+// AIE-03: câu hỏi HR đã gán vào vòng, hiện trong phiếu của interviewer. REC không phụ thuộc AIE nên khai báo port; AIE cài đặt.
+export interface InterviewQuestionPort {
+  forInterview(interviewId: number): Promise<{ criterionName: string; question: string; expected: string | null }[]>;
+}

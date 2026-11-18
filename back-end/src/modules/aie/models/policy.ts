@@ -204,3 +204,102 @@ export function detectLanguage(text: string) {
   const accented = (text.match(/[ăâđêôơưàáạảãèéẹẻẽìíịỉĩòóọỏõùúụủũỳýỵỷỹ]/giu) ?? []).length;
   return accented / Math.max(text.length, 1) > 0.02 ? 'vi' : 'en';
 }
+
+// --- AIE-03, 04, 05 và báo cáo chất lượng ------------------------------------------
+
+export type QuestionReason = 'PARTIAL' | 'NOT_MET' | 'UNKNOWN' | 'MANUAL';
+export type QuestionStatus = 'SUGGESTED' | 'SELECTED' | 'DISCARDED';
+export type TalentStatus = 'SUGGESTED' | 'ADDED' | 'DISMISSED';
+
+// AC-M.05. Chọn lại một câu đã chọn là chuyển sang vòng khác.
+export const questionMachine = createStateMachine<QuestionStatus, 'SELECT' | 'DISCARD'>(
+  'Câu hỏi',
+  { SELECT: { from: ['SUGGESTED', 'SELECTED'], to: 'SELECTED' }, DISCARD: { from: ['SUGGESTED', 'SELECTED'], to: 'DISCARDED' } },
+  { SUGGESTED: 'Gợi ý', SELECTED: 'Đã chọn', DISCARDED: 'Đã bỏ' },
+);
+export const talentMachine = createStateMachine<TalentStatus, 'ADD' | 'DISMISS'>(
+  'Gợi ý ứng viên',
+  { ADD: { from: ['SUGGESTED'], to: 'ADDED' }, DISMISS: { from: ['SUGGESTED'], to: 'DISMISSED' } },
+  { SUGGESTED: 'Đang gợi ý', ADDED: 'Đã thêm vào vị trí', DISMISSED: 'Đã bỏ qua' },
+);
+
+// AC-03.1: tiêu chí cần hỏi lại, sắp bắt buộc trước rồi trọng số cao trước.
+export const QUESTION_LEVELS: MatchLevel[] = ['PARTIAL', 'NOT_MET', 'UNKNOWN'];
+export function questionTargets<T extends { finalLevel: MatchLevel; kind: 'REQUIRED' | 'PREFERRED'; weight: number }>(results: T[], limit: number) {
+  return results
+    .filter((r) => QUESTION_LEVELS.includes(r.finalLevel))
+    .toSorted((a, b) => (a.kind === b.kind ? 0 : a.kind === 'REQUIRED' ? -1 : 1) || b.weight - a.weight)
+    .slice(0, limit);
+}
+
+// AC-03.3: bỏ câu rỗng, trùng; cắt độ dài.
+export function cleanQuestions(items: { question: string; expected: string }[], max: number) {
+  const seen = new Set<string>();
+  return items
+    .map((q) => ({ question: q.question.trim().slice(0, 300), expected: q.expected.trim().slice(0, 500) }))
+    .filter((q) => q.question && !seen.has(q.question.toLowerCase()) && seen.add(q.question.toLowerCase()))
+    .slice(0, max);
+}
+
+// AC-05.2: tiêu chí có ít nhất 2 phiếu và chênh từ minSpread điểm (thang 1–5).
+export interface ScorecardView {
+  interviewer: string;
+  items: { criterionName: string; weight: number; score: number; note: string | null }[];
+}
+export function divergences(cards: ScorecardView[], minSpread = 2) {
+  const byCriterion = new Map<string, { criterionName: string; weight: number; scores: { interviewer: string; score: number; note: string | null }[] }>();
+  for (const card of cards) {
+    for (const item of card.items) {
+      const entry = byCriterion.get(item.criterionName) ?? { criterionName: item.criterionName, weight: item.weight, scores: [] };
+      entry.scores.push({ interviewer: card.interviewer, score: item.score, note: item.note });
+      byCriterion.set(item.criterionName, entry);
+    }
+  }
+  return [...byCriterion.values()]
+    .map((e) => ({ ...e, spread: Math.max(...e.scores.map((s) => s.score)) - Math.min(...e.scores.map((s) => s.score)) }))
+    .filter((e) => e.scores.length >= 2 && e.spread >= minSpread)
+    .toSorted((a, b) => b.spread - a.spread || b.weight - a.weight);
+}
+
+export const average1 = (values: number[]) => (values.length ? round1(values.reduce((sum, v) => sum + v, 0) / values.length) : null);
+
+// AC-06.9: phần trăm làm tròn 1 chữ số, 0 khi không có mẫu.
+export const percent = (part: number, total: number) => (total ? round1((part * 100) / total) : 0);
+
+// AC-01.11: tóm tắt ứng viên không nhận họ tên, email, SĐT.
+export function withoutContacts<T extends { fullName: string | null; email: string | null; phone: string | null }>(profile: T) {
+  const { fullName: _name, email: _email, phone: _phone, ...rest } = profile;
+  return rest;
+}
+
+// AC-01.9: văn bản đại diện hồ sơ để so với JD, không có thông tin cá nhân.
+export function profileText(profile: { experience: { title: string | null; description: string | null; skills: string[] }[]; skills: string[]; certificates: { name: string }[] }) {
+  return [
+    ...profile.experience.map((e) => [e.title, e.description, e.skills.join(', ')].filter(Boolean).join('. ')),
+    profile.skills.join(', '),
+    profile.certificates.map((c) => c.name).join(', '),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+// AIE-04: độ giống giữa vector JD và vector hồ sơ; khác số chiều (khác mô hình embedding) thì không so được.
+export function cosine(a: number[], b: number[]) {
+  if (a.length !== b.length || !a.length) return null;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  return normA && normB ? dot / Math.sqrt(normA * normB) : null;
+}
+
+// AC-06.9: "bị điều chỉnh" là HR đổi sang mức khác mức AI; "không đủ thông tin" tính theo mức AI gốc.
+export function qualityStats(rows: { aiLevel: MatchLevel; finalLevel: MatchLevel }[]) {
+  const adjusted = rows.filter((r) => r.finalLevel !== r.aiLevel).length;
+  const unknown = rows.filter((r) => r.aiLevel === 'UNKNOWN').length;
+  return { total: rows.length, adjusted, adjustedRate: percent(adjusted, rows.length), unknown, unknownRate: percent(unknown, rows.length) };
+}

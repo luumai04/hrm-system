@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  cleanQuestions,
+  cosine,
   detectLanguage,
+  divergences,
   evaluationMachine,
   experienceLevel,
   experienceMonths,
@@ -11,6 +14,10 @@ import {
   maskContacts,
   maskPersonal,
   normalizeWeights,
+  percent,
+  profileText,
+  qualityStats,
+  questionTargets,
   rankRows,
   requiredScore,
   requiredWarnings,
@@ -20,6 +27,8 @@ import {
   validEmail,
   validEvidence,
   validPhone,
+  withoutContacts,
+  type MatchLevel,
   type ScoreMap,
   type ScoredCriterion,
 } from '../src/modules/aie/models/policy.ts';
@@ -138,4 +147,39 @@ test('F06.1: điểm mạnh là tiêu chí đạt trọng số cao, điểm yế
 test('Nhận biết ngôn ngữ CV', () => {
   assert.equal(detectLanguage('Kinh nghiệm làm việc tại công ty phần mềm'), 'vi');
   assert.equal(detectLanguage('Worked as a backend engineer for five years'), 'en');
+});
+
+test('AIE-03: tiêu chí cần hỏi lại gồm Một phần, Không đáp ứng, Không đủ thông tin; bắt buộc trước, trọng số cao trước', () => {
+  const r = (name: string, finalLevel: MatchLevel, kind: 'REQUIRED' | 'PREFERRED', weight: number) => ({ name, finalLevel, kind, weight });
+  const picked = questionTargets([r('A', 'MEETS', 'REQUIRED', 40), r('B', 'UNKNOWN', 'PREFERRED', 30), r('C', 'PARTIAL', 'REQUIRED', 10), r('D', 'NOT_MET', 'REQUIRED', 20)], 2);
+  assert.deepEqual(picked.map((p) => p.name), ['D', 'C']);
+  assert.deepEqual(cleanQuestions([{ question: '  Câu 1? ', expected: ' Ý ' }, { question: 'câu 1?', expected: '' }, { question: '', expected: 'x' }, { question: 'Câu 2?', expected: '' }], 5), [
+    { question: 'Câu 1?', expected: 'Ý' },
+    { question: 'Câu 2?', expected: '' },
+  ]);
+});
+
+test('AIE-05: tiêu chí lệch khi có từ 2 phiếu và chênh từ 2 điểm', () => {
+  const card = (interviewer: string, scores: number[]) => ({ interviewer, items: ['A', 'B', 'C'].map((criterionName, i) => ({ criterionName, weight: [50, 30, 20][i], score: scores[i], note: null })) });
+  const result = divergences([card('X', [5, 3, 1]), card('Y', [4, 5, 4])]);
+  assert.deepEqual(result.map((d) => [d.criterionName, d.spread]), [['C', 3], ['B', 2]]);
+  assert.deepEqual(divergences([card('X', [1, 1, 1])]), []);
+});
+
+test('AIE-04, AC-06.9: độ giống cosine, tỷ lệ phần trăm', () => {
+  assert.equal(cosine([1, 0], [1, 0]), 1);
+  assert.equal(cosine([1, 0], [0, 1]), 0);
+  assert.equal(cosine([1, 0], [1, 0, 0]), null);
+  assert.deepEqual(qualityStats([
+    { aiLevel: 'UNKNOWN', finalLevel: 'MEETS' },
+    { aiLevel: 'MEETS', finalLevel: 'MEETS' },
+    { aiLevel: 'UNKNOWN', finalLevel: 'UNKNOWN' },
+  ]), { total: 3, adjusted: 1, adjustedRate: 33.3, unknown: 2, unknownRate: 66.7 });
+  assert.equal(percent(1, 0), 0);
+});
+
+test('AC-01.9, 01.11: văn bản đại diện hồ sơ và đầu vào tóm tắt không có thông tin liên hệ', () => {
+  const profile = { fullName: 'A', email: 'a@x.vn', phone: '0900000000', experience: [{ title: 'Backend', description: 'API', skills: ['Node.js'] }], skills: ['SQL'], certificates: [{ name: 'AWS' }] };
+  assert.deepEqual(Object.keys(withoutContacts(profile)).toSorted(), ['certificates', 'experience', 'skills']);
+  assert.equal(profileText(profile), 'Backend. API. Node.js\nSQL\nAWS');
 });

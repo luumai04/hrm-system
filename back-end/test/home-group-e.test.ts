@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { eq } from 'drizzle-orm';
-import { findUserByEmail } from '../src/modules/core/index.ts';
+import { and, eq } from 'drizzle-orm';
+import { findUserByEmail, has } from '../src/modules/core/index.ts';
 import { celebrations } from '../src/modules/core/models/policy.ts';
 import { overloadAlerts, workStreak } from '../src/modules/home/models/policy.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
-import { notifications } from '../src/shared/schema.ts';
+import { files, notifications } from '../src/shared/schema.ts';
 import { saveSetting } from '../src/shared/settings.ts';
 import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
 
@@ -146,4 +146,77 @@ test('Trang Tổng quan của HR và System Admin', async () => {
   const admin = await home().adminOverview();
   assert.ok(admin.accounts.some((a) => a.status === 'ACTIVE'));
   assert.ok(admin.audit.length > 0);
+});
+
+test('HOME-01: tin đính kèm ảnh, PDF, Word, Excel; tối đa 5 file mỗi file 10 MB; chỉ người nhận mở được file; gỡ tin xóa file', async () => {
+  const file = (name: string, mimetype: string, size = 1024) => ({ buffer: Buffer.alloc(size, 1), originalname: name, mimetype, size }) as Express.Multer.File;
+  const photo = file('su-kien.jpg', 'image/jpeg');
+  const rules = file('quy-che.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  const input = { title: 'Tất niên 2026', body: 'Đăng ký tại https://forms.example/tat-nien', pinned: false, departmentIds: [], visibleUntil: null };
+
+  await expectCode('FILE', async () => news().create(await hr(), input, [file('virus.exe', 'application/x-msdownload')]));
+  await expectCode('FILE', async () => news().create(await hr(), input, [file('lon.pdf', 'application/pdf', 11 * 1024 * 1024)]));
+  await expectCode('FILE', async () => news().create(await hr(), input, Array.from({ length: 6 }, (_, i) => file(`a${i}.png`, 'image/png'))));
+
+  const row = await news().create(await hr(), input, [photo, rules]);
+  const listed = (await news().list(await staff())).find((a) => a.id === row.id)!;
+  assert.deepEqual(listed.files.map((f) => f.name), ['su-kien.jpg', 'quy-che.docx']);
+  assert.equal(await news().canReadFile(await staff(), row.id), true);
+
+  // Tin chỉ gửi một phòng khác thì nhân viên phòng này không mở được file.
+  const other = (await c.modules.core.services.org.createDepartment(SYSTEM_HR, { code: 'MKT', name: 'Marketing', parentId: null, headEmployeeId: null, description: null }))!;
+  const secret = await news().create(await hr(), { ...input, title: 'Riêng Marketing', departmentIds: [other.id] }, [photo]);
+  assert.equal(await news().canReadFile(await staff(), secret.id), false);
+  assert.equal(await news().canReadFile(await hr(), secret.id), true);
+
+  // Sửa tin: bỏ file cũ, thêm file mới; tổng không quá 5; id file của tin khác bị bỏ qua.
+  const otherFile = (await news().list(await hr())).find((a) => a.id === secret.id)!.files[0].id;
+  await expectCode('FILE', async () => news().update(await hr(), row.id, input, Array.from({ length: 4 }, (_, i) => file(`b${i}.png`, 'image/png'))));
+  await news().update(await hr(), row.id, input, [file('lich.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], [listed.files[1].id, otherFile]);
+  assert.deepEqual((await news().list(await hr())).find((a) => a.id === row.id)!.files.map((f) => f.name), ['su-kien.jpg', 'lich.xlsx']);
+  assert.equal((await news().list(await hr())).find((a) => a.id === secret.id)!.files.length, 1);
+
+  await news().remove(await hr(), row.id);
+  assert.equal((await db().select().from(files).where(and(eq(files.ownerType, 'announcement'), eq(files.ownerId, row.id)))).length, 0);
+});
+
+test('Tài liệu công ty: HR đăng PDF, Word; phiên bản mới thay bản hiện hành theo ngày hiệu lực; tự đăng tin; ngừng áp dụng thì nhân viên không thấy', async () => {
+  const docs = () => c.modules.core.services.documents;
+  const file = (name: string, mimetype: string, size = 2048) => ({ buffer: Buffer.alloc(size, 1), originalname: name, mimetype, size }) as Express.Multer.File;
+  const pdf = file('noi-quy.pdf', 'application/pdf');
+  const info = { title: 'Nội quy lao động', category: 'Nội quy lao động', number: '01/2026/NQ', description: 'Áp dụng cho toàn công ty.' };
+
+  await expectCode('VALIDATION', async () => docs().create(await hr(), { ...info, effectiveDate: '2026-11-01', note: null }, undefined));
+  await expectCode('FILE', async () => docs().create(await hr(), { ...info, effectiveDate: '2026-11-01', note: null }, file('anh.png', 'image/png')));
+  await expectCode('VALIDATION', async () => docs().create(await hr(), { ...info, category: 'Không có', effectiveDate: '2026-11-01', note: null }, pdf));
+
+  const created = await docs().create(await hr(), { ...info, effectiveDate: '2026-11-01', note: null }, pdf);
+  assert.equal(created.current?.version, 1);
+  const post = (await news().list(await staff())).find((a) => a.title === 'Văn bản mới: Nội quy lao động')!;
+  assert.equal(post.link, `/tai-lieu?van-ban=${created.id}`);
+  assert.match(post.body, /số 01\/2026\/NQ, hiệu lực từ 01\/11\/2026/);
+
+  // Phiên bản 2 hiệu lực sau: bản 1 vẫn là hiện hành tới ngày đó.
+  await expectCode('VALIDATION', async () => docs().addVersion(await hr(), created.id, { effectiveDate: '2026-10-01', note: null }, pdf));
+  const word = file('noi-quy-sua-doi.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  const updated = await docs().addVersion(await hr(), created.id, { effectiveDate: '2026-12-01', note: 'Sửa giờ làm việc' }, word);
+  assert.deepEqual([updated.current?.version, updated.upcoming?.version], [1, 2]);
+  assert.ok((await news().list(await staff())).some((a) => a.title === 'Cập nhật văn bản: Nội quy lao động' && a.body.includes('Sửa giờ làm việc')));
+  setClock('2026-12-01 08:00:00');
+  const later = await docs().detail(await staff(), created.id);
+  assert.deepEqual(later.versions.map((v) => [v.version, v.state]), [[2, 'CURRENT'], [1, 'EXPIRED']]);
+  assert.equal((await c.modules.core.api.currentDocuments()).find((d) => d.documentId === created.id)?.version, 2);
+  setClock('2026-11-02 08:00:00');
+
+  // Nhân viên không sửa được; ngừng áp dụng thì nhân viên không thấy, không mở được file, AGT không dùng.
+  assert.equal(has(await staff(), 'core.document', 'create'), false);
+  await docs().setStatus(await hr(), created.id, 'INACTIVE');
+  assert.equal((await docs().list(await staff(), { category: null, q: null })).some((d) => d.id === created.id), false);
+  await expectCode('NOT_FOUND', async () => docs().detail(await staff(), created.id));
+  assert.equal(await docs().canReadFile(await staff(), created.id), false);
+  assert.equal((await c.modules.core.api.currentDocuments()).some((d) => d.documentId === created.id), false);
+  assert.equal((await docs().list(await hr(), { category: null, q: 'nội quy' })).length, 1);
+
+  await docs().remove(await hr(), created.id);
+  assert.equal((await db().select().from(files).where(and(eq(files.ownerType, 'company-document'), eq(files.ownerId, created.id)))).length, 0);
 });

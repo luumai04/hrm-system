@@ -12,6 +12,8 @@ import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/format';
 import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
 import { EDUCATION_LEVELS, INTERVIEW_MODES, RECOMMENDATIONS, statusLabel, toOptions } from '@/lib/labels';
 import { AiEvaluation } from '@/modules/aie/AiEvaluation';
+import { InterviewQuestions } from '@/modules/aie/InterviewQuestions';
+import { InterviewSummary } from '@/modules/aie/InterviewSummary';
 import { employeeFields } from '@/modules/core/EmployeesPage';
 import { CANDIDATE_PROFILE_KEYS, candidateProfileFields } from './candidateFields';
 import { InterviewSlots } from './InterviewSlots';
@@ -203,7 +205,7 @@ export function ApplicationPage() {
             />
             <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
               <div className="space-y-4">
-                {can('aie.result') ? <AiEvaluation applicationId={app.id} /> : null}
+                {can('aie.result') ? <AiEvaluation applicationId={app.id} jobId={app.jobId} /> : null}
                 <Panel title="Thông tin">
                   <KeyValues
                     items={[
@@ -270,7 +272,10 @@ export function ApplicationPage() {
                     }
                   />
                 </Panel>
+                {/* AIE-03, AIE-05: HR và Ban giám đốc; Manager, Interviewer không thấy (AC-03.11, 05.8). */}
+                {seesAll && can('aie.result') && open ? <InterviewQuestions applicationId={app.id} jobId={app.jobId} /> : null}
                 {seesAll || hasRole('MANAGER') ? <Evaluations id={app.id} /> : null}
+                {seesAll && can('aie.result') && app.interviews.length ? <InterviewSummary applicationId={app.id} interviews={app.interviews} /> : null}
               </div>
               <div className="space-y-4">
                 <OfferPanel applicationId={app.id} stage={app.stage} canEdit={isHr} defaultWorkplace={null} />

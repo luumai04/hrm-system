@@ -1,4 +1,4 @@
-import { inArray, type SQL } from 'drizzle-orm';
+import { inArray, or, type SQL } from 'drizzle-orm';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addMinutes, eachDay, nowStr, today } from '../../../shared/clock.ts';
@@ -9,7 +9,8 @@ import { setting } from '../../../shared/settings.ts';
 import { actorDepartmentIds, employeeIdOf, hasRole, seesEverything, type CoreApi } from '../../core/index.ts';
 import type { CandidateService } from './candidate.service.ts';
 import { failsRequired, freeSlots, interviewMachine, interviewScore, scorecardMachine, scorecardScore, type InterviewMode, type InterviewResult } from '../models/policy.ts';
-import type { AvailabilityPort } from '../ports.ts';
+import type { EventBus } from '../../../shared/events.ts';
+import type { AvailabilityPort, InterviewQuestionPort } from '../ports.ts';
 import * as repo from '../models/rec.repo.ts';
 import { recJobs, type RecInterview } from '../models/schema.ts';
 
@@ -36,6 +37,8 @@ interface Deps {
   notifier: Notifier;
   candidates: CandidateService;
   availability: AvailabilityPort;
+  questions: InterviewQuestionPort;
+  events: EventBus;
 }
 
 const SUGGEST_MAX_DAYS = 14;
@@ -44,7 +47,7 @@ const SUGGEST_LIMIT = 24;
 
 export type InterviewService = ReturnType<typeof createInterviewService>;
 
-export function createInterviewService({ core, notifier, candidates, availability }: Deps) {
+export function createInterviewService({ core, notifier, candidates, availability, questions, events }: Deps) {
   const hasHappened = (i: RecInterview) => i.startAt <= nowStr();
 
   async function assertInterviewers(interviewerIds: number[]) {
@@ -145,7 +148,8 @@ export function createInterviewService({ core, notifier, candidates, availabilit
     const scope = actor.perms['rec.interview']?.scope;
     if (scope === 'ALL') return undefined;
     const mine = repo.interviewsAssignedTo(actor.employeeId ?? 0);
-    return scope === 'DEPT' ? inArray(recJobs.departmentId, await actorDepartmentIds(actor)) : mine;
+    // REC mục 2.2: Manager xem lịch của phòng ban và các vòng mình được phân công ở phòng khác.
+    return scope === 'DEPT' ? or(inArray(recJobs.departmentId, await actorDepartmentIds(actor)), mine) : mine;
   }
 
   async function list(actor: Actor, from: string, to: string) {
@@ -164,7 +168,7 @@ export function createInterviewService({ core, notifier, candidates, availabilit
     const interview = (await repo.findInterview(interviewId)) ?? notFound('Vòng phỏng vấn');
     if (!(await repo.interviewerIds(interviewId)).includes(employeeId) && !hasRole(actor, 'HR')) forbidden();
     const scorecard = await repo.findScorecard(interviewId, employeeId);
-    return { interview, criteria: await jobCriteria(interview.applicationId), scorecard: scorecard ?? null, items: scorecard ? await repo.scorecardItems(scorecard.id) : [] };
+    return { interview, criteria: await jobCriteria(interview.applicationId), scorecard: scorecard ?? null, items: scorecard ? await repo.scorecardItems(scorecard.id) : [], questions: await questions.forInterview(interviewId) };
   }
 
   // F07.1, BR-REC-09, 10.
@@ -192,6 +196,7 @@ export function createInterviewService({ core, notifier, candidates, availabilit
     const row = await tx(() => repo.saveScorecard(interviewId, employeeId, payload, status, input.submit ? scorecardScore(items) : null));
     if (input.submit) {
       await audit(actor, 'Nộp phiếu đánh giá', 'rec.evaluation', row.id);
+      await events.emit('rec.scorecard.changed', { applicationId: interview.applicationId });
       await notifyOwner(interview.applicationId);
     }
     return row;
@@ -212,6 +217,7 @@ export function createInterviewService({ core, notifier, candidates, availabilit
     if (interview.status !== 'SCHEDULED') fail('VALIDATION', 'Vòng đã có kết quả, không mở lại được phiếu.');
     await repo.setScorecardStatus(id, scorecardMachine.next(row.status, 'REOPEN'));
     await audit(actor, 'Mở lại phiếu đánh giá', 'rec.evaluation', id, null, { reason });
+    await events.emit('rec.scorecard.changed', { applicationId: interview.applicationId });
   }
 
   // F07.3: điểm phỏng vấn lấy theo vòng gần nhất có kết quả (BR-REC-10).

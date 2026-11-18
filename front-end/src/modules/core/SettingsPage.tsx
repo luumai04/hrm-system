@@ -82,6 +82,7 @@ const MODULES = [
   { key: 'core', label: 'Hệ thống' },
   { key: 'att', label: 'Chấm công' },
   { key: 'contract', label: 'Hợp đồng' },
+  { key: 'document', label: 'Tài liệu' },
   { key: 'lvo', label: 'Nghỉ phép, Onsite' },
   { key: 'rec', label: 'Tuyển dụng' },
   { key: 'alerts', label: 'Cảnh báo quá tải' },

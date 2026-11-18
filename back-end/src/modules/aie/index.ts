@@ -4,18 +4,24 @@ import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings, setting } from '../../shared/settings.ts';
 import type { RecApi } from '../rec/index.ts';
 import { createAiModelController } from './controllers/ai-model.controller.ts';
+import { createInterviewSummaryController } from './controllers/interview-summary.controller.ts';
+import { createQuestionController } from './controllers/question.controller.ts';
+import { createTalentController } from './controllers/talent.controller.ts';
 import { createReviewController } from './controllers/review.controller.ts';
 import { createAieRoutes } from './routes.ts';
 import { createModelService } from './services/ai-model.service.ts';
 import { createPipeline } from './services/pipeline.service.ts';
+import { createInterviewSummaryService } from './services/interview-summary.service.ts';
+import { createQuestionService } from './services/question.service.ts';
 import { createReviewService } from './services/review.service.ts';
+import { createTalentService } from './services/talent.service.ts';
 
 const WORKER_INTERVAL_MS = 5000;
 
 const scoreSetting = (key: string, label: string, value: number) => ({ key, label, type: 'number' as const, min: 0, max: 100, default: value, group: 'Bảng quy đổi mức đáp ứng sang điểm' });
 
 defineSettings('aie', [
-  { key: 'aie.auto_run', label: 'Tự động đánh giá khi có CV mới', type: 'bool', default: true },
+  { key: 'aie.auto_run', label: 'Tự động đánh giá khi có CV mới', type: 'bool', default: false, help: 'Tắt: HR bấm "Phân tích" ở từng hồ sơ hoặc cả vị trí. Bật: CV mới tự được phân tích.' },
   { key: 'aie.anonymize', label: 'Ẩn thông tin cá nhân trước khi chấm', type: 'bool', default: true, help: 'Họ tên, email, SĐT, địa chỉ, ngày sinh, giới tính, tình trạng hôn nhân, link mạng xã hội. Dùng dịch vụ bên ngoài thì luôn ẩn.' },
   scoreSetting('aie.score_exceeds', 'Vượt yêu cầu', 100),
   scoreSetting('aie.score_meets', 'Đáp ứng', 100),
@@ -36,6 +42,9 @@ export function createAieModule({ rec, events, notifier }: { rec: RecApi; events
   const models = createModelService();
   const pipeline = createPipeline({ rec, models, notifier });
   const review = createReviewService({ rec });
+  const questions = createQuestionService({ rec, models });
+  const summaries = createInterviewSummaryService({ rec, models });
+  const talent = createTalentService({ rec, models, pipeline });
 
   events.on('rec.cv.added', async ({ applicationId, confirming }) => {
     // Hồ sơ chờ xác nhận vẫn cần trích xuất để HR đỡ nhập tay (REC F05.2).
@@ -43,23 +52,35 @@ export function createAieModule({ rec, events, notifier }: { rec: RecApi; events
   });
   events.on('rec.application.confirmed', ({ applicationId }) => pipeline.onConfirmed(applicationId));
   events.on('rec.criteria.changed', ({ jobId }) => pipeline.onCriteriaChanged(jobId));
+  // AC-05.6: có phiếu mới nộp hoặc mở lại thì bản tổng hợp cũ cần làm lại; không tự gọi mô hình.
+  events.on('rec.scorecard.changed', async ({ applicationId }) => {
+    await summaries.markStale(applicationId);
+  });
   // BR-AIE-14, AIE mục 8.5: xóa cùng lúc REC ẩn danh ứng viên.
-  events.on('rec.application.anonymized', ({ applicationId }) => pipeline.forget(applicationId));
+  events.on('rec.application.anonymized', async ({ applicationId }) => {
+    await pipeline.forget(applicationId);
+    await talent.forget(applicationId);
+  });
 
   const jobs: Job[] = [];
 
   return {
     // MVC: controller nhận service, routes.ts nối URL vào controller.
-    router: createAieRoutes({ review: createReviewController({ pipeline, review }), model: createAiModelController({ models }) }),
+    router: createAieRoutes({ review: createReviewController({ pipeline, review }), model: createAiModelController({ models }), question: createQuestionController({ questions }), summary: createInterviewSummaryController({ summaries }), talent: createTalentController({ talent }) }),
+    // Cài đặt port InterviewQuestionPort của REC.
+    questions: { forInterview: questions.forInterview },
     jobs,
-    services: { models, pipeline, review },
+    services: { models, pipeline, review, questions, summaries, talent },
     seed: async () => {
       await models.checkVector();
     },
     // Lượt đang chạy dở lúc tắt máy được chạy lại. Quét mỗi 5 giây để HR không phải chờ tròn phút như việc định kỳ.
     startWorker: async () => {
       await pipeline.requeueInterrupted();
-      return setInterval(() => pipeline.tick().catch((error: Error) => console.error('Hàng đợi đánh giá AI lỗi:', error)), WORKER_INTERVAL_MS);
+      return setInterval(() => {
+        pipeline.tick().catch((error: Error) => console.error('Hàng đợi đánh giá AI lỗi:', error));
+        talent.tick().catch((error: Error) => console.error('Chấm nhanh kho hồ sơ lỗi:', error));
+      }, WORKER_INTERVAL_MS);
     },
   };
 }

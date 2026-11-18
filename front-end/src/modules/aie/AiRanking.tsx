@@ -1,16 +1,18 @@
 import { GitCompareArrows, RefreshCw, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { ConfirmDialog, FilterSelect } from '@/components/data/form';
 import { DataBlock, Dash, ErrorBlock, LoadingRows, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { api } from '@/lib/api';
+import { api, type ApiError } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch, useRefreshWhile } from '@/lib/hooks';
 import { AI_STATUSES, BOARD_STAGES, MATCH_LEVELS, stageLabel } from '@/lib/labels';
+import { CriteriaFromJd } from './CriteriaFromJd';
 
 export const AI_NOTE = 'Kết quả AI chỉ mang tính tham khảo'; // BR-AIE-12
 
@@ -25,6 +27,7 @@ interface RankRow {
   total: number | null;
   warnings: string[];
   rank: number | null;
+  profileSummary: string | null;
 }
 
 interface CompareResult {
@@ -92,11 +95,25 @@ export function AiRanking({ jobId }: { jobId: number }) {
   const [picked, setPicked] = useState<number[]>([]);
   const [comparing, setComparing] = useState<number[] | null>(null);
   const [rerunning, setRerunning] = useState(false);
-  const rerun = useAction(() => api.post<{ queued: number }>(`/aie/jobs/${jobId}/run`), { refresh: ['/aie', '/rec'], success: 'Đã đưa hồ sơ vào hàng đợi đánh giá.', onDone: () => setRerunning(false) });
+  const [needCriteria, setNeedCriteria] = useState(false);
+  const onError = (error: ApiError) => {
+    if (error.code !== 'MSG-AIE-03') return false;
+    setRerunning(false);
+    setNeedCriteria(true);
+    return true;
+  };
+  const rerun = useAction(() => api.post<{ queued: number }>(`/aie/jobs/${jobId}/run`), { refresh: ['/aie', '/rec'], success: 'Đã đưa hồ sơ vào hàng đợi phân tích.', onDone: () => setRerunning(false), onError });
+  // AC-02.20: chỉ phân tích hồ sơ chưa có kết quả.
+  const runNew = useAction(() => api.post<{ queued: number }>(`/aie/jobs/${jobId}/run`, { onlyNew: true }), {
+    refresh: ['/aie', '/rec'],
+    onDone: (r: { queued: number }) => toast.success(r.queued ? `Đã đưa ${r.queued} hồ sơ vào hàng đợi phân tích.` : 'Không còn hồ sơ nào chưa phân tích.'),
+    onError,
+  });
   const canRun = can('aie.result', 'update');
   const canCompare = hasRole('HR') || hasRole('BOARD');
   const rows = query.data;
   const pending = (rows ?? []).filter((r) => isBusy(r.status)).length;
+  const fresh = (rows ?? []).filter((r) => r.status === null || r.status === 'FAILED').length;
   useRefreshWhile(pending > 0, query.refetch);
 
   const visible = useMemo(() => (rows ?? []).filter((r) => (!stage || r.stage === stage) && (!warning || (warning === 'yes') === r.warnings.length > 0)), [rows, stage, warning]);
@@ -105,7 +122,14 @@ export function AiRanking({ jobId }: { jobId: number }) {
   return (
     <Panel
       title={<span className="inline-flex items-center gap-1.5"><Sparkles aria-hidden className="text-primary size-4" />Xếp hạng AI</span>}
-      actions={canRun ? <Button size="sm" variant="outline" onClick={() => setRerunning(true)}><RefreshCw />Chạy lại cả vị trí</Button> : null}
+      actions={
+        canRun ? (
+          <span className="flex flex-wrap justify-end gap-2">
+            {fresh ? <Button size="sm" disabled={runNew.isPending} onClick={() => runNew.mutate()}><Sparkles />Phân tích {fresh} hồ sơ mới</Button> : null}
+            <Button size="sm" variant="outline" onClick={() => setRerunning(true)}><RefreshCw />Chạy lại cả vị trí</Button>
+          </span>
+        ) : null
+      }
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterSelect value={stage} onChange={setStage} options={BOARD_STAGES.map((value) => ({ value, label: stageLabel(value) }))} placeholder="Mọi giai đoạn" className="w-44" />
@@ -137,18 +161,29 @@ export function AiRanking({ jobId }: { jobId: number }) {
                   }]
                 : []),
               { header: 'Hạng', cell: (r) => (r.rank === null ? <Dash /> : <b className="num">{r.rank}</b>), width: '56px', align: 'right' },
-              { header: 'Ứng viên', cell: (r) => <Link className="hover:underline" to={`/tuyen-dung/ho-so/${r.applicationId}`} onClick={(e) => e.stopPropagation()}>{r.fullName}</Link>, primary: true },
+              {
+                header: 'Ứng viên',
+                primary: true,
+                wrap: true,
+                cell: (r) => (
+                  <span className="block max-w-md">
+                    <Link className="hover:underline" to={`/tuyen-dung/ho-so/${r.applicationId}`} onClick={(e) => e.stopPropagation()}>{r.fullName}</Link>
+                    {r.profileSummary ? <span className="text-muted-foreground line-clamp-2 block text-xs font-normal" title={r.profileSummary}>{r.profileSummary}</span> : null}
+                  </span>
+                ),
+              },
               { header: 'Giai đoạn', cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
               { header: 'Điểm', cell: (r) => (r.score === null ? <Dash /> : <b className="num">{r.score}</b>), align: 'right' },
               { header: 'Đáp ứng', cell: (r) => (r.total === null ? <Dash /> : <span className="num">{r.matched}/{r.total}</span>), align: 'right' },
               { header: 'Cảnh báo', cell: (r) => (r.warnings.length ? <StatusBadge tone="bad" label={`Chưa đạt: ${r.warnings.join(', ')}`} /> : <Dash />), wrap: true },
-              { header: 'Trạng thái', cell: (r) => <span className="inline-flex flex-wrap gap-1"><AiStatus status={r.status} />{r.stale ? <StatusBadge tone="warn" label="Cần đánh giá lại" /> : null}</span> },
+              { header: 'Trạng thái', cell: (r) => <span className="inline-flex flex-wrap gap-1">{r.status ? <AiStatus status={r.status} /> : <StatusBadge tone="none" label="Chưa phân tích" />}{r.stale ? <StatusBadge tone="warn" label="Cần đánh giá lại" /> : null}</span> },
             ]}
           />
         )}
       </DataBlock>
       <p className="text-muted-foreground mt-3 text-xs">{AI_NOTE}. Hồ sơ đã loại hoặc ứng viên rút không được xếp hạng.</p>
       <CompareDialog ids={comparing} onClose={() => setComparing(null)} />
+      <CriteriaFromJd jobId={jobId} open={needCriteria} onClose={() => setNeedCriteria(false)} onSaved={() => runNew.mutate()} />
       <ConfirmDialog
         open={rerunning}
         onOpenChange={setRerunning}

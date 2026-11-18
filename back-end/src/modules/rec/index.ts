@@ -17,7 +17,7 @@ import { createJobController } from './controllers/job.controller.ts';
 import { createOfferController } from './controllers/offer.controller.ts';
 import { createPipelineController } from './controllers/pipeline.controller.ts';
 import { createPublicRoutes, createRecRoutes } from './routes.ts';
-import type { AvailabilityPort } from './ports.ts';
+import type { AvailabilityPort, InterviewQuestionPort } from './ports.ts';
 import * as repo from './models/rec.repo.ts';
 
 const TEMPLATES = 'Mẫu thư gửi ứng viên';
@@ -42,14 +42,14 @@ defineSettings('rec', [
 
 export { criteriaProblem } from './models/policy.ts';
 export type { RecCriterion, RecJob } from './models/schema.ts';
-export type { AvailabilityPort } from './ports.ts';
+export type { AvailabilityPort, InterviewQuestionPort } from './ports.ts';
 
-export function createRecModule({ core, events, notifier, availability }: { core: CoreApi; events: EventBus; notifier: Notifier; availability: AvailabilityPort }) {
+export function createRecModule({ core, events, notifier, availability, questions }: { core: CoreApi; events: EventBus; notifier: Notifier; availability: AvailabilityPort; questions: InterviewQuestionPort }) {
   const candidates = createCandidateService({ events });
   // Pipeline và phỏng vấn cần nhau (kết luận hồ sơ hủy lịch), nên phỏng vấn được lấy trễ.
   let interviews: InterviewService;
   const pipeline = createPipelineService({ core, candidates, interviews: () => interviews });
-  interviews = createInterviewService({ core, notifier, candidates, availability });
+  interviews = createInterviewService({ core, notifier, candidates, availability, questions, events });
   const offers = createOfferService({ core, notifier, pipeline: () => pipeline });
   const hiring = createHiringService({ core, events, notifier, closeOpenApplications: pipeline.closeOpenApplications });
 
@@ -92,8 +92,17 @@ export function createRecModule({ core, events, notifier, availability }: { core
       openApplicationsOfJob: repo.openApplicationsOfJob,
       currentCv: async (applicationId: number) => (await repo.cvsOf(applicationId))[0],
       fillExtracted: candidates.fillExtracted,
+      talentPool: candidates.talentPool,
+      addFromTalent: candidates.addFromTalent,
       saveAiResult: (applicationId: number, data: { aiScore?: number | null; aiConfirmed?: boolean; aiStale?: boolean }) => repo.updateApplication(applicationId, data),
       canSeeApplication: candidates.canSee,
+      interviewsOf: repo.interviewsOf,
+      // AIE-05: phiếu đã nộp kèm tên người phỏng vấn, theo một vòng hoặc mọi vòng.
+      submittedScorecards: async (applicationId: number, interviewId: number | null) => {
+        const cards = (await repo.scorecardsOfApplication(applicationId)).filter((c) => c.scorecard.status === 'SUBMITTED' && (interviewId === null || c.scorecard.interviewId === interviewId));
+        return Promise.all(cards.map(async (c) => ({ interviewId: c.scorecard.interviewId, round: c.round, interviewer: c.interviewerName, comment: c.scorecard.comment, recommendation: c.scorecard.recommendation, items: await repo.scorecardItems(c.scorecard.id) })));
+      },
+      findInterview: repo.findInterview,
       assertJobVisible: hiring.detail,
     },
   };

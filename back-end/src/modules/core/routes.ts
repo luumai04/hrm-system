@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { upload } from '../../shared/files.ts';
 import type { AccountController } from './controllers/account.controller.ts';
 import type { AnnouncementController } from './controllers/announcement.controller.ts';
+import type { DocumentController } from './controllers/document.controller.ts';
 import type { ApprovalPolicyController } from './controllers/approval-policy.controller.ts';
 import type { AuthController } from './controllers/auth.controller.ts';
 import type { ContractController } from './controllers/contract.controller.ts';
@@ -17,6 +18,7 @@ export interface CoreControllers {
   employee: EmployeeController;
   profileRequest: ProfileRequestController;
   announcement: AnnouncementController;
+  document: DocumentController;
   contract: ContractController;
   account: AccountController;
   role: RoleController;
@@ -80,11 +82,18 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/profile-requests/:id/cancel', can('core.profile_request', 'create'), c.profileRequest.cancel);
 
   router.get('/announcements', c.announcement.list);
-  router.post('/announcements', can('core.announcement', 'create'), c.announcement.create);
-  router.put('/announcements/:id', can('core.announcement', 'update'), c.announcement.update);
+  router.post('/announcements', can('core.announcement', 'create'), upload.array('files', 5), c.announcement.create);
+  router.put('/announcements/:id', can('core.announcement', 'update'), upload.array('files', 5), c.announcement.update);
   router.delete('/announcements/:id', can('core.announcement', 'delete'), c.announcement.remove);
   router.post('/announcements/:id/read', c.announcement.markRead);
   router.get('/announcements/:id/readers', can('core.announcement', 'create'), c.announcement.readers);
+  router.get('/documents', c.document.list);
+  router.get('/documents/:id', c.document.detail);
+  router.post('/documents', can('core.document', 'create'), upload.single('file'), c.document.create);
+  router.post('/documents/:id/versions', can('core.document', 'create'), upload.single('file'), c.document.addVersion);
+  router.put('/documents/:id', can('core.document', 'update'), c.document.update);
+  router.post('/documents/:id/status', can('core.document', 'update'), c.document.setStatus);
+  router.delete('/documents/:id', can('core.document', 'delete'), c.document.remove);
 
   router.get('/contracts', can('core.contract'), c.contract.list);
   router.get('/employees/:id/contracts', can('core.contract'), c.contract.ofEmployee);

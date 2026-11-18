@@ -9,6 +9,7 @@ export interface AnnouncementInput {
   pinned: boolean;
   departmentIds: number[];
   visibleUntil: string | null;
+  link?: string | null;
 }
 
 export const listAll = () => db().select().from(announcements).orderBy(desc(announcements.pinned), desc(announcements.id));

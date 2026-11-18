@@ -150,3 +150,13 @@ export function celebrations(people: Person[], today: string) {
       .sort((a, b) => b.joinDate.localeCompare(a.joinDate)),
   };
 }
+
+// --- Tài liệu công ty -----------------------------------------------------------------
+
+export type VersionState = 'CURRENT' | 'UPCOMING' | 'EXPIRED';
+
+// Bản hiện hành là bản mới nhất đã tới ngày hiệu lực; bản chưa tới ngày là sắp hiệu lực; còn lại là hết hiệu lực.
+export function versionStates<T extends { version: number; effectiveDate: string }>(versions: T[], today: string): (T & { state: VersionState })[] {
+  const current = versions.filter((v) => v.effectiveDate <= today).toSorted((a, b) => b.version - a.version)[0];
+  return versions.map((v) => ({ ...v, state: v === current ? 'CURRENT' : v.effectiveDate > today ? 'UPCOMING' : 'EXPIRED' }));
+}

@@ -5,11 +5,12 @@ import { DataBlock, Dash, ErrorBlock, KeyValues, Panel, StatusBadge } from '@/co
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api } from '@/lib/api';
+import { api, type ApiError } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useAction, useFetch, useRefreshWhile } from '@/lib/hooks';
 import { EDUCATION_LEVELS, MATCH_LEVELS } from '@/lib/labels';
 import { AiStatus, isBusy } from './AiRanking';
+import { CriteriaFromJd } from './CriteriaFromJd';
 
 interface Result {
   id: number;
@@ -58,7 +59,7 @@ interface AiDetail {
   evaluation: (Run & { summary: string | null; warnings: string[]; errorMessage: string | null; scoringText: string | null; anonymized: boolean | null; confirmedBy: string | null; confirmedAt: string | null }) | null;
   results: Result[];
   explanation: { strengths: Result[]; weaknesses: Result[]; unmet: Result[] };
-  document: { pages: number; pagesRead: number; ocrPages: number; language: string; experienceMonths: number; warning: string | null; profile: Profile | null } | null;
+  document: { profileSummary: string | null; pages: number; pagesRead: number; ocrPages: number; language: string; experienceMonths: number; warning: string | null; profile: Profile | null } | null;
   history: Run[];
 }
 
@@ -146,17 +147,27 @@ function ProfileView({ document }: { document: NonNullable<AiDetail['document']>
 }
 
 // F06, F07: HR đọc giải thích, bấm bằng chứng để đối chiếu với CV, sửa mức sai rồi xác nhận.
-export function AiEvaluation({ applicationId }: { applicationId: number }) {
+export function AiEvaluation({ applicationId, jobId }: { applicationId: number; jobId: number }) {
   const path = `/aie/applications/${applicationId}`;
   const query = useFetch<AiDetail>(path);
   const [tab, setTab] = useState('result');
   const [quote, setQuote] = useState<string | null>(null);
   const [adjusting, setAdjusting] = useState<Result | null>(null);
-  const [dialog, setDialog] = useState<'confirm' | 'reopen' | 'rerun' | null>(null);
+  const [dialog, setDialog] = useState<'confirm' | 'reopen' | 'rerun' | 'criteria' | null>(null);
   const refresh = ['/aie', '/rec'];
   const close = () => setDialog(null);
   const evaluationId = query.data?.evaluation?.id;
-  const run = useAction(() => api.post(`${path}/run`), { refresh, success: 'Đã đưa hồ sơ vào hàng đợi đánh giá.', onDone: close });
+  // AC-02.19: chưa có bộ tiêu chí thì mở hộp thoại tạo từ JD thay vì chỉ báo lỗi.
+  const run = useAction(() => api.post(`${path}/run`), {
+    refresh,
+    success: 'Đã đưa hồ sơ vào hàng đợi phân tích.',
+    onDone: close,
+    onError: (error: ApiError) => {
+      if (error.code !== 'MSG-AIE-03') return false;
+      setDialog('criteria');
+      return true;
+    },
+  });
   const confirm = useAction(() => api.post(`/aie/evaluations/${evaluationId}/confirm`), { refresh, success: 'Đã xác nhận kết quả.', onDone: close });
   const reopen = useAction((reason: string) => api.post(`/aie/evaluations/${evaluationId}/reopen`, { reason }), { refresh, success: 'Đã mở lại kết quả.', onDone: close });
   const adjust = useAction((v: { level?: unknown; reason?: unknown }) => api.put(`/aie/results/${adjusting?.id}`, v), { refresh, success: 'Đã điều chỉnh mức đáp ứng.', onDone: () => setAdjusting(null) });
@@ -173,7 +184,11 @@ export function AiEvaluation({ applicationId }: { applicationId: number }) {
       actions={
         query.data?.canManage ? (
           <span className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" variant="outline" onClick={() => setDialog('rerun')}><RefreshCw />{query.data.status ? 'Chạy lại' : 'Chạy đánh giá'}</Button>
+            {query.data.status ? (
+              <Button size="sm" variant="outline" onClick={() => setDialog('rerun')}><RefreshCw />Chạy lại</Button>
+            ) : (
+              <Button size="sm" disabled={run.isPending} onClick={() => run.mutate()}><Sparkles />Phân tích</Button>
+            )}
             {query.data.status === 'REVIEW' ? <Button size="sm" onClick={() => setDialog('confirm')}>Xác nhận</Button> : null}
             {query.data.status === 'CONFIRMED' ? <Button size="sm" variant="outline" onClick={() => setDialog('reopen')}>Mở lại</Button> : null}
           </span>
@@ -198,9 +213,15 @@ export function AiEvaluation({ applicationId }: { applicationId: number }) {
                 {evaluation?.warnings.map((name) => <StatusBadge key={name} tone="bad" label={`Chưa đạt tiêu chí bắt buộc: ${name}`} />)}
               </div>
 
-              {!status ? <p className="text-muted-foreground">{data.canManage ? 'Hồ sơ chưa được đánh giá. Bấm Chạy đánh giá để bắt đầu.' : 'Chưa có kết quả đã xác nhận.'}</p> : null}
+              {!status ? <p className="text-muted-foreground">{data.canManage ? 'Hồ sơ chưa được phân tích. Bấm Phân tích để AI đọc CV, ẩn thông tin cá nhân và chấm theo bộ tiêu chí của vị trí.' : 'Chưa có kết quả đã xác nhận.'}</p> : null}
               {status && WAITING_TEXT[status] ? <p className="text-muted-foreground">{WAITING_TEXT[status]}</p> : null}
               {status === 'FAILED' && evaluation?.errorMessage ? <ErrorBlock message={evaluation.errorMessage} /> : null}
+              {document?.profileSummary ? (
+                <div className="rounded-lg border p-3">
+                  <h3 className="mb-1 text-xs font-semibold">Tóm tắt ứng viên</h3>
+                  <p className="whitespace-pre-line">{document.profileSummary}</p>
+                </div>
+              ) : null}
               {document?.warning ? <p role="status" className="tone-warn rounded-lg px-3 py-2 text-xs">{document.warning}</p> : null}
 
               {finished || document ? (
@@ -298,7 +319,8 @@ export function AiEvaluation({ applicationId }: { applicationId: number }) {
         onSubmit={(v) => adjust.mutate(v)}
       />
       <ConfirmDialog open={dialog === 'confirm'} onOpenChange={close} title="Xác nhận kết quả" description="Sau khi xác nhận, Manager của phòng ban xem được kết quả này." busy={confirm.isPending} onConfirm={() => confirm.mutate()} />
-      <ConfirmDialog open={dialog === 'rerun'} onOpenChange={close} title="Chạy đánh giá" description="Tạo một lượt đánh giá mới. Kết quả hiện tại, kể cả phần HR đã điều chỉnh, chuyển thành lịch sử." confirmLabel="Chạy" busy={run.isPending} onConfirm={() => run.mutate()} />
+      <CriteriaFromJd jobId={jobId} open={dialog === 'criteria'} onClose={close} onSaved={() => run.mutate()} />
+      <ConfirmDialog open={dialog === 'rerun'} onOpenChange={close} title="Chạy lại phân tích" description="Tạo một lượt đánh giá mới. Kết quả hiện tại, kể cả phần HR đã điều chỉnh, chuyển thành lịch sử." confirmLabel="Chạy" busy={run.isPending} onConfirm={() => run.mutate()} />
       <ReasonDialog open={dialog === 'reopen'} onOpenChange={close} title="Mở lại kết quả" submitLabel="Mở lại" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
     </Panel>
   );

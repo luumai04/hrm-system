@@ -14,6 +14,7 @@ import { useAction, useFetch } from '@/lib/hooks';
 import { CRITERION_KINDS, EDUCATION_LEVELS, toOptions, WORK_TYPES } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { AiRanking } from '@/modules/aie/AiRanking';
+import { TalentPool } from '@/modules/aie/TalentPool';
 import { SuggestCriteria } from '@/modules/aie/SuggestCriteria';
 import { candidateProfileFields } from './candidateFields';
 import { Deadline, jobStatusLabel, useJobFields, type JobRow } from './JobsPage';
@@ -206,11 +207,13 @@ export function JobDetailPage() {
             <TabsList>
               {can('rec.pipeline') ? <TabsTrigger value="pipeline">Pipeline</TabsTrigger> : null}
               {can('aie.result') ? <TabsTrigger value="ai">Xếp hạng AI</TabsTrigger> : null}
+              {can('rec.report') && can('aie.result') ? <TabsTrigger value="talent">Kho hồ sơ</TabsTrigger> : null}
               <TabsTrigger value="jd">Mô tả công việc</TabsTrigger>
               <TabsTrigger value="criteria">Bộ tiêu chí</TabsTrigger>
             </TabsList>
             <TabsContent value="pipeline"><Pipeline jobId={jobId} /></TabsContent>
             {can('aie.result') ? <TabsContent value="ai"><AiRanking jobId={jobId} /></TabsContent> : null}
+            {can('rec.report') && can('aie.result') ? <TabsContent value="talent"><TalentPool jobId={jobId} /></TabsContent> : null}
             <TabsContent value="jd" className="space-y-4">
               <Panel title="Thông tin chung">
                 <KeyValues

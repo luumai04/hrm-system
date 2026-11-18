@@ -1,4 +1,4 @@
-import { AlertTriangle, Cake, CalendarHeart, CheckCircle2, ChevronRight, FileClock, KeyRound, ListTodo, Lock, Megaphone, Pin, ShieldCheck, Sparkles, UserPlus, UserX } from 'lucide-react';
+import { AlertTriangle, Cake, CalendarHeart, CheckCircle2, ChevronRight, FileClock, KeyRound, ListTodo, Lock, Megaphone, Paperclip, Pin, ShieldCheck, Sparkles, UserPlus, UserX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { DataBlock, KpiStrip, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMonth, todayText } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
+import { Attachments, LinkedText, type AttachedFile } from './Attachments';
 
 export function MoreLink({ to, label = 'Xem tất cả' }: { to: string; label?: string }) {
   return (
@@ -30,9 +31,12 @@ export interface Announcement {
   read: boolean;
   readCount?: number;
   recipientCount?: number;
+  files: AttachedFile[];
+  link: string | null;
 }
 
-export function AnnouncementItem({ item, actions }: { item: Announcement; actions?: ReactNode }) {
+// compact: trang Tổng quan chỉ hiện ảnh đầu tiên để trang không dài; đủ file xem ở Bảng tin.
+export function AnnouncementItem({ item, actions, compact }: { item: Announcement; actions?: ReactNode; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const read = useAction(() => api.post(`/announcements/${item.id}/read`), { refresh: '/announcements' });
   const toggle = () => {
@@ -49,10 +53,18 @@ export function AnnouncementItem({ item, actions }: { item: Announcement; action
             {item.createdBy}, {fmtDateTime(item.createdAt)}
             {item.departmentIds.length ? ' · gửi một số phòng ban' : ''}
             {item.expired ? ' · đã hết hiển thị' : ''}
+            {item.files.length ? <>{' · '}<span className="inline-flex items-center gap-0.5"><Paperclip aria-hidden className="size-3" />{item.files.length} file</span></> : null}
           </span>
         </span>
       </button>
-      {open ? <p className="mt-2 ml-5 text-sm whitespace-pre-line">{item.body}</p> : null}
+      {open ? (
+        <div className="mt-2 ml-5">
+          <p className="text-sm break-words whitespace-pre-line"><LinkedText text={item.body} /></p>
+          <Attachments files={compact ? item.files.filter((f) => f.mime.startsWith('image/')).slice(0, 1) : item.files} />
+          {item.link ? <Link className="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium hover:underline" to={item.link}>Xem văn bản <ChevronRight aria-hidden className="size-4" /></Link> : null}
+          {compact && item.files.length > 1 ? <Link className="text-primary mt-1 inline-block text-xs hover:underline" to="/bang-tin">Xem đủ {item.files.length} file ở Bảng tin</Link> : null}
+        </div>
+      ) : null}
       {actions ? <div className="mt-1 ml-5 flex flex-wrap gap-2">{actions}</div> : null}
     </li>
   );
@@ -67,7 +79,7 @@ export function AnnouncementsBlock() {
   return (
     <Panel title={<span className="inline-flex items-center gap-2"><Megaphone aria-hidden className="size-4" />Bảng tin{unread ? <StatusBadge label={`${unread} chưa đọc`} tone="info" /> : null}</span>} actions={<MoreLink to="/bang-tin" />}>
       <ul className="divide-rule divide-y">
-        {items.map((a) => <AnnouncementItem key={a.id} item={a} />)}
+        {items.map((a) => <AnnouncementItem key={a.id} item={a} compact />)}
       </ul>
     </Panel>
   );

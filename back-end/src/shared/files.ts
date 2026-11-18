@@ -12,7 +12,7 @@ import { fail, forbidden, notFound } from './errors.ts';
 import { files } from './schema.ts';
 
 export type UploadedFile = Express.Multer.File;
-interface FileRule {
+export interface FileRule {
   types: string[];
   maxMb: number;
   maxFiles?: number;

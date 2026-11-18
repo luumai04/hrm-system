@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { ConfirmDialog, FormDialog, type FormValues } from '@/components/data/form';
+import { ConfirmDialog, FormDialog, toFormData, type FormValues } from '@/components/data/form';
 import { DataBlock, EmptyBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
@@ -57,7 +57,8 @@ export function AnnouncementsPage() {
   const current = editing && editing !== 'new' ? editing : null;
   const save = useAction(
     (v: FormValues) => {
-      const body = { ...v, pinned: Boolean(v.pinned), departmentIds: ((v.departmentIds as string[] | undefined) ?? []).map(Number) };
+      // Gửi multipart để kèm file (chủ dự án chốt 18/11/2026: ảnh, PDF, Word, Excel, tối đa 5 file, mỗi file 10 MB).
+      const body = toFormData({ ...v, pinned: Boolean(v.pinned) });
       return current ? api.put(`/announcements/${current.id}`, body) : api.post('/announcements', body);
     },
     { refresh: '/announcements', success: current ? 'Đã sửa tin.' : 'Đã đăng tin và báo cho người nhận.', onDone: () => setEditing(null) },
@@ -102,10 +103,12 @@ export function AnnouncementsPage() {
         title={current ? 'Sửa tin' : 'Đăng tin'}
         wide
         busy={save.isPending}
-        initial={current ? { ...current, departmentIds: current.departmentIds.map(String) } : { pinned: false, departmentIds: [] }}
+        initial={current ? { title: current.title, body: current.body, pinned: current.pinned, visibleUntil: current.visibleUntil, departmentIds: current.departmentIds.map(String), removeFileIds: [] } : { pinned: false, departmentIds: [] }}
         fields={[
           { name: 'title', label: 'Tiêu đề', required: true, full: true },
-          { name: 'body', label: 'Nội dung', type: 'textarea', required: true, full: true, rows: 8 },
+          { name: 'body', label: 'Nội dung', type: 'textarea', required: true, full: true, rows: 8, help: 'Dán link (bắt đầu bằng https://) vào nội dung, người đọc bấm được' },
+          { name: 'files', label: current?.files.length ? 'Thêm file' : 'File đính kèm', type: 'files', accept: '.jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx', full: true, help: 'Ảnh JPG, PNG hoặc PDF, Word, Excel; mỗi tin tối đa 5 file, mỗi file 10 MB' },
+          ...(current?.files.length ? [{ name: 'removeFileIds', label: 'Bỏ file đã đính kèm', type: 'multi' as const, full: true, options: current.files.map((f) => ({ value: String(f.id), label: f.name })) }] : []),
           { name: 'departmentIds', label: 'Phòng ban nhận', type: 'multi', options: departments, help: 'Không chọn là gửi cả công ty; chọn phòng ban thì gồm cả phòng con', full: true },
           { name: 'visibleUntil', label: 'Hiện đến ngày', type: 'date', help: 'Bỏ trống là hiện cho tới khi gỡ' },
           { name: 'pinned', label: 'Ghim lên đầu', type: 'bool' },

@@ -14,6 +14,8 @@ import { ShiftsPage } from '@/modules/att/ShiftsPage';
 import { TimesheetPage } from '@/modules/att/TimesheetPage';
 import { AccountsPage } from '@/modules/core/AccountsPage';
 import { AiModelsPage } from '@/modules/aie/AiModelsPage';
+import { AiQualityPage } from '@/modules/aie/AiQualityPage';
+import { DocumentsPage } from '@/modules/core/DocumentsPage';
 import { AuditPage } from '@/modules/core/AuditPage';
 import { ChangePasswordPage, ForgotPasswordPage, LoginPage, ResetPasswordPage } from '@/modules/core/auth-pages';
 import { ContractsPage } from '@/modules/core/ContractsPage';
@@ -71,6 +73,7 @@ export function App() {
       <Route element={<Protected><AppShell /></Protected>}>
         <Route index element={<HomePage />} />
         <Route path="bang-tin" element={<AnnouncementsPage />} />
+        <Route path="tai-lieu" element={<DocumentsPage />} />
         <Route path="he-thong/thiet-bi" element={<DevicesPage />} />
         <Route path="duyet-yeu-cau" element={<Navigate to="/don-tu?xem=can-duyet" replace />} />
         <Route path="don-tu" element={<RequestsCenterPage />} />
@@ -106,6 +109,7 @@ export function App() {
         <Route path="tuyen-dung/ho-so/:id" element={<ApplicationPage />} />
         <Route path="tuyen-dung/phong-van" element={<InterviewsPage />} />
         <Route path="tuyen-dung/bao-cao" element={<RecruitmentReportPage />} />
+        <Route path="tuyen-dung/chat-luong-ai" element={<AiQualityPage />} />
         <Route path="he-thong/tai-khoan" element={<AccountsPage />} />
         <Route path="he-thong/vai-tro" element={<RolesPage />} />
         <Route path="he-thong/mo-hinh-ai" element={<AiModelsPage />} />

@@ -321,3 +321,12 @@ export const pendingScorecardsOf = (employeeId: number, now: string) =>
     .where(and(inArray(recInterviews.status, ['SCHEDULED', 'DONE']), lte(recInterviews.startAt, now), or(isNull(recScorecards.id), ne(recScorecards.status, 'SUBMITTED'))))
     .orderBy(asc(recInterviews.startAt));
 export const sentOffersCount = async () => (await db().select({ n: count() }).from(recOffers).where(eq(recOffers.status, 'SENT')))[0].n;
+
+// AIE-04: hồ sơ của ứng viên chưa ẩn danh, để lọc kho hồ sơ.
+export const poolApplications = () =>
+  db()
+    .select({ id: recApplications.id, candidateId: recApplications.candidateId, jobId: recApplications.jobId, stage: recApplications.stage, endReason: recApplications.endReason, endedAt: recApplications.endedAt, fullName: recCandidates.fullName, jobTitle: recJobs.title })
+    .from(recApplications)
+    .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
+    .innerJoin(recJobs, eq(recJobs.id, recApplications.jobId))
+    .where(isNull(recCandidates.anonymized));

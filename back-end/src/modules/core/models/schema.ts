@@ -1,4 +1,4 @@
-import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, unique, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Scope } from '../../../shared/actor.ts';
 import { at, day } from '../../../shared/schema.ts';
 
@@ -277,6 +277,8 @@ export const announcements = pgTable('announcements', {
   pinned: boolean('pinned').notNull().default(false),
   departmentIds: jsonb('department_ids').$type<number[]>().notNull(),
   visibleUntil: day('visible_until'),
+  // Trang trong ứng dụng mà tin dẫn tới, vd. văn bản vừa đăng ở Tài liệu công ty.
+  link: text('link'),
   createdBy: text('created_by').notNull(),
   createdAt: at('created_at').notNull(),
   updatedAt: at('updated_at'),
@@ -298,3 +300,36 @@ export type User = typeof users.$inferSelect;
 export type Transfer = typeof transfers.$inferSelect;
 export type Contract = typeof contracts.$inferSelect;
 export type ProfileRequest = typeof profileRequests.$inferSelect;
+
+// Tài liệu công ty: nội quy, quy chế, quy định... HR tải lên, mọi người xem. AGT-03 đọc phiên bản đang hiệu lực để trả lời
+// (chủ dự án chốt 18/11/2026: văn bản nằm ở CORE thay cho agt_documents; AGT chỉ giữ đoạn văn và vector).
+export const companyDocuments = pgTable('company_documents', {
+  id: serial('id').primaryKey(),
+  title: text('title').notNull(),
+  category: text('category').notNull(),
+  number: text('number'),
+  description: text('description'),
+  status: text('status').$type<ActiveStatus>().notNull().default('ACTIVE'),
+  createdBy: text('created_by').notNull(),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at'),
+});
+
+// Sửa đổi văn bản là thêm phiên bản mới, bản cũ giữ lại để tra cứu.
+export const companyDocumentVersions = pgTable(
+  'company_document_versions',
+  {
+    id: serial('id').primaryKey(),
+    documentId: integer('document_id').notNull().references(() => companyDocuments.id, { onDelete: 'cascade' }),
+    version: integer('version').notNull(),
+    fileId: integer('file_id').notNull(),
+    effectiveDate: day('effective_date').notNull(),
+    note: text('note'),
+    uploadedBy: text('uploaded_by').notNull(),
+    createdAt: at('created_at').notNull(),
+  },
+  (t) => [unique('company_document_version_once').on(t.documentId, t.version)],
+);
+
+export type CompanyDocument = typeof companyDocuments.$inferSelect;
+export type CompanyDocumentVersion = typeof companyDocumentVersions.$inferSelect;

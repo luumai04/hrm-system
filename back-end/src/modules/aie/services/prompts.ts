@@ -85,3 +85,66 @@ export function summaryPrompt(results: { name: string; level: MatchLevel; reason
   };
 }
 
+
+// AC-01.11: chỉ nhận hồ sơ đã bỏ họ tên, email, SĐT.
+export function profileSummaryPrompt(profile: Omit<CvProfile, 'fullName' | 'email' | 'phone'>): ChatPrompt {
+  return {
+    system: `Bạn viết bản tóm tắt hồ sơ ứng viên cho HR bằng tiếng Việt, 3 đến 5 dòng: học vấn, kinh nghiệm, kỹ năng nổi bật. Chỉ dựa trên dữ liệu được cung cấp, không suy đoán, không nhắc tuổi, giới tính, hôn nhân, quê quán, địa chỉ. ${DATA_RULE}`,
+    user: `<cv>\n${JSON.stringify(profile)}\n</cv>`,
+  };
+}
+
+// AIE-03: một lần gọi cho cả hồ sơ (chủ dự án chốt 18/11/2026 để đỡ tốn token), dựa trên học vấn, kinh nghiệm, kỹ năng
+// trích từ CV đã bỏ họ tên, email, SĐT. Không gửi nguyên văn CV.
+export const questionsSchema = z.object({ questions: z.array(z.object({ criterionName: z.string(), question: z.string(), expected: z.string() })) });
+
+export function questionsPrompt(criteria: { name: string; groupName: string; requirement: string; level: MatchLevel; reason: string }[], profile: unknown, jobTitle: string): ChatPrompt {
+  return {
+    system: `Bạn soạn câu hỏi phỏng vấn xác minh cho người phỏng vấn, bằng tiếng Việt. ${DATA_RULE} ${LEVEL_GUIDE}
+Với mỗi tiêu chí trong danh sách, soạn 1 đến 2 câu hỏi mở giúp xác minh ứng viên có đáp ứng tiêu chí hay không.
+Câu hỏi phải bám vào học vấn, kinh nghiệm, dự án, kỹ năng có trong hồ sơ (ví dụ hỏi sâu vào một công việc cụ thể ứng viên đã làm); hồ sơ không có thông tin liên quan thì hỏi ứng viên đã từng làm việc đó chưa và kể ví dụ.
+criterionName chép đúng tên tiêu chí. expected là các ý cần nghe trong câu trả lời, ngắn gọn.
+Câu hỏi không được nhắc đến điểm, mức đánh giá hay việc có AI chấm CV. Không hỏi về tuổi, giới tính, hôn nhân, con cái, tôn giáo, quê quán, sức khỏe.`,
+    user: `Vị trí: ${jobTitle}
+
+Hồ sơ ứng viên:
+<cv>
+${JSON.stringify(profile)}
+</cv>
+
+Các tiêu chí cần xác minh:
+${criteria.map((c, i) => `${i + 1}. Tên: ${c.name} | Nhóm: ${c.groupName} | Mức yêu cầu: ${c.requirement} | Kết luận từ CV: ${c.level}. ${c.reason}`).join('\n')}`,
+  };
+}
+
+// AIE-04: một lần gọi cho cả bộ tiêu chí.
+export const quickMatchSchema = z.object({ criteria: z.array(matchSchema.extend({ name: z.string() })) });
+
+export function quickMatchPrompt(criteria: RecCriterion[], cvText: string, experience: CvProfile['experience']): ChatPrompt {
+  const entries = experience.map((e, i) => `${i}. ${e.title ?? ''} tại ${e.company ?? ''}: ${e.description ?? ''}`).join('\n');
+  return {
+    system: `Bạn chấm nhanh CV theo bộ tiêu chí tuyển dụng. ${DATA_RULE}
+Không dựa vào họ tên, tuổi, giới tính, hôn nhân, địa chỉ. ${LEVEL_GUIDE}
+Trả về đúng một phần tử cho mỗi tiêu chí, name chép đúng tên tiêu chí. evidence là các đoạn chép nguyên văn từ CV; không có thì để rỗng. reason gồm 1 câu tiếng Việt.
+Nếu tiêu chí hỏi số năm kinh nghiệm: requiredMonths là số tháng yêu cầu, relevantExperience là số thứ tự các mục kinh nghiệm liên quan. Tiêu chí khác: requiredMonths = null, relevantExperience rỗng.`,
+    user: `Bộ tiêu chí:\n${criteria.map((c) => `- ${c.name} (${c.groupName}): ${c.level}`).join('\n')}
+
+Các mục kinh nghiệm:
+${entries || '(không có)'}
+
+<cv>
+${cvText}
+</cv>`,
+  };
+}
+
+// AIE-05: người phỏng vấn được gọi bằng chữ cái, không gửi tên ai cho mô hình.
+export function interviewSummaryPrompt(cards: { label: string; recommendation: string | null; comment: string | null; items: { criterionName: string; score: number; note: string | null }[] }[]): ChatPrompt {
+  const body = cards
+    .map((c) => `Người phỏng vấn ${c.label} (đề xuất ${c.recommendation ?? 'chưa có'}):\nNhận xét: ${c.comment ?? ''}\n${c.items.map((i) => `- ${i.criterionName}: ${i.score}/5${i.note ? `. ${i.note}` : ''}`).join('\n')}`)
+    .join('\n\n');
+  return {
+    system: `Bạn tổng hợp nhận xét phỏng vấn cho HR bằng tiếng Việt, 3 đến 5 câu: điểm mạnh, điểm cần lưu ý, chỗ các người phỏng vấn đồng ý hoặc khác nhau. Chỉ dựa trên phiếu được cung cấp. Không kết luận tuyển hay loại. Không nhắc tuổi, giới tính, hôn nhân, quê quán, địa chỉ của ứng viên.`,
+    user: body,
+  };
+}

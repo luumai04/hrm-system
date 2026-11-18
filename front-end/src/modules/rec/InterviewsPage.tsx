@@ -31,7 +31,9 @@ interface ScorecardData {
   interview: { id: number; name: string; startAt: string };
   criteria: { id: number; name: string; level: string; weight: number; kind: string }[];
   scorecard: { status: string; comment: string | null; recommendation: string | null; score: number | null } | null;
-  items: { criterionName: string; score: number }[];
+  items: { criterionName: string; score: number; note: string | null }[];
+  // AIE-03: câu hỏi HR gán vào vòng; không kèm mức hay điểm AI.
+  questions: { criterionName: string; question: string; expected: string | null }[];
 }
 
 const SCALE = [1, 2, 3, 4, 5];
@@ -39,6 +41,7 @@ const SCALE = [1, 2, 3, 4, 5];
 export function ScorecardDialog({ interviewId, onClose }: { interviewId: number; onClose: () => void }) {
   const { data } = useFetch<ScorecardData>(`/rec/interviews/${interviewId}/scorecard`);
   const [scores, setScores] = useState<Record<number, number>>({});
+  const [notes, setNotes] = useState<Record<number, string>>({});
   const [comment, setComment] = useState('');
   const [recommendation, setRecommendation] = useState('');
   useEffect(() => {
@@ -49,11 +52,15 @@ export function ScorecardDialog({ interviewId, onClose }: { interviewId: number;
       const saved = data.items.find((i) => i.criterionName === c.name);
       return saved ? [[c.id, saved.score]] : [];
     })));
+    setNotes(Object.fromEntries(data.criteria.flatMap((c) => {
+      const note = data.items.find((i) => i.criterionName === c.name)?.note;
+      return note ? [[c.id, note]] : [];
+    })));
   }, [data]);
   const save = useAction((submit: boolean) => api.put(`/rec/interviews/${interviewId}/scorecard`, {
     comment,
     recommendation: recommendation || null,
-    scores: Object.entries(scores).map(([criterionId, score]) => ({ criterionId: Number(criterionId), score })),
+    scores: Object.entries(scores).map(([criterionId, score]) => ({ criterionId: Number(criterionId), score, note: notes[Number(criterionId)]?.trim() || null })),
     submit,
   }), { refresh: '/rec', success: 'Đã lưu phiếu đánh giá.', onDone: onClose });
   const submitted = data?.scorecard?.status === 'SUBMITTED';
@@ -79,6 +86,27 @@ export function ScorecardDialog({ interviewId, onClose }: { interviewId: number;
                     </label>
                   ))}
                 </RadioGroup>
+                {data.questions.some((q) => q.criterionName === c.name) ? (
+                  <div className="bg-muted mt-2 rounded-lg p-2">
+                    <p className="text-xs font-semibold">Câu hỏi gợi ý</p>
+                    <ul className="mt-1 space-y-1.5">
+                      {data.questions.filter((q) => q.criterionName === c.name).map((q) => (
+                        <li key={q.question}>
+                          {q.question}
+                          {q.expected ? <span className="text-muted-foreground block text-xs">Ý cần nghe: {q.expected}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                <Textarea
+                  aria-label={`Ghi chú cho ${c.name}`}
+                  className="mt-2 min-h-9"
+                  rows={1}
+                  placeholder="Ghi chú (không bắt buộc)"
+                  value={notes[c.id] ?? ''}
+                  onChange={(e) => setNotes({ ...notes, [c.id]: e.target.value })}
+                />
               </fieldset>
             ))}
             <div className="space-y-1.5">

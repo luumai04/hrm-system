@@ -6,13 +6,15 @@ import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import { has, seesEverything } from '../../core/index.ts';
 import type { RecApi } from '../../rec/index.ts';
 import * as repo from '../models/aie.repo.ts';
-import { EVALUATION_ERRORS, evaluationMachine, explain, maskPersonal, MET_LEVELS, rankRows, requiredScore, requiredWarnings, totalScore, type MatchLevel, type ScoreMap } from '../models/policy.ts';
+import { EVALUATION_ERRORS, evaluationMachine, explain, maskPersonal, MET_LEVELS, qualityStats, rankRows, requiredScore, requiredWarnings, totalScore, type MatchLevel, type ScoreMap } from '../models/policy.ts';
 import type { AieEvaluation, AieResult } from '../models/schema.ts';
 
 export const REFERENCE_NOTE = 'Kết quả AI chỉ mang tính tham khảo'; // BR-AIE-12
 
 const NOT_RANKED = ['REJECTED', 'WITHDRAWN', 'ANONYMIZED'];
 const HAS_RESULT = ['REVIEW', 'CONFIRMED'];
+
+const MIN_CRITERION_SAMPLES = 5; // AC-06.9: ít mẫu quá thì tỷ lệ không có ý nghĩa.
 
 const scored = (rows: AieResult[]) => rows.map((r) => ({ name: r.name, weight: r.weight, kind: r.kind, level: r.finalLevel }));
 
@@ -30,6 +32,8 @@ export function createReviewService({ rec }: { rec: RecApi }) {
     const applications = (await rec.applicationsOfJob(jobId)).filter((a) => !NOT_RANKED.includes(a.stage));
     const evaluations = (await repo.currentOfJob(jobId)).filter((e) => seesEvaluation(actor, e));
     const results = await repo.resultsOfMany(evaluations.map((e) => e.id));
+    // AC-01.13: bản sau cùng ghi đè bản trước, vì cùng một CV có thể được đọc bằng nhiều mô hình.
+    const summaries = new Map((await repo.documentsOfCvs(evaluations.map((e) => e.cvId))).map((d) => [d.cvId, d.profileSummary]));
     const rows = applications.map((application) => {
       const evaluation = evaluations.find((e) => e.applicationId === application.id);
       const own = results.filter((r) => r.evaluationId === evaluation?.id);
@@ -47,6 +51,7 @@ export function createReviewService({ rec }: { rec: RecApi }) {
         warningCount: done ? evaluation.warnings.length : 0,
         requiredScore: done ? requiredScore(scored(own), evaluation.scoreMap as ScoreMap) : 0,
         appliedAt: application.createdAt,
+        profileSummary: evaluation ? (summaries.get(evaluation.cvId) ?? null) : null,
       };
     });
     return rankRows(rows);
@@ -70,7 +75,7 @@ export function createReviewService({ rec }: { rec: RecApi }) {
       evaluation: evaluation && { ...evaluation, scoreMap: undefined, errorMessage: evaluation.errorCode ? EVALUATION_ERRORS[evaluation.errorCode] : null, scoringText: full || !scoringText ? scoringText : maskPersonal(scoringText, document?.profile.fullName ?? null) },
       results,
       explanation: explain(results),
-      document: document ? { pages: document.pages, pagesRead: document.pagesRead, ocrPages: document.ocrPages, language: document.language, experienceMonths: document.experienceMonths, warning: document.warning, profile } : null,
+      document: document ? { profileSummary: document.profileSummary, pages: document.pages, pagesRead: document.pagesRead, ocrPages: document.ocrPages, language: document.language, experienceMonths: document.experienceMonths, warning: document.warning, profile } : null,
       history: full ? (await repo.historyOf(applicationId)).map(({ scoringText: _text, scoreMap: _map, summary: _summary, ...run }) => run) : [],
     };
   }
@@ -148,5 +153,19 @@ export function createReviewService({ rec }: { rec: RecApi }) {
     });
   }
 
-  return { ranking, detail, compare, adjust, confirm, reopen };
+  // AC-06.8, 06.9: báo cáo Chất lượng AI cho HR, Ban giám đốc.
+  async function quality(actor: Actor, filter: { jobId: number | null; from: string | null; to: string | null }) {
+    if (!seesEverything(actor)) forbidden();
+    const rows = await repo.qualityRows(filter);
+    const byJob = await Promise.all(
+      [...Map.groupBy(rows, (r) => r.jobId)].map(async ([jobId, list]) => ({ jobId, title: (await rec.findJob(jobId))?.title ?? '', ...qualityStats(list) })),
+    );
+    const byCriterion = [...Map.groupBy(rows, (r) => r.name)]
+      .map(([name, list]) => ({ name, ...qualityStats(list) }))
+      .filter((c) => c.total >= MIN_CRITERION_SAMPLES)
+      .toSorted((a, b) => b.adjustedRate - a.adjustedRate || b.total - a.total);
+    return { ...qualityStats(rows), byJob: byJob.toSorted((a, b) => b.total - a.total), byCriterion };
+  }
+
+  return { ranking, detail, compare, adjust, confirm, reopen, quality };
 }

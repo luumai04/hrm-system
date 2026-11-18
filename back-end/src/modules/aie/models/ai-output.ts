@@ -19,3 +19,19 @@ export type CvProfile = z.output<typeof profileSchema>;
 
 export const jobAnalysisSchema = z.object({ keywords: z.array(z.string()), technologies: z.array(z.string()), domains: z.array(z.string()) });
 export type JobAnalysis = z.output<typeof jobAnalysisSchema>;
+
+// AIE-04: kết quả chấm nhanh lưu kèm gợi ý, để HR xem lý do.
+export interface MatchedCriterion {
+  name: string;
+  kind: 'REQUIRED' | 'PREFERRED';
+  level: 'EXCEEDS' | 'MEETS' | 'PARTIAL' | 'NOT_MET' | 'UNKNOWN';
+  reason: string;
+}
+
+// AIE-05: tiêu chí chấm lệch giữa các người phỏng vấn.
+export interface Divergence {
+  criterionName: string;
+  weight: number;
+  spread: number;
+  scores: { interviewer: string; score: number; note: string | null }[];
+}

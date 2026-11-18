@@ -42,6 +42,10 @@ export async function startFakeLlm() {
     } as Record<string, unknown>,
     decisions: {} as Record<string, Decision>,
     suggestion: [] as Record<string, unknown>[],
+    summary: 'Ứng viên phù hợp với phần lớn tiêu chí.',
+    profileSummary: 'Kỹ sư backend 3 năm kinh nghiệm Node.js, PostgreSQL.',
+    interviewSummary: 'Hai người phỏng vấn đánh giá cao kỹ năng Node.js, còn khác nhau về tiếng Anh.',
+    questions: (name: string): { question: string; expected: string }[] => [{ question: `Hãy kể một dự án bạn dùng ${name}.`, expected: 'Vai trò, quy mô, kết quả' }],
     failNext: 0,
     failStatus: 500,
     delayMs: 0,
@@ -49,14 +53,27 @@ export async function startFakeLlm() {
     badJsonNext: 0,
   };
 
+  // Chấm nhanh dùng chung bảng quyết định theo tên tiêu chí với chấm thường.
+  function quickCriteria(user: string) {
+    const names = [...user.matchAll(/^- (.+) \(/gm)].map((m) => m[1]);
+    return names.map((name) => ({ name, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], ...(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }) }));
+  }
+
   function chatReply(body: ChatBody) {
     const system = body.messages[0].content;
     const user = body.messages[1].content;
     state.requests.push({ path: 'chat', system, user, format: body.response_format.type });
+    if (system.includes('tóm tắt hồ sơ ứng viên')) return { summary: state.profileSummary };
+    if (system.includes('câu hỏi phỏng vấn xác minh')) {
+      const names = [...user.matchAll(/^\d+\. Tên: (.+?) \|/gm)].map((m) => m[1]);
+      return { questions: names.flatMap((name) => state.questions(name).map((q) => ({ criterionName: name, ...q }))) };
+    }
+    if (system.includes('chấm nhanh CV')) return { criteria: quickCriteria(user) };
+    if (system.includes('tổng hợp nhận xét phỏng vấn')) return { summary: state.interviewSummary };
     if (system.includes('trích xuất')) return state.profile;
     if (system.includes('phân tích mô tả công việc')) return { keywords: ['api'], technologies: ['Node.js'], domains: ['phần mềm'] };
     if (system.includes('lập bộ tiêu chí')) return { criteria: state.suggestion };
-    if (system.includes('tóm tắt')) return { summary: 'Ứng viên phù hợp với phần lớn tiêu chí.' };
+    if (system.includes('tóm tắt')) return { summary: state.summary };
     if (system.includes('Trả về JSON')) return { ok: true };
     const name = /Tiêu chí: (.+)/.exec(user)![1];
     return { reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], ...(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }) };
@@ -94,7 +111,7 @@ export async function startFakeLlm() {
     baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
     close: () => new Promise((resolve) => server.close(resolve)),
     reset() {
-      Object.assign(state, { requests: [], failNext: 0, delayMs: 0, rejectJsonSchema: false, badJsonNext: 0 });
+      Object.assign(state, { requests: [], summary: 'Ứng viên phù hợp với phần lớn tiêu chí.', failNext: 0, delayMs: 0, rejectJsonSchema: false, badJsonNext: 0 });
     },
   };
 }

@@ -1,9 +1,9 @@
-import { and, asc, avg, count, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, asc, avg, count, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import type { EvaluationStatus, ModelKind } from './policy.ts';
 import type { JobAnalysis } from './ai-output.ts';
-import { aieChunks, aieDocuments, aieEvaluations, aieJobAnalyses, aieModels, aieResults } from './schema.ts';
+import { aieChunks, aieDocuments, aieEvaluations, aieInterviewSummaries, aieJobAnalyses, aieModels, aieQuestions, aieResults } from './schema.ts';
 
 export const listModels = () => db().select().from(aieModels).orderBy(asc(aieModels.kind), asc(aieModels.id));
 export const findModel = (id: number) => first(db().select().from(aieModels).where(eq(aieModels.id, id)));
@@ -20,14 +20,15 @@ export const enableVector = () => db().execute(sql`CREATE EXTENSION IF NOT EXIST
 export const findDocument = (cvId: number, llmModel: string) =>
   first(db().select().from(aieDocuments).where(and(eq(aieDocuments.cvId, cvId), eq(aieDocuments.llmModel, llmModel))).orderBy(desc(aieDocuments.id)));
 export const latestDocument = (cvId: number) => first(db().select().from(aieDocuments).where(eq(aieDocuments.cvId, cvId)).orderBy(desc(aieDocuments.id)));
+export const documentsOfCvs = (cvIds: number[]) => (cvIds.length ? db().select({ cvId: aieDocuments.cvId, profileSummary: aieDocuments.profileSummary }).from(aieDocuments).where(inArray(aieDocuments.cvId, cvIds)).orderBy(asc(aieDocuments.id)) : Promise.resolve([]));
 export async function insertDocument(values: Omit<typeof aieDocuments.$inferInsert, 'id' | 'createdAt'>) {
   const [row] = await db().insert(aieDocuments).values({ ...values, createdAt: nowStr() }).returning();
   return row;
 }
 
 export const findJobAnalysis = (jobId: number) => first(db().select().from(aieJobAnalyses).where(eq(aieJobAnalyses.jobId, jobId)));
-export const saveJobAnalysis = (jobId: number, hash: string, data: JobAnalysis) =>
-  db().insert(aieJobAnalyses).values({ jobId, hash, data, createdAt: nowStr() }).onConflictDoUpdate({ target: aieJobAnalyses.jobId, set: { hash, data, createdAt: nowStr() } });
+export const saveJobAnalysis = (jobId: number, hash: string, data: JobAnalysis, embedding: number[] | null) =>
+  db().insert(aieJobAnalyses).values({ jobId, hash, data, embedding, createdAt: nowStr() }).onConflictDoUpdate({ target: aieJobAnalyses.jobId, set: { hash, data, embedding, createdAt: nowStr() } });
 
 export const findEvaluation = (id: number) => first(db().select().from(aieEvaluations).where(eq(aieEvaluations.id, id)));
 export const currentEvaluation = (applicationId: number) =>
@@ -49,7 +50,12 @@ export const updateEvaluation = (id: number, data: Partial<typeof aieEvaluations
 export async function updateIfStatus(id: number, status: EvaluationStatus, data: Partial<typeof aieEvaluations.$inferInsert>) {
   return (await db().update(aieEvaluations).set(data).where(and(eq(aieEvaluations.id, id), eq(aieEvaluations.status, status))).returning({ id: aieEvaluations.id })).length > 0;
 }
+export const updateDocument = (id: number, data: Partial<typeof aieDocuments.$inferInsert>) => db().update(aieDocuments).set(data).where(eq(aieDocuments.id, id));
+
+// BR-AIE-14: câu hỏi tự thêm và bản tổng hợp không gắn lượt chấm nên phải xóa riêng.
 export const deleteOfApplication = async (applicationId: number) => {
+  await db().delete(aieQuestions).where(eq(aieQuestions.applicationId, applicationId));
+  await db().delete(aieInterviewSummaries).where(eq(aieInterviewSummaries.applicationId, applicationId));
   await db().delete(aieEvaluations).where(eq(aieEvaluations.applicationId, applicationId));
   await db().delete(aieDocuments).where(eq(aieDocuments.applicationId, applicationId));
 };
@@ -93,3 +99,18 @@ export const recentRuns = () =>
     .from(aieEvaluations)
     .orderBy(desc(aieEvaluations.id))
     .limit(30);
+
+// AC-06.8: kết quả từng tiêu chí của các lượt đã chấm xong trong khoảng ngày, kể cả lượt đã bị thay thế.
+export function qualityRows(filter: { jobId: number | null; from: string | null; to: string | null }) {
+  const conditions = [
+    isNotNull(aieEvaluations.finishedAt),
+    filter.jobId ? eq(aieEvaluations.jobId, filter.jobId) : undefined,
+    filter.from ? gte(aieEvaluations.finishedAt, `${filter.from} 00:00:00`) : undefined,
+    filter.to ? lte(aieEvaluations.finishedAt, `${filter.to} 23:59:59`) : undefined,
+  ];
+  return db()
+    .select({ jobId: aieEvaluations.jobId, name: aieResults.name, aiLevel: aieResults.aiLevel, finalLevel: aieResults.finalLevel })
+    .from(aieResults)
+    .innerJoin(aieEvaluations, eq(aieEvaluations.id, aieResults.evaluationId))
+    .where(and(...conditions));
+}

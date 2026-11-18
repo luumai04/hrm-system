@@ -6,6 +6,7 @@ import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings } from '../../shared/settings.ts';
 import { createAccountController } from './controllers/account.controller.ts';
 import { createAnnouncementController } from './controllers/announcement.controller.ts';
+import { createDocumentController } from './controllers/document.controller.ts';
 import { createApprovalPolicyController } from './controllers/approval-policy.controller.ts';
 import { createAuthController } from './controllers/auth.controller.ts';
 import { createContractController } from './controllers/contract.controller.ts';
@@ -24,6 +25,7 @@ import type { AttendancePort } from './ports.ts';
 import { createAuthRoutes, createCoreRoutes } from './routes.ts';
 import { createAccountService, createUser } from './services/account.service.ts';
 import { createAnnouncementService } from './services/announcement.service.ts';
+import { createDocumentService } from './services/document.service.ts';
 import { approvalSummary, approverNames, currentApprover, isCurrentApprover } from './services/approval.ts';
 import { createAuthService } from './services/auth.service.ts';
 import { createContractService } from './services/contract.service.ts';
@@ -83,6 +85,11 @@ defineSettings('core', [
 ]);
 
 // Tách khỏi nhóm 'core' vì cấu hình đó chỉ Admin sửa, còn nhắc hạn hợp đồng do HR quyết định.
+// Tài liệu công ty: HR sửa danh sách loại văn bản.
+defineSettings('document', [
+  { key: 'document.categories', label: 'Loại văn bản', type: 'list', default: ['Nội quy lao động', 'Quy chế', 'Quy định', 'Chính sách', 'Biểu mẫu', 'Thông tin chung'] },
+]);
+
 defineSettings('contract', [
   { key: 'contract.notice_days', label: 'Nhắc HR trước khi hợp đồng hết hạn', type: 'number', min: 1, max: 180, default: 30, unit: 'ngày' },
 ]);
@@ -126,10 +133,13 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
   const profileRequests = createProfileRequestService({ employeeService: employees, notifier });
   const imports = createEmployeeImportService({ employeeService: employees, accounts });
   const announcements = createAnnouncementService({ notifier });
+  const documents = createDocumentService({ announcements });
 
   guardFiles('avatar', employees.canReadFile);
   guardFiles('contract', contracts.canReadFile);
   guardFiles('profile-request', profileRequests.canReadFile);
+  guardFiles('announcement', announcements.canReadFile);
+  guardFiles('company-document', documents.canReadFile);
 
   // MVC: controller nhận service, routes.ts nối URL vào controller.
   const router = createCoreRoutes({
@@ -137,6 +147,7 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
     employee: createEmployeeController({ employees, imports }),
     profileRequest: createProfileRequestController({ requests: profileRequests }),
     announcement: createAnnouncementController({ announcements }),
+    document: createDocumentController({ documents }),
     contract: createContractController({ contracts }),
     account: createAccountController({ accounts }),
     role: createRoleController({ accounts }),
@@ -154,8 +165,10 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
     authRouter: createAuthRoutes(createAuthController({ auth, org })),
     router,
     jobs,
-    services: { auth, org, employees, accounts, contracts, profileRequests, imports, announcements },
+    services: { auth, org, employees, accounts, contracts, profileRequests, imports, announcements, documents },
     api: {
+      // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.
+      currentDocuments: documents.currentDocuments,
       pendingProfileRequests: profileRequests.pending,
       // HOME-04 và trang Tổng quan của System Admin.
       celebrations: async () => celebrations(await employeesRepo.celebrationRows(), today()),
