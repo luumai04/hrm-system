@@ -1,0 +1,323 @@
+import { and, asc, count, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { nowStr } from '../../../shared/clock.ts';
+import { db, first } from '../../../shared/db.ts';
+import { departments, employees, positions, type RequestStatus } from '../../core/models/schema.ts';
+import type { ApplicationStage, CriterionKind, ScorecardStatus } from './policy.ts';
+import { recApplications, recCandidates, recCriteria, recCvs, recInterviewers, recInterviews, recJobs, recOffers, recRequests, recScorecardItems, recScorecards, recStageHistory, type RecApplication, type RecJob } from './schema.ts';
+
+export type RequestInput = Pick<typeof recRequests.$inferInsert, 'departmentId' | 'positionId' | 'quantity' | 'reason' | 'replacedEmployeeId' | 'neededBy' | 'summary'>;
+
+const hiredOfRequest = sql<number>`(SELECT count(*)::int FROM ${recApplications} a JOIN ${recJobs} j ON j.id = a.job_id WHERE j.request_id = ${recRequests.id} AND a.stage = 'HIRED')`;
+
+export const findRequest = (id: number) => first(db().select().from(recRequests).where(eq(recRequests.id, id)));
+export const listRequests = (scope: SQL | undefined) =>
+  db()
+    .select({ ...getTableColumns(recRequests), departmentName: departments.name, positionName: positions.name, hired: hiredOfRequest })
+    .from(recRequests)
+    .innerJoin(departments, eq(departments.id, recRequests.departmentId))
+    .innerJoin(positions, eq(positions.id, recRequests.positionId))
+    .where(scope)
+    .orderBy(desc(recRequests.id));
+export async function insertRequest(values: RequestInput & { code: string; status: RequestStatus; createdById: number | null }) {
+  const [row] = await db().insert(recRequests).values({ ...values, createdAt: nowStr() }).returning();
+  return row;
+}
+export const updateRequest = (id: number, data: Partial<typeof recRequests.$inferInsert>) => db().update(recRequests).set(data).where(eq(recRequests.id, id));
+export const pendingRequests = () =>
+  db()
+    .select({ ...getTableColumns(recRequests), departmentName: departments.name, positionName: positions.name })
+    .from(recRequests)
+    .innerJoin(departments, eq(departments.id, recRequests.departmentId))
+    .innerJoin(positions, eq(positions.id, recRequests.positionId))
+    .where(eq(recRequests.status, 'PENDING'))
+    .orderBy(asc(recRequests.id));
+export const allocatedQuantity = async (requestId: number, exceptJobId?: number) =>
+  Number((await db().select({ n: sql<number>`coalesce(sum(${recJobs.quantity}), 0)::int` }).from(recJobs).where(and(eq(recJobs.requestId, requestId), ne(recJobs.status, 'CLOSED'), exceptJobId ? ne(recJobs.id, exceptJobId) : undefined)))[0].n);
+export const requestHiredCount = async (requestId: number) =>
+  (await db().select({ n: count() }).from(recApplications).innerJoin(recJobs, eq(recJobs.id, recApplications.jobId)).where(and(eq(recJobs.requestId, requestId), eq(recApplications.stage, 'HIRED'))))[0].n;
+
+export type JobInput = Pick<typeof recJobs.$inferInsert, 'title' | 'departmentId' | 'positionId' | 'quantity' | 'description' | 'requirements' | 'benefits' | 'deadline' | 'ownerId' | 'requestId' | 'workType' | 'workplace' | 'salaryMin' | 'salaryMax' | 'experience' | 'educationLevel'>;
+
+export const findJob = (id: number) => first(db().select().from(recJobs).where(eq(recJobs.id, id)));
+export async function insertJob(values: JobInput & { code: string }) {
+  const [row] = await db().insert(recJobs).values({ ...values, createdAt: nowStr() }).returning();
+  return row;
+}
+export const updateJob = (id: number, data: Partial<RecJob>) => db().update(recJobs).set(data).where(eq(recJobs.id, id));
+
+const stageCounts = sql<Record<string, number>>`(SELECT coalesce(jsonb_object_agg(stage, n), '{}') FROM (SELECT stage, count(*)::int AS n FROM ${recApplications} a WHERE a.job_id = ${recJobs.id} GROUP BY stage) s)`;
+export const listJobs = (scope: SQL | undefined) =>
+  db()
+    .select({ ...getTableColumns(recJobs), departmentName: departments.name, positionName: positions.name, ownerName: employees.fullName, stageCounts })
+    .from(recJobs)
+    .innerJoin(departments, eq(departments.id, recJobs.departmentId))
+    .innerJoin(positions, eq(positions.id, recJobs.positionId))
+    .leftJoin(employees, eq(employees.id, recJobs.ownerId))
+    .where(scope)
+    .orderBy(desc(recJobs.id));
+
+export const criteriaOf = (jobId: number) => db().select().from(recCriteria).where(eq(recCriteria.jobId, jobId)).orderBy(asc(recCriteria.id));
+export async function replaceCriteria(jobId: number, items: { name: string; groupName: string; level: string; weight: number; kind: CriterionKind }[]) {
+  await db().delete(recCriteria).where(eq(recCriteria.jobId, jobId));
+  if (items.length) await db().insert(recCriteria).values(items.map((i) => ({ ...i, jobId })));
+}
+
+export const findCandidate = (id: number) => first(db().select().from(recCandidates).where(eq(recCandidates.id, id)));
+export const duplicateCandidate = (email: string | null, phone: string | null, exceptId?: number) =>
+  first(
+    db()
+      .select()
+      .from(recCandidates)
+      .where(and(isNull(recCandidates.anonymized), or(email ? eq(recCandidates.email, email) : undefined, phone ? eq(recCandidates.phone, phone) : undefined), exceptId ? ne(recCandidates.id, exceptId) : undefined)),
+  );
+export async function insertCandidate(values: Omit<typeof recCandidates.$inferInsert, 'id' | 'createdAt'>) {
+  const [row] = await db().insert(recCandidates).values({ ...values, createdAt: nowStr() }).returning();
+  return row;
+}
+export const updateCandidate = (id: number, data: Partial<typeof recCandidates.$inferInsert>) => db().update(recCandidates).set(data).where(eq(recCandidates.id, id));
+
+export const findApplication = (id: number) => first(db().select().from(recApplications).where(eq(recApplications.id, id)));
+export const applicationOf = (candidateId: number, jobId: number) =>
+  first(db().select().from(recApplications).where(and(eq(recApplications.candidateId, candidateId), eq(recApplications.jobId, jobId))));
+export async function insertApplication(values: { candidateId: number; jobId: number; stage: ApplicationStage }) {
+  const [row] = await db().insert(recApplications).values({ ...values, stageAt: nowStr(), createdAt: nowStr() }).returning();
+  return row;
+}
+export const updateApplication = (id: number, data: Partial<RecApplication>) => db().update(recApplications).set(data).where(eq(recApplications.id, id));
+export const addStageHistory = (values: { applicationId: number; fromStage: ApplicationStage | null; toStage: ApplicationStage; actorName: string; reason?: string | null }) =>
+  db().insert(recStageHistory).values({ ...values, at: nowStr() });
+export const stageHistory = (applicationId: number) => db().select().from(recStageHistory).where(eq(recStageHistory.applicationId, applicationId)).orderBy(asc(recStageHistory.id));
+export const hiredCount = async (jobId: number) => (await db().select({ n: count() }).from(recApplications).where(and(eq(recApplications.jobId, jobId), eq(recApplications.stage, 'HIRED'))))[0].n;
+export const openApplicationsOfJob = (jobId: number) =>
+  db().select().from(recApplications).where(and(eq(recApplications.jobId, jobId), inArray(recApplications.stage, ['CONFIRMING', 'NEW', 'SCREENING', 'INTERVIEW', 'OFFER'])));
+
+const applicationColumns = {
+  ...getTableColumns(recApplications),
+  fullName: recCandidates.fullName,
+  email: recCandidates.email,
+  phone: recCandidates.phone,
+  source: recCandidates.source,
+  note: recCandidates.note,
+  birthDate: recCandidates.birthDate,
+  gender: recCandidates.gender,
+  address: recCandidates.address,
+  currentCompany: recCandidates.currentCompany,
+  currentTitle: recCandidates.currentTitle,
+  yearsExperience: recCandidates.yearsExperience,
+  educationLevel: recCandidates.educationLevel,
+  school: recCandidates.school,
+  major: recCandidates.major,
+  expectedSalary: recCandidates.expectedSalary,
+  availableDate: recCandidates.availableDate,
+  profileLink: recCandidates.profileLink,
+  jobTitle: recJobs.title,
+  departmentId: recJobs.departmentId,
+};
+const applicationView = () =>
+  db().select(applicationColumns).from(recApplications).innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId)).innerJoin(recJobs, eq(recJobs.id, recApplications.jobId));
+
+export const findApplicationView = (id: number) => first(applicationView().where(eq(recApplications.id, id)));
+export const applicationsOfJob = (jobId: number) => applicationView().where(eq(recApplications.jobId, jobId)).orderBy(desc(recApplications.stageAt));
+export const applicationsOfCandidate = (candidateId: number) => applicationView().where(eq(recApplications.candidateId, candidateId));
+
+export interface CandidateFilter {
+  id?: number;
+  q?: string;
+  jobId?: number;
+  stage?: ApplicationStage;
+  source?: string;
+  from?: string;
+  to?: string;
+}
+export const searchApplications = (scope: SQL | undefined, f: CandidateFilter) =>
+  applicationView()
+    .where(
+      and(
+        scope,
+        f.id ? eq(recApplications.id, f.id) : undefined,
+        f.q ? or(ilike(recCandidates.fullName, `%${f.q}%`), ilike(recCandidates.email, `%${f.q}%`), ilike(recCandidates.phone, `%${f.q}%`)) : undefined,
+        f.jobId ? eq(recApplications.jobId, f.jobId) : undefined,
+        f.stage ? eq(recApplications.stage, f.stage) : undefined,
+        f.source ? eq(recCandidates.source, f.source) : undefined,
+        f.from ? gte(recApplications.createdAt, `${f.from} 00:00:00`) : undefined,
+        f.to ? lte(recApplications.createdAt, `${f.to} 23:59:59`) : undefined,
+      ),
+    )
+    .orderBy(desc(recApplications.id))
+    .limit(300);
+
+export const cvsOf = (applicationId: number) => db().select().from(recCvs).where(eq(recCvs.applicationId, applicationId)).orderBy(desc(recCvs.version));
+export async function addCv(applicationId: number, fileId: number) {
+  const version = ((await cvsOf(applicationId))[0]?.version ?? 0) + 1;
+  await db().insert(recCvs).values({ applicationId, fileId, version, createdAt: nowStr() });
+}
+export const deleteCvsOf = (applicationId: number) => db().delete(recCvs).where(eq(recCvs.applicationId, applicationId));
+
+export const findInterview = (id: number) => first(db().select().from(recInterviews).where(eq(recInterviews.id, id)));
+export const interviewsOf = (applicationId: number) => db().select().from(recInterviews).where(eq(recInterviews.applicationId, applicationId)).orderBy(asc(recInterviews.round));
+export const interviewerIds = async (interviewId: number) =>
+  (await db().select({ id: recInterviewers.employeeId }).from(recInterviewers).where(eq(recInterviewers.interviewId, interviewId))).map((r) => r.id);
+export async function insertInterview(values: Omit<typeof recInterviews.$inferInsert, 'id' | 'createdAt'>, interviewers: number[]) {
+  const [row] = await db().insert(recInterviews).values({ ...values, createdAt: nowStr() }).returning();
+  await db().insert(recInterviewers).values(interviewers.map((employeeId) => ({ interviewId: row.id, employeeId })));
+  return row;
+}
+export const updateInterview = (id: number, data: Partial<typeof recInterviews.$inferInsert>) => db().update(recInterviews).set(data).where(eq(recInterviews.id, id));
+export async function replaceInterviewers(id: number, interviewers: number[]) {
+  await db().delete(recInterviewers).where(eq(recInterviewers.interviewId, id));
+  await db().insert(recInterviewers).values(interviewers.map((employeeId) => ({ interviewId: id, employeeId })));
+}
+export const scheduledInterviewsOf = (applicationId: number) => db().select().from(recInterviews).where(and(eq(recInterviews.applicationId, applicationId), eq(recInterviews.status, 'SCHEDULED')));
+
+// REC-04: vòng đã lên lịch của các interviewer trong khoảng ngày.
+export const scheduledOf = (employeeIds: number[], from: string, to: string) =>
+  db()
+    .select({ employeeId: recInterviewers.employeeId, startAt: recInterviews.startAt, durationMinutes: recInterviews.durationMinutes })
+    .from(recInterviews)
+    .innerJoin(recInterviewers, eq(recInterviewers.interviewId, recInterviews.id))
+    .where(and(eq(recInterviews.status, 'SCHEDULED'), inArray(recInterviewers.employeeId, employeeIds), gte(recInterviews.startAt, `${from} 00:00:00`), lte(recInterviews.startAt, `${to} 23:59:59`)));
+
+export const conflictingInterviews =(employeeIds: number[], startAt: string, durationMinutes: number, exceptId?: number) =>
+  db()
+    .select({ id: recInterviews.id, startAt: recInterviews.startAt, durationMinutes: recInterviews.durationMinutes, employeeId: recInterviewers.employeeId, fullName: employees.fullName })
+    .from(recInterviews)
+    .innerJoin(recInterviewers, eq(recInterviewers.interviewId, recInterviews.id))
+    .innerJoin(employees, eq(employees.id, recInterviewers.employeeId))
+    .where(
+      and(
+        eq(recInterviews.status, 'SCHEDULED'),
+        inArray(recInterviewers.employeeId, employeeIds),
+        exceptId ? ne(recInterviews.id, exceptId) : undefined,
+        sql`${recInterviews.startAt} < ${startAt}::timestamp + make_interval(mins => ${durationMinutes})`,
+        sql`${startAt}::timestamp < ${recInterviews.startAt} + make_interval(mins => ${recInterviews.durationMinutes})`,
+      ),
+    );
+
+const interviewColumns = { ...getTableColumns(recInterviews), fullName: recCandidates.fullName, jobTitle: recJobs.title, departmentId: recJobs.departmentId };
+const interviewView = () =>
+  db()
+    .select(interviewColumns)
+    .from(recInterviews)
+    .innerJoin(recApplications, eq(recApplications.id, recInterviews.applicationId))
+    .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
+    .innerJoin(recJobs, eq(recJobs.id, recApplications.jobId));
+export const listInterviews = (scope: SQL | undefined, from: string, to: string) =>
+  interviewView().where(and(scope, gte(recInterviews.startAt, `${from} 00:00:00`), lte(recInterviews.startAt, `${to} 23:59:59`))).orderBy(asc(recInterviews.startAt));
+export const interviewsAssignedTo = (employeeId: number) =>
+  sql`${recInterviews.id} IN (SELECT interview_id FROM ${recInterviewers} WHERE employee_id = ${employeeId})`;
+export const applicationsAssignedTo = (employeeId: number, cutoff: string) =>
+  sql`${recApplications.id} IN (SELECT i.application_id FROM ${recInterviews} i JOIN ${recInterviewers} r ON r.interview_id = i.id WHERE r.employee_id = ${employeeId} AND i.start_at >= ${cutoff}::timestamp)`;
+export const jobsAssignedTo = (employeeId: number) =>
+  sql`${recJobs.id} IN (SELECT a.job_id FROM ${recApplications} a JOIN ${recInterviews} i ON i.application_id = a.id JOIN ${recInterviewers} r ON r.interview_id = i.id WHERE r.employee_id = ${employeeId})`;
+export const dueReminders = (until: string) =>
+  db().select().from(recInterviews).where(and(eq(recInterviews.status, 'SCHEDULED'), isNull(recInterviews.reminded), lte(recInterviews.startAt, until), gte(recInterviews.startAt, nowStr())));
+
+export const findScorecard = (interviewId: number, employeeId: number) =>
+  first(db().select().from(recScorecards).where(and(eq(recScorecards.interviewId, interviewId), eq(recScorecards.employeeId, employeeId))));
+export const scorecardById = (id: number) => first(db().select().from(recScorecards).where(eq(recScorecards.id, id)));
+export const scorecardItems = (scorecardId: number) => db().select().from(recScorecardItems).where(eq(recScorecardItems.scorecardId, scorecardId));
+
+export interface ScorecardInput {
+  comment: string | null;
+  recommendation: 'PASS' | 'FAIL' | 'CONSIDER' | null;
+  items: { criterionName: string; weight: number; kind: CriterionKind; score: number; note: string | null }[];
+}
+export async function saveScorecard(interviewId: number, employeeId: number, input: ScorecardInput, status: ScorecardStatus, score: number | null) {
+  const values = { comment: input.comment, recommendation: input.recommendation, status, score, submittedAt: status === 'SUBMITTED' ? nowStr() : null };
+  const [row] = await db()
+    .insert(recScorecards)
+    .values({ interviewId, employeeId, ...values })
+    .onConflictDoUpdate({ target: [recScorecards.interviewId, recScorecards.employeeId], set: values })
+    .returning();
+  await db().delete(recScorecardItems).where(eq(recScorecardItems.scorecardId, row.id));
+  if (input.items.length) await db().insert(recScorecardItems).values(input.items.map((i) => ({ ...i, scorecardId: row.id })));
+  return row;
+}
+export const setScorecardStatus = (id: number, status: ScorecardStatus) => db().update(recScorecards).set({ status, submittedAt: null }).where(eq(recScorecards.id, id));
+
+// Mỗi vòng Hoàn thành ghép với từng phiếu đã nộp, cho BR-REC-10.
+export const doneRoundScores = (applicationIds: number[]) =>
+  db()
+    .select({ applicationId: recInterviews.applicationId, round: recInterviews.round, score: recScorecards.score })
+    .from(recInterviews)
+    .leftJoin(recScorecards, and(eq(recScorecards.interviewId, recInterviews.id), eq(recScorecards.status, 'SUBMITTED')))
+    .where(and(applicationIds.length ? inArray(recInterviews.applicationId, applicationIds) : sql`false`, eq(recInterviews.status, 'DONE')));
+
+export const scorecardsOfApplication = (applicationId: number) =>
+  db()
+    .select({ scorecard: recScorecards, round: recInterviews.round, interviewName: recInterviews.name, interviewerName: employees.fullName })
+    .from(recScorecards)
+    .innerJoin(recInterviews, eq(recInterviews.id, recScorecards.interviewId))
+    .innerJoin(employees, eq(employees.id, recScorecards.employeeId))
+    .where(eq(recInterviews.applicationId, applicationId))
+    .orderBy(asc(recInterviews.round));
+
+export const overdueScorecardInterviews = (before: string) =>
+  db().select().from(recInterviews).where(and(eq(recInterviews.status, 'SCHEDULED'), lte(recInterviews.startAt, before)));
+
+// BR-REC-15: hồ sơ kết thúc quá hạn lưu mà ứng viên không còn hồ sơ đang hoạt động.
+export const expiredApplications = (cutoff: string) =>
+  db()
+    .select({ id: recApplications.id, candidateId: recApplications.candidateId })
+    .from(recApplications)
+    .where(
+      and(
+        inArray(recApplications.stage, ['REJECTED', 'WITHDRAWN']),
+        lte(recApplications.endedAt, cutoff),
+        sql`NOT EXISTS (SELECT 1 FROM ${recApplications} o WHERE o.candidate_id = ${recApplications.candidateId} AND o.stage IN ('CONFIRMING', 'NEW', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED'))`,
+      ),
+    );
+
+
+// --- REC-06: thư mời nhận việc ---------------------------------------------------
+
+export async function insertOffer(values: Omit<typeof recOffers.$inferInsert, 'id' | 'createdAt' | 'status'>) {
+  const [row] = await db().insert(recOffers).values({ ...values, createdAt: nowStr() }).returning();
+  return row;
+}
+export const findOffer = (id: number) => first(db().select().from(recOffers).where(eq(recOffers.id, id)));
+export const findOfferByToken = (tokenHash: string) => first(db().select().from(recOffers).where(eq(recOffers.tokenHash, tokenHash)));
+export const offersOf = (applicationId: number) => db().select().from(recOffers).where(eq(recOffers.applicationId, applicationId)).orderBy(desc(recOffers.id));
+export const sentOfferOf = (applicationId: number) => first(db().select().from(recOffers).where(and(eq(recOffers.applicationId, applicationId), eq(recOffers.status, 'SENT'))));
+export const acceptedOfferOf = (applicationId: number) =>
+  first(db().select().from(recOffers).where(and(eq(recOffers.applicationId, applicationId), eq(recOffers.status, 'ACCEPTED'))).orderBy(desc(recOffers.id)));
+export const updateOffer = (id: number, data: Partial<typeof recOffers.$inferInsert>) => db().update(recOffers).set(data).where(eq(recOffers.id, id));
+export const overdueOffers = (date: string) => db().select().from(recOffers).where(and(eq(recOffers.status, 'SENT'), lt(recOffers.deadline, date)));
+
+// --- REC-07: số liệu báo cáo -----------------------------------------------------
+
+export const reportApplications = (from: string, to: string, jobId?: number) =>
+  db()
+    .select({
+      id: recApplications.id,
+      jobId: recApplications.jobId,
+      jobTitle: recJobs.title,
+      source: recCandidates.source,
+      stage: recApplications.stage,
+      endReason: recApplications.endReason,
+      aiScore: recApplications.aiScore,
+      aiConfirmed: recApplications.aiConfirmed,
+      createdAt: recApplications.createdAt,
+    })
+    .from(recApplications)
+    .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
+    .innerJoin(recJobs, eq(recJobs.id, recApplications.jobId))
+    .where(and(gte(recApplications.createdAt, `${from} 00:00:00`), lte(recApplications.createdAt, `${to} 23:59:59`), jobId ? eq(recApplications.jobId, jobId) : undefined));
+
+export const historyOfApplications = (ids: number[]) =>
+  ids.length ? db().select({ applicationId: recStageHistory.applicationId, toStage: recStageHistory.toStage, at: recStageHistory.at }).from(recStageHistory).where(inArray(recStageHistory.applicationId, ids)) : Promise.resolve([]);
+export const offersOfApplications = (ids: number[]) =>
+  ids.length ? db().select({ applicationId: recOffers.applicationId, status: recOffers.status }).from(recOffers).where(inArray(recOffers.applicationId, ids)) : Promise.resolve([]);
+
+// HOME-02: vòng đã tới giờ mà interviewer chưa nộp phiếu đánh giá.
+export const pendingScorecardsOf = (employeeId: number, now: string) =>
+  db()
+    .select({ interviewId: recInterviews.id, name: recInterviews.name, startAt: recInterviews.startAt, applicationId: recInterviews.applicationId, candidateName: recCandidates.fullName })
+    .from(recInterviews)
+    .innerJoin(recInterviewers, and(eq(recInterviewers.interviewId, recInterviews.id), eq(recInterviewers.employeeId, employeeId)))
+    .innerJoin(recApplications, eq(recApplications.id, recInterviews.applicationId))
+    .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
+    .leftJoin(recScorecards, and(eq(recScorecards.interviewId, recInterviews.id), eq(recScorecards.employeeId, employeeId)))
+    .where(and(inArray(recInterviews.status, ['SCHEDULED', 'DONE']), lte(recInterviews.startAt, now), or(isNull(recScorecards.id), ne(recScorecards.status, 'SUBMITTED'))))
+    .orderBy(asc(recInterviews.startAt));
+export const sentOffersCount = async () => (await db().select({ n: count() }).from(recOffers).where(eq(recOffers.status, 'SENT')))[0].n;

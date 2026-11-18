@@ -1,0 +1,1 @@
+ALTER TABLE "leave_types" ADD COLUMN "counts_as_work" boolean DEFAULT false NOT NULL;

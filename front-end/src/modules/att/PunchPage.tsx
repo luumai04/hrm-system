@@ -1,0 +1,98 @@
+import { Camera, CameraOff, Fingerprint, MapPin } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { DataBlock, EmptyBlock, PageHeader, Panel } from '@/components/data/page';
+import { Button } from '@/components/ui/button';
+import { useCamera } from '@/lib/camera';
+import { fmtDateTime, fmtLongDate, fmtTime, todayText } from '@/lib/format';
+import { useFetch } from '@/lib/hooks';
+import { PUNCH_SOURCES } from '@/lib/labels';
+import { TodaySummary, usePunch, type TodayPunch } from './punch';
+import { PunchPhoto } from './shared';
+
+function Viewfinder({ camera }: { camera: ReturnType<typeof useCamera> }) {
+  const Icon = camera.error ? CameraOff : Camera;
+  return (
+    <div className="bg-muted relative aspect-[4/3] overflow-hidden rounded-lg">
+      {/* Khung ngắm soi gương cho dễ căn mặt; ảnh lưu lại không bị lật. */}
+      <video ref={camera.videoRef} autoPlay muted playsInline aria-label="Hình từ camera" className="size-full -scale-x-100 object-cover" />
+      {camera.ready ? null : (
+        <div className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
+          <Icon aria-hidden className="size-6" />
+          <p>{camera.error ?? 'Đang mở camera.'}</p>
+          {camera.error ? <Button variant="outline" size="sm" onClick={camera.retry}>Thử lại</Button> : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PunchCard({ data }: { data: TodayPunch }) {
+  const camera = useCamera(data.camera);
+  const punch = usePunch(data.camera ? camera.capture : undefined);
+  return (
+    <Panel>
+      <div className="space-y-4">
+        {data.camera ? <Viewfinder camera={camera} /> : null}
+        <div><TodaySummary data={data} /></div>
+        <Button size="lg" className="h-12 w-full" disabled={punch.isPending || (data.camera && !camera.ready)} onClick={() => punch.mutate()}>
+          <Fingerprint />
+          {punch.isPending ? 'Đang lấy vị trí' : 'Chấm công'}
+        </Button>
+        <p className="text-muted-foreground text-xs">
+          {data.camera ? 'Ảnh và vị trí lúc bấm nút chỉ dùng để đối chiếu chấm công.' : 'Vị trí lúc bấm nút chỉ dùng để đối chiếu chấm công.'}
+        </p>
+      </div>
+    </Panel>
+  );
+}
+
+function TodayPunches({ punches }: { punches: TodayPunch['punches'] }) {
+  return (
+    <Panel title={`Lượt chấm hôm nay (${punches.length})`}>
+      {punches.length ? (
+        <ul className="divide-rule divide-y">
+          {punches.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 py-2">
+              {p.photoFileId ? <PunchPhoto fileId={p.photoFileId} label={fmtDateTime(p.at)} /> : null}
+              <span className="min-w-0">
+                <span className="num block font-medium">{fmtTime(p.at)}</span>
+                <span className="text-muted-foreground block truncate text-xs">{p.place ?? PUNCH_SOURCES[p.source]}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground">Chưa có lượt chấm nào.</p>
+      )}
+    </Panel>
+  );
+}
+
+// Trang của công ty không có máy chấm công (att.source_web); công ty có máy thì nhập dữ liệu bằng File Import.
+export function PunchPage() {
+  const query = useFetch<TodayPunch>('/att/today');
+  return (
+    <>
+      <PageHeader title="Chấm công" note={fmtLongDate(todayText())} />
+      <DataBlock query={query} rows={4}>
+        {(data) => {
+          if (data.onsite) {
+            return (
+              <EmptyBlock icon={MapPin}>
+                <p>Hôm nay bạn có Onsite, hãy chấm công tại địa điểm.</p>
+                <Button asChild className="mt-3"><Link to="/onsite/cham-cong">Chấm công Onsite</Link></Button>
+              </EmptyBlock>
+            );
+          }
+          if (!data.webPunch) return <EmptyBlock icon={Fingerprint}>Công ty chấm công bằng máy hoặc thiết bị nên không chấm trên hệ thống.</EmptyBlock>;
+          return (
+            <div className="grid max-w-4xl grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+              <PunchCard data={data} />
+              <TodayPunches punches={data.punches} />
+            </div>
+          );
+        }}
+      </DataBlock>
+    </>
+  );
+}

@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import pg from 'pg';
+import { closeDb, openDb } from '../src/shared/db.ts';
+import { AppError } from '../src/shared/errors.ts';
+import { loadSettings } from '../src/shared/settings.ts';
+import { createContainer, type Container } from '../src/container.ts';
+import { findUserByEmail, loadActor } from '../src/modules/core/index.ts';
+import type { Actor } from '../src/shared/actor.ts';
+
+process.env.BCRYPT_COST = '4';
+process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'hrm-test-'));
+
+// Mặc định chạy PGlite trong bộ nhớ. TEST_DATABASE_URL trỏ tới server thật thì xóa sạch schema trước mỗi file test,
+// nên chỉ cho phép với database có đuôi _test để không bao giờ đụng dữ liệu thật.
+async function testDatabaseUrl() {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url) return 'pglite://';
+  assert.match(new URL(url).pathname, /_test$/, 'TEST_DATABASE_URL phải trỏ tới database có đuôi _test');
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  await client.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS drizzle CASCADE;');
+  await client.end();
+  return url;
+}
+
+export async function boot() {
+  await openDb(await testDatabaseUrl());
+  await loadSettings();
+  const container = createContainer();
+  await container.seed();
+  return container;
+}
+
+export { closeDb };
+
+export const expectCode = (code: string, fn: () => Promise<unknown>) =>
+  assert.rejects(fn, (error: AppError) => {
+    assert.equal(error.code, code, `Mong đợi ${code}, nhận ${error.code}: ${error.message}`);
+    return true;
+  });
+
+export async function actorOf(email: string): Promise<Actor> {
+  return loadActor((await findUserByEmail(email))!);
+}
+
+export const SYSTEM_HR: Actor = {
+  id: null,
+  name: 'HR kiểm thử',
+  ip: null,
+  email: 'hr@test.vn',
+  employeeId: null,
+  departmentId: null,
+  mustChangePassword: false,
+  roles: ['HR'],
+  perms: {},
+};
+
+let counter = 0;
+
+export const employeeInput = (departmentId: number, positionId: number, overrides: Record<string, unknown> = {}) => {
+  counter += 1;
+  return {
+    fullName: `Nhân viên ${counter}`,
+    gender: 'Nam',
+    birthDate: '1995-05-20',
+    nationalId: null,
+    phone: '0901234567',
+    workEmail: `nv${counter}@test.vn`,
+    personalEmail: null,
+    address: null,
+    joinDate: '2024-01-02',
+    employeeType: 'OFFICIAL' as const,
+    departmentId,
+    positionId,
+    managerId: null,
+    ...overrides,
+  };
+};
+
+// Tạo sẵn phòng ban, chức danh và 3 tài khoản HR / Manager / Employee.
+export async function orgFixture(container: Container) {
+  const { org, employees, accounts } = container.modules.core.services;
+  const roles = await accounts.listRoles();
+  const roleId = (code: string) => roles.find((r) => r.code === code)!.id;
+  const department = (await org.createDepartment(SYSTEM_HR, { code: 'KT', name: 'Kỹ thuật', parentId: null, headEmployeeId: null, description: null }))!;
+  const position = (await org.createPosition(SYSTEM_HR, { name: 'Lập trình viên', description: null }))!;
+
+  async function person(email: string, role: string, overrides: Record<string, unknown> = {}) {
+    const employee = await employees.create(SYSTEM_HR, employeeInput(department.id, position.id, { workEmail: email, ...overrides }));
+    const { id } = await accounts.create({ ...SYSTEM_HR, roles: ['ADMIN'] }, { employeeId: employee.id, roleIds: [roleId(role), roleId('EMPLOYEE')] });
+    await accounts.resetPassword({ ...SYSTEM_HR, roles: ['ADMIN'] }, id);
+    return employee;
+  }
+
+  const hr = await person('hr@test.vn', 'HR');
+  const manager = await person('manager@test.vn', 'MANAGER');
+  const staff = await person('staff@test.vn', 'EMPLOYEE', { managerId: manager.id });
+  return { department, position, hr, manager, staff, person, roleId };
+}

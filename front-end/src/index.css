@@ -1,0 +1,160 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "leaflet/dist/leaflet.css";
+
+/* Token theo DESIGN.md (ui-ux-pro-max: Minimalism & Swiss, palette Professional blue). */
+:root {
+  --radius: 0.5rem;
+  --frame: #ffffff;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --primary-soft: #eff6ff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --rule: #eef2f6;
+  --input: #cbd5e1;
+  --ring: #2563eb;
+  --active: #eff6ff;
+  --accent-data: #2563eb;
+
+  --good-bg: #dcfae5;
+  --good-ink: #04250e;
+  --warn-bg: #fff4cc;
+  --warn-ink: #7a4a00;
+  --bad-bg: #ffedea;
+  --bad-ink: #831c1e;
+  --off-bg: #f0e9f7;
+  --off-ink: #54307a;
+  --none-bg: #eef0f1;
+  --none-ink: #55585a;
+}
+
+@theme inline {
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --color-frame: var(--frame);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-rule: var(--rule);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-active: var(--active);
+  --color-data: var(--accent-data);
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  /* Gốc 16px để text-xs = 12px, h-8 = 32px đúng DESIGN.md; chữ thân 14px. */
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+  h1 {
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+  h2 {
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+  ::selection {
+    background: #bfdbfe;
+  }
+  /* ui-ux-pro-max: mọi thứ bấm được có con trỏ tay. */
+  button:not(:disabled),
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.code {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+}
+
+.tone-good { background: var(--good-bg); color: var(--good-ink); }
+.tone-warn { background: var(--warn-bg); color: var(--warn-ink); }
+.tone-bad { background: var(--bad-bg); color: var(--bad-ink); }
+.tone-off { background: var(--off-bg); color: var(--off-ink); }
+.tone-none { background: var(--none-bg); color: var(--none-ink); }
+.tone-info { background: var(--primary-soft); color: #1d4ed8; }
+
+/* Trên điện thoại: vùng bấm tối thiểu 44px, chữ ô nhập 16px để iOS không tự phóng to khi chạm. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  textarea,
+  button[role="combobox"] {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+.leaflet-container {
+  font-family: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

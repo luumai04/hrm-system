@@ -1,0 +1,218 @@
+import { MoreHorizontal } from 'lucide-react';
+import { useState, type DragEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { FormDialog, ReasonDialog } from '@/components/data/form';
+import { Dash, EmptyBlock, Panel, StatusBadge } from '@/components/data/page';
+import { DataTable } from '@/components/data/table';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { daysBetween, fmtDate, initials, todayText } from '@/lib/format';
+import { useAction, useFetch } from '@/lib/hooks';
+import { BOARD_STAGES, ENDED_STAGES, stageLabel } from '@/lib/labels';
+import { cn } from '@/lib/utils';
+
+export interface BoardCard {
+  id: number;
+  fullName: string;
+  jobTitle: string;
+  stage: string;
+  stageAt: string;
+  aiScore: number | null;
+  aiStale: boolean;
+  interviewScore: number | null;
+}
+
+// BR-REC-11: chỉ tiến hoặc lùi 1 bước trong Mới → Đã tuyển; Chờ xác nhận phải xác nhận ở hồ sơ, Đã tuyển không lùi.
+const PIPELINE = BOARD_STAGES.slice(1);
+const nextOf = (stage: string) => (PIPELINE.includes(stage) ? PIPELINE[PIPELINE.indexOf(stage) + 1] : undefined);
+const prevOf = (stage: string) => (PIPELINE.includes(stage) && stage !== 'HIRED' ? PIPELINE[PIPELINE.indexOf(stage) - 1] : undefined);
+const daysIn = (card: BoardCard) => daysBetween(card.stageAt.slice(0, 10), todayText());
+
+type Pending = { kind: 'back'; id: number; to: string } | { kind: 'REJECTED' | 'WITHDRAWN'; id: number } | null;
+
+export function sortByAi<T extends { aiScore: number | null }>(rows: T[]) {
+  return [...rows].sort((a, b) => (b.aiScore ?? -1) - (a.aiScore ?? -1));
+}
+
+// BR-REC-03: điểm cũ vẫn hiện để HR tham khảo trong lúc chờ AI chấm lại.
+export function AiScore({ score, stale, empty }: { score: number | null; stale: boolean; empty?: string }) {
+  if (score === null) return empty ?? <Dash />;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="num">{score}</span>
+      {stale ? <StatusBadge tone="warn" label="Cần đánh giá lại" /> : null}
+    </span>
+  );
+}
+
+function Score({ label, value }: { label: string; value: number | null }) {
+  return (
+    <span className="num">
+      {label} {value ?? <Dash />}
+    </span>
+  );
+}
+
+function CardMenu({ card, onMove, onPending }: { card: BoardCard; onMove: (to: string) => void; onPending: (pending: Pending) => void }) {
+  const next = nextOf(card.stage);
+  const prev = prevOf(card.stage);
+  const open = card.stage !== 'HIRED';
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-7 flex-none" aria-label={`Thao tác với ${card.fullName}`} onClick={(e) => e.stopPropagation()}>
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+        {next ? <DropdownMenuItem onSelect={() => onMove(next)}>Chuyển sang {stageLabel(next)}</DropdownMenuItem> : null}
+        {prev ? <DropdownMenuItem onSelect={() => onPending({ kind: 'back', id: card.id, to: prev })}>Lùi về {stageLabel(prev)}</DropdownMenuItem> : null}
+        {card.stage === 'CONFIRMING' ? (
+          <DropdownMenuItem asChild>
+            <Link to={`/tuyen-dung/ho-so/${card.id}`}>Mở hồ sơ để xác nhận</Link>
+          </DropdownMenuItem>
+        ) : null}
+        {open && card.stage !== 'CONFIRMING' ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => onPending({ kind: 'REJECTED', id: card.id })}>Loại hồ sơ</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onPending({ kind: 'WITHDRAWN', id: card.id })}>Ứng viên rút</DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// F08.1, F08.2: Kanban theo giai đoạn, kéo thẻ hoặc dùng menu trên thẻ (menu là cách dùng trên điện thoại).
+export function PipelineBoard({ applications, showJob, view = 'kanban', empty }: { applications: BoardCard[]; showJob: boolean; view?: 'kanban' | 'table'; empty: string }) {
+  const { can } = useAuth();
+  const navigate = useNavigate();
+  const canMove = can('rec.pipeline', 'update');
+  const [over, setOver] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending>(null);
+  const [sortAi, setSortAi] = useState(false);
+  const { data: settings } = useFetch<{ key: string; value: string[] }[]>(pending?.kind === 'REJECTED' ? '/settings/rec' : null);
+  const rejectReasons = (settings?.find((s) => s.key === 'rec.reject_reasons')?.value ?? []).map((value) => ({ value, label: value }));
+  const close = () => setPending(null);
+  const move = useAction(({ id, to, reason }: { id: number; to: string; reason?: string }) => api.post(`/rec/applications/${id}/move`, { to, reason }), { refresh: '/rec', onDone: close });
+  const conclude = useAction(({ id, ...body }: { id: number; stage: string; reason: unknown; note?: unknown }) => api.post(`/rec/applications/${id}/conclude`, body), { refresh: '/rec', success: 'Đã kết luận hồ sơ.', onDone: close });
+
+  function drop(event: DragEvent, to: string) {
+    event.preventDefault();
+    setOver(null);
+    const { id, from } = JSON.parse(event.dataTransfer.getData('application/json')) as { id: number; from: string };
+    if (from === to) return;
+    if (prevOf(from) === to) setPending({ kind: 'back', id, to });
+    else move.mutate({ id, to });
+  }
+
+  const has = applications.length > 0;
+  const sorted = sortAi ? sortByAi(applications) : applications;
+  const ended = sorted.filter((a) => ENDED_STAGES.includes(a.stage));
+  const menu = (card: BoardCard) => (canMove ? <CardMenu card={card} onMove={(to) => move.mutate({ id: card.id, to })} onPending={setPending} /> : null);
+
+  return (
+    <>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-muted-foreground text-xs">{canMove ? 'Kéo thẻ sang cột khác hoặc bấm ⋯ trên thẻ để chuyển giai đoạn.' : null}</span>
+        <Button variant="ghost" size="sm" onClick={() => setSortAi(!sortAi)}>{sortAi ? 'Bỏ sắp xếp' : 'Sắp xếp theo điểm AI'}</Button>
+      </div>
+      {!has ? <EmptyBlock>{empty}</EmptyBlock> : null}
+      {has && view === 'table' ? (
+        <DataTable
+          rows={sorted}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => navigate(`/tuyen-dung/ho-so/${r.id}`)}
+          columns={[
+            { header: 'Họ tên', cell: (r) => r.fullName, primary: true },
+            ...(showJob ? [{ header: 'Vị trí', cell: (r: BoardCard) => r.jobTitle }] : []),
+            { header: 'Giai đoạn', cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
+            { header: 'Điểm AI', cell: (r) => <AiScore score={r.aiScore} stale={r.aiStale} />, align: 'right' },
+            { header: 'Điểm PV', cell: (r) => r.interviewScore ?? <Dash />, align: 'right' },
+            { header: 'Vào giai đoạn', cell: (r) => <span className="num">{fmtDate(r.stageAt.slice(0, 10))}</span> },
+          ]}
+          actions={canMove ? menu : undefined}
+        />
+      ) : null}
+      {has && view === 'kanban' ? (
+        <>
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {BOARD_STAGES.map((stage) => {
+              const cards = sorted.filter((a) => a.stage === stage);
+              return (
+                <section
+                  key={stage}
+                  aria-label={stageLabel(stage)}
+                  onDragOver={canMove ? (e) => { e.preventDefault(); setOver(stage); } : undefined}
+                  onDragLeave={() => setOver(null)}
+                  onDrop={canMove ? (e) => drop(e, stage) : undefined}
+                  className={cn('bg-muted min-h-48 w-60 flex-none rounded-lg p-2 transition-colors duration-150', over === stage && 'bg-primary-soft ring-primary/40 ring-2')}
+                >
+                  <h3 className="mb-2 flex justify-between px-1 text-xs font-medium">
+                    {stageLabel(stage)} <span className="num text-muted-foreground">{cards.length}</span>
+                  </h3>
+                  <ul className="space-y-1.5">
+                    {cards.map((card) => (
+                      <li
+                        key={card.id}
+                        draggable={canMove && PIPELINE.includes(card.stage) && card.stage !== 'HIRED'}
+                        onDragStart={(e) => e.dataTransfer.setData('application/json', JSON.stringify({ id: card.id, from: stage }))}
+                        onClick={() => navigate(`/tuyen-dung/ho-so/${card.id}`)}
+                        className="bg-card hover:border-primary/40 cursor-pointer rounded-lg border p-2.5 shadow-xs transition-colors duration-150"
+                      >
+                        <div className="flex items-start gap-2">
+                          <span className="bg-muted text-muted-foreground flex size-7 flex-none items-center justify-center rounded-full text-xs font-medium">{initials(card.fullName)}</span>
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-medium">{card.fullName}</div>
+                            {showJob ? <div className="text-muted-foreground truncate text-xs">{card.jobTitle}</div> : null}
+                          </div>
+                          {menu(card)}
+                        </div>
+                        <div className="text-muted-foreground mt-1.5 flex justify-between gap-2 text-xs">
+                          <span className="flex gap-2">
+                            <Score label="AI" value={card.aiScore} />
+                            <Score label="PV" value={card.interviewScore} />
+                          </span>
+                          <span className="num" title={`Vào giai đoạn ngày ${fmtDate(card.stageAt.slice(0, 10))}`}>{daysIn(card)} ngày</span>
+                        </div>
+                        {card.aiStale ? <div className="mt-1"><StatusBadge tone="warn" label="Cần đánh giá lại" /></div> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+          {ended.length ? (
+            <Panel title={`Đã kết thúc (${ended.length})`} className="mt-3">
+              <ul className="divide-rule divide-y">
+                {ended.map((card) => (
+                  <li key={card.id} className="flex items-center justify-between gap-2 py-2">
+                    <Link className="min-w-0 truncate hover:underline" to={`/tuyen-dung/ho-so/${card.id}`}>
+                      {card.fullName}
+                      {showJob ? <span className="text-muted-foreground">, {card.jobTitle}</span> : null}
+                    </Link>
+                    <StatusBadge code={card.stage} label={stageLabel(card.stage)} />
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
+        </>
+      ) : null}
+      <ReasonDialog open={pending?.kind === 'back'} onOpenChange={close} title="Lùi giai đoạn" submitLabel="Lùi" busy={move.isPending} onSubmit={(reason) => pending?.kind === 'back' && move.mutate({ id: pending.id, to: pending.to, reason })} />
+      <FormDialog
+        open={pending?.kind === 'REJECTED'}
+        onOpenChange={close}
+        title="Loại hồ sơ"
+        busy={conclude.isPending}
+        fields={[{ name: 'reason', label: 'Lý do', type: 'select', required: true, options: rejectReasons }, { name: 'note', label: 'Ghi chú', type: 'textarea' }]}
+        onSubmit={(v) => pending && conclude.mutate({ id: pending.id, stage: 'REJECTED', reason: v.reason, note: v.note })}
+      />
+      <ReasonDialog open={pending?.kind === 'WITHDRAWN'} onOpenChange={close} title="Ứng viên rút" busy={conclude.isPending} onSubmit={(reason) => pending && conclude.mutate({ id: pending.id, stage: 'WITHDRAWN', reason })} />
+    </>
+  );
+}

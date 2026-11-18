@@ -1,0 +1,55 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { api } from './api';
+
+type Action = 'view' | 'create' | 'update' | 'delete' | 'approve';
+
+export interface Me {
+  id: number;
+  email: string;
+  name: string;
+  employeeId: number | null;
+  roles: string[];
+  mustChangePassword: boolean;
+  perms: Record<string, Record<Action, boolean> & { scope: string | null }>;
+  company: { name: string; logoFileId: number | null };
+  // Admin chọn ở Cấu hình / Hệ thống: SYSTEM có trang Chấm công; DEVICE nhận dữ liệu từ máy (File Import, API thiết bị).
+  attendanceMode: 'SYSTEM' | 'DEVICE';
+}
+
+interface AuthValue {
+  me: Me | null;
+  loading: boolean;
+  can: (fn: string, action?: Action) => boolean;
+  hasRole: (role: string) => boolean;
+  refresh: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const client = useQueryClient();
+  const { data, isLoading } = useQuery({ queryKey: ['me'], queryFn: () => api.get<Me | null>('/auth/me') });
+  const me = data ?? null;
+
+  useEffect(() => {
+    const expired = () => client.setQueryData(['me'], null);
+    window.addEventListener('hrm:session-expired', expired);
+    return () => window.removeEventListener('hrm:session-expired', expired);
+  }, [client]);
+
+  const value: AuthValue = {
+    me,
+    loading: isLoading,
+    can: (fn, action = 'view') => Boolean(me?.perms[fn]?.[action]),
+    hasRole: (role) => Boolean(me?.roles.includes(role)),
+    refresh: () => client.invalidateQueries({ queryKey: ['me'] }),
+  };
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error('useAuth phải nằm trong AuthProvider');
+  return value;
+}

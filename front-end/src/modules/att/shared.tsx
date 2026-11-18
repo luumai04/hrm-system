@@ -1,0 +1,234 @@
+import { useState } from 'react';
+import { FormDialog, type FormValues } from '@/components/data/form';
+import { Dash, StatusBadge } from '@/components/data/page';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { fileUrl } from '@/lib/api';
+import { fmtDate, fmtDateTime, fmtTime, weekdayOf } from '@/lib/format';
+import { useFetch } from '@/lib/hooks';
+import { DAY_TYPES, PUNCH_SOURCES, statusLabel, type Tone } from '@/lib/labels';
+import { cn } from '@/lib/utils';
+
+export interface CalendarDay {
+  date: string;
+  type: string;
+  future: boolean;
+  plannedShifts: string[];
+  shifts: { code: string; checkIn: string | null; checkOut: string | null; status: string; final: boolean; onsite: boolean; adjusted: boolean; leaveCode: string | null }[];
+  workValue: number;
+  edited: boolean;
+  otHours: number;
+  tone: DayTone;
+}
+
+// 5 trạng thái ngày công theo F17.2; 'info' chỉ dùng cho giao diện, không phải trạng thái công.
+export type DayTone = Exclude<Tone, 'info'>;
+export const toneLabels: Record<DayTone, string> = { good: 'Đủ công', warn: 'Đi muộn, về sớm', bad: 'Thiếu chấm công, vắng', off: 'Nghỉ phép, lễ', none: 'Không có ca' };
+
+// Dải công: yếu tố riêng của sản phẩm, nhìn một giây biết tháng này ổn hay không (DESIGN.md).
+export function AttendanceStrip({ days, onPick }: { days: CalendarDay[]; onPick?: (date: string) => void }) {
+  return (
+    <div className="flex gap-0.5 overflow-x-auto pb-1" role="list" aria-label="Dải công trong kỳ">
+      {days.map((day) => (
+        <button
+          key={day.date}
+          type="button"
+          role="listitem"
+          title={`${weekdayOf(day.date)} ${fmtDate(day.date)}: ${day.future ? 'Chưa tới' : toneLabels[day.tone]}`}
+          onClick={() => onPick?.(day.date)}
+          className={cn('flex h-9 min-w-5 flex-1 flex-col items-center justify-center rounded-md text-[11px] leading-none', `tone-${day.tone}`, day.future && 'opacity-50')}
+        >
+          <span className="num">{Number(day.date.slice(8, 10))}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ToneLegend() {
+  return (
+    <ul className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
+      {(Object.keys(toneLabels) as DayTone[]).map((tone) => (
+        <li key={tone} className="flex items-center gap-1">
+          <span className={cn('size-3 rounded-sm', `tone-${tone}`)} />
+          {toneLabels[tone]}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface DayDetail {
+  date: string;
+  type: string;
+  shifts: { id: number; shiftId: number; shiftCode: string; shiftName: string; startTime: string; endTime: string; checkInCount: number; checkOutCount: number; checkIn: string | null; checkOut: string | null; lateMinutes: number; earlyMinutes: number; workValue: number; status: string; final: boolean; onsite: boolean; adjusted: boolean }[];
+  punches: { id: number; at: string; source: string; ip: string | null; place: string | null; photoFileId: number | null }[];
+  requests: { type: string; code: string; status: string }[];
+  edits: { field: string; systemValue: number; value: number; actorName: string; reason: string; needsReview: boolean }[];
+  adjustments: { request: { id: number; code: string; checkIn: string | null; checkOut: string | null; reason: string; status: string; createdBy: string }; shiftCode: string }[];
+}
+
+// Bấm ảnh thu nhỏ để xem nhanh, không rời trang đang xem.
+export function PunchPhoto({ fileId, label }: { fileId: number; label: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" aria-label={`Xem ảnh chấm công ${label}`} onClick={() => setOpen(true)} className="flex-none cursor-pointer overflow-hidden rounded-md transition-opacity duration-150 hover:opacity-80">
+        <img src={fileUrl(fileId)} alt="" loading="lazy" className="size-10 object-cover" />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Ảnh chấm công</DialogTitle>
+            <DialogDescription>{label}</DialogDescription>
+          </DialogHeader>
+          <img src={fileUrl(fileId)} alt={`Ảnh chấm công ${label}`} className="w-full rounded-lg" />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+// F12.2, F17.3: giải thích một ngày công. Dùng chung cho nhân viên và HR.
+export function DayDetailDialog({ employeeId, date, onClose, actions }: { employeeId: number; date: string | null; onClose: () => void; actions?: (detail: DayDetail) => React.ReactNode }) {
+  const { data } = useFetch<DayDetail>(date ? `/att/timesheet/day/${employeeId}` : null, { date: date ?? undefined });
+  return (
+    <Dialog open={Boolean(date)} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {date ? `${weekdayOf(date)}, ${fmtDate(date)}` : ''}
+          </DialogTitle>
+          <DialogDescription>{data ? DAY_TYPES[data.type] : ''}</DialogDescription>
+        </DialogHeader>
+        {data ? (
+          <div className="space-y-4">
+            <section>
+              <h3 className="mb-1 font-medium">Ca làm việc</h3>
+              {data.shifts.length ? (
+                <ul className="divide-rule divide-y">
+                  {data.shifts.map((s) => (
+                    <li key={s.id} className="py-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span>
+                          {s.shiftName} <span className="text-muted-foreground">{s.startTime}–{s.endTime}</span>
+                        </span>
+                        <StatusBadge code={s.status} label={s.final || s.status === 'HOLIDAY' ? undefined : `Tạm tính: ${statusLabel(s.status)}`} />
+                      </div>
+                      <div className="text-muted-foreground num mt-0.5 text-xs">
+                        Vào {s.checkIn ?? '–'}, ra {s.checkOut ?? '–'}, công {s.workValue}
+                        {s.lateMinutes ? `, muộn ${s.lateMinutes} phút` : ''}
+                        {s.earlyMinutes ? `, sớm ${s.earlyMinutes} phút` : ''}
+                        {s.onsite ? ', Onsite' : ''}
+                        {s.adjusted ? ', đã điều chỉnh' : ''}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground">Không có ca.</p>
+              )}
+            </section>
+            <section>
+              <h3 className="mb-1 font-medium">Lượt chấm ({data.punches.length})</h3>
+              {data.punches.length ? (
+                <ul className="num flex flex-wrap gap-x-4 gap-y-1">
+                  {data.punches.map((p) => (
+                    <li key={p.id} className="flex items-center gap-2">
+                      {p.photoFileId ? <PunchPhoto fileId={p.photoFileId} label={fmtDateTime(p.at)} /> : null}
+                      <span>
+                        {fmtTime(p.at)} <span className="text-muted-foreground text-xs">{p.place ?? PUNCH_SOURCES[p.source]}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground">Chưa có lượt chấm.</p>
+              )}
+            </section>
+            {data.requests.length ? (
+              <section>
+                <h3 className="mb-1 font-medium">Yêu cầu liên quan</h3>
+                <ul>
+                  {data.requests.map((r) => (
+                    <li key={r.code} className="flex items-center gap-2">
+                      {r.type} <span className="code">{r.code}</span> <StatusBadge code={r.status} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {data.adjustments.length ? (
+              <section>
+                <h3 className="mb-1 font-medium">Lịch sử điều chỉnh</h3>
+                <ul className="space-y-1">
+                  {data.adjustments.map(({ request: r, shiftCode }) => (
+                    <li key={r.id} className="flex flex-wrap items-center gap-2">
+                      <span className="code">{shiftCode}</span>
+                      <span className="num">{r.checkIn ?? '–'} / {r.checkOut ?? '–'}</span>
+                      <StatusBadge code={r.status} />
+                      <span className="text-muted-foreground text-xs">{r.createdBy}: {r.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {data.edits.length ? (
+              <section>
+                <h3 className="mb-1 font-medium">HR đã sửa</h3>
+                {data.edits.map((e) => (
+                  <p key={e.field} className="text-muted-foreground">
+                    {e.field === 'WORK' ? 'Công ngày' : 'OT'}: {e.systemValue} thành {e.value}, {e.actorName}. {e.reason}
+                    {e.needsReview ? ' Cần xem lại vì dữ liệu gốc đã đổi.' : ''}
+                  </p>
+                ))}
+              </section>
+            ) : null}
+            {actions?.(data)}
+          </div>
+        ) : (
+          <Dash />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const NEEDS_ADJUSTING = ['MISSING_IN', 'MISSING_OUT', 'ABSENT', 'LATE', 'EARLY', 'LATE_EARLY'];
+
+// Mặc định theo lượt bị thiếu (ATT F13.1); ca chỉ yêu cầu một chiều thì chỉ điều chỉnh chiều đó.
+function adjustmentKind(shift?: DayDetail['shifts'][number]) {
+  if (shift?.status === 'MISSING_IN' || shift?.checkOutCount === 0) return 'IN';
+  if (shift?.status === 'MISSING_OUT' || shift?.checkInCount === 0) return 'OUT';
+  return 'BOTH';
+}
+
+// Điền sẵn ca có vấn đề và giờ của ca đó, dùng chung cho nhân viên đề xuất và HR điều chỉnh trực tiếp.
+export function AdjustmentDialog({ detail, title, description, submitLabel, busy, onClose, onSubmit }: { detail: DayDetail | null; title: string; description?: string; submitLabel?: string; busy?: boolean; onClose: () => void; onSubmit: (values: FormValues) => void }) {
+  const shift = detail?.shifts.find((s) => NEEDS_ADJUSTING.includes(s.status)) ?? detail?.shifts[0];
+  return (
+    <FormDialog
+      open={Boolean(detail)}
+      onOpenChange={onClose}
+      title={title}
+      description={description}
+      submitLabel={submitLabel}
+      busy={busy}
+      initial={{
+        shiftId: shift ? String(shift.shiftId) : undefined,
+        kind: adjustmentKind(shift),
+        checkIn: shift?.startTime,
+        checkOut: shift?.endTime,
+      }}
+      fields={[
+        { name: 'shiftId', label: 'Ca', type: 'select', required: true, options: detail?.shifts.map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` })) },
+        { name: 'kind', label: 'Loại', type: 'select', required: true, options: [{ value: 'IN', label: 'Check-in' }, { value: 'OUT', label: 'Check-out' }, { value: 'BOTH', label: 'Cả hai' }] },
+        { name: 'checkIn', label: 'Giờ vào', type: 'time', when: (v) => v.kind !== 'OUT' },
+        { name: 'checkOut', label: 'Giờ ra', type: 'time', when: (v) => v.kind !== 'IN' },
+        { name: 'reason', label: 'Lý do', type: 'textarea', required: true },
+      ]}
+      onSubmit={(v) => onSubmit({ ...v, checkIn: v.kind === 'OUT' ? null : v.checkIn, checkOut: v.kind === 'IN' ? null : v.checkOut })}
+    />
+  );
+}
+
+export type { DayDetail };

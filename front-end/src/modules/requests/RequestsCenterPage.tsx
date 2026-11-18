@@ -1,0 +1,244 @@
+import { CalendarDays, ChevronLeft, ChevronRight, FileText, List, Plus, Search } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { FilterSelect } from '@/components/data/form';
+import { DataBlock, EmptyBlock, PageHeader, Panel, PersonAvatar, StatusBadge, ViewSwitch } from '@/components/data/page';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useAuth } from '@/lib/auth';
+import { fmtDateTime, fmtMonth, fmtNumber, fold, monthRange, shiftDate, shiftMonth, todayText, weekStart } from '@/lib/format';
+import { useFetch } from '@/lib/hooks';
+import { REQUEST_STATUSES, STATUS, toOptions, type StatusCode } from '@/lib/labels';
+import { cn } from '@/lib/utils';
+import { isRequestItem, type InboxItem } from '@/modules/home/InboxPage';
+import { CreateRequest } from './CreateRequest';
+import { INBOX_TYPE, useRequests, type RequestItem } from './model';
+import { RequestPane, useTrail } from './RequestDetail';
+
+const VIEWS = [
+  { value: 'list', label: 'Danh sách', icon: List },
+  { value: 'calendar', label: 'Lịch biểu', icon: CalendarDays },
+];
+const GROUPS = { 'Nghỉ': 'Nghỉ', 'Chấm công': 'Chấm công', OT: 'OT', Onsite: 'Onsite' };
+const keyOf = (i: { kind: string; id: number }) => `${i.kind}-${i.id}`;
+
+// Dòng quỹ phép gọn ở đầu danh sách; chi tiết và lịch sử ở trang Quỹ phép của tôi.
+function QuotaLine() {
+  const year = Number(todayText().slice(0, 4));
+  const balance = useFetch<{ available: number; held: number; used: number }>('/lvo/balance', { year });
+  if (!balance.data) return null;
+  return (
+    <div className="bg-primary-soft flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm">
+      <span>
+        Phép năm còn <b className="num text-primary">{fmtNumber(balance.data.available, 1)}</b> ngày
+        <span className="text-muted-foreground">, tạm giữ {fmtNumber(balance.data.held, 1)}</span>
+      </span>
+      <Link className="text-primary font-medium hover:underline" to="/phep-cua-toi">Chi tiết</Link>
+    </div>
+  );
+}
+
+// Một đơn trong danh sách trái; đơn của mình đang chờ thì hỏi thêm quy trình để hiện nhãn Chờ bổ sung.
+function ItemCard({ item, inbox, selected, mine, onPick }: { item: RequestItem; inbox?: InboxItem; selected: boolean; mine: boolean; onPick: () => void }) {
+  const trail = useTrail(mine && item.status === 'PENDING' && !inbox ? item : null);
+  const needsInfo = inbox?.needsInfo ?? trail.data?.needsInfo;
+  const level = inbox?.level ?? trail.data?.level;
+  const levels = inbox?.levels ?? trail.data?.levels;
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-current={selected}
+      className={cn('relative flex w-full gap-3 border-b px-3 py-3 text-left transition-colors duration-150 last:border-b-0', selected ? 'bg-primary-soft before:bg-primary before:absolute before:inset-y-0 before:left-0 before:w-[3px]' : 'hover:bg-muted/60')}
+    >
+      <PersonAvatar name={item.employeeName} className="size-9 text-xs" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-start justify-between gap-2">
+          <span className="truncate font-medium">{item.title}</span>
+          <StatusBadge code={item.status} />
+        </span>
+        <span className="text-muted-foreground block truncate text-xs">{item.employeeName}, {item.when}</span>
+        <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span className="code text-muted-foreground">{item.code}</span>
+          {inbox ? <span className="tone-info rounded-full px-2 py-0.5 font-medium">Chờ bạn duyệt</span> : null}
+          {needsInfo ? <span className="tone-warn rounded-full px-2 py-0.5 font-medium">Chờ bổ sung</span> : null}
+          {levels && levels > 1 && item.status === 'PENDING' ? <span className="text-muted-foreground">Cấp {level}/{levels}</span> : null}
+          <span className="text-muted-foreground ml-auto">{fmtDateTime(item.createdAt).slice(0, 10)}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function RequestCalendar({ items, onOpen }: { items: RequestItem[]; onOpen: (item: RequestItem) => void }) {
+  const [month, setMonth] = useState(`${todayText().slice(0, 7)}-01`);
+  const { from, to } = monthRange(month);
+  const start = weekStart(from);
+  const weeks = Math.ceil((Math.round((Date.parse(`${to}T00:00:00`) - Date.parse(`${start}T00:00:00`)) / 86_400_000) + 1) / 7);
+  const days = Array.from({ length: weeks * 7 }, (_, i) => shiftDate(start, i));
+  return (
+    <Panel
+      title={fmtMonth(month)}
+      actions={
+        <span className="flex items-center gap-1">
+          <Button variant="outline" size="icon" className="size-8" aria-label="Tháng trước" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
+          <Button variant="outline" size="sm" onClick={() => setMonth(`${todayText().slice(0, 7)}-01`)}>Tháng này</Button>
+          <Button variant="outline" size="icon" className="size-8" aria-label="Tháng sau" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
+        </span>
+      }
+    >
+      <div className="overflow-x-auto">
+        <div className="grid min-w-[700px] grid-cols-7 gap-px overflow-hidden rounded-lg border bg-[var(--border)]">
+          {['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'].map((d) => (
+            <div key={d} className="bg-muted py-1.5 text-center text-xs font-semibold">{d}</div>
+          ))}
+          {days.map((date) => {
+            const list = items.filter((i) => i.dates.includes(date));
+            return (
+              <div key={date} className={cn('bg-card min-h-24 p-1.5', (date < from || date > to) && 'bg-muted/50 text-muted-foreground')}>
+                <div className={cn('num mb-1 text-xs font-medium', date === todayText() && 'bg-primary inline-flex size-5 items-center justify-center rounded-full text-white')}>{Number(date.slice(8, 10))}</div>
+                <ul className="space-y-0.5">
+                  {list.slice(0, 3).map((i) => (
+                    <li key={keyOf(i)}>
+                      <button type="button" onClick={() => onOpen(i)} title={`${i.employeeName}: ${i.title}`} className={cn('w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium', `tone-${STATUS[i.status as StatusCode]?.tone ?? 'none'}`)}>
+                        {i.employeeName.split(' ').at(-1)}: {i.title}
+                      </button>
+                    </li>
+                  ))}
+                  {list.length > 3 ? <li className="text-muted-foreground px-1 text-[11px]">+{list.length - 3} đơn khác</li> : null}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
+// Module Đơn từ: trái là danh sách mọi loại đơn (nghỉ, chấm công, OT, Onsite), giữa là nội dung và thao tác duyệt.
+export function RequestsCenterPage() {
+  const { me, can } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const [creating, setCreating] = useState(params.get('tao') === '1');
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState('');
+  const [group, setGroup] = useState('');
+  const [view, setView] = useState('list');
+  const query = useRequests((fn) => can(fn));
+  const inbox = useFetch<InboxItem[]>('/home/inbox');
+  const inboxOf = new Map((inbox.data ?? []).map((i) => [`${i.type}-${i.id}`, i]));
+  const findInbox = (i: RequestItem) => inboxOf.get(`${INBOX_TYPE[i.kind]}-${i.id}`);
+  const seesOthers = ['lvo.leave', 'att.adjustment', 'att.ot', 'lvo.onsite'].some((fn) => me?.perms[fn]?.scope && me.perms[fn].scope !== 'SELF');
+  const todoCount = inbox.data?.filter(isRequestItem).length ?? 0;
+  const tabs = [
+    { value: 'can-duyet', label: 'Cần duyệt', count: todoCount },
+    { value: 'cua-toi', label: 'Của tôi', count: 0 },
+    ...(seesOthers ? [{ value: 'tat-ca', label: 'Tất cả', count: 0 }] : []),
+  ];
+  const tab = tabs.some((t) => t.value === params.get('xem')) ? params.get('xem')! : todoCount ? 'can-duyet' : 'cua-toi';
+  const selectedKey = params.get('don');
+  const canCreate = can('lvo.leave', 'update') || (Boolean(me?.employeeId) && ['lvo.leave', 'att.adjustment', 'att.shift_change'].some((fn) => can(fn, 'create')));
+  const setParam = (patch: Record<string, string | null>) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      for (const [key, value] of Object.entries(patch)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      return next;
+    }, { replace: true });
+
+  const needle = fold(q.trim());
+  const filter = (items: RequestItem[]) =>
+    items.filter(
+      (i) =>
+        (tab === 'can-duyet' ? Boolean(findInbox(i)) : tab === 'cua-toi' ? i.employeeId === me?.employeeId : true) &&
+        (!status || i.status === status) &&
+        (!group || i.group === group) &&
+        (!needle || fold(`${i.code} ${i.title} ${i.employeeName}`).includes(needle)),
+    );
+  const openCreate = (open: boolean) => {
+    setCreating(open);
+    if (!open && params.get('tao')) setParam({ tao: null });
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Đơn từ"
+        note="Nghỉ phép, điều chỉnh chấm công, đổi ca, OT, Onsite: gửi, theo dõi và duyệt ở một chỗ."
+        actions={
+          <>
+            <ViewSwitch value={view} onChange={setView} options={VIEWS} />
+            {canCreate ? <Button onClick={() => openCreate(true)}><Plus />Tạo đơn từ</Button> : null}
+          </>
+        }
+      />
+      <DataBlock query={query} rows={8}>
+        {(all) => {
+          const rows = filter(all);
+          const selected = all.find((i) => keyOf(i) === selectedKey) ?? null;
+          if (view === 'calendar') {
+            return (
+              <RequestCalendar
+                items={rows}
+                onOpen={(i) => {
+                  setView('list');
+                  setParam({ don: keyOf(i) });
+                }}
+              />
+            );
+          }
+          return (
+            <div className="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
+              <section className={cn('bg-card flex flex-col overflow-hidden rounded-xl border shadow-xs lg:sticky lg:top-0 lg:max-h-[calc(100dvh-11rem)]', selected && 'hidden lg:flex')} aria-label="Danh sách đơn">
+                <div className="space-y-2 border-b p-3">
+                  {me?.employeeId && can('lvo.balance') ? <QuotaLine /> : null}
+                  <div className="bg-muted flex rounded-lg p-1" role="tablist" aria-label="Lọc theo vai trò">
+                    {tabs.map((t) => (
+                      <button
+                        key={t.value}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === t.value}
+                        onClick={() => setParam({ xem: t.value })}
+                        className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors duration-150', tab === t.value ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+                      >
+                        {t.label}
+                        {t.count ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-[11px] text-white">{t.count}</span> : null}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative">
+                    <Search aria-hidden className="text-muted-foreground absolute top-2 left-2.5 size-4" />
+                    <Input className="h-8 pl-8" placeholder="Tìm theo mã, loại đơn, người gửi" aria-label="Tìm đơn" value={q} onChange={(e) => setQ(e.target.value)} />
+                  </div>
+                  <div className="flex gap-2">
+                    <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder="Mọi trạng thái" className="w-full flex-1" />
+                    <FilterSelect value={group} onChange={setGroup} options={toOptions(GROUPS)} placeholder="Mọi loại đơn" className="w-full flex-1" />
+                  </div>
+                </div>
+                <div className="min-h-40 flex-1 overflow-y-auto">
+                  {rows.length ? (
+                    rows.map((i) => <ItemCard key={keyOf(i)} item={i} inbox={findInbox(i)} mine={i.employeeId === me?.employeeId} selected={keyOf(i) === selectedKey} onPick={() => setParam({ don: keyOf(i) })} />)
+                  ) : (
+                    <p className="text-muted-foreground p-6 text-center text-sm">{tab === 'can-duyet' ? 'Không có đơn nào chờ bạn duyệt.' : 'Không có đơn phù hợp.'}</p>
+                  )}
+                </div>
+              </section>
+              <div className={cn('min-w-0', !selected && 'hidden lg:block')}>
+                {selected ? (
+                  <RequestPane key={keyOf(selected)} item={selected} onBack={() => setParam({ don: null })} />
+                ) : (
+                  <EmptyBlock icon={FileText}>Chọn một đơn ở danh sách bên trái để xem nội dung và duyệt.</EmptyBlock>
+                )}
+              </div>
+            </div>
+          );
+        }}
+      </DataBlock>
+      <CreateRequest open={creating} onOpenChange={openCreate} />
+    </>
+  );
+}

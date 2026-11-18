@@ -1,0 +1,272 @@
+import type { Actor } from '../../../shared/actor.ts';
+import { audit } from '../../../shared/audit.ts';
+import { addDays, dm, eachDay, today } from '../../../shared/clock.ts';
+import { tx } from '../../../shared/db.ts';
+import { forbidden, notFound } from '../../../shared/errors.ts';
+import { ATTACHMENT, checkFiles, filesOf, saveFile, type UploadedFile } from '../../../shared/files.ts';
+import type { EventBus } from '../../../shared/events.ts';
+import type { Notifier } from '../../../shared/notifier.ts';
+import { assertRules, type Rule } from '../../../shared/rules.ts';
+import { requestCode } from '../../../shared/sequence.ts';
+import { setting } from '../../../shared/settings.ts';
+import { sessionOf, type AttApi } from '../../att/index.ts';
+import { assertInScope, createApprovalFlow, employeeIdOf, has, hasRole, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
+import { employees } from '../../core/models/schema.ts';
+import type { BalanceService } from './balance.service.ts';
+import * as repo from '../models/leave.repo.ts';
+import * as onsite from '../models/onsite.repo.ts';
+import { sessionsClash, type DaySession } from '../models/policy.ts';
+import type { LeaveRequest, LeaveType } from '../models/schema.ts';
+
+export interface LeaveInput {
+  typeId: number;
+  fromDate: string;
+  toDate: string;
+  firstSession: DaySession;
+  lastSession: DaySession;
+  reason: string;
+}
+
+interface LeaveContext extends LeaveInput {
+  employeeId: number;
+  type: LeaveType;
+  days: { date: string; session: DaySession; value: number }[];
+  total: number;
+  fileCount: number;
+  onBehalf: boolean;
+}
+
+interface Deps {
+  core: CoreApi;
+  att: AttApi;
+  balance: BalanceService;
+  events: EventBus;
+  notifier: Notifier;
+}
+
+export type LeaveService = ReturnType<typeof createLeaveService>;
+
+export function createLeaveService({ core, att, balance, events, notifier }: Deps) {
+  // BR-LVO-05: chỉ tính ngày Làm việc, Làm bù có ca theo lịch hiệu lực.
+  async function computeDays(employeeId: number, input: Pick<LeaveInput, 'fromDate' | 'toDate' | 'firstSession' | 'lastSession'>) {
+    const typeOf = await att.dayTypeResolver(input.fromDate, input.toDate);
+    const days: LeaveContext['days'] = [];
+    for (const date of eachDay(input.fromDate, input.toDate)) {
+      const type = typeOf(date);
+      if (type !== 'WORK' && type !== 'MAKEUP') continue;
+      if (!(await att.effectiveShifts(employeeId, date)).length) continue;
+      const session: DaySession = date === input.fromDate ? input.firstSession : date === input.toDate ? input.lastSession : 'ALL';
+      days.push({ date, session, value: session === 'ALL' ? 1 : 0.5 });
+    }
+    return { days, total: days.reduce((sum, d) => sum + d.value, 0) };
+  }
+
+  const violation = (code: string, message: string) => ({ code, message });
+
+  // BR-LVO-04, 05, 06: thứ tự theo mục 6.1, dừng ở lỗi đầu tiên.
+  const rules: Rule<LeaveContext>[] = [
+    (c) => (c.fromDate > c.toDate ? violation('VALIDATION', 'Từ ngày phải trước hoặc bằng Đến ngày.') : null),
+    (c) => (!c.days.length ? violation('MSG-LVO-04', 'Khoảng ngày đã chọn không có ngày làm việc nào.') : null),
+    (c) => (c.type.status !== 'ACTIVE' ? violation('VALIDATION', 'Loại nghỉ không còn hoạt động.') : null),
+    (c) => (!c.type.allowHalfDay && c.days.some((d) => d.value < 1) ? violation('VALIDATION', `Loại nghỉ ${c.type.name} không cho nghỉ nửa ngày.`) : null),
+    // Buổi nghỉ phủ trọn ca theo giờ vào (LVO mục 1.4), nên ca cả ngày không chia được và phải có ca đúng buổi đã chọn.
+    async (c) => {
+      for (const d of c.days.filter((day) => day.session !== 'ALL')) {
+        const shifts = await att.effectiveShifts(c.employeeId, d.date);
+        if (shifts.some((s) => s.workValue > 0.5)) return violation('VALIDATION', `Ngày ${dm(d.date)} là ca cả ngày nên không nghỉ nửa ngày được. Hãy nghỉ cả ngày hoặc báo HR chia thành ca sáng, ca chiều.`);
+        if (!shifts.some((s) => sessionOf(s) === d.session)) return violation('VALIDATION', `Ngày ${dm(d.date)} không có ca ${d.session === 'AM' ? 'buổi sáng' : 'buổi chiều'}.`);
+      }
+      return null;
+    },
+    (c) => {
+      // HR tạo hộ thường để hợp thức hóa ngày đã nghỉ, nên như HR điều chỉnh trực tiếp (BR-ATT-14) không xét thời hạn.
+      if (c.onBehalf) return null;
+      const noticed = addDays(today(), c.type.noticeDays);
+      if (c.fromDate >= noticed) return null;
+      if (c.type.backdateDays && c.fromDate >= addDays(today(), -c.type.backdateDays)) return null;
+      if (c.type.backdateDays) return violation('MSG-LVO-02', `Chỉ được đăng ký ngày đã qua trong ${c.type.backdateDays} ngày.`);
+      return violation('MSG-LVO-02', `Loại nghỉ ${c.type.name} phải đăng ký trước tối thiểu ${c.type.noticeDays} ngày`);
+    },
+    (c) => (c.type.maxDays && c.total > c.type.maxDays ? violation('VALIDATION', `Loại nghỉ ${c.type.name} tối đa ${c.type.maxDays} ngày mỗi đơn.`) : null),
+    (c) => (c.type.requireAttachment && !c.fileCount ? violation('VALIDATION', `Loại nghỉ ${c.type.name} bắt buộc đính kèm minh chứng.`) : null),
+    async (c) => {
+      const employee = (await core.employee(c.employeeId))!;
+      if (c.fromDate < employee.joinDate || (employee.resignDate && c.toDate > employee.resignDate)) return violation('VALIDATION', 'Ngày nghỉ nằm ngoài thời gian làm việc.');
+      return null;
+    },
+    async (c) => {
+      for (const d of c.days) if (await att.isDateClosed(d.date)) return violation('MSG-ATT-01', `Kỳ công chứa ngày ${dm(d.date)} đã chốt, không thể thay đổi.`);
+      return null;
+    },
+    async (c) => {
+      const existing = await repo.activeDaysInRange(c.employeeId, c.fromDate, c.toDate);
+      for (const d of c.days) {
+        const clash = existing.find((e) => e.date === d.date && sessionsClash(e.session, d.session));
+        if (clash) return violation('MSG-LVO-03', `Ngày ${dm(d.date)} đã có đơn nghỉ ${clash.code} đang chờ duyệt hoặc đã duyệt.`);
+      }
+      const trip = await onsite.activeForMember(c.employeeId, c.fromDate, c.toDate);
+      return trip ? violation('MSG-LVO-03', `Ngày ${dm(c.fromDate > trip.fromDate ? c.fromDate : trip.fromDate)} đã có Onsite ${trip.code} đang chờ duyệt hoặc đã duyệt.`) : null;
+    },
+    async (c) => {
+      if (!c.type.deductAnnual) return null;
+      const employee = (await core.employee(c.employeeId))!;
+      if (employee.employeeType === 'PROBATION' && !setting<boolean>('lvo.probation_use')) return violation('MSG-LVO-08', 'Bạn chưa được dùng phép năm trong thời gian thử việc.');
+      if (setting<boolean>('lvo.allow_overdraw')) return null;
+      const free = await balance.available(await balance.ensureBalance(c.employeeId, Number(c.fromDate.slice(0, 4))));
+      return c.total > free ? violation('MSG-LVO-01', `Số dư phép năm không đủ (khả dụng ${free} ngày, đơn cần ${c.total} ngày).`) : null;
+    },
+  ];
+
+  async function buildContext(employeeId: number, input: LeaveInput, fileCount: number, onBehalf: boolean): Promise<LeaveContext> {
+    const type = (await repo.findType(input.typeId)) ?? notFound('Loại nghỉ');
+    return { ...input, employeeId, type, fileCount, onBehalf, ...(await computeDays(employeeId, input)) };
+  }
+
+  // Người nghỉ của đơn: chính mình, hoặc nhân viên HR tạo hộ (Tài liệu nghiệp vụ, tạo đơn US-02).
+  async function subjectOf(actor: Actor, employeeId?: number | null) {
+    if (!employeeId || employeeId === actor.employeeId) return employeeIdOf(actor);
+    if (!has(actor, 'lvo.leave', 'update')) forbidden('Chỉ HR được tạo đơn hộ nhân viên.');
+    (await core.employee(employeeId)) ?? notFound('Nhân viên');
+    return employeeId;
+  }
+
+  // F04.1: tính thử số ngày, số dư sau khi nghỉ và người sẽ duyệt để hiển thị trên form.
+  async function preview(actor: Actor, input: LeaveInput, forEmployeeId?: number | null) {
+    const employeeId = await subjectOf(actor, forEmployeeId);
+    const context = await buildContext(employeeId, input, 0, employeeId !== actor.employeeId);
+    const year = Number(input.fromDate.slice(0, 4));
+    const free = await balance.available(await balance.ensureBalance(employeeId, year));
+    return { days: context.days, total: context.total, available: free, afterLeave: context.type.deductAnnual ? free - context.total : free, approvers: await core.approverNames('leave', employeeId) };
+  }
+
+  const dates = async (r: LeaveRequest) => (await repo.requestDays(r.id)).map((d) => d.date);
+
+  const flow = createApprovalFlow<LeaveRequest>({
+    type: 'leave',
+    fn: 'lvo.leave',
+    title: 'Đơn nghỉ',
+    find: repo.findRequest,
+    setStatus: repo.setRequestStatus,
+    assertOpen: async (r) => att.assertOpen(await dates(r)),
+    // BR-LVO-08.
+    canCancel(actor, r) {
+      // HR hủy được cả đơn còn chờ duyệt để sửa đơn tạo hộ nhầm.
+      if (hasRole(actor, 'HR')) return true;
+      if (actor.employeeId !== r.employeeId) return false;
+      return r.status === 'PENDING' || r.fromDate > today();
+    },
+    async afterApprove(r, actor) {
+      const type = (await repo.findType(r.typeId))!;
+      if (type.deductAnnual) await repo.setRequestCarry(r.id, await balance.consume(r.employeeId, r.fromDate, r.days, r.code));
+      await repo.addHistory(r.id, actor.name, 'Duyệt');
+      await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
+      await notifier.toEmployees([r.employeeId], { code: 'NTF-LVO-02', title: `Đơn nghỉ ${r.code} đã được duyệt`, link: '/don-tu', email: true });
+    },
+    async afterReject(r, actor, reason) {
+      await repo.addHistory(r.id, actor.name, 'Từ chối', reason);
+      await notifier.toEmployees([r.employeeId], { code: 'NTF-LVO-02', title: `Đơn nghỉ ${r.code} bị từ chối`, body: reason, link: '/don-tu', email: true });
+    },
+    async afterCancel(r, actor, reason) {
+      const type = (await repo.findType(r.typeId))!;
+      if (r.status === 'APPROVED' && type.deductAnnual) await balance.refund(r.employeeId, r.fromDate, r.days, r.carryDays, r.code);
+      await repo.addHistory(r.id, actor.name, 'Hủy', reason);
+      if (r.status !== 'APPROVED') return;
+      await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
+      const notice = { code: 'NTF-LVO-03', title: `Đơn nghỉ ${r.code} đã bị hủy`, body: reason, link: '/don-tu' };
+      const employee = await core.employee(r.employeeId);
+      await notifier.toEmployees([r.deciderId, actor.employeeId === r.employeeId ? null : r.employeeId, employee?.managerId], notice);
+    },
+    async afterExpire(r) {
+      await repo.addHistory(r.id, 'Hệ thống', 'Hết hạn', 'Kỳ công đã chốt');
+      await notifier.toEmployees([r.employeeId], { code: 'NTF-LVO-02', title: `Đơn nghỉ ${r.code} đã hết hạn`, link: '/don-tu', email: true });
+    },
+  }, notifier);
+
+  async function create(actor: Actor, input: LeaveInput, files: UploadedFile[], options: { employeeId?: number | null; autoApprove?: boolean } = {}) {
+    const employeeId = await subjectOf(actor, options.employeeId);
+    const onBehalf = employeeId !== actor.employeeId;
+    checkFiles(files, ATTACHMENT);
+    const context = await buildContext(employeeId, input, files.length, onBehalf);
+    await assertRules(rules, context);
+    return tx(async () => {
+      const row = await repo.insertRequest({ ...input, code: await requestCode('NP'), employeeId, days: context.total }, context.days);
+      for (const file of files) await saveFile(actor, file, 'leave', row.id);
+      await repo.addHistory(row.id, actor.name, onBehalf ? 'Tạo hộ' : 'Gửi đơn');
+      await audit(actor, onBehalf ? 'Tạo hộ đơn nghỉ' : 'Tạo đơn nghỉ', 'lvo.leave', row.id, null, { ...input, employeeId });
+      const employee = await core.employee(employeeId);
+      if (onBehalf && options.autoApprove) {
+        const approved = await flow.approveOnBehalf(actor, row.id);
+        await notifier.toEmployees([employee?.managerId], { code: 'NTF-LVO-02', title: `HR đã tạo và duyệt đơn nghỉ ${row.code} của ${employee?.fullName}`, link: '/don-tu' });
+        return approved;
+      }
+      await flow.notifySubmitted(row, { code: 'NTF-LVO-01', title: 'Có đơn nghỉ mới chờ duyệt', body: `${employee?.fullName} xin nghỉ ${context.total} ngày.`, link: '/don-tu', email: true });
+      if (onBehalf) await notifier.toEmployees([employeeId], { code: 'NTF-LVO-02', title: `HR đã tạo hộ đơn nghỉ ${row.code} cho bạn`, link: '/don-tu' });
+      return row;
+    });
+  }
+
+  // Lý do chỉ người tạo, người duyệt, HR, Ban giám đốc xem được (LVO mục 2.3, quyết định của chủ dự án).
+  async function canSeeReason(actor: Actor, r: LeaveRequest) {
+    return seesEverything(actor) || actor.employeeId === r.employeeId || (await isApproverOf(actor, 'lvo.leave', r.employeeId)) || (await flow.isCurrentApprover(actor, r));
+  }
+
+  async function detail(actor: Actor, id: number) {
+    const row = (await repo.findRequestView(id)) ?? notFound('Đơn nghỉ');
+    await assertInScope(actor, 'lvo.leave', row.request.employeeId);
+    const showReason = await canSeeReason(actor, row.request);
+    return {
+      ...row,
+      request: { ...row.request, reason: showReason ? row.request.reason : null },
+      days: await repo.requestDays(id),
+      history: await repo.historyOf(id),
+      files: showReason ? await filesOf('leave', id) : [],
+      canDecide: await flow.isCurrentApprover(actor, row.request),
+    };
+  }
+
+  async function list(actor: Actor, filter: repo.RequestFilter) {
+    const rows = await repo.listRequests(await scopeWhere(actor, 'lvo.leave', employees.id), filter);
+    return Promise.all(rows.map(async (r) => ({ ...r, request: { ...r.request, reason: (await canSeeReason(actor, r.request)) ? r.request.reason : null } })));
+  }
+
+  // F06.2: Employee chỉ thấy tên và ngày của phòng ban mình.
+  async function calendar(actor: Actor, from: string, to: string) {
+    const scope = await scopeIds(actor, 'lvo.leave');
+    if (scope === null) return repo.calendarRows(from, to, null);
+    const department = actor.departmentId ? await core.activeIdsInDepartments([actor.departmentId]) : [];
+    return repo.calendarRows(from, to, [...new Set([...scope, ...department])]);
+  }
+
+  // BR-LVO-09: lịch hoặc ngày lễ đổi sau khi đơn đã duyệt thì tính lại và hoàn, trừ phần chênh lệch.
+  async function recalcApproved(touched: string[], employeeId?: number) {
+    if (!touched.length) return;
+    for (const { request: r } of await repo.approvedTouching(touched, employeeId)) {
+      const type = (await repo.findType(r.typeId))!;
+      const { days, total } = await computeDays(r.employeeId, r);
+      if (total === r.days) continue;
+      await repo.replaceRequestDays(r.id, days, total);
+      if (type.deductAnnual && total < r.days) await balance.refund(r.employeeId, r.fromDate, r.days - total, 0, r.code);
+      if (type.deductAnnual && total > r.days) await balance.consume(r.employeeId, r.fromDate, total - r.days, r.code);
+      await repo.addHistory(r.id, 'Hệ thống', 'Tính lại số ngày', `${r.days} ngày thành ${total} ngày`);
+    }
+  }
+
+  // ATT mục 6.6 và nhánh 3b của LVO mục 6.1: chốt kỳ thì đơn còn chờ hết hạn.
+  async function expireInRange(from: string, to: string) {
+    for (const r of await repo.pendingInRange(from, to)) await flow.expire(r);
+  }
+
+  return {
+    ...flow,
+    preview,
+    create,
+    detail,
+    list,
+    calendar,
+    recalcApproved,
+    expireInRange,
+    types: repo.listTypes,
+    pendingFor: repo.pendingFor,
+  };
+}
+

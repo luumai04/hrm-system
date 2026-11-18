@@ -1,0 +1,386 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { savePolicy } from '../src/modules/core/services/approval.ts';
+import { setClock } from '../src/shared/clock.ts';
+import { saveSetting } from '../src/shared/settings.ts';
+import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
+
+let c: Awaited<ReturnType<typeof boot>>;
+let f: Awaited<ReturnType<typeof orgFixture>>;
+const att = () => c.modules.att.services;
+const lvo = () => c.modules.lvo.services;
+
+const MONDAY = '2026-11-02';
+const OFFICE = { lat: 21.0285, lng: 105.8542, accuracy: 20 };
+
+before(async () => {
+  setClock(`${MONDAY} 09:00:00`);
+  c = await boot();
+  f = await orgFixture(c);
+  await lvo().locations.create(SYSTEM_HR, { name: 'Văn phòng chính', address: '1 Tràng Tiền, Hà Nội', lat: OFFICE.lat, lng: OFFICE.lng, radius: 150, forAttendance: true });
+});
+after(async () => {
+  setClock(null);
+  await closeDb();
+});
+
+const staff = () => actorOf('staff@test.vn');
+const manager = () => actorOf('manager@test.vn');
+const hr = () => actorOf('hr@test.vn');
+
+async function punchAt(date: string, times: string[]) {
+  const actor = await staff();
+  for (const time of times) {
+    setClock(`${date} ${time}:00`);
+    await att().punchService.webPunch(actor, '10.0.0.5', OFFICE);
+  }
+  setClock(`${date} 18:30:00`);
+}
+
+const dayResults = async (date: string) => (await att().timesheet.dayDetail(await hr(), f.staff.id, date)).shifts;
+
+test('BR-ATT-05: chế độ Cố định tự sinh lịch T2-T6, không sinh cuối tuần', async () => {
+  const shifts = (date: string) => att().scheduleService.effectiveShifts(f.staff.id, date);
+  assert.deepEqual((await shifts(MONDAY)).map((s) => s.code), ['SA', 'CH']);
+  assert.equal((await shifts('2026-11-07')).length, 0);
+});
+
+test('BR-ATT-12: chấm đủ 4 lượt, ca chiều muộn 24 phút thì công ngày 0,95', async () => {
+  await punchAt(MONDAY, ['08:00', '12:00', '13:24', '17:00']);
+  const results = await dayResults(MONDAY);
+  assert.deepEqual(results.map((r) => [r.status, r.workValue]), [['FULL', 0.5], ['LATE', 0.45]]);
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('BR-ATT-08: khử trùng lượt chấm và chặn IP ngoài danh sách', async () => {
+  setClock('2026-11-03 08:00:00');
+  await saveSetting('att.ip_allow', ['192.168.1.0/24']);
+  await expectCode('MSG-ATT-02', async () => att().punchService.webPunch(await staff(), '10.0.0.5', OFFICE));
+  await saveSetting('att.ip_allow', []);
+});
+
+test('Quyết định chủ dự án: ngày Lễ vẫn sinh ca ở chế độ Cố định, đủ công không cần chấm', async () => {
+  await att().calendar.createPeriod(SYSTEM_HR, { name: 'Nghỉ lễ thử', type: 'HOLIDAY', fromDate: '2026-11-04', toDate: '2026-11-04', note: null });
+  assert.equal((await att().scheduleService.effectiveShifts(f.staff.id, '2026-11-04')).length, 2);
+  setClock('2026-11-05 09:00:00');
+  await att().processing.processDay(f.staff.id, '2026-11-04');
+  const results = await dayResults('2026-11-04');
+  assert.deepEqual(results.map((r) => r.status), ['HOLIDAY', 'HOLIDAY']);
+  assert.equal(results.reduce((sum, r) => sum + r.workValue, 0), 1);
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('BR-ATT-05: Nghỉ đặc biệt không sinh ca; kỳ nghỉ giao nhau bị chặn', async () => {
+  await att().calendar.createPeriod(SYSTEM_HR, { name: 'Nghỉ công ty', type: 'SPECIAL_OFF', fromDate: '2026-11-06', toDate: '2026-11-06', note: null });
+  assert.equal((await att().scheduleService.effectiveShifts(f.staff.id, '2026-11-06')).length, 0);
+  await expectCode('MSG-ATT-07', () => att().calendar.createPeriod(SYSTEM_HR, { name: 'Trùng', type: 'HOLIDAY', fromDate: '2026-11-06', toDate: '2026-11-06', note: null }));
+});
+
+const leaveInput = (typeId: number, fromDate: string, toDate = fromDate, overrides = {}) => ({
+  typeId,
+  fromDate,
+  toDate,
+  firstSession: 'ALL' as const,
+  lastSession: 'ALL' as const,
+  reason: 'Việc gia đình',
+  ...overrides,
+});
+
+const annualId = async () => (await lvo().leaves.types()).find((t) => t.code === 'P')!.id;
+const available = async () => (await lvo().balance.myBalance(await hr(), f.staff.id, 2026)).available;
+
+test('BR-LVO-04: không đủ số dư bị chặn; cấp phép xong gửi được và tạm giữ', async () => {
+  const typeId = await annualId();
+  await expectCode('MSG-LVO-01', async () => lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-09'), []));
+  await lvo().balance.runDailyJobs();
+  assert.equal(await available(), 11);
+  const created = await lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-09', '2026-11-10'), []);
+  assert.equal(created.days, 2);
+  assert.equal(await available(), 9);
+  await expectCode('MSG-LVO-03', async () => lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-10'), []));
+  await expectCode('MSG-LVO-02', async () => lvo().leaves.create(await staff(), leaveInput(typeId, MONDAY), []));
+});
+
+test('BR-LVO-05: số ngày nghỉ bỏ ngày Lễ, cuối tuần; nửa ngày tính 0,5', async () => {
+  const typeId = await annualId();
+  const preview = await lvo().leaves.preview(await staff(), leaveInput(typeId, '2026-11-04', '2026-11-09'));
+  assert.deepEqual(preview.days.map((d) => d.date), ['2026-11-05', '2026-11-09']);
+  const half = await lvo().leaves.preview(await staff(), leaveInput(typeId, '2026-11-11', '2026-11-12', { firstSession: 'PM', lastSession: 'AM' }));
+  assert.equal(half.total, 1);
+  await expectCode('MSG-LVO-04', async () => {
+    const context = await lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-07', '2026-11-08'), []);
+    return context;
+  });
+});
+
+test('Duyệt đơn: không tự duyệt, sai quản lý bị chặn; duyệt xong ATT ghi nghỉ phép, hủy thì hoàn phép', async () => {
+  const id = (await lvo().leaves.list(await staff(), {}))[0].request.id;
+  await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await staff(), id));
+  await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await hr(), id));
+  await expectCode('VALIDATION', async () => lvo().leaves.reject(await manager(), id, ''));
+  const approved = await lvo().leaves.approve(await manager(), id);
+  assert.equal(approved.status, 'APPROVED');
+  assert.equal(await available(), 9);
+
+  setClock('2026-11-10 19:00:00');
+  await att().processing.processDay(f.staff.id, '2026-11-09');
+  assert.deepEqual((await dayResults('2026-11-09')).map((r) => r.status), ['LEAVE', 'LEAVE']);
+  assert.equal((await dayResults('2026-11-09')).reduce((s, r) => s + r.workValue, 0), 1);
+  await expectCode('FORBIDDEN', async () => lvo().leaves.cancel(await staff(), id));
+  await lvo().leaves.cancel(await hr(), id, 'Nhân viên đi làm lại');
+  assert.equal(await available(), 11);
+  assert.deepEqual((await dayResults('2026-11-09')).map((r) => r.status), ['ABSENT', 'ABSENT']);
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('Duyệt nhiều cấp: Quản lý trực tiếp rồi HR, yêu cầu bổ sung, đúng người đúng cấp', async () => {
+  await savePolicy(SYSTEM_HR, 'leave', [{ kind: 'MANAGER' }, { kind: 'HR' }]);
+  const created = await lvo().leaves.create(await staff(), leaveInput(await annualId(), '2026-11-23'), []);
+  await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await hr(), created.id));
+
+  await lvo().leaves.requestInfo(await manager(), created.id, 'Bổ sung giấy hẹn khám');
+  assert.equal((await lvo().leaves.trail(await staff(), created.id)).needsInfo, true);
+  await expectCode('FORBIDDEN', async () => lvo().leaves.supplement(await manager(), created.id, 'Không phải người gửi'));
+  await lvo().leaves.supplement(await staff(), created.id, 'Đã gửi giấy hẹn');
+  assert.equal((await lvo().leaves.trail(await manager(), created.id)).needsInfo, false);
+
+  assert.equal((await lvo().leaves.approve(await manager(), created.id)).status, 'PENDING');
+  await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await manager(), created.id));
+  const trail = await lvo().leaves.trail(await hr(), created.id);
+  assert.deepEqual(trail.steps.map((s) => s.status), ['APPROVED', 'CURRENT']);
+  assert.equal(trail.canDecide, true);
+  assert.equal((await lvo().leaves.approve(await hr(), created.id)).status, 'APPROVED');
+
+  // Từ chối ở cấp 2 thì đơn bị từ chối ngay.
+  const second = await lvo().leaves.create(await staff(), leaveInput(await annualId(), '2026-11-24'), []);
+  await lvo().leaves.approve(await manager(), second.id);
+  assert.equal((await lvo().leaves.reject(await hr(), second.id, 'Trùng lịch dự án')).status, 'REJECTED');
+  await lvo().leaves.cancel(await hr(), created.id, 'Dọn dữ liệu thử');
+  await savePolicy(SYSTEM_HR, 'leave', [{ kind: 'MANAGER' }]);
+});
+
+test('BR-LVO-09: đơn đã duyệt có ngày thành ngày Lễ thì tính lại và hoàn phần chênh', async () => {
+  const typeId = await annualId();
+  const row = await lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-16', '2026-11-17'), []);
+  await lvo().leaves.approve(await manager(), row.id);
+  assert.equal(await available(), 9);
+  await att().calendar.createPeriod(SYSTEM_HR, { name: 'Lễ mới', type: 'HOLIDAY', fromDate: '2026-11-17', toDate: '2026-11-17', note: null });
+  const detail = await lvo().leaves.detail(await hr(), row.id);
+  assert.equal(detail.request.days, 1);
+  assert.equal(await available(), 10);
+});
+
+test('BR-LVO-06: Thử việc không dùng phép năm', async () => {
+  const probation = await f.person('thuviec@test.vn', 'EMPLOYEE', { employeeType: 'PROBATION', managerId: f.manager.id });
+  await lvo().balance.adjust(await hr(), { employeeId: probation.id, year: 2026, delta: 2, reason: 'Thử' });
+  await expectCode('MSG-LVO-08', async () => lvo().leaves.create(await actorOf('thuviec@test.vn'), leaveInput(await annualId(), '2026-11-18'), []));
+});
+
+test('Đơn WFH được duyệt: đủ công đi làm, không cần chấm, không trừ phép, không tính vào nghỉ có lương', async () => {
+  const date = '2026-11-25';
+  const typeId = (await lvo().leaves.types()).find((t) => t.code === 'WFH')!.id;
+  const before = await available();
+  const row = await lvo().leaves.create(await staff(), leaveInput(typeId, date, date, { reason: 'Làm việc tại nhà' }), []);
+  await lvo().leaves.approve(await manager(), row.id);
+  assert.equal(await available(), before);
+
+  setClock(`${date} 19:00:00`);
+  await att().processing.processDay(f.staff.id, date);
+  assert.deepEqual((await dayResults(date)).map((r) => [r.status, r.workValue]), [['FULL', 0.5], ['FULL', 0.5]]);
+  const sheet = (await att().timesheet.list(await hr(), { from: date, to: date })).find((r) => r.employeeId === f.staff.id)!;
+  assert.deepEqual([sheet.worked, sheet.paidLeave, sheet.actual], [1, 0, 1]);
+  const related = (await att().timesheet.dayDetail(await hr(), f.staff.id, date)).requests;
+  assert.deepEqual(related, [{ type: 'Làm việc từ xa', code: row.code, status: 'APPROVED' }]);
+  await lvo().leaves.cancel(await hr(), row.id, 'Dọn dữ liệu thử');
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('OT: trùng ca, vượt giới hạn bị chặn; duyệt rồi tính thực tế; Manager tạo cho Team duyệt ngay', async () => {
+  const actor = await staff();
+  const date = '2026-11-03';
+  setClock(`${date} 09:00:00`);
+  await expectCode('MSG-ATT-04', () => att().ot.create(actor, { date, startTime: '16:00', endTime: '18:00', reason: 'Trùng ca' }));
+  await expectCode('MSG-ATT-04', () => att().ot.create(actor, { date, startTime: '17:30', endTime: '23:00', reason: 'Quá giờ' }));
+  const [row] = await att().ot.create(actor, { date, startTime: '17:30', endTime: '19:30', reason: 'Phát hành' });
+  assert.equal(row.status, 'PENDING');
+  await att().ot.approve(await manager(), row.id);
+  await punchAt(date, ['08:00', '12:00', '13:00', '19:10']);
+  const list = await att().ot.list(await hr(), date, date);
+  assert.equal(list[0].actualMinutes, 90);
+  setClock(`${date} 21:00:00`);
+  const sheet = await att().timesheet.list(await hr(), { from: date, to: date });
+  assert.equal(sheet.find((r) => r.employeeId === f.staff.id)!.ot.WORKDAY, 1.5);
+
+  setClock('2026-11-12 09:00:00');
+  const [team] = await att().ot.create(await manager(), { date: '2026-11-12', startTime: '18:00', endTime: '19:00', reason: 'Trực', employeeIds: [f.staff.id] });
+  assert.equal(team.status, 'APPROVED');
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('BR-ATT-14: quá hạn, ngoài cửa sổ bị chặn; duyệt tạo lượt Điều chỉnh và tính lại', async () => {
+  const date = '2026-11-05';
+  await punchAt(date, ['08:00', '13:00', '17:00']);
+  assert.deepEqual((await dayResults(date)).map((r) => r.status), ['MISSING_OUT', 'FULL']);
+  const morning = (await dayResults(date))[0].shiftId;
+  const input = { date, shiftId: morning, kind: 'OUT' as const, checkIn: null, checkOut: '12:00', reason: 'Quên chấm' };
+
+  setClock('2026-11-09 09:00:00');
+  await expectCode('MSG-ATT-03', async () => att().adjustments.create(await staff(), input));
+  setClock('2026-11-06 09:00:00');
+  await expectCode('MSG-ATT-03', async () => att().adjustments.create(await staff(), { ...input, checkOut: '14:00' }));
+  const row = await att().adjustments.create(await staff(), input);
+  await att().adjustments.approve(await manager(), row.id);
+  const results = await dayResults(date);
+  assert.deepEqual([results[0].status, results[0].adjusted, results[0].checkOut], ['FULL', true, '12:00']);
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('F06-F08: đổi ca ghi đè lịch hiệu lực, lịch gốc giữ nguyên, hủy thì gỡ ghi đè', async () => {
+  const { shiftService, shiftChanges, scheduleService } = att();
+  const night = await shiftService.createShift(SYSTEM_HR, { code: 'TOI', name: 'Ca tối', startTime: '14:00', endTime: '22:00', breakStart: null, breakEnd: null, workValue: 1, flexMinutes: 5, earlyWindow: 60, lateWindow: 60, color: null });
+  const date = '2026-11-13';
+  const request = await shiftChanges.create(await staff(), { days: [{ date, dayTemplateId: null, shiftId: night.id }], reason: 'Việc nhà' });
+  await expectCode('MSG-ATT-05', async () => shiftChanges.create(await staff(), { days: [{ date, dayTemplateId: null, shiftId: night.id }], reason: 'Trùng' }));
+  await shiftChanges.approve(await manager(), request.id);
+  assert.deepEqual((await scheduleService.effectiveShifts(f.staff.id, date)).map((s) => s.code), ['TOI']);
+  await shiftChanges.cancel(await staff(), request.id);
+  assert.deepEqual((await scheduleService.effectiveShifts(f.staff.id, date)).map((s) => s.code), ['SA', 'CH']);
+});
+
+test('F05: phân ca hàng loạt có xem trước, ngày chốt và trùng được liệt kê; Employee không thấy Nháp', async () => {
+  const { shiftService, scheduleService } = att();
+  const defaultScheduleId = (await shiftService.listScheduleTemplates())[0].id;
+  await scheduleService.changeCompanyMode(SYSTEM_HR, { companyMode: 'MIXED', defaultScheduleId });
+  await scheduleService.changeEmployeeMode(SYSTEM_HR, f.staff.id, 'SHIFT');
+  const dayTemplateId = (await shiftService.listDayTemplates())[0].id;
+  const input = { scheduleTemplateId: null, dayTemplateId, weekdays: [1], employeeIds: [f.staff.id], departmentIds: [], from: '2026-11-23', to: '2026-11-30', onConflict: 'SKIP' as const };
+  const preview = await scheduleService.bulkAssign(await hr(), input, false);
+  assert.equal(preview.created, 2);
+  assert.equal((await scheduleService.effectiveShifts(f.staff.id, '2026-11-23')).length, 0);
+  await scheduleService.bulkAssign(await hr(), input, true);
+  const draftView = await scheduleService.matrix(await staff(), { from: '2026-11-23', to: '2026-11-23' });
+  assert.equal(draftView.cells[`${f.staff.id}:2026-11-23`], undefined);
+  assert.equal((await scheduleService.matrix(await hr(), { from: '2026-11-23', to: '2026-11-23' })).cells[`${f.staff.id}:2026-11-23`].length, 2);
+  assert.equal((await scheduleService.publish(await hr(), { from: '2026-11-23', to: '2026-11-30', employeeIds: [f.staff.id], departmentId: null })).count, 4);
+  assert.equal((await scheduleService.matrix(await staff(), { from: '2026-11-23', to: '2026-11-23' })).cells[`${f.staff.id}:2026-11-23`].length, 2);
+  await scheduleService.changeCompanyMode(SYSTEM_HR, { companyMode: 'FIXED', defaultScheduleId });
+});
+
+test('F05: xóa ca ngày đã xuất bản rồi kéo ca mới thì ca mới là Nháp, kể cả nhân viên Cố định', async () => {
+  const { shiftService, scheduleService } = att();
+  const date = '2026-11-26';
+  const [shift] = await shiftService.listShifts();
+  assert.ok((await scheduleService.effectiveShifts(f.staff.id, date)).length);
+  await scheduleService.editDay(await hr(), { employeeId: f.staff.id, date, shiftIds: [], reason: 'Đổi lịch' });
+  await scheduleService.setCell(await hr(), { employeeId: f.staff.id, date, shiftIds: [shift.id] });
+  await scheduleService.runDailyJobs();
+  assert.deepEqual((await scheduleService.matrix(await hr(), { from: date, to: date })).cells[`${f.staff.id}:${date}`].map((c) => c.status), ['DRAFT']);
+  assert.equal((await scheduleService.effectiveShifts(f.staff.id, date)).length, 0);
+  await scheduleService.publish(await hr(), { from: date, to: date, employeeIds: [f.staff.id], departmentId: null });
+  assert.deepEqual((await scheduleService.effectiveShifts(f.staff.id, date)).map((s) => s.id), [shift.id]);
+});
+
+test('LVO: Onsite và GPS theo đủ 6 điều kiện, bằng chứng lưu cả lần không hợp lệ', async () => {
+  const location = await lvo().locations.create(await manager(), { name: 'Khách hàng A', address: '1 Tràng Tiền, Hà Nội', lat: 21.0285, lng: 105.8542, radius: 200 });
+  const date = '2026-11-19';
+  const [request] = await lvo().onsite.create(await staff(), { kind: 'CUSTOMER', title: 'Triển khai', locationId: location.id, fromDate: date, toDate: date, purpose: 'Cài đặt', memberIds: [] });
+  assert.equal(request.status, 'PENDING');
+  const check = async (over = {}) => lvo().onsite.gpsCheck(await staff(), { onsiteId: request.id, type: 'IN', lat: 21.0285, lng: 105.8542, accuracy: 20, ...over });
+
+  setClock(`${date} 08:00:00`);
+  assert.equal((await check()).valid, false);
+  setClock(`${MONDAY} 19:00:00`);
+  await lvo().onsite.approve(await manager(), request.id);
+
+  setClock(`${date} 05:00:00`);
+  assert.equal((await check()).code, 'MSG-LVO-07');
+  setClock(`${date} 08:00:00`);
+  assert.equal((await check({ accuracy: 300 })).code, 'MSG-LVO-06');
+  const far = await check({ lat: 21.0585 });
+  assert.equal(far.code, 'MSG-LVO-05');
+  assert.match(far.message, /vượt bán kính cho phép 200 m/);
+  assert.equal((await check()).valid, true);
+  await expectCode('VALIDATION', async () => att().punchService.webPunch(await staff(), null, OFFICE));
+
+  const evidence = await lvo().onsite.evidence(await hr(), request.id);
+  assert.equal(evidence.length, 5);
+  assert.equal(evidence.filter((e) => e.evidence.valid).length, 1);
+  setClock(`${date} 12:00:00`);
+  await check({ type: 'OUT' });
+  setClock(`${date} 13:00:00`);
+  await check();
+  setClock(`${date} 17:00:00`);
+  await check({ type: 'OUT' });
+  setClock(`${date} 19:00:00`);
+  const results = await dayResults(date);
+  assert.deepEqual(results.map((r) => [r.status, r.onsite]), [['FULL', true], ['FULL', true]]);
+  const tracking = await lvo().onsite.tracking(await manager(), request.id);
+  assert.equal(tracking.rows[0].status, 'Đã tham gia');
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('BR-LVO-11, F07.1: Manager tạo cho Team duyệt ngay, phần tự đi vẫn chờ; trùng Onsite bị chặn', async () => {
+  const location = (await lvo().locations.list(await hr()))[0];
+  const date = '2026-11-20';
+  const created = await lvo().onsite.create(await manager(), { kind: 'TRAINING', title: 'Tập huấn', locationId: location.id, fromDate: date, toDate: date, purpose: 'Học', memberIds: [f.staff.id, f.manager.id] });
+  assert.deepEqual(created.map((r) => r.status).sort(), ['APPROVED', 'PENDING']);
+  await expectCode('MSG-LVO-03', async () => lvo().onsite.create(await staff(), { kind: 'CUSTOMER', title: 'Trùng', locationId: location.id, fromDate: date, toDate: date, purpose: 'x', memberIds: [] }));
+});
+
+test('F10.2: import file, dòng lỗi và trùng bị bỏ qua, dòng hợp lệ vẫn nhập', async () => {
+  setClock('2026-11-24 19:00:00');
+  // Chấm công trên hệ thống thì không nhập file (quyết định của chủ dự án).
+  const tiny = { buffer: Buffer.from('Mã NV,Thời điểm\n'), originalname: 'x.csv', mimetype: 'text/csv', size: 16 } as Express.Multer.File;
+  await assert.rejects(async () => att().punchService.previewImport(await hr(), tiny), /không nhập file/);
+  await saveSetting('core.attendance_mode', 'DEVICE');
+  const csv = `Mã NV,Thời điểm\n${f.staff.code},24/11/2026 08:00\n${f.staff.code},24/11/2026 08:00\nNV99999,24/11/2026 08:00\n${f.staff.code},sai\n`;
+  const file = { buffer: Buffer.from(csv), originalname: 'cham-cong.csv', mimetype: 'text/csv', size: csv.length } as Express.Multer.File;
+  const preview = await att().punchService.previewImport(await hr(), file);
+  assert.deepEqual([preview.total, preview.okCount, preview.errorCount], [4, 1, 3]);
+  assert.deepEqual(preview.errors.map((e) => e.error), ['Trùng lượt chấm', 'Mã NV không tồn tại', 'Sai định dạng thời điểm']);
+  // Admin chuyển sang chấm trên hệ thống giữa lúc xem trước và nhập thì không nhập được.
+  await saveSetting('core.attendance_mode', 'SYSTEM');
+  await assert.rejects(async () => att().punchService.confirmImport(await hr(), preview.id), /không nhập file/);
+  await saveSetting('core.attendance_mode', 'DEVICE');
+  const done = (await att().punchService.confirmImport(await hr(), preview.id))!;
+  assert.equal(done.status, 'DONE');
+  await expectCode('VALIDATION', async () => att().punchService.confirmImport(await hr(), preview.id));
+  assert.equal((await att().punchService.list(await hr(), { employeeId: f.staff.id, from: '2026-11-24', to: '2026-11-24' })).length, 1);
+  await saveSetting('core.attendance_mode', 'SYSTEM');
+});
+
+test('F18: chưa hết kỳ không chốt được; chốt thì yêu cầu chờ hết hạn, hoàn phép và chặn thay đổi; mở chốt phải có kỳ gần nhất', async () => {
+  const typeId = await annualId();
+  setClock('2026-11-26 09:00:00');
+  const pending = await lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-27'), []);
+  const before = await available();
+  const period = await att().periods.ensurePeriod('2026-11-26');
+  await expectCode('VALIDATION', async () => att().periods.close(await hr(), period.id));
+
+  setClock('2026-12-02 09:00:00');
+  const preview = await att().periods.preview(period.id);
+  assert.ok(preview.pending.leaveOnsite >= 1);
+  await att().periods.close(await hr(), period.id);
+  assert.equal((await lvo().leaves.detail(await hr(), pending.id)).request.status, 'EXPIRED');
+  assert.equal(await available(), before + 1);
+  await expectCode('MSG-ATT-01', () => att().periods.assertOpen('2026-11-20'));
+  await expectCode('MSG-CORE-08', () =>
+    c.modules.core.services.employees.createTransfer(SYSTEM_HR, f.staff.id, { departmentId: null, positionId: null, managerId: null, changeManager: false, effectiveDate: '2026-11-10', reason: 'x' }),
+  );
+  await att().periods.reopen(await hr(), period.id, 'Sửa số liệu');
+  await att().periods.assertOpen('2026-11-20');
+});
+
+test('BR-ATT-17, 18: bảng công đúng cột, sửa tay không ghi đè và gắn cờ khi dữ liệu nguồn đổi', async () => {
+  setClock('2026-11-10 09:00:00');
+  await att().timesheet.editCell(await hr(), { employeeId: f.staff.id, date: MONDAY, field: 'WORK', value: 1, reason: 'Duyệt ngoại lệ' });
+  const row = (await att().timesheet.list(await hr(), { from: MONDAY, to: MONDAY })).find((r) => r.employeeId === f.staff.id)!;
+  assert.equal(row.worked, 1);
+  assert.equal(row.standard, 1);
+  assert.equal(row.needsReview, false);
+  const detail = await att().timesheet.dayDetail(await hr(), f.staff.id, MONDAY);
+  assert.equal(detail.edits[0].systemValue, 0.95);
+  await att().calendar.updatePeriod(SYSTEM_HR, (await att().calendar.view(2026)).periods.find((p) => p.name === 'Nghỉ lễ thử')!.id, { name: 'Nghỉ lễ thử', type: 'HOLIDAY', fromDate: MONDAY, toDate: '2026-11-04', note: null });
+  const flagged = (await att().timesheet.list(await hr(), { from: MONDAY, to: MONDAY })).find((r) => r.employeeId === f.staff.id)!;
+  assert.equal(flagged.needsReview, true);
+});

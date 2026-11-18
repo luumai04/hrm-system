@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, test } from 'node:test';
+import { createApp } from '../src/app.ts';
+import { setClock } from '../src/shared/clock.ts';
+import { saveSetting } from '../src/shared/settings.ts';
+import { actorOf, boot, closeDb, orgFixture } from './helpers.ts';
+
+let c: Awaited<ReturnType<typeof boot>>;
+let server: Server;
+let base: string;
+
+async function call(path: string, options: { method?: string; body?: unknown; cookie?: string } = {}) {
+  const response = await fetch(`${base}/api${path}`, {
+    method: options.method ?? (options.body ? 'POST' : 'GET'),
+    headers: { 'Content-Type': 'application/json', ...(options.cookie ? { Cookie: options.cookie } : {}) },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  const body = (await response.json().catch(() => null)) as { error: { message: string } } | null;
+  return { status: response.status, body, cookie: response.headers.get('set-cookie')?.split(';')[0] };
+}
+
+const loginAs = async (email: string, password: string) => (await call('/auth/login', { body: { email, password } })).cookie!;
+
+before(async () => {
+  setClock('2026-11-02 09:00:00');
+  c = await boot();
+  const f = await orgFixture(c);
+  // Tài khoản kiểm thử có mật khẩu đã biết và không bị buộc đổi.
+  const { hashPassword } = await import('../src/modules/core/services/auth.service.ts');
+  const accounts = await import('../src/modules/core/models/account.repo.ts');
+  for (const email of ['staff@test.vn', 'hr@test.vn', 'manager@test.vn']) {
+    const user = (await accounts.findUserByEmail(email))!;
+    await accounts.setPassword(user.id, hashPassword('Test@123'), false);
+  }
+  assert.ok(f.staff);
+  await new Promise<void>((resolve) => {
+    server = createApp(c).listen(0, () => resolve());
+  });
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+after(async () => {
+  setClock(null);
+  server.close();
+  await closeDb();
+});
+
+test('Chưa đăng nhập bị chặn ở mọi API nghiệp vụ của 5 module', async () => {
+  for (const path of ['/employees', '/att/timesheet', '/lvo/leave', '/rec/jobs', '/home']) {
+    assert.equal((await call(path)).status, 401, path);
+  }
+  assert.equal((await call('/auth/me')).body, null);
+});
+
+test('Chấm công phải gửi vị trí hợp lệ của thiết bị', async () => {
+  const cookie = await loginAs('staff@test.vn', 'Test@123');
+  const missing = await call('/att/punch', { method: 'POST', cookie });
+  assert.equal(missing.status, 422);
+  assert.equal(missing.body?.error.message, 'Không nhận được vị trí của thiết bị.');
+  assert.equal((await call('/att/punch', { body: { lat: 200, lng: 105, accuracy: 10 }, cookie })).status, 422);
+});
+
+test('Chấm công kèm ảnh qua multipart; ảnh chỉ người trong phạm vi xem lượt chấm mới mở được', async () => {
+  const position = { lat: 21.0285, lng: 105.8542, accuracy: 20 };
+  const site = { name: 'Văn phòng', address: '1 Tràng Tiền, Hà Nội', lat: position.lat, lng: position.lng, radius: 150, forAttendance: true };
+  await c.modules.lvo.services.locations.create(await actorOf('hr@test.vn'), site);
+  await saveSetting('att.punch_camera', true);
+  const form = new FormData();
+  for (const [key, value] of Object.entries(position)) form.set(key, String(value));
+  form.set('photo', new Blob(['anh'], { type: 'image/jpeg' }), 'cham-cong.jpg');
+  const punch = async (email: string) => {
+    const response = await fetch(`${base}/api/att/punch`, { method: 'POST', headers: { Cookie: await loginAs(email, 'Test@123') }, body: form });
+    assert.equal(response.status, 201);
+    return ((await response.json()) as { photoFileId: number }).photoFileId;
+  };
+  const statusFor = async (email: string, fileId: number) => (await fetch(`${base}/api/files/${fileId}`, { headers: { Cookie: await loginAs(email, 'Test@123') } })).status;
+
+  const staffPhoto = await punch('staff@test.vn');
+  assert.equal(await statusFor('staff@test.vn', staffPhoto), 200);
+  assert.equal(await statusFor('manager@test.vn', staffPhoto), 200);
+  assert.equal(await statusFor('hr@test.vn', staffPhoto), 200);
+  assert.equal(await statusFor('staff@test.vn', await punch('manager@test.vn')), 403);
+  await saveSetting('att.punch_camera', false);
+});
+
+test('HR tạo hộ đơn nghỉ qua multipart và duyệt luôn; Employee gửi kèm mã người khác bị chặn', async () => {
+  const hrCookie = await loginAs('hr@test.vn', 'Test@123');
+  const staffCookie = await loginAs('staff@test.vn', 'Test@123');
+  const staff = await actorOf('staff@test.vn');
+  const manager = await actorOf('manager@test.vn');
+  const types = (await call('/lvo/types', { cookie: staffCookie })).body as unknown as { id: number; code: string }[];
+  const leaveForm = (extra: Record<string, string>) => {
+    const form = new FormData();
+    const fields = { typeId: String(types.find((t) => t.code === 'KL')!.id), fromDate: '2026-11-05', toDate: '2026-11-05', firstSession: 'ALL', lastSession: 'ALL', reason: 'Nằm viện', ...extra };
+    for (const [key, value] of Object.entries(fields)) form.set(key, value);
+    return form;
+  };
+  const send = (cookie: string, form: FormData) => fetch(`${base}/api/lvo/leave`, { method: 'POST', headers: { Cookie: cookie }, body: form });
+  assert.equal((await send(staffCookie, leaveForm({ employeeId: String(manager.employeeId) }))).status, 403);
+  const created = await send(hrCookie, leaveForm({ employeeId: String(staff.employeeId), autoApprove: 'true' }));
+  assert.equal(created.status, 201);
+  const leave = (await created.json()) as { employeeId: number; status: string };
+  assert.deepEqual([leave.employeeId, leave.status], [staff.employeeId, 'APPROVED']);
+});
+
+test('Hợp đồng kèm file qua multipart: nhân viên mở được file của mình, Manager và Admin thì không, chỉ HR được sửa', async () => {
+  const hrCookie = await loginAs('hr@test.vn', 'Test@123');
+  const staffCookie = await loginAs('staff@test.vn', 'Test@123');
+  const managerCookie = await loginAs('manager@test.vn', 'Test@123');
+  const staff = await actorOf('staff@test.vn');
+  const form = new FormData();
+  const fields = { employeeId: String(staff.employeeId), number: 'HD-HTTP', type: 'INDEFINITE', signedDate: '2026-01-01', startDate: '2026-01-01', endDate: '' };
+  for (const [key, value] of Object.entries(fields)) form.set(key, value);
+  form.set('file', new Blob(['pdf'], { type: 'application/pdf' }), 'hop-dong.pdf');
+  const send = (cookie: string) => fetch(`${base}/api/contracts`, { method: 'POST', headers: { Cookie: cookie }, body: form });
+
+  assert.equal((await send(staffCookie)).status, 403);
+  const created = await send(hrCookie);
+  assert.equal(created.status, 201);
+  const { id: contractId, fileId } = (await created.json()) as { id: number; fileId: number };
+  const openFile = async (cookie: string) => (await fetch(`${base}/api/files/${fileId}`, { headers: { Cookie: cookie } })).status;
+  assert.equal(await openFile(staffCookie), 200);
+  assert.equal(await openFile(hrCookie), 200);
+  assert.equal(await openFile(managerCookie), 403);
+  assert.equal((await call(`/employees/${staff.employeeId}/contracts`, { cookie: managerCookie })).status, 403);
+  assert.equal((await call(`/contracts/${contractId}/terminate`, { body: { date: '2026-02-01', reason: 'Thử' }, cookie: staffCookie })).status, 403);
+  assert.equal((await call(`/contracts/${contractId}`, { method: 'DELETE', cookie: staffCookie })).status, 403);
+  assert.equal((await call('/settings/contract', { cookie: hrCookie })).status, 200);
+  assert.equal((await call('/settings/contract', { cookie: staffCookie })).status, 403);
+  assert.equal((await call(`/contracts/${contractId}`, { method: 'DELETE', cookie: hrCookie })).status, 200);
+  assert.equal(await openFile(hrCookie), 404);
+});
+
+test('Đăng nhập sai không tiết lộ email có tồn tại hay không', async () => {
+  const wrongPassword = await call('/auth/login', { body: { email: 'staff@test.vn', password: 'sai' } });
+  const noSuchEmail = await call('/auth/login', { body: { email: 'khong-co@test.vn', password: 'sai' } });
+  assert.equal(wrongPassword.body?.error.message, noSuchEmail.body?.error.message);
+  assert.equal(wrongPassword.body?.error.message, 'Email hoặc mật khẩu không đúng.');
+});
+
+test('BR-CORE-16: tài khoản mật khẩu tạm chỉ được đổi mật khẩu', async () => {
+  const cookie = await loginAs('admin@hrm.local', 'Admin@123');
+  assert.equal((await call('/roles', { cookie })).status, 403);
+  assert.equal((await call('/auth/change-password', { body: { oldPassword: 'Admin@123', newPassword: 'Moi@12345' }, cookie })).status, 200);
+  assert.equal((await call('/roles', { cookie })).status, 200);
+});
+
+test('Admin chỉ đọc bảng chấm công: xem và xuất được, không sửa, không chốt, không chấm thay', async () => {
+  const cookie = await loginAs('admin@hrm.local', 'Moi@12345');
+  const range = 'from=2026-11-01&to=2026-11-30';
+  for (const path of [`/att/timesheet?${range}`, `/att/timesheet/matrix?${range}`, `/att/timesheet/export?${range}`, '/att/periods', `/att/punches?${range}`]) {
+    assert.equal((await call(path, { cookie })).status, 200, path);
+  }
+  const edit = { employeeId: 1, date: '2026-11-02', field: 'WORK', value: 1, reason: 'Thử' };
+  assert.equal((await call('/att/timesheet/cell', { method: 'PUT', body: edit, cookie })).status, 403);
+  assert.equal((await call('/att/periods/1/close', { method: 'POST', cookie })).status, 403);
+  assert.equal((await call('/att/imports', { cookie })).status, 403);
+  assert.equal((await call('/contracts', { cookie })).status, 403);
+  assert.equal((await call('/att/punch', { body: { lat: 21, lng: 105, accuracy: 10 }, cookie })).status, 403);
+});
+
+test('Employee không gọi được API của HR dù biết đường dẫn', async () => {
+  const cookie = await loginAs('staff@test.vn', 'Test@123');
+  for (const path of ['/accounts', '/audit', '/att/imports', '/rec/candidates', '/lvo/balances?year=2026']) {
+    const { status } = await call(path, { cookie });
+    if (path.startsWith('/lvo/balances')) assert.equal(status, 200, 'Số dư của mình vẫn xem được');
+    else assert.equal(status, 403, path);
+  }
+  assert.equal((await call('/settings/att', { cookie })).status, 403);
+  assert.equal((await call('/employees', { method: 'POST', body: {}, cookie })).status, 403);
+});
+
+test('Sơ đồ nhân sự theo đúng phạm vi dữ liệu và không lộ thông tin cá nhân', async () => {
+  const lines = async (email: string) => (await call('/employees/reporting-lines', { cookie: await loginAs(email, 'Test@123') })).body as unknown as Record<string, unknown>[];
+  const everyone = await lines('hr@test.vn');
+  const own = await lines('staff@test.vn');
+  assert.equal(everyone.length, 3);
+  assert.equal(own.length, 1);
+  assert.equal(own[0].fullName, everyone.find((row) => row.id === own[0].id)?.fullName);
+  for (const field of ['nationalId', 'phone', 'personalEmail', 'address', 'birthDate']) assert.ok(!(field in everyone[0]), `Lộ trường ${field}`);
+});
+
+test('Đăng xuất làm phiên hết hiệu lực; API không có thì trả 404 JSON', async () => {
+  const cookie = await loginAs('hr@test.vn', 'Test@123');
+  assert.equal((await call('/home', { cookie })).status, 200);
+  assert.equal((await call('/khong-co', { cookie })).status, 404);
+  await call('/auth/logout', { method: 'POST', cookie });
+  assert.equal((await call('/home', { cookie })).status, 401);
+});

@@ -1,0 +1,195 @@
+import { LayoutGrid, List, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { FilterSelect, FormDialog, type Field, type FormValues } from '@/components/data/form';
+import { DataBlock, Dash, EmptyBlock, PageHeader, Panel, StatusBadge, ViewSwitch } from '@/components/data/page';
+import { DataTable } from '@/components/data/table';
+import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { daysBetween, fmtDate, fmtSalaryRange, todayText } from '@/lib/format';
+import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
+import { EDUCATION_LEVELS, stageLabel, toOptions, WORK_TYPES } from '@/lib/labels';
+
+export interface JobRow {
+  id: number;
+  code: string;
+  title: string;
+  departmentId: number;
+  positionId: number;
+  departmentName: string;
+  positionName: string;
+  ownerName: string | null;
+  quantity: number;
+  deadline: string | null;
+  status: string;
+  description: string | null;
+  requirements: string | null;
+  benefits: string | null;
+  ownerId: number | null;
+  requestId: number | null;
+  workType: string;
+  workplace: string | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  experience: string | null;
+  educationLevel: string | null;
+  stageCounts: Record<string, number>;
+}
+
+const JOB_STATUSES = { DRAFT: 'Nháp', OPEN: 'Đang tuyển', PAUSED: 'Tạm dừng', CLOSED: 'Đã đóng' };
+const ACTIVE_STAGES = ['NEW', 'SCREENING', 'INTERVIEW', 'OFFER'];
+const VIEWS = [
+  { value: 'cards', label: 'Thẻ', icon: LayoutGrid },
+  { value: 'list', label: 'Danh sách', icon: List },
+];
+
+export const jobStatusLabel = (status: string) => JOB_STATUSES[status as keyof typeof JOB_STATUSES] ?? status;
+const totalOf = (job: JobRow) => Object.values(job.stageCounts).reduce((sum, n) => sum + n, 0);
+
+export function useJobFields(): Field[] {
+  const departments = useOptions('/departments', { status: 'ACTIVE' });
+  const positions = useOptions('/positions', { status: 'ACTIVE' });
+  const owners = useEmployeeOptions();
+  const { data: requests } = useFetch<{ id: number; code: string; positionName: string; departmentName: string; status: string }[]>('/rec/requests');
+  const general = 'Thông tin chung';
+  const condition = 'Điều kiện làm việc';
+  const jd = 'Mô tả công việc (JD)';
+  return [
+    { name: 'title', label: 'Tiêu đề', required: true, full: true, section: general },
+    { name: 'requestId', label: 'Từ nhu cầu', type: 'select', options: (requests ?? []).filter((r) => r.status === 'APPROVED').map((r) => ({ value: String(r.id), label: `${r.code}: ${r.positionName}, ${r.departmentName}` })), section: general },
+    { name: 'quantity', label: 'Số lượng', type: 'number', required: true, section: general },
+    { name: 'departmentId', label: 'Phòng ban', type: 'select', required: true, options: departments, section: general },
+    { name: 'positionId', label: 'Chức danh', type: 'select', required: true, options: positions, section: general },
+    { name: 'ownerId', label: 'Người phụ trách', type: 'select', options: owners, section: general },
+    { name: 'deadline', label: 'Hạn nhận hồ sơ', type: 'date', section: general },
+    { name: 'workType', label: 'Hình thức', type: 'select', required: true, options: toOptions(WORK_TYPES), section: condition },
+    { name: 'workplace', label: 'Nơi làm việc', placeholder: 'VD: Tầng 5, 12 Duy Tân, Hà Nội', section: condition },
+    { name: 'salaryMin', label: 'Mức lương từ (đồng)', type: 'number', help: 'Bỏ trống cả hai ô là "Thỏa thuận"', section: condition },
+    { name: 'salaryMax', label: 'Mức lương đến (đồng)', type: 'number', section: condition },
+    { name: 'experience', label: 'Kinh nghiệm yêu cầu', placeholder: 'VD: Tối thiểu 2 năm', section: condition },
+    { name: 'educationLevel', label: 'Trình độ tối thiểu', type: 'select', options: toOptions(EDUCATION_LEVELS), section: condition },
+    { name: 'description', label: 'Mô tả công việc', type: 'textarea', full: true, section: jd },
+    { name: 'requirements', label: 'Yêu cầu ứng viên', type: 'textarea', full: true, section: jd },
+    { name: 'benefits', label: 'Quyền lợi', type: 'textarea', full: true, section: jd },
+  ];
+}
+
+export function Deadline({ date, open }: { date: string | null; open: boolean }) {
+  if (!date) return <Dash />;
+  const left = daysBetween(todayText(), date);
+  return (
+    <span className={open && left < 0 ? 'text-destructive' : undefined}>
+      <span className="num">{fmtDate(date)}</span>
+      {open ? <span className="text-muted-foreground">, {left < 0 ? 'quá hạn' : left === 0 ? 'hết hạn hôm nay' : `còn ${left} ngày`}</span> : null}
+    </span>
+  );
+}
+
+// REC F02.4: mỗi vị trí một thẻ, có số hồ sơ theo giai đoạn và tiến độ tuyển.
+function JobCard({ job, onOpen }: { job: JobRow; onOpen: () => void }) {
+  const hired = job.stageCounts.HIRED ?? 0;
+  return (
+    <button type="button" onClick={onOpen} className="bg-card hover:border-primary/40 flex h-full w-full flex-col gap-3 rounded-xl border p-4 shadow-xs transition-[border-color,box-shadow] duration-150 hover:shadow-md text-left">
+      <div className="flex w-full items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="truncate font-semibold">{job.title}</div>
+          <div className="text-muted-foreground truncate text-xs">
+            <span className="code">{job.code}</span>, {job.departmentName}
+          </div>
+        </div>
+        <StatusBadge code={job.status} label={jobStatusLabel(job.status)} />
+      </div>
+      <div className="text-muted-foreground w-full space-y-0.5 text-xs">
+        <div className="truncate">{WORK_TYPES[job.workType]}, {fmtSalaryRange(job.salaryMin, job.salaryMax)}</div>
+        <div className="truncate">Phụ trách: {job.ownerName ?? 'chưa có'}</div>
+        <div className="truncate">Hạn: <Deadline date={job.deadline} open={job.status === 'OPEN'} /></div>
+      </div>
+      <div className="w-full">
+        <div className="mb-1 flex justify-between text-xs">
+          <span>Đã tuyển</span>
+          <span className="num">{hired}/{job.quantity}</span>
+        </div>
+        <div className="bg-muted h-1.5 w-full overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={job.quantity} aria-valuenow={hired} aria-label="Tiến độ tuyển">
+          <div className="h-full bg-[var(--accent-data)]" style={{ width: `${Math.min(100, (hired / job.quantity) * 100)}%` }} />
+        </div>
+      </div>
+      <ul className="mt-auto grid w-full grid-cols-4 gap-1 border-t pt-3">
+        {ACTIVE_STAGES.map((stage) => (
+          <li key={stage} className="min-w-0 text-center">
+            <div className="num text-lg">{job.stageCounts[stage] ?? 0}</div>
+            <div className="text-muted-foreground truncate text-xs">{stageLabel(stage)}</div>
+          </li>
+        ))}
+      </ul>
+    </button>
+  );
+}
+
+export function JobsPage() {
+  const { can } = useAuth();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [creating, setCreating] = useState(false);
+  const query = useFetch<JobRow[]>('/rec/jobs');
+  const fields = useJobFields();
+  const create = useAction((v: FormValues) => api.post<JobRow>('/rec/jobs', v), { refresh: '/rec/jobs', success: 'Đã mở vị trí ở trạng thái Nháp.', onDone: (row: JobRow) => navigate(`/tuyen-dung/vi-tri/${row.id}`) });
+  const view = params.get('view') === 'list' ? 'list' : 'cards';
+  const status = params.get('status') ?? '';
+  const set = (key: string, value: string) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+  const open = (job: JobRow) => navigate(`/tuyen-dung/vi-tri/${job.id}`);
+  // Mặc định ẩn vị trí đã đóng để vị trí đang tuyển lên đầu.
+  const visible = (rows: JobRow[]) => rows.filter((r) => (status ? r.status === status : r.status !== 'CLOSED'));
+
+  return (
+    <>
+      <PageHeader title="Vị trí tuyển dụng" note={query.data ? `${visible(query.data).length} vị trí` : undefined} actions={can('rec.job', 'create') ? <Button onClick={() => setCreating(true)}><Plus />Mở vị trí</Button> : null} />
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <FilterSelect value={status} onChange={(value) => set('status', value)} options={toOptions(JOB_STATUSES)} placeholder="Chưa đóng" />
+        <div className="ml-auto">
+          <ViewSwitch value={view} onChange={(value) => set('view', value === 'cards' ? '' : value)} options={VIEWS} />
+        </div>
+      </div>
+      <DataBlock query={query} rows={6}>
+        {(all) => {
+          const rows = visible(all);
+          if (view === 'cards') {
+            return rows.length ? (
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {rows.map((job) => <li key={job.id}><JobCard job={job} onOpen={() => open(job)} /></li>)}
+              </ul>
+            ) : (
+              <EmptyBlock>Chưa có vị trí phù hợp. Bấm Mở vị trí để bắt đầu tuyển.</EmptyBlock>
+            );
+          }
+          return (
+            <Panel>
+              <DataTable
+                rows={rows}
+                rowKey={(r) => r.id}
+                onRowClick={open}
+                empty="Chưa có vị trí phù hợp."
+                columns={[
+                  { header: 'Vị trí', cell: (r) => r.title, primary: true },
+                  { header: 'Phòng ban', cell: (r) => r.departmentName },
+                  { header: 'Người phụ trách', cell: (r) => r.ownerName ?? <Dash />, hideOnMobile: true },
+                  { header: 'Hồ sơ', cell: (r) => totalOf(r), align: 'right' },
+                  { header: 'Đã tuyển', cell: (r) => `${r.stageCounts.HIRED ?? 0}/${r.quantity}`, align: 'right' },
+                  { header: 'Hạn', cell: (r) => <Deadline date={r.deadline} open={r.status === 'OPEN'} /> },
+                  { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} label={jobStatusLabel(r.status)} /> },
+                ]}
+              />
+            </Panel>
+          );
+        }}
+      </DataBlock>
+      <FormDialog open={creating} onOpenChange={setCreating} title="Mở vị trí tuyển dụng" wide busy={create.isPending} initial={{ quantity: 1, workType: 'FULL_TIME' }} fields={fields} onSubmit={(v) => create.mutate(v)} />
+    </>
+  );
+}

@@ -1,0 +1,189 @@
+import { Copy, Download, Send } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { FormDialog, type FormValues } from '@/components/data/form';
+import { DataBlock, Panel, StatusBadge } from '@/components/data/page';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { api } from '@/lib/api';
+import { fmtDate, fmtDateTime, shiftDate, todayText } from '@/lib/format';
+import { useAction, useFetch } from '@/lib/hooks';
+import { CONTRACT_TYPES, toOptions, type Tone } from '@/lib/labels';
+
+// REC-06: HR xem thư dựng từ mẫu (Cấu hình / Tuyển dụng), sửa nếu cần rồi gửi.
+interface Letter {
+  to: string;
+  subject: string;
+  body: string;
+}
+
+function LetterDialog({ open, title, letter, busy, onClose, onSend }: { open: boolean; title: string; letter: Letter | undefined; busy: boolean; onClose: () => void; onSend: (v: FormValues) => void }) {
+  return (
+    <FormDialog
+      open={open && Boolean(letter)}
+      onOpenChange={(next) => !next && onClose()}
+      title={title}
+      description={letter ? `Gửi tới ${letter.to}. Sửa trực tiếp nội dung nếu cần.` : undefined}
+      wide
+      submitLabel="Gửi thư"
+      busy={busy}
+      initial={letter ? { subject: letter.subject, body: letter.body } : undefined}
+      fields={[
+        { name: 'subject', label: 'Tiêu đề', required: true, full: true },
+        { name: 'body', label: 'Nội dung', type: 'textarea', required: true, full: true, rows: 14 },
+      ]}
+      onSubmit={onSend}
+    />
+  );
+}
+
+// Chưa cấu hình email: thư nằm ở hộp thư chờ, HR chuyển tay (giống mật khẩu tạm ở CORE).
+function ManualSend({ open, onClose, link, ics }: { open: boolean; onClose: () => void; link?: string; ics?: string }) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Chưa cấu hình email gửi đi</DialogTitle>
+          <DialogDescription>Thư đã được lưu nhưng chưa gửi tới ứng viên. Hãy gửi tay nội dung thư{link ? ' kèm đường link dưới đây' : ' và file lịch hẹn'}.</DialogDescription>
+        </DialogHeader>
+        {link ? (
+          <div className="flex gap-2">
+            <Input readOnly value={link} aria-label="Link phản hồi" className="code text-xs" />
+            <Button variant="outline" size="icon" aria-label="Sao chép link" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success('Đã sao chép link.'))}><Copy /></Button>
+          </div>
+        ) : null}
+        {ics ? (
+          <Button variant="outline" asChild>
+            <a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`} download="lich-phong-van.ics"><Download />Tải lịch hẹn .ics</a>
+          </Button>
+        ) : null}
+        <DialogFooter>
+          <Button onClick={onClose}>Đã ghi lại</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function InviteButton({ interviewId, invitedAt }: { interviewId: number; invitedAt: string | null }) {
+  const [open, setOpen] = useState(false);
+  const [manual, setManual] = useState<{ ics?: string } | null>(null);
+  const preview = useFetch<Letter>(open ? `/rec/interviews/${interviewId}/invite/preview` : null);
+  const send = useAction((v: FormValues) => api.post<{ mailLive: boolean; ics?: string }>(`/rec/interviews/${interviewId}/invite`, v), {
+    refresh: '/rec',
+    success: 'Đã gửi thư mời phỏng vấn.',
+    onDone: (r: { mailLive: boolean; ics?: string }) => {
+      setOpen(false);
+      if (!r.mailLive) setManual({ ics: r.ics });
+    },
+  });
+  return (
+    <>
+      <Button size="sm" variant="ghost" title={invitedAt ? `Đã gửi lúc ${fmtDateTime(invitedAt)}` : undefined} onClick={() => setOpen(true)}>
+        <Send />
+        {invitedAt ? 'Gửi lại thư mời' : 'Gửi thư mời'}
+      </Button>
+      {open && preview.error ? <span className="text-destructive text-xs">{preview.error.message}</span> : null}
+      <LetterDialog open={open} title="Thư mời phỏng vấn" letter={preview.data} busy={send.isPending} onClose={() => setOpen(false)} onSend={(v) => send.mutate(v)} />
+      <ManualSend open={Boolean(manual)} ics={manual?.ics} onClose={() => setManual(null)} />
+    </>
+  );
+}
+
+interface Offer {
+  id: number;
+  startDate: string;
+  contractType: string;
+  workplace: string | null;
+  deadline: string;
+  status: 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'CANCELLED';
+  responseNote: string | null;
+  respondedAt: string | null;
+  sentBy: string;
+  createdAt: string;
+}
+
+const OFFER_STATUS: Record<Offer['status'], { label: string; tone: Tone }> = {
+  SENT: { label: 'Chờ ứng viên phản hồi', tone: 'warn' },
+  ACCEPTED: { label: 'Đã nhận việc', tone: 'good' },
+  DECLINED: { label: 'Đã từ chối', tone: 'bad' },
+  EXPIRED: { label: 'Hết hạn', tone: 'none' },
+  CANCELLED: { label: 'Đã hủy', tone: 'none' },
+};
+
+// Thư mời nhận việc của một hồ sơ: lịch sử các lần gửi, gửi mới khi ở Đề nghị, hủy thư đang chờ.
+export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: { applicationId: number; stage: string; canEdit: boolean; defaultWorkplace: string | null }) {
+  const query = useFetch<Offer[]>(`/rec/applications/${applicationId}/offers`);
+  const [step, setStep] = useState<'form' | 'letter' | null>(null);
+  const [input, setInput] = useState<FormValues>({});
+  const [letter, setLetter] = useState<Letter>();
+  const [link, setLink] = useState<string>();
+  const refresh = ['/rec', '/home'];
+  const preview = useAction((v: FormValues) => api.post<Letter>(`/rec/applications/${applicationId}/offers/preview`, v), {
+    onDone: (r: Letter) => {
+      setLetter(r);
+      setStep('letter');
+    },
+  });
+  const send = useAction((v: FormValues) => api.post<{ link?: string }>(`/rec/applications/${applicationId}/offers`, { ...input, ...v }), {
+    refresh,
+    success: 'Đã gửi thư mời nhận việc.',
+    onDone: (r: { link?: string }) => {
+      setStep(null);
+      setLink(r.link);
+    },
+  });
+  const cancel = useAction((id: number) => api.post(`/rec/offers/${id}/cancel`), { refresh, success: 'Đã hủy thư mời.' });
+  const offers = query.data ?? [];
+  if (stage !== 'OFFER' && !offers.length) return null;
+  const waiting = offers.some((o) => o.status === 'SENT');
+
+  return (
+    <Panel title="Thư mời nhận việc" actions={canEdit && stage === 'OFFER' && !waiting ? <Button size="sm" onClick={() => setStep('form')}><Send />Gửi offer</Button> : null}>
+      <DataBlock query={query} rows={2}>
+        {(rows) =>
+          rows.length ? (
+            <ul className="divide-rule divide-y text-sm">
+              {rows.map((o) => (
+                <li key={o.id} className="space-y-1 py-2 first:pt-0">
+                  <StatusBadge label={OFFER_STATUS[o.status].label} tone={OFFER_STATUS[o.status].tone} />
+                  <p>
+                    Nhận việc <span className="num font-medium">{fmtDate(o.startDate)}</span>, {CONTRACT_TYPES[o.contractType]}
+                  </p>
+                  <p className="text-muted-foreground text-xs">Gửi {fmtDateTime(o.createdAt)} bởi {o.sentBy}. Hạn phản hồi {fmtDate(o.deadline)}.</p>
+                  {o.respondedAt ? <p className="text-xs">Ứng viên phản hồi {fmtDateTime(o.respondedAt)}{o.responseNote ? `: ${o.responseNote}` : ''}</p> : null}
+                  {canEdit && o.status === 'SENT' ? <Button size="sm" variant="ghost" className="-ml-2" onClick={() => cancel.mutate(o.id)}>Hủy thư mời</Button> : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground text-sm">Chưa gửi thư mời nhận việc. Ứng viên sẽ nhận link để bấm Nhận việc hoặc Từ chối; nhận việc thì hồ sơ tự sang Đã tuyển.</p>
+          )
+        }
+      </DataBlock>
+      <FormDialog
+        open={step === 'form'}
+        onOpenChange={(next) => !next && setStep(null)}
+        title="Thư mời nhận việc"
+        description="Không ghi lương trong thư; hệ thống không quản lý lương."
+        submitLabel="Xem thư"
+        busy={preview.isPending}
+        initial={{ contractType: 'PROBATION', workplace: defaultWorkplace, deadline: shiftDate(todayText(), 3), startDate: shiftDate(todayText(), 10) }}
+        fields={[
+          { name: 'startDate', label: 'Ngày nhận việc', type: 'date', required: true },
+          { name: 'contractType', label: 'Hợp đồng đầu tiên', type: 'select', required: true, options: toOptions(CONTRACT_TYPES) },
+          { name: 'workplace', label: 'Nơi làm việc' },
+          { name: 'deadline', label: 'Hạn phản hồi', type: 'date', required: true, help: 'Quá hạn chưa phản hồi thì thư tự hết hạn' },
+          { name: 'note', label: 'Ghi chú thêm trong thư', type: 'textarea', placeholder: 'Ví dụ: mang theo CCCD và sổ BHXH ngày đầu đi làm' },
+        ]}
+        onSubmit={(v) => {
+          setInput(v);
+          preview.mutate(v);
+        }}
+      />
+      <LetterDialog open={step === 'letter'} title="Xem và gửi thư mời nhận việc" letter={letter} busy={send.isPending} onClose={() => setStep(null)} onSend={(v) => send.mutate(v)} />
+      <ManualSend open={Boolean(link)} link={link} onClose={() => setLink(undefined)} />
+    </Panel>
+  );
+}

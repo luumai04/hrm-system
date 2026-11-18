@@ -1,0 +1,76 @@
+import { and, asc, between, eq, gte, inArray, lte } from 'drizzle-orm';
+import { db } from '../../../shared/db.ts';
+import { attOverrides, attSchedule, attShifts, type Shift } from './schema.ts';
+
+export interface ScheduleRow {
+  employeeId: number;
+  date: string;
+  shiftId: number;
+  status: 'DRAFT' | 'PUBLISHED';
+  origin: 'AUTO' | 'MANUAL';
+}
+
+// BR-ATT-07: lịch hiệu lực = lịch ghi đè nếu có, nếu không = lịch gốc đã xuất bản.
+export async function effectiveShifts(employeeId: number, date: string, includeDraft = false): Promise<Shift[]> {
+  const overrides = await db()
+    .select({ shift: attShifts })
+    .from(attOverrides)
+    .innerJoin(attShifts, eq(attShifts.id, attOverrides.shiftId))
+    .where(and(eq(attOverrides.employeeId, employeeId), eq(attOverrides.date, date)));
+  if (overrides.length) return overrides.map((r) => r.shift);
+  const rows = await db()
+    .select({ shift: attShifts })
+    .from(attSchedule)
+    .innerJoin(attShifts, eq(attShifts.id, attSchedule.shiftId))
+    .where(and(eq(attSchedule.employeeId, employeeId), eq(attSchedule.date, date), includeDraft ? undefined : eq(attSchedule.status, 'PUBLISHED')))
+    .orderBy(asc(attShifts.startTime));
+  return rows.map((r) => r.shift);
+}
+
+export const entriesInRange = (employeeIds: number[], from: string, to: string) =>
+  db()
+    .select({ employeeId: attSchedule.employeeId, date: attSchedule.date, status: attSchedule.status, origin: attSchedule.origin, shift: attShifts })
+    .from(attSchedule)
+    .innerJoin(attShifts, eq(attShifts.id, attSchedule.shiftId))
+    .where(and(inArray(attSchedule.employeeId, employeeIds), between(attSchedule.date, from, to)));
+
+export const overridesInRange = (employeeIds: number[], from: string, to: string) =>
+  db()
+    .select({ employeeId: attOverrides.employeeId, date: attOverrides.date, shift: attShifts })
+    .from(attOverrides)
+    .innerJoin(attShifts, eq(attShifts.id, attOverrides.shiftId))
+    .where(and(inArray(attOverrides.employeeId, employeeIds), between(attOverrides.date, from, to)));
+
+// BR-ATT-07 cho cả khoảng ngày: ngày có lịch ghi đè thì bỏ lịch gốc.
+export async function effectiveInRange(employeeIds: number[], from: string, to: string) {
+  const overrides = await overridesInRange(employeeIds, from, to);
+  const overridden = new Set(overrides.map((o) => `${o.employeeId}:${o.date}`));
+  const entries = await entriesInRange(employeeIds, from, to);
+  return [...entries.filter((e) => e.status === 'PUBLISHED' && !overridden.has(`${e.employeeId}:${e.date}`)), ...overrides];
+}
+
+export const cellEntries = (employeeId: number, date: string) =>
+  db().select().from(attSchedule).where(and(eq(attSchedule.employeeId, employeeId), eq(attSchedule.date, date)));
+
+export const insertEntries = (rows: ScheduleRow[]) => (rows.length ? db().insert(attSchedule).values(rows).onConflictDoNothing() : Promise.resolve());
+
+export const deleteCell = (employeeId: number, date: string) => db().delete(attSchedule).where(and(eq(attSchedule.employeeId, employeeId), eq(attSchedule.date, date)));
+
+export const deleteAutoFrom = (employeeIds: number[], from: string) =>
+  db().delete(attSchedule).where(and(inArray(attSchedule.employeeId, employeeIds), eq(attSchedule.origin, 'AUTO'), gte(attSchedule.date, from)));
+
+export const deleteAutoOnDates = (employeeIds: number[], dates: string[]) =>
+  db().delete(attSchedule).where(and(inArray(attSchedule.employeeId, employeeIds), eq(attSchedule.origin, 'AUTO'), inArray(attSchedule.date, dates)));
+
+export const publishRange = (employeeIds: number[], from: string, to: string) =>
+  db()
+    .update(attSchedule)
+    .set({ status: 'PUBLISHED' })
+    .where(and(inArray(attSchedule.employeeId, employeeIds), between(attSchedule.date, from, to), eq(attSchedule.status, 'DRAFT')))
+    .returning({ employeeId: attSchedule.employeeId, date: attSchedule.date });
+
+export const insertOverrides = (rows: { requestId: number; employeeId: number; date: string; shiftId: number }[]) => db().insert(attOverrides).values(rows);
+export const deleteOverridesOfRequest = (requestId: number) => db().delete(attOverrides).where(eq(attOverrides.requestId, requestId));
+
+export const scheduledEmployeeDays = (from: string, to: string) =>
+  db().selectDistinct({ employeeId: attSchedule.employeeId, date: attSchedule.date }).from(attSchedule).where(and(eq(attSchedule.status, 'PUBLISHED'), gte(attSchedule.date, from), lte(attSchedule.date, to)));

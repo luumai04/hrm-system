@@ -1,0 +1,300 @@
+import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import type { Scope } from '../../../shared/actor.ts';
+import { at, day } from '../../../shared/schema.ts';
+
+export type ActiveStatus = 'ACTIVE' | 'INACTIVE';
+export type EmployeeStatus = 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED';
+export type EmployeeType = 'PROBATION' | 'OFFICIAL';
+export type WorkType = 'FULL_TIME' | 'PART_TIME';
+export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'OTHER';
+export type EducationLevel = 'HIGH_SCHOOL' | 'VOCATIONAL' | 'COLLEGE' | 'BACHELOR' | 'MASTER' | 'DOCTOR' | 'OTHER';
+export type AccountStatus = 'ACTIVE' | 'TEMP_LOCKED' | 'LOCKED';
+export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change';
+// Trạng thái chung của mọi yêu cầu cần duyệt; bảng của ATT, LVO, REC dùng chung.
+export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | 'COMPLETED';
+// Ghi vào yêu cầu khi duyệt, từ chối, hủy.
+export interface Decision {
+  deciderId?: number | null;
+  decidedAt?: string;
+  reason?: string | null;
+}
+export type ApproverKind = 'MANAGER' | 'HEAD' | 'HR' | 'BOARD' | 'EMPLOYEE';
+export interface ApprovalStep {
+  kind: ApproverKind;
+  employeeId?: number | null;
+}
+export type ApprovalAction = 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT';
+export type TransferStatus = 'PENDING' | 'APPLIED' | 'CANCELLED' | 'FAILED';
+export type ContractType = 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE';
+export type ProfileRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export interface ProfileChange {
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+}
+
+export const company = pgTable('company', {
+  id: integer('id').primaryKey(),
+  name: text('name').notNull(),
+  taxCode: text('tax_code'),
+  address: text('address'),
+  phone: text('phone'),
+  email: text('email'),
+  logoFileId: integer('logo_file_id'),
+});
+
+export const departments = pgTable('departments', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull(),
+  parentId: integer('parent_id').references((): AnyPgColumn => departments.id),
+  headEmployeeId: integer('head_employee_id'),
+  description: text('description'),
+  status: text('status').$type<ActiveStatus>().notNull().default('ACTIVE'),
+});
+
+export const positions = pgTable('positions', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  description: text('description'),
+  status: text('status').$type<ActiveStatus>().notNull().default('ACTIVE'),
+});
+
+export const employees = pgTable(
+  'employees',
+  {
+    id: serial('id').primaryKey(),
+    code: text('code').notNull().unique(),
+    fullName: text('full_name').notNull(),
+    gender: text('gender').notNull(),
+    birthDate: day('birth_date').notNull(),
+    nationalId: text('national_id').unique(),
+    phone: text('phone').notNull(),
+    workEmail: text('work_email').notNull().unique(),
+    personalEmail: text('personal_email'),
+    address: text('address'),
+    joinDate: day('join_date').notNull(),
+    employeeType: text('employee_type').$type<EmployeeType>().notNull().default('PROBATION'),
+    officialDate: day('official_date'),
+    workType: text('work_type').$type<WorkType>().notNull().default('FULL_TIME'),
+    birthPlace: text('birth_place'),
+    hometown: text('hometown'),
+    nationality: text('nationality'),
+    ethnicity: text('ethnicity'),
+    maritalStatus: text('marital_status').$type<MaritalStatus>(),
+    nationalIdDate: day('national_id_date'),
+    nationalIdPlace: text('national_id_place'),
+    permanentAddress: text('permanent_address'),
+    emergencyName: text('emergency_name'),
+    emergencyRelation: text('emergency_relation'),
+    emergencyPhone: text('emergency_phone'),
+    educationLevel: text('education_level').$type<EducationLevel>(),
+    major: text('major'),
+    school: text('school'),
+    departmentId: integer('department_id').notNull().references(() => departments.id),
+    positionId: integer('position_id').notNull().references(() => positions.id),
+    managerId: integer('manager_id').references((): AnyPgColumn => employees.id),
+    status: text('status').$type<EmployeeStatus>().notNull().default('ACTIVE'),
+    leaveFrom: day('leave_from'),
+    leaveTo: day('leave_to'),
+    resignDate: day('resign_date'),
+    resignReason: text('resign_reason'),
+    avatarFileId: integer('avatar_file_id'),
+    createdAt: at('created_at').notNull(),
+  },
+  (t) => [index('idx_employees_manager').on(t.managerId), index('idx_employees_department').on(t.departmentId)],
+);
+
+export const employeeHistory = pgTable(
+  'employee_history',
+  {
+    id: serial('id').primaryKey(),
+    employeeId: integer('employee_id').notNull().references(() => employees.id),
+    at: at('at').notNull(),
+    actorName: text('actor_name').notNull(),
+    field: text('field').notNull(),
+    oldValue: text('old_value'),
+    newValue: text('new_value'),
+    effectiveDate: day('effective_date'),
+    note: text('note'),
+  },
+  (t) => [index('idx_history_employee').on(t.employeeId)],
+);
+
+// endDate rỗng là không xác định thời hạn. Hai cờ giúp mỗi hợp đồng chỉ nhắc HR một lần cho mỗi mốc.
+export const contracts = pgTable(
+  'contracts',
+  {
+    id: serial('id').primaryKey(),
+    employeeId: integer('employee_id').notNull().references(() => employees.id),
+    number: text('number').notNull().unique(),
+    type: text('type').$type<ContractType>().notNull(),
+    signedDate: day('signed_date').notNull(),
+    startDate: day('start_date').notNull(),
+    endDate: day('end_date'),
+    terminatedDate: day('terminated_date'),
+    terminationReason: text('termination_reason'),
+    note: text('note'),
+    fileId: integer('file_id'),
+    noticeSent: boolean('notice_sent').notNull().default(false),
+    expirySent: boolean('expiry_sent').notNull().default(false),
+    createdBy: text('created_by').notNull(),
+    createdAt: at('created_at').notNull(),
+  },
+  (t) => [index('idx_contracts_employee').on(t.employeeId)],
+);
+
+// CORE-05: nhân viên đề nghị sửa thông tin cá nhân; chỉ các trường thay đổi được lưu, HR duyệt rồi mới ghi vào hồ sơ.
+export const profileRequests = pgTable(
+  'profile_requests',
+  {
+    id: serial('id').primaryKey(),
+    employeeId: integer('employee_id').notNull().references(() => employees.id),
+    changes: jsonb('changes').$type<ProfileChange[]>().notNull(),
+    note: text('note'),
+    status: text('status').$type<ProfileRequestStatus>().notNull().default('PENDING'),
+    decidedBy: text('decided_by'),
+    decidedAt: at('decided_at'),
+    decisionReason: text('decision_reason'),
+    createdAt: at('created_at').notNull(),
+  },
+  (t) => [index('idx_profile_requests_employee').on(t.employeeId)],
+);
+
+export const transfers = pgTable('transfers', {
+  id: serial('id').primaryKey(),
+  employeeId: integer('employee_id').notNull().references(() => employees.id),
+  departmentId: integer('department_id').references(() => departments.id),
+  positionId: integer('position_id').references(() => positions.id),
+  managerId: integer('manager_id').references(() => employees.id),
+  changeManager: boolean('change_manager').notNull().default(false),
+  effectiveDate: day('effective_date').notNull(),
+  reason: text('reason').notNull(),
+  status: text('status').$type<TransferStatus>().notNull().default('PENDING'),
+  error: text('error'),
+  createdBy: text('created_by').notNull(),
+  createdAt: at('created_at').notNull(),
+});
+
+export const users = pgTable('users', {
+  id: serial('id').primaryKey(),
+  employeeId: integer('employee_id').unique().references(() => employees.id),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  status: text('status').$type<AccountStatus>().notNull().default('ACTIVE'),
+  mustChangePassword: boolean('must_change_password').notNull().default(true),
+  failedAttempts: integer('failed_attempts').notNull().default(0),
+  lockedUntil: at('locked_until'),
+  lastLoginAt: at('last_login_at'),
+  createdAt: at('created_at').notNull(),
+});
+
+export const passwordHistory = pgTable('password_history', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id),
+  passwordHash: text('password_hash').notNull(),
+  at: at('at').notNull(),
+});
+
+export const passwordResets = pgTable('password_resets', {
+  tokenHash: text('token_hash').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id),
+  expiresAt: at('expires_at').notNull(),
+  usedAt: at('used_at'),
+});
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: integer('user_id').notNull().references(() => users.id),
+    createdAt: at('created_at').notNull(),
+    lastSeenAt: at('last_seen_at').notNull(),
+  },
+  (t) => [index('idx_sessions_user').on(t.userId)],
+);
+
+export const roles = pgTable('roles', {
+  id: serial('id').primaryKey(),
+  code: text('code').unique(),
+  name: text('name').notNull().unique(),
+  description: text('description'),
+  isSystem: boolean('is_system').notNull().default(false),
+});
+
+export const userRoles = pgTable(
+  'user_roles',
+  {
+    userId: integer('user_id').notNull().references(() => users.id),
+    roleId: integer('role_id').notNull().references(() => roles.id),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.roleId] })],
+);
+
+export const rolePermissions = pgTable(
+  'role_permissions',
+  {
+    roleId: integer('role_id').notNull().references(() => roles.id, { onDelete: 'cascade' }),
+    functionKey: text('function_key').notNull(),
+    canView: boolean('can_view').notNull().default(false),
+    canCreate: boolean('can_create').notNull().default(false),
+    canUpdate: boolean('can_update').notNull().default(false),
+    canDelete: boolean('can_delete').notNull().default(false),
+    canApprove: boolean('can_approve').notNull().default(false),
+    scope: text('scope').$type<Scope>().notNull().default('SELF'),
+  },
+  (t) => [primaryKey({ columns: [t.roleId, t.functionKey] })],
+);
+
+// Chuỗi người duyệt theo loại đơn; không có dòng nào thì mặc định 1 cấp Quản lý trực tiếp (ATT, LVO mục 2.3).
+export const approvalPolicies = pgTable('approval_policies', {
+  requestType: text('request_type').$type<ApprovalType>().primaryKey(),
+  steps: jsonb('steps').$type<ApprovalStep[]>().notNull(),
+});
+
+// Nhật ký duyệt từng cấp và yêu cầu bổ sung, dùng chung cho mọi loại đơn của ATT, LVO.
+export const approvalActions = pgTable(
+  'approval_actions',
+  {
+    id: serial('id').primaryKey(),
+    requestType: text('request_type').$type<ApprovalType>().notNull(),
+    requestId: integer('request_id').notNull(),
+    level: integer('level').notNull(),
+    action: text('action').$type<ApprovalAction>().notNull(),
+    actorEmployeeId: integer('actor_employee_id'),
+    actorName: text('actor_name').notNull(),
+    note: text('note'),
+    at: at('at').notNull(),
+  },
+  (t) => [index('idx_approval_actions_request').on(t.requestType, t.requestId)],
+);
+
+// HOME-01: bảng tin nội bộ do HR đăng. departmentIds rỗng là gửi cả công ty; chọn phòng ban thì gồm cả phòng con.
+export const announcements = pgTable('announcements', {
+  id: serial('id').primaryKey(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  pinned: boolean('pinned').notNull().default(false),
+  departmentIds: jsonb('department_ids').$type<number[]>().notNull(),
+  visibleUntil: day('visible_until'),
+  createdBy: text('created_by').notNull(),
+  createdAt: at('created_at').notNull(),
+  updatedAt: at('updated_at'),
+});
+
+export const announcementReads = pgTable(
+  'announcement_reads',
+  {
+    announcementId: integer('announcement_id').notNull().references(() => announcements.id, { onDelete: 'cascade' }),
+    userId: integer('user_id').notNull().references(() => users.id),
+    readAt: at('read_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.announcementId, t.userId] })],
+);
+
+export type Employee = typeof employees.$inferSelect;
+export type Announcement = typeof announcements.$inferSelect;
+export type User = typeof users.$inferSelect;
+export type Transfer = typeof transfers.$inferSelect;
+export type Contract = typeof contracts.$inferSelect;
+export type ProfileRequest = typeof profileRequests.$inferSelect;

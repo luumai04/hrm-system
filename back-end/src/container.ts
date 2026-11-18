@@ -1,0 +1,58 @@
+import { createNominatimGeocoder } from './shared/adapters/geocoder.ts';
+import { createMailer } from './shared/adapters/mailer.ts';
+import { createS3Store } from './shared/adapters/object-store.ts';
+import { configureObjectStore } from './shared/files.ts';
+import { createEventBus } from './shared/events.ts';
+import { createNotifier } from './shared/notifier.ts';
+import { createAieModule } from './modules/aie/index.ts';
+import { createAttModule, type AbsencePort, type LocationPort } from './modules/att/index.ts';
+import { createCoreModule, directory, type AttendancePort } from './modules/core/index.ts';
+import { createHomeModule } from './modules/home/index.ts';
+import { createLvoModule } from './modules/lvo/index.ts';
+import { createRecModule, type AvailabilityPort } from './modules/rec/index.ts';
+
+// Composition Root: nơi duy nhất biết module nào nối với module nào.
+// Phụ thuộc đi một chiều core ← att ← lvo, core ← rec ← aie, và home đọc từ tất cả.
+// Chiều ngược lại đi qua port (nối ở đây) và event.
+// Loại file lưu lên S3 khi .env có S3_BUCKET (quyết định của chủ dự án): CV ứng viên, file scan hợp đồng, ảnh chấm công.
+export const S3_FILE_TYPES = ['cv', 'contract', 'att-punch'];
+
+export function createContainer() {
+  configureObjectStore(createS3Store(process.env), S3_FILE_TYPES);
+  const events = createEventBus();
+  const notifier = createNotifier({ mailer: createMailer(process.env), directory });
+
+  // Port được cấp trước, cài đặt thật gán vào sau khi module tầng trên đã dựng xong.
+  const attendance = {} as AttendancePort;
+  const absence = {} as AbsencePort;
+  const location = {} as LocationPort;
+  const availability = {} as AvailabilityPort;
+
+  const core = createCoreModule({ attendance, events, notifier });
+  const att = createAttModule({ core: core.api, absence, location, events, notifier });
+  const lvo = createLvoModule({ core: core.api, att: att.api, events, notifier, geocoder: createNominatimGeocoder() });
+
+  const rec = createRecModule({ core: core.api, events, notifier, availability });
+  const aie = createAieModule({ rec: rec.api, events, notifier });
+  const home = createHomeModule({ core: core.api, att: att.api, lvo: lvo.api, rec: rec.api, notifier });
+
+  Object.assign(attendance, att.attendance);
+  Object.assign(absence, lvo.absence);
+  Object.assign(location, lvo.location);
+  Object.assign(availability, lvo.availability);
+
+  return {
+    events,
+    notifier,
+    modules: { core, att, lvo, rec, aie, home },
+    jobs: [...core.jobs, ...att.jobs, ...lvo.jobs, ...rec.jobs, ...aie.jobs, ...home.jobs],
+    seed: async () => {
+      await core.seed();
+      await att.seed();
+      await lvo.seed();
+      await aie.seed();
+    },
+  };
+}
+
+export type Container = ReturnType<typeof createContainer>;

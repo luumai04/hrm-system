@@ -1,0 +1,84 @@
+# Design
+
+Bản chốt giao diện HRM, rút từ skill `ui-ux-pro-max` (`.claude/skills/ui-ux-pro-max`): style **Minimalism & Swiss**, palette **Professional blue** (nhóm "CRM & Client Management"), mật độ dày cho dashboard, chuyển động nhẹ. Component lấy từ shadcn; file này quyết định chúng trông thế nào.
+
+## Hướng đi
+
+Công cụ làm việc hằng ngày cho doanh nghiệp vừa và nhỏ: sáng, sạch, dày thông tin nhưng dễ quét. Màu xanh dương đánh dấu chỗ bấm được và vị trí hiện tại; màu trạng thái (xanh lá, vàng, đỏ, tím) chỉ dùng để nói về dữ liệu. Nhìn vào màn hình phải biết ngay: đang ở đâu, việc gì cần làm, bấm vào đâu.
+
+**Yếu tố riêng của sản phẩm: dải công.** Mỗi ngày trong kỳ là một ô nhỏ tô màu theo trạng thái công (ATT F17.2). Dải công xuất hiện ở trang đầu nhân viên, hồ sơ nhân viên và bảng công.
+
+## Màu
+
+| Token | Giá trị | Dùng cho |
+| --- | --- | --- |
+| `--background` | `#f8fafc` | Nền ứng dụng |
+| `--card` | `#ffffff` | Thẻ, sidebar, top bar, dialog |
+| `--foreground` | `#0f172a` | Chữ chính |
+| `--muted-foreground` | `#475569` | Chữ phụ, đạt 7:1 trên trắng |
+| `--muted` | `#f1f5f9` | Vùng phụ, đầu bảng, ô KPI |
+| `--border` | `#e2e8f0` | Viền thẻ, bảng |
+| `--rule` | `#eef2f6` | Kẻ hàng |
+| `--input` | `#cbd5e1` | Viền ô nhập |
+| `--primary` | `#2563eb` | Nút chính, liên kết, mục menu đang chọn, focus |
+| `--primary-soft` | `#eff6ff` | Nền mục đang chọn, hàng hover, ô icon |
+| `--accent-data` | `#2563eb` | Dữ liệu chính, hôm nay, gạch chân tab |
+| `--destructive` | `#dc2626` | Xóa, lỗi, số thông báo |
+
+Trạng thái ngày công theo spec F17.2, cặp nền nhạt và chữ đậm (giữ nguyên):
+
+| Trạng thái | Nền | Chữ |
+| --- | --- | --- |
+| Đủ công (xanh lá) | `#dcfae5` | `#04250e` |
+| Đi muộn / về sớm (vàng) | `#fff4cc` | `#7a4a00` |
+| Thiếu chấm công, vắng (đỏ) | `#ffedea` | `#831c1e` |
+| Nghỉ phép, lễ (tím, do spec quy định) | `#f0e9f7` | `#54307a` |
+| Không có ca (xám) | `#eef0f1` | `#55585a` |
+
+Không gradient trang trí, không glass, không chế độ tối. Không đặt mã màu cứng trong component: dùng token.
+
+## Chữ
+
+- **Be Vietnam Pro** (thiết kế cho tiếng Việt) cho toàn bộ giao diện, tự host qua `@fontsource`. Skill không có font khớp "tiếng Việt + dashboard" nên chọn thủ công.
+- **IBM Plex Mono** chỉ cho mã (`NV00001`, mã ca, mã đơn).
+- Cỡ: tiêu đề trang 22px/700, tiêu đề khối 15px/600, chữ thường 14px, nhãn và meta 12px (không nhỏ hơn). Số KPI 28px/600.
+- Mọi cột số dùng `tabular-nums` và căn phải.
+
+## Bố cục
+
+- Sidebar trắng 248px, viền phải, menu dạng cây drill-down: mục cấp 1 có icon, bấm để mở mục con (thụt vào, có đường kẻ dẫn); mục chứa trang đang xem mở sẵn, đóng/mở được nhớ lại. Mục đang chọn: nền `--primary-soft`, chữ xanh.
+- Các trang cùng chủ đề gộp vào một mục menu (khai báo `tabs` trong `nav.ts`) và hiện thanh tab gạch chân phía trên trang; không thêm mục menu mới cho trang chỉ là một góc nhìn khác của cùng dữ liệu.
+- Top bar trắng 56px, viền dưới: đường dẫn Mục cha / Mục / Tab, thông báo, người dùng.
+- Sơ đồ tổ chức drill-down: mỗi lần một cấp, thẻ phòng ban bấm để đi sâu, breadcrumb để quay lên.
+- Lề trang 24px (16px trên điện thoại), khoảng cách khối 16–24px theo nhịp 4/8px.
+- Bo: thẻ 12px, nút và ô nhập 8px, nhãn trạng thái tròn hẳn.
+- Thẻ có bóng rất nhẹ (`shadow-sm`) để tách khỏi nền; không bóng đậm.
+- Chiều cao: ô lọc và nút trong thanh công cụ 32px, ô nhập trong form 36px, hàng bảng 44px.
+- KPI là các thẻ riêng có icon trong ô tròn màu nhạt, số lớn, nhãn nhỏ.
+- Nhãn trạng thái là viên tròn có chấm màu phía trước, để không chỉ dựa vào màu.
+
+## Trên điện thoại
+
+- Dưới 768px: sidebar thành ngăn kéo, thanh đáy 4 mục cho Employee, mục đang chọn màu xanh.
+- Vùng bấm tối thiểu 44px, chữ ô nhập 16px để iOS không phóng to.
+- Bảng dưới 640px thành danh sách hai dòng; ma trận phân ca, Kanban, sơ đồ tổ chức cuộn ngang trong khung riêng.
+
+## Trạng thái
+
+- Đang tải: khung xám phẳng đúng kích thước, không spinner giữa trang.
+- Rỗng: icon nhỏ + một câu nói rõ việc nên làm tiếp.
+- Lỗi: ngay trong khối bị lỗi, kèm nút Thử lại.
+- Số 0 in ra là 0; dữ liệu thiếu là dấu gạch ngang xám.
+
+## Chuyển động
+
+150–200ms cho hover, focus, mở menu và dialog; thu gọn nhóm menu 200ms. Không hiệu ứng vào trang. Tôn trọng `prefers-reduced-motion`.
+
+## Kiểm tra trước khi giao (theo ui-ux-pro-max)
+
+- Không dùng emoji làm icon; mọi icon từ Lucide, cùng nét.
+- Mọi thứ bấm được có `cursor-pointer` và trạng thái hover.
+- Tương phản chữ ≥ 4.5:1; focus bàn phím nhìn thấy được (vòng xanh 2px).
+- Icon chỉ có hình phải có `aria-label`; icon trang trí cạnh chữ để `aria-hidden`.
+- Kéo thả luôn có cách thay thế bằng nút.
+- Kiểm tra ở 375/390px, 768px, 1024px, 1440px; không tràn ngang ngoài vùng cuộn riêng.

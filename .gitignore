@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.env
+
+# Dữ liệu chạy thật
+back-end/data/
+back-end/storage/
+
+# Repo thiết kế clone về để tham khảo
+.design/
+.taste-skill/
+
+# File sinh ra khi build, ghi chú riêng của công cụ trên máy
+*.tsbuildinfo
+.cvm/
+
+# Repo công khai: không đưa tài liệu của công ty khác và ảnh chụp sản phẩm khác (chỉ giữ trên máy)
+docs/Tài liệu nghiệp vụ HRM.docx
+docs/uithamkhao/

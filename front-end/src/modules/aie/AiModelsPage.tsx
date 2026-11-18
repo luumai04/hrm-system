@@ -1,0 +1,156 @@
+import { AlertTriangle, CheckCircle2, Clock, Plus, TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
+import { FormDialog, type FormValues } from '@/components/data/form';
+import { DataBlock, Dash, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
+import { DataTable } from '@/components/data/table';
+import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
+import { fmtDateTime } from '@/lib/format';
+import { useAction, useFetch } from '@/lib/hooks';
+import { MODEL_KINDS, MODEL_STATUSES, toOptions } from '@/lib/labels';
+import { AiStatus } from './AiRanking';
+
+interface Model {
+  id: number;
+  kind: 'LLM' | 'EMBEDDING';
+  name: string;
+  baseUrl: string;
+  hasKey: boolean;
+  external: boolean;
+  status: string;
+  statusNote: string | null;
+  active: boolean;
+}
+
+interface Ops {
+  problem: string | null;
+  pgvector: boolean;
+  statuses: { status: string; n: number }[];
+  errors: { type: string; n: number }[];
+  averageSeconds: number | null;
+  recent: { id: number; status: string; llmModel: string | null; promptVersion: string | null; attempts: number; durationMs: number | null; errorType: string | null; queuedAt: string }[];
+}
+
+const connectionFields = (editing: boolean) => [
+  { name: 'name', label: 'Tên mô hình', required: true, placeholder: 'qwen3:8b', help: 'Đúng tên mà dịch vụ dùng, lưu vào mỗi lượt đánh giá.' },
+  { name: 'baseUrl', label: 'Địa chỉ dịch vụ', required: true, placeholder: 'http://localhost:11434/v1', help: 'Dịch vụ chuẩn OpenAI, phần trước /chat/completions.' },
+  { name: 'apiKey', label: 'Khóa', type: 'password' as const, help: editing ? 'Bỏ trống để giữ khóa đang lưu.' : 'Bỏ trống nếu dịch vụ không cần khóa.' },
+];
+
+const number = (rows: { n: number }[]) => rows.reduce((sum, row) => sum + row.n, 0);
+
+// F08: Admin dùng hiếm khi, việc chính là biết hệ thống đã chấm được chưa, nếu chưa thì vì sao.
+export function AiModelsPage() {
+  const models = useFetch<Model[]>('/aie/models');
+  const ops = useFetch<Ops>('/aie/ops');
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Model | null>(null);
+  const refresh = '/aie';
+  const create = useAction((v: FormValues) => api.post('/aie/models', v), { refresh, success: 'Đã thêm mô hình, hãy kiểm tra kết nối.', onDone: () => setAdding(false) });
+  const update = useAction((v: FormValues) => api.put(`/aie/models/${editing?.id}`, v), { refresh, success: 'Đã lưu, hãy kiểm tra lại kết nối.', onDone: () => setEditing(null) });
+  const test = useAction((id: number) => api.post<Model>(`/aie/models/${id}/test`), { refresh });
+  const activate = useAction((id: number) => api.post(`/aie/models/${id}/activate`), { refresh, success: 'Đã chọn mô hình, áp dụng cho lượt sau.' });
+  const data = ops.data;
+  const failed = data?.statuses.find((s) => s.status === 'FAILED')?.n ?? 0;
+  const waiting = data?.statuses.filter((s) => ['QUEUED', 'PROCESSING'].includes(s.status)) ?? [];
+
+  return (
+    <>
+      <PageHeader title="Mô hình AI" note="Khai báo dịch vụ AI và theo dõi hàng đợi đánh giá CV." actions={<Button size="sm" onClick={() => setAdding(true)}><Plus />Thêm mô hình</Button>} />
+      <div className="space-y-4">
+        {data?.problem ? (
+          <div role="alert" className="tone-warn flex items-start gap-3 rounded-xl px-4 py-3">
+            <AlertTriangle aria-hidden className="mt-0.5 size-5 flex-none" />
+            <span>
+              <b className="font-semibold">Chưa đánh giá được CV.</b> {data.problem} Hồ sơ vẫn được giữ trong hàng đợi và tự chạy khi hệ thống sẵn sàng.
+              {!data.pgvector ? <span className="block">Cài pgvector theo mục "Cài pgvector" trong README rồi tải lại trang này.</span> : null}
+            </span>
+          </div>
+        ) : null}
+        {data ? (
+          <KpiStrip
+            items={[
+              { label: 'Đang chờ xử lý', value: number(waiting), icon: Clock, tone: 'info' },
+              { label: 'Lượt đã có kết quả', value: number(data.statuses.filter((s) => ['REVIEW', 'CONFIRMED', 'SUPERSEDED'].includes(s.status))), icon: CheckCircle2, tone: 'good' },
+              { label: 'Lượt lỗi', value: failed, icon: TriangleAlert, tone: failed ? 'bad' : 'none' },
+              { label: 'Giây trung bình mỗi lượt', value: data.averageSeconds ?? '–', icon: Clock, tone: 'info' },
+            ]}
+          />
+        ) : null}
+        <Panel title="Mô hình đã khai báo">
+          <DataBlock query={models}>
+            {(rows) => (
+              <DataTable
+                rows={rows}
+                rowKey={(m) => m.id}
+                empty="Chưa có mô hình nào. Cần một mô hình LLM và một mô hình Embedding để chấm CV."
+                columns={[
+                  { header: 'Tên mô hình', cell: (m) => m.name, primary: true },
+                  { header: 'Loại', cell: (m) => MODEL_KINDS[m.kind] },
+                  { header: 'Địa chỉ', cell: (m) => <span className="break-all">{m.baseUrl}</span>, wrap: true },
+                  { header: 'Nơi chạy', cell: (m) => (m.external ? <StatusBadge tone="warn" label="Bên ngoài" /> : 'Nội bộ') },
+                  {
+                    header: 'Trạng thái',
+                    wrap: true,
+                    cell: (m) => (
+                      <span className="inline-flex flex-col items-start gap-1">
+                        <span className="inline-flex flex-wrap gap-1">
+                          <StatusBadge tone={MODEL_STATUSES[m.status].tone} label={MODEL_STATUSES[m.status].label} />
+                          {m.active ? <StatusBadge tone="info" label="Đang dùng" /> : null}
+                        </span>
+                        {m.statusNote ? <span className="text-muted-foreground text-xs">{m.statusNote}</span> : null}
+                      </span>
+                    ),
+                  },
+                ]}
+                actions={(m) => (
+                  <>
+                    <Button size="sm" variant="ghost" disabled={test.isPending} onClick={() => test.mutate(m.id)}>Kiểm tra kết nối</Button>
+                    {m.status === 'READY' && !m.active ? <Button size="sm" variant="ghost" disabled={activate.isPending} onClick={() => activate.mutate(m.id)}>Chọn dùng</Button> : null}
+                    <Button size="sm" variant="ghost" onClick={() => setEditing(m)}>Sửa</Button>
+                  </>
+                )}
+              />
+            )}
+          </DataBlock>
+        </Panel>
+        <Panel title="Nhật ký xử lý">
+          <DataBlock query={ops}>
+            {(log) => (
+              <div className="space-y-3">
+                {log.errors.length ? (
+                  <ul className="flex flex-wrap gap-1">
+                    {log.errors.map((e) => <li key={e.type}><StatusBadge tone="bad" label={`${e.type}: ${e.n}`} /></li>)}
+                  </ul>
+                ) : null}
+                <DataTable
+                  rows={log.recent}
+                  rowKey={(r) => r.id}
+                  empty="Chưa có lượt đánh giá nào."
+                  columns={[
+                    { header: 'Thời điểm', cell: (r) => <span className="num">{fmtDateTime(r.queuedAt)}</span>, primary: true },
+                    { header: 'Trạng thái', cell: (r) => <AiStatus status={r.status} /> },
+                    { header: 'Mô hình', cell: (r) => r.llmModel ?? <Dash />, wrap: true },
+                    { header: 'Lần thử', cell: (r) => r.attempts, align: 'right' },
+                    { header: 'Thời gian (giây)', cell: (r) => (r.durationMs === null ? <Dash /> : (r.durationMs / 1000).toFixed(1)), align: 'right' },
+                    { header: 'Loại lỗi', cell: (r) => r.errorType ?? <Dash /> },
+                  ]}
+                />
+              </div>
+            )}
+          </DataBlock>
+        </Panel>
+      </div>
+      <FormDialog
+        open={adding}
+        onOpenChange={setAdding}
+        title="Thêm mô hình"
+        busy={create.isPending}
+        initial={{ kind: 'LLM' }}
+        fields={[{ name: 'kind', label: 'Loại', type: 'select', required: true, options: toOptions(MODEL_KINDS) }, ...connectionFields(false)]}
+        onSubmit={(v) => create.mutate(v)}
+      />
+      <FormDialog open={Boolean(editing)} onOpenChange={() => setEditing(null)} title="Sửa mô hình" description="Sửa xong cần kiểm tra lại kết nối." busy={update.isPending} initial={editing ? { name: editing.name, baseUrl: editing.baseUrl } : undefined} fields={connectionFields(true)} onSubmit={(v) => update.mutate(v)} />
+    </>
+  );
+}

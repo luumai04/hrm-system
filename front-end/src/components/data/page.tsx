@@ -1,0 +1,179 @@
+import { AlertCircle, Inbox, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { fileUrl } from '@/lib/api';
+import { initials } from '@/lib/format';
+import { STATUS, type StatusCode, type Tone } from '@/lib/labels';
+import { cn } from '@/lib/utils';
+
+export function PageHeader({ title, note, actions }: { title: string; note?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1>{title}</h1>
+        {note ? <div className="text-muted-foreground mt-1">{note}</div> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+    </header>
+  );
+}
+
+// Viên trạng thái có chấm màu phía trước, để không chỉ dựa vào màu nền (ui-ux-pro-max: color-not-only).
+export function StatusBadge({ code, label, tone }: { code?: string; label?: string; tone?: Tone }) {
+  const known = code ? STATUS[code as StatusCode] : undefined;
+  return (
+    <span className={cn('inline-flex h-6 flex-none items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap', `tone-${tone ?? known?.tone ?? 'none'}`)}>
+      <span aria-hidden className="size-1.5 rounded-full bg-current opacity-70" />
+      {label ?? known?.label ?? code}
+    </span>
+  );
+}
+
+export function Dash() {
+  return <span className="text-muted-foreground">–</span>;
+}
+
+export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="tone-bad flex items-center gap-3 rounded-xl px-4 py-3">
+      <AlertCircle aria-hidden className="size-5 flex-none" />
+      <span className="flex-1">{message}</span>
+      {onRetry ? (
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Thử lại
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+export function EmptyBlock({ children, icon: Icon = Inbox }: { children: ReactNode; icon?: LucideIcon }) {
+  return (
+    <div className="text-muted-foreground flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center">
+      <span className="bg-muted flex size-10 items-center justify-center rounded-full">
+        <Icon aria-hidden className="size-5" />
+      </span>
+      <div className="max-w-md">{children}</div>
+    </div>
+  );
+}
+
+export function LoadingRows({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="space-y-2" aria-busy="true" aria-label="Đang tải">
+      {Array.from({ length: rows }, (_, i) => (
+        <Skeleton key={i} className="h-10 w-full rounded-lg" />
+      ))}
+    </div>
+  );
+}
+
+// Bọc trạng thái đang tải và lỗi cho mọi khối dữ liệu.
+export function DataBlock<T>({ query, rows, children }: { query: { data: T | undefined; isLoading: boolean; error: Error | null; refetch: () => unknown }; rows?: number; children: (data: T) => ReactNode }) {
+  if (query.isLoading) return <LoadingRows rows={rows} />;
+  if (query.error) return <ErrorBlock message={query.error.message} onRetry={() => query.refetch()} />;
+  return query.data === undefined ? null : <>{children(query.data)}</>;
+}
+
+export function Panel({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cn('bg-card rounded-xl border p-4 shadow-xs', className)}>
+      {title || actions ? (
+        <div className="-mx-4 -mt-4 mb-4 flex min-h-12 items-center justify-between gap-2 border-b px-4 py-2">
+          <h2>{title}</h2>
+          {actions}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+export interface KpiItem {
+  label: string;
+  value: ReactNode;
+  note?: ReactNode;
+  icon?: LucideIcon;
+  tone?: Tone;
+}
+
+// Chia đều để không có thẻ lẻ cuối hàng; 6 thẻ thành 3 x 2.
+const KPI_COLS: Record<number, string> = { 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-3 xl:grid-cols-5' };
+
+// Thẻ KPI có icon trong ô tròn màu nhạt; màu theo ý nghĩa dữ liệu (đủ, muộn, vắng...).
+export function KpiStrip({ items }: { items: KpiItem[] }) {
+  return (
+    <div className={cn('grid grid-cols-2 gap-3', KPI_COLS[items.length] ?? 'sm:grid-cols-3')}>
+      {items.map(({ label, value, note, icon: Icon, tone = 'info' }) => (
+        <div key={label} className="bg-card flex items-center gap-3 rounded-xl border p-4 shadow-xs">
+          {Icon ? (
+            <span className={cn('flex size-10 flex-none items-center justify-center rounded-full', `tone-${tone}`)}>
+              <Icon aria-hidden className="size-5" />
+            </span>
+          ) : null}
+          <div className="min-w-0">
+            <div className="num text-[28px] leading-none font-semibold">{value}</div>
+            <div className="text-muted-foreground mt-1 text-xs">{label}</div>
+            {note ? <div className="text-muted-foreground mt-0.5 text-xs">{note}</div> : null}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function KeyValues({ items }: { items: { label: string; value: ReactNode }[] }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+      {items.map((item) => (
+        <div key={item.label} className="min-w-0">
+          <dt className="text-muted-foreground text-xs">{item.label}</dt>
+          <dd className="mt-0.5 font-medium break-words">{item.value || <Dash />}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+// Chuyển kiểu hiển thị (Kanban, danh sách, lịch...). Dưới 640px chỉ còn icon.
+export function ViewSwitch({ value, onChange, options }: { value: string; onChange: (value: string) => void; options: { value: string; label: string; icon: LucideIcon }[] }) {
+  return (
+    <div className="bg-muted inline-flex h-9 flex-none rounded-lg p-1" role="group" aria-label="Kiểu hiển thị">
+      {options.map(({ value: option, label, icon: Icon }) => (
+        <button
+          key={option}
+          type="button"
+          title={label}
+          aria-label={label}
+          aria-pressed={value === option}
+          onClick={() => onChange(option)}
+          className={cn('inline-flex items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-150', value === option ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+        >
+          <Icon aria-hidden className="size-4" />
+          <span className="hidden sm:inline">{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Ảnh đại diện, chưa có ảnh thì hiện chữ tắt của họ tên.
+export function PersonAvatar({ name, fileId, className }: { name: string; fileId?: number | null; className?: string }) {
+  return fileId ? (
+    <img src={fileUrl(fileId)} alt="" className={cn('size-10 flex-none rounded-full object-cover', className)} />
+  ) : (
+    <span aria-hidden className={cn('bg-primary-soft text-primary flex size-10 flex-none items-center justify-center rounded-full text-sm font-semibold', className)}>
+      {initials(name)}
+    </span>
+  );
+}
+
+export function IconTitle({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Icon aria-hidden className="text-muted-foreground size-4" />
+      {children}
+    </span>
+  );
+}

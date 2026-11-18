@@ -1,0 +1,78 @@
+import { z } from 'zod';
+import { addDays, today } from '../../../shared/clock.ts';
+import { controller, dateStr, id, idParam, optionalText, parse, queryOf, reason } from '../../../shared/http.ts';
+import type { InterviewService } from '../services/interview.service.ts';
+
+const suggestSchema = z.object({
+  interviewerIds: z.array(id).min(1, 'Chọn ít nhất 1 người phỏng vấn.'),
+  durationMinutes: z.coerce.number().int().min(15, 'Thời lượng từ 15 đến 480 phút.').max(480, 'Thời lượng từ 15 đến 480 phút.'),
+  from: dateStr,
+  to: dateStr,
+});
+const interviewSchema = z.object({
+  name: z.string().trim().min(1, 'Vui lòng nhập tên vòng.').max(100),
+  startAt: z.string().regex(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/, 'Thời gian không hợp lệ.').transform((v) => `${v.replace('T', ' ').slice(0, 16)}:00`),
+  durationMinutes: z.coerce.number().int().min(15, 'Thời lượng từ 15 đến 480 phút.').max(480, 'Thời lượng từ 15 đến 480 phút.'),
+  mode: z.enum(['ONSITE', 'ONLINE']),
+  location: optionalText(255),
+  link: optionalText(500),
+  interviewerIds: z.array(id),
+  force: z.boolean().default(false),
+});
+const resultSchema = z.object({ result: z.enum(['PASS', 'FAIL']), note: optionalText(2000), force: z.boolean().default(false) });
+const scorecardSchema = z.object({
+  comment: optionalText(2000),
+  recommendation: z.enum(['PASS', 'FAIL', 'CONSIDER']).nullish().transform((v) => v ?? null),
+  scores: z.array(z.object({ criterionId: id, score: z.coerce.number().int().min(1).max(5), note: optionalText(500) })),
+  submit: z.boolean().default(false),
+});
+
+// Lịch phỏng vấn, kết quả, phiếu đánh giá của interviewer.
+export function createInterviewController({ interviews }: { interviews: InterviewService }) {
+  return controller({
+    async evaluations(req, res) {
+      res.json(await interviews.summary(req.user, idParam(req)));
+    },
+    async create(req, res) {
+      res.status(201).json(await interviews.create(req.user, idParam(req), parse(interviewSchema, req.body)));
+    },
+    async interviewers(_req, res) {
+      res.json(await interviews.interviewers());
+    },
+    // REC-04: gợi ý khung giờ cả nhóm interviewer cùng rảnh để HR chọn.
+    async suggest(req, res) {
+      const q = queryOf(req);
+      res.json(await interviews.suggest(parse(suggestSchema, { ...q, interviewerIds: (q.interviewerIds ?? '').split(',').filter(Boolean) })));
+    },
+    async list(req, res) {
+      const q = queryOf(req);
+      res.json(await interviews.list(req.user, q.from ?? today(), q.to ?? addDays(today(), 14)));
+    },
+    async update(req, res) {
+      res.json(await interviews.update(req.user, idParam(req), parse(interviewSchema, req.body)));
+    },
+    async cancel(req, res) {
+      await interviews.cancel(req.user, idParam(req), parse(z.object({ reason }), req.body).reason);
+      res.json({ ok: true });
+    },
+    async recordResult(req, res) {
+      res.json(await interviews.recordResult(req.user, idParam(req), parse(resultSchema, req.body)));
+    },
+    async markNoShow(req, res) {
+      res.json(await interviews.markNoShow(req.user, idParam(req)));
+    },
+
+    async myScorecard(req, res) {
+      res.json(await interviews.myScorecard(req.user, idParam(req)));
+    },
+    async saveScorecard(req, res) {
+      res.json(await interviews.saveScorecard(req.user, idParam(req), parse(scorecardSchema, req.body)));
+    },
+    async reopenScorecard(req, res) {
+      await interviews.reopenScorecard(req.user, idParam(req), parse(z.object({ reason }), req.body).reason);
+      res.json({ ok: true });
+    },
+  });
+}
+
+export type InterviewController = ReturnType<typeof createInterviewController>;

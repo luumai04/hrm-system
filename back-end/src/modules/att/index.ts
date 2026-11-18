@@ -1,0 +1,197 @@
+import { addDays, today } from '../../shared/clock.ts';
+import type { EventBus } from '../../shared/events.ts';
+import { guardFiles } from '../../shared/files.ts';
+import type { Notifier } from '../../shared/notifier.ts';
+import type { Job } from '../../shared/scheduler.ts';
+import { defineSettings, isSaved, saveSetting, setting } from '../../shared/settings.ts';
+import { inScope, type AttendancePort, type CoreApi } from '../core/index.ts';
+import { createApprovalController } from './controllers/approval.controller.ts';
+import { createCalendarController } from './controllers/calendar.controller.ts';
+import { createConfirmationController } from './controllers/confirmation.controller.ts';
+import { createDeviceController } from './controllers/device.controller.ts';
+import { createPeriodController } from './controllers/period.controller.ts';
+import { createPunchController } from './controllers/punch.controller.ts';
+import { createRequestController } from './controllers/request.controller.ts';
+import { createScheduleController } from './controllers/schedule.controller.ts';
+import { createShiftController } from './controllers/shift.controller.ts';
+import { createTimesheetController } from './controllers/timesheet.controller.ts';
+import { createAttRoutes, createDeviceIngestRoutes } from './routes.ts';
+import { createCalendarService } from './services/calendar.service.ts';
+import { createConfirmationService } from './services/confirmation.service.ts';
+import { createDeviceService } from './services/device.service.ts';
+import { createOverviewService } from './services/overview.service.ts';
+import { createPeriodService } from './services/period.service.ts';
+import type { AbsencePort, LocationPort } from './ports.ts';
+import { createProcessingService } from './services/processing.service.ts';
+import { createPunchService } from './services/punch.service.ts';
+import * as requestRepo from './models/request.repo.ts';
+import { createAdjustmentService, createOtService, createShiftChangeService } from './services/request.services.ts';
+import * as schedule from './models/schedule.repo.ts';
+import { createScheduleService } from './services/schedule.service.ts';
+import * as shiftRepo from './models/shift.repo.ts';
+import { createShiftService } from './services/shift.service.ts';
+import { createTimesheetService } from './services/timesheet.service.ts';
+
+export type { AbsencePort, GeoPosition, LocationPort } from './ports.ts';
+export type { Absence, DayType } from './models/policy.ts';
+export { sessionOf, windowOf } from './models/policy.ts';
+
+const SOURCE = 'Nguồn chấm công';
+const ADJUST = 'Điều chỉnh, đổi ca';
+const OT = 'Làm thêm giờ';
+const GENERAL = 'Chung';
+
+defineSettings('att', [
+  { key: 'att.weekly_off', label: 'Ngày nghỉ hàng tuần', type: 'multi', group: GENERAL, default: [6, 7], options: [
+    { value: 1, label: 'Thứ 2' }, { value: 2, label: 'Thứ 3' }, { value: 3, label: 'Thứ 4' }, { value: 4, label: 'Thứ 5' },
+    { value: 5, label: 'Thứ 6' }, { value: 6, label: 'Thứ 7' }, { value: 7, label: 'Chủ nhật' },
+  ] },
+  { key: 'att.period_start', label: 'Ngày bắt đầu kỳ công', type: 'number', group: GENERAL, min: 1, max: 28, default: 1 },
+  { key: 'att.deduct_minutes', label: 'Trừ công theo phút đi muộn, về sớm', type: 'bool', group: GENERAL, default: true },
+  { key: 'att.bulk_max_months', label: 'Phân ca hàng loạt: khoảng tối đa', type: 'number', group: GENERAL, min: 1, max: 12, default: 12, unit: 'tháng' },
+  { key: 'att.bulk_warn_months', label: 'Phân ca hàng loạt: ngưỡng cảnh báo', type: 'number', group: GENERAL, min: 1, max: 12, default: 3, unit: 'tháng' },
+  { key: 'att.punch_camera', label: 'Bắt buộc chụp ảnh khi chấm công', type: 'bool', group: SOURCE, default: false, help: 'Chỉ áp dụng khi Admin chọn chấm công trên hệ thống. Ảnh để HR, quản lý đối chiếu, hệ thống không nhận diện khuôn mặt' },
+  { key: 'att.source_gps', label: 'Bật chấm công GPS Onsite', type: 'bool', group: SOURCE, default: true },
+  { key: 'att.ip_allow', label: 'Giới hạn IP cho Web Check-in', type: 'list', group: SOURCE, default: [], help: 'Chỉ áp dụng khi chấm công trên hệ thống. Mỗi dòng một IP hoặc dải IP, để trống là không giới hạn' },
+  { key: 'att.dedupe_minutes', label: 'Khoảng khử trùng lượt chấm', type: 'number', group: SOURCE, min: 1, max: 10, default: 2, unit: 'phút' },
+  { key: 'att.adjust_deadline', label: 'Hạn tạo yêu cầu điều chỉnh', type: 'number', group: ADJUST, min: 0, max: 30, default: 3, unit: 'ngày' },
+  { key: 'att.adjust_max', label: 'Số lần điều chỉnh tối đa mỗi kỳ', type: 'number', group: ADJUST, min: 0, max: 31, default: 3, help: '0 là không giới hạn' },
+  { key: 'att.shift_change_deadline', label: 'Hạn tạo yêu cầu đổi ca', type: 'number', group: ADJUST, min: 0, max: 30, default: 1, unit: 'ngày trước' },
+  { key: 'att.ot_pre_approval', label: 'OT yêu cầu duyệt trước', type: 'bool', group: OT, default: true },
+  { key: 'att.ot_late_days', label: 'Cho phép tạo OT bổ sung sau khi làm', type: 'number', group: OT, min: 0, max: 7, default: 1, unit: 'ngày' },
+  { key: 'att.ot_min', label: 'Thời lượng OT tối thiểu', type: 'number', group: OT, min: 0, max: 120, default: 30, unit: 'phút' },
+  { key: 'att.ot_round', label: 'Làm tròn xuống theo bội số', type: 'select', group: OT, default: 15, options: [
+    { value: 1, label: '1 phút' }, { value: 15, label: '15 phút' }, { value: 30, label: '30 phút' }, { value: 60, label: '60 phút' },
+  ] },
+  { key: 'att.ot_limit_workday', label: 'Giới hạn OT ngày làm việc', type: 'number', group: OT, min: 0, max: 12, default: 4, unit: 'giờ' },
+  { key: 'att.ot_limit_offday', label: 'Giới hạn OT ngày nghỉ', type: 'number', group: OT, min: 0, max: 12, default: 12, unit: 'giờ' },
+  { key: 'att.ot_limit_month', label: 'Giới hạn OT tháng', type: 'number', group: OT, min: 0, max: 60, default: 40, unit: 'giờ' },
+  { key: 'att.ot_limit_year', label: 'Giới hạn OT năm', type: 'number', group: OT, min: 0, max: 300, default: 200, unit: 'giờ' },
+]);
+
+// Cài sẵn lịch "Hành chính". Cửa sổ chấm công giữa trưa là 30 phút vì 60/60 làm hai ca chồng nhau (BR-ATT-03).
+async function seedDefaults() {
+  // Hệ thống cũ tắt "Dùng trang Chấm công" nghĩa là dùng máy: chuyển sang cách thu thập do Admin chọn.
+  if (!isSaved('core.attendance_mode') && isSaved('att.source_web') && setting<boolean>('att.source_web') === false) await saveSetting('core.attendance_mode', 'DEVICE');
+  if (await shiftRepo.countShifts()) return;
+  const common = { breakStart: null, breakEnd: null, workValue: 0.5, flexMinutes: 5, color: null };
+  const morning = await shiftRepo.insertShift({ ...common, code: 'SA', name: 'Ca sáng', startTime: '08:00', endTime: '12:00', earlyWindow: 60, lateWindow: 30 });
+  const afternoon = await shiftRepo.insertShift({ ...common, code: 'CH', name: 'Ca chiều', startTime: '13:00', endTime: '17:00', earlyWindow: 30, lateWindow: 60 });
+  const dayTemplateId = await shiftRepo.saveDayTemplate(null, 'Hành chính', [morning.id, afternoon.id]);
+  const days = [1, 2, 3, 4, 5, 6, 7].map((dayIndex) => ({ dayIndex, dayTemplateId: dayIndex <= 5 ? dayTemplateId : null }));
+  const scheduleId = await shiftRepo.saveScheduleTemplate(null, { name: 'Hành chính', kind: 'WEEK', cycleDays: 7, anchorDate: today(), days });
+  await saveSetting('att.work_mode', 'FIXED');
+  await saveSetting('att.default_schedule', scheduleId);
+}
+
+interface Deps {
+  core: CoreApi;
+  absence: AbsencePort;
+  location: LocationPort;
+  events: EventBus;
+  notifier: Notifier;
+}
+
+export type AttApi = ReturnType<typeof createAttModule>['api'];
+
+export function createAttModule({ core, absence, location, events, notifier }: Deps) {
+  const activeEmployeeIds = async () => (await core.activeEmployees()).map((e) => e.id);
+  const calendar = createCalendarService({ events });
+  const periods = createPeriodService({ absence, notifier, activeEmployeeIds });
+  const processing = createProcessingService({ absence, calendar, notifier });
+  const shiftService = createShiftService();
+  const scheduleService = createScheduleService({ core, calendar, periods, processing, shiftService, events, notifier });
+  const deps = { core, absence, calendar, periods, processing, scheduleService, notifier };
+  const shiftChanges = createShiftChangeService(deps);
+  const adjustments = createAdjustmentService(deps);
+  const ot = createOtService(deps);
+  const punchService = createPunchService({ core, absence, location, periods, processing });
+  const timesheet = createTimesheetService({ core, absence, calendar, periods });
+  const confirmations = createConfirmationService({ timesheet, notifier });
+  const overview = createOverviewService({ core, periods });
+  const devices = createDeviceService({ punchService });
+
+  events.on('employee.changed', ({ employeeId }) => scheduleService.onEmployeeChanged(employeeId));
+  events.on('calendar.changed', ({ dates }) => scheduleService.onCalendarChanged(dates));
+  events.on('leave.changed', ({ employeeId, dates }) => processing.processDays(employeeId, dates));
+  events.on('onsite.changed', async ({ employeeIds, dates }) => {
+    for (const employeeId of employeeIds) await processing.processDays(employeeId, dates);
+  });
+  events.on('punch.gps', (punch) => punchService.addGpsPunch(punch));
+
+  // Ảnh chấm công là của nhân viên, chỉ người xem được lượt chấm của họ mới mở được.
+  guardFiles('att-punch', (actor, employeeId) => inScope(actor, 'att.punch', employeeId));
+
+  // Nhắc người duyệt yêu cầu chờ quá 2 ngày làm việc (NTF-ATT-06) nằm ở module home để gom chung các loại.
+  const jobs: Job[] = [
+    { name: 'att.schedule', run: scheduleService.runDailyJobs },
+    { name: 'att.finalize', everyMinutes: 5, run: processing.finalizeDue },
+  ];
+
+  const attendance: AttendancePort = { isDateClosed: periods.isDateClosed, hasAttendanceData: punchService.hasAttendanceData };
+
+  // MVC: controller nhận service, routes.ts nối URL vào controller.
+  const controllers = {
+    calendar: createCalendarController({ calendar }),
+    shift: createShiftController({ shiftService, scheduleService }),
+    schedule: createScheduleController({ scheduleService }),
+    punch: createPunchController({ punchService, timesheet }),
+    request: createRequestController({ shiftChanges, adjustments, ot }),
+    approvals: {
+      'shift-changes': createApprovalController(shiftChanges),
+      adjustments: createApprovalController(adjustments),
+      ot: createApprovalController(ot),
+    },
+    timesheet: createTimesheetController({ timesheet }),
+    period: createPeriodController({ periods, confirmations }),
+    confirmation: createConfirmationController({ confirmations }),
+    device: createDeviceController({ devices }),
+  };
+
+  return {
+    seed: async () => {
+      await seedDefaults();
+      if (setting('att.default_schedule')) await scheduleService.generateFixed(null, today(), addDays(today(), 45));
+    },
+    router: createAttRoutes(controllers),
+    // Máy chấm công / phần mềm bên thứ 3 đẩy lượt chấm bằng khóa API, không qua đăng nhập.
+    deviceRouter: createDeviceIngestRoutes(controllers.device),
+    jobs,
+    attendance,
+    services: { calendar, periods, processing, shiftService, scheduleService, punchService, shiftChanges, adjustments, ot, timesheet, confirmations, devices },
+    api: {
+      dayTypeResolver: calendar.resolver,
+      effectiveShifts: schedule.effectiveShifts,
+      effectiveInRange: schedule.effectiveInRange,
+      findShift: shiftRepo.findShift,
+      pendingShiftChangeDays: requestRepo.pendingShiftChangeDaysInRange,
+      async shiftChange(id: number) {
+        const request = await requestRepo.findShiftChange(id);
+        return request ? { ...request, dates: (await requestRepo.shiftChangeDays(id)).map((d) => d.date) } : undefined;
+      },
+      assertOpen: periods.assertOpen,
+      isDateClosed: periods.isDateClosed,
+      gpsEnabled: () => setting<boolean>('att.source_gps'),
+      pendingFor: {
+        shiftChanges: requestRepo.pendingShiftChangesFor,
+        adjustments: requestRepo.pendingAdjustmentsFor,
+        ot: requestRepo.pendingOtFor,
+      },
+      todaySummary: timesheet.todaySummary,
+      timesheetRows: timesheet.list,
+      previousPeriod: (from: string) => periods.rangeOf(addDays(from, -1)),
+      myToday: timesheet.myToday,
+      // Trang Tổng quan: HOME-02, HOME-03, SHR-04 và tiến độ xác nhận bảng công (ATT-06).
+      todayPeople: overview.todayPeople,
+      missingShifts: overview.missingShifts,
+      otMinutes: overview.otMinutes,
+      workedDates: overview.workedDates,
+      myConfirmations: confirmations.mine,
+      async openConfirmations(actor: Parameters<typeof confirmations.summary>[0]) {
+        const opened = (await periods.list()).filter((p) => p.status === 'OPEN' && p.confirmOpenedAt);
+        return Promise.all(opened.map(async (p) => ({ period: p, ...(await confirmations.summary(actor, p.id)) })));
+      },
+      calendarView: timesheet.calendarView,
+    },
+  };
+}

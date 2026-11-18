@@ -1,0 +1,1 @@
+ALTER TABLE "att_punches" ADD COLUMN "photo_file_id" integer;

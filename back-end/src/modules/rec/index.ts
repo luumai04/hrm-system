@@ -1,0 +1,102 @@
+import type { EventBus } from '../../shared/events.ts';
+import { guardFiles } from '../../shared/files.ts';
+import type { Notifier } from '../../shared/notifier.ts';
+import type { Job } from '../../shared/scheduler.ts';
+import { defineSettings } from '../../shared/settings.ts';
+import { nowStr } from '../../shared/clock.ts';
+import type { CoreApi } from '../core/index.ts';
+import { createCandidateService } from './services/candidate.service.ts';
+import { createHiringService } from './services/hiring.service.ts';
+import { createInterviewService, type InterviewService } from './services/interview.service.ts';
+import { createOfferService } from './services/offer.service.ts';
+import { createPipelineService } from './services/pipeline.service.ts';
+import { createCandidateController } from './controllers/candidate.controller.ts';
+import { createHiringRequestController } from './controllers/hiring-request.controller.ts';
+import { createInterviewController } from './controllers/interview.controller.ts';
+import { createJobController } from './controllers/job.controller.ts';
+import { createOfferController } from './controllers/offer.controller.ts';
+import { createPipelineController } from './controllers/pipeline.controller.ts';
+import { createPublicRoutes, createRecRoutes } from './routes.ts';
+import type { AvailabilityPort } from './ports.ts';
+import * as repo from './models/rec.repo.ts';
+
+const TEMPLATES = 'Mẫu thư gửi ứng viên';
+const TEMPLATE_HELP = 'Viết {tên biến} để chèn thông tin, vd. {vi_tri}';
+const INVITE_BODY = ['Chào {ung_vien},', '', '{cong_ty} trân trọng mời bạn tham dự {vong} cho vị trí {vi_tri}.', '', 'Thời gian: {thoi_gian}', 'Hình thức: {hinh_thuc}', 'Địa điểm hoặc link: {dia_diem}', '', 'Lịch hẹn đính kèm thư này, bạn có thể thêm vào lịch của mình. Vui lòng trả lời thư để xác nhận tham dự.', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
+const OFFER_BODY = ['Chào {ung_vien},', '', 'Cảm ơn bạn đã dành thời gian tham gia tuyển dụng tại {cong_ty}. Chúng tôi vui mừng mời bạn nhận vị trí {vi_tri}.', '', 'Ngày nhận việc: {ngay_nhan_viec}', 'Nơi làm việc: {noi_lam_viec}', 'Hợp đồng đầu tiên: {loai_hop_dong}', '{ghi_chu}', '', 'Bạn vui lòng xác nhận nhận việc hoặc từ chối trước ngày {han_phan_hoi} tại đường link sau:', '{link_phan_hoi}', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
+
+defineSettings('rec', [
+  { key: 'rec.sources', label: 'Danh sách nguồn ứng viên', type: 'list', default: ['Website công ty', 'Giới thiệu nội bộ', 'LinkedIn', 'Trang tuyển dụng', 'Khác'] },
+  { key: 'rec.criteria_groups', label: 'Nhóm tiêu chí', type: 'list', default: ['Kinh nghiệm', 'Kỹ năng chuyên môn', 'Học vấn', 'Ngoại ngữ', 'Kỹ năng mềm'] },
+  { key: 'rec.reject_reasons', label: 'Lý do loại ứng viên', type: 'list', default: ['Không đạt yêu cầu bắt buộc', 'Không đạt phỏng vấn', 'Không phù hợp văn hóa', 'Đã tuyển đủ', 'Khác'] },
+  { key: 'rec.retention_months', label: 'Thời gian lưu dữ liệu ứng viên không trúng tuyển', type: 'number', min: 6, max: 60, default: 24, unit: 'tháng' },
+  { key: 'rec.scorecard_hours', label: 'Hạn nhập đánh giá sau phỏng vấn', type: 'number', min: 4, max: 168, default: 24, unit: 'giờ' },
+  { key: 'rec.reminder_minutes', label: 'Nhắc lịch phỏng vấn trước', type: 'number', min: 15, max: 1440, default: 60, unit: 'phút' },
+  { key: 'rec.cv_max_mb', label: 'Dung lượng CV tối đa', type: 'number', min: 1, max: 20, default: 10, unit: 'MB' },
+  // REC-06: mẫu thư gửi ứng viên; HR xem và sửa từng thư trước khi gửi.
+  { key: 'rec.invite_subject', label: 'Tiêu đề thư mời phỏng vấn', type: 'text', group: TEMPLATES, default: 'Thư mời phỏng vấn vị trí {vi_tri} - {cong_ty}', help: TEMPLATE_HELP },
+  { key: 'rec.invite_body', label: 'Nội dung thư mời phỏng vấn', type: 'textarea', group: TEMPLATES, default: INVITE_BODY, help: 'Biến: {ung_vien}, {vi_tri}, {cong_ty}, {vong}, {thoi_gian}, {hinh_thuc}, {dia_diem}, {nguoi_gui}' },
+  { key: 'rec.offer_subject', label: 'Tiêu đề thư mời nhận việc', type: 'text', group: TEMPLATES, default: 'Thư mời nhận việc vị trí {vi_tri} - {cong_ty}', help: TEMPLATE_HELP },
+  { key: 'rec.offer_body', label: 'Nội dung thư mời nhận việc', type: 'textarea', group: TEMPLATES, default: OFFER_BODY, help: 'Biến: {ung_vien}, {vi_tri}, {cong_ty}, {ngay_nhan_viec}, {noi_lam_viec}, {loai_hop_dong}, {han_phan_hoi}, {ghi_chu}, {link_phan_hoi}, {nguoi_gui}' },
+]);
+
+export { criteriaProblem } from './models/policy.ts';
+export type { RecCriterion, RecJob } from './models/schema.ts';
+export type { AvailabilityPort } from './ports.ts';
+
+export function createRecModule({ core, events, notifier, availability }: { core: CoreApi; events: EventBus; notifier: Notifier; availability: AvailabilityPort }) {
+  const candidates = createCandidateService({ events });
+  // Pipeline và phỏng vấn cần nhau (kết luận hồ sơ hủy lịch), nên phỏng vấn được lấy trễ.
+  let interviews: InterviewService;
+  const pipeline = createPipelineService({ core, candidates, interviews: () => interviews });
+  interviews = createInterviewService({ core, notifier, candidates, availability });
+  const offers = createOfferService({ core, notifier, pipeline: () => pipeline });
+  const hiring = createHiringService({ core, events, notifier, closeOpenApplications: pipeline.closeOpenApplications });
+
+  guardFiles('cv', candidates.canSee);
+
+  const jobs: Job[] = [
+    { name: 'rec.anonymize', run: candidates.anonymizeExpired },
+    { name: 'rec.scorecards', run: interviews.runOverdueCheck },
+    { name: 'rec.reminders', everyMinutes: 5, run: interviews.runReminders },
+    { name: 'rec.offers', run: offers.expireOverdue },
+  ];
+
+  // MVC: controller nhận service, routes.ts nối URL vào controller.
+  const offer = createOfferController({ offers });
+
+  return {
+    router: createRecRoutes({
+      request: createHiringRequestController({ hiring }),
+      job: createJobController({ hiring }),
+      candidate: createCandidateController({ candidates }),
+      pipeline: createPipelineController({ pipeline, offers }),
+      offer,
+      interview: createInterviewController({ interviews }),
+    }),
+    publicRouter: createPublicRoutes(offer),
+    jobs,
+    services: { hiring, candidates, interviews, pipeline, offers },
+    api: {
+      pendingRequests: repo.pendingRequests,
+      // Trang Tổng quan: phiếu đánh giá chưa nộp (HOME-02) và thư mời nhận việc chờ ứng viên trả lời.
+      pendingScorecards: (employeeId: number) => repo.pendingScorecardsOf(employeeId, nowStr()),
+      sentOffersCount: repo.sentOffersCount,
+      listJobs: hiring.listJobs,
+      listInterviews: interviews.list,
+      // Cho AIE: REC cung cấp CV, JD, bộ tiêu chí và nhận lại kết quả (REC mục 8.1).
+      findJob: repo.findJob,
+      criteriaOf: repo.criteriaOf,
+      findApplication: repo.findApplicationView,
+      applicationsOfJob: repo.applicationsOfJob,
+      openApplicationsOfJob: repo.openApplicationsOfJob,
+      currentCv: async (applicationId: number) => (await repo.cvsOf(applicationId))[0],
+      fillExtracted: candidates.fillExtracted,
+      saveAiResult: (applicationId: number, data: { aiScore?: number | null; aiConfirmed?: boolean; aiStale?: boolean }) => repo.updateApplication(applicationId, data),
+      canSeeApplication: candidates.canSee,
+      assertJobVisible: hiring.detail,
+    },
+  };
+}
+
+export type RecApi = ReturnType<typeof createRecModule>['api'];

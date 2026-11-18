@@ -1,0 +1,136 @@
+import type { Geocoder } from '../../shared/adapters/geocoder.ts';
+import type { EventBus } from '../../shared/events.ts';
+import { guardFiles } from '../../shared/files.ts';
+import type { Notifier } from '../../shared/notifier.ts';
+import type { Job } from '../../shared/scheduler.ts';
+import { defineSettings } from '../../shared/settings.ts';
+import type { AbsencePort, AttApi, LocationPort } from '../att/index.ts';
+import { inScope, type CoreApi } from '../core/index.ts';
+import { createApprovalController } from './controllers/approval.controller.ts';
+import { createBalanceController } from './controllers/balance.controller.ts';
+import { createLeaveTypeController } from './controllers/leave-type.controller.ts';
+import { createLeaveController } from './controllers/leave.controller.ts';
+import { createLocationController } from './controllers/location.controller.ts';
+import { createOnsiteController } from './controllers/onsite.controller.ts';
+import { createStaffingController } from './controllers/staffing.controller.ts';
+import { createLvoRoutes } from './routes.ts';
+import { createBalanceService } from './services/balance.service.ts';
+import * as leaveRepo from './models/leave.repo.ts';
+import { createLeaveTypeService } from './services/leave-type.service.ts';
+import { createLeaveService } from './services/leave.service.ts';
+import { createLocationService } from './services/location.service.ts';
+import * as onsiteRepo from './models/onsite.repo.ts';
+import { createOnsiteService } from './services/onsite.service.ts';
+import { createStaffingService } from './services/staffing.service.ts';
+
+const LEAVE = 'Chính sách phép';
+const ONSITE = 'Onsite và GPS';
+
+defineSettings('lvo', [
+  { key: 'lvo.annual_days', label: 'Số ngày phép năm cơ bản', type: 'number', group: LEAVE, min: 0, max: 30, step: 0.5, default: 12, unit: 'ngày' },
+  { key: 'lvo.seniority_days', label: 'Cộng phép theo thâm niên', type: 'number', group: LEAVE, min: 0, max: 5, default: 1, unit: 'ngày' },
+  { key: 'lvo.seniority_years', label: 'Mỗi đủ số năm thâm niên', type: 'number', group: LEAVE, min: 1, max: 10, default: 5, unit: 'năm' },
+  { key: 'lvo.grant_method', label: 'Cách cấp phép', type: 'select', group: LEAVE, default: 'MONTHLY', options: [{ value: 'MONTHLY', label: 'Cộng dồn hằng tháng' }, { value: 'YEARLY', label: 'Cấp đủ đầu năm' }] },
+  { key: 'lvo.probation_use', label: 'Được dùng phép năm khi thử việc', type: 'bool', group: LEAVE, default: false },
+  { key: 'lvo.allow_overdraw', label: 'Cho phép dùng vượt số dư', type: 'bool', group: LEAVE, default: false },
+  { key: 'lvo.carry_max', label: 'Số ngày chuyển phép tối đa', type: 'number', group: LEAVE, min: 0, max: 30, default: 5, unit: 'ngày' },
+  { key: 'lvo.carry_expiry', label: 'Hạn dùng phép chuyển năm', type: 'text', group: LEAVE, default: '30/06', help: 'Dạng ngày/tháng' },
+  { key: 'lvo.default_radius', label: 'Bán kính mặc định của địa điểm', type: 'number', group: ONSITE, min: 50, max: 1000, default: 200, unit: 'm' },
+  { key: 'lvo.gps_accuracy', label: 'Độ chính xác GPS tối đa chấp nhận', type: 'number', group: ONSITE, min: 10, max: 500, default: 100, unit: 'm', help: 'Áp dụng cho cả chấm công hằng ngày và Onsite' },
+  { key: 'lvo.onsite_deadline', label: 'Hạn tạo yêu cầu Onsite', type: 'number', group: ONSITE, min: 0, max: 30, default: 1, unit: 'ngày trước' },
+]);
+
+const SYSTEM_TYPES = [
+  { code: 'P', name: 'Nghỉ phép năm', paid: true, deductAnnual: true, requireAttachment: false, backdateDays: 0, description: null },
+  { code: 'KL', name: 'Nghỉ không lương', paid: false, deductAnnual: false, requireAttachment: false, backdateDays: 0, description: null },
+  { code: 'VR', name: 'Nghỉ việc riêng có lương', paid: true, deductAnnual: false, requireAttachment: true, backdateDays: 0, description: 'Kết hôn 3 ngày, con kết hôn 1 ngày, tang 3 ngày.' },
+  { code: 'OM', name: 'Nghỉ ốm', paid: false, deductAnnual: false, requireAttachment: true, backdateDays: 3, description: 'Đăng ký ngày đã qua tối đa 3 ngày.' },
+  // Tính là đi làm: không cần chấm công, không cần GPS. Cần xác thực GPS tại địa điểm thì dùng Onsite.
+  { code: 'WFH', name: 'Làm việc từ xa', paid: true, deductAnnual: false, countsAsWork: true, requireAttachment: false, backdateDays: 0, description: null },
+  { code: 'DT', name: 'Đào tạo', paid: true, deductAnnual: false, countsAsWork: true, requireAttachment: false, backdateDays: 0, description: null },
+  { code: 'HN', name: 'Hội nghị, hội thảo', paid: true, deductAnnual: false, countsAsWork: true, requireAttachment: false, backdateDays: 0, description: null },
+];
+
+interface Deps {
+  core: CoreApi;
+  att: AttApi;
+  events: EventBus;
+  notifier: Notifier;
+  geocoder: Geocoder;
+}
+
+export type LvoApi = ReturnType<typeof createLvoModule>['api'];
+
+export function createLvoModule({ core, att, events, notifier, geocoder }: Deps) {
+  const balance = createBalanceService({ core, notifier });
+  const leaves = createLeaveService({ core, att, balance, events, notifier });
+  const onsite = createOnsiteService({ core, att, events, notifier });
+  const locations = createLocationService();
+  const staffing = createStaffingService({ core, att });
+  const types = createLeaveTypeService();
+
+  events.on('calendar.changed', ({ dates }) => leaves.recalcApproved(dates));
+  events.on('schedule.changed', ({ employeeId, dates }) => leaves.recalcApproved(dates, employeeId));
+
+  guardFiles('leave', async (actor, requestId) => {
+    const request = await leaveRepo.findRequest(requestId);
+    return Boolean(request && (await inScope(actor, 'lvo.leave', request.employeeId)));
+  });
+
+  const absence: AbsencePort = {
+    absencesOn: leaveRepo.approvedDayOf,
+    hasOnsite: async (employeeId, date) => (await onsiteRepo.approvedOnDate(employeeId, date)).length > 0,
+    async relatedRequests(employeeId, date) {
+      const leave = await leaveRepo.activeDaysInRange(employeeId, date, date);
+      const trips = await onsiteRepo.relatedOnDate(employeeId, date);
+      return [...leave.map((l) => ({ type: l.typeName, code: l.code, status: l.status })), ...trips.map((t) => ({ type: 'Onsite', ...t }))];
+    },
+    async countPendingInRange(from, to) {
+      return (await leaveRepo.pendingInRange(from, to)).length + (await onsiteRepo.pendingInRange(from, to)).length;
+    },
+    async expirePendingInRange(from, to) {
+      await leaves.expireInRange(from, to);
+      await onsite.expireInRange(from, to);
+    },
+  };
+
+  const location: LocationPort = { matchSite: locations.matchSite };
+  // REC-04: container.ts nối vào AvailabilityPort của REC.
+  const availability = { workingWindows: staffing.workingWindows };
+
+  const jobs: Job[] = [
+    { name: 'lvo.balance', run: balance.runDailyJobs },
+    { name: 'lvo.onsite', run: onsite.runDailyJobs },
+    { name: 'lvo.checkin-reminder', everyMinutes: 5, run: onsite.runCheckinReminders },
+  ];
+
+  return {
+    seed: async () => {
+      for (const type of SYSTEM_TYPES) {
+        if (!(await leaveRepo.findTypeByCode(type.code))) await leaveRepo.insertType({ ...type, isSystem: true });
+      }
+    },
+    // MVC: controller nhận service, routes.ts nối URL vào controller.
+    router: createLvoRoutes({
+      leaveType: createLeaveTypeController({ types }),
+      balance: createBalanceController({ balance }),
+      leave: createLeaveController({ leaves }),
+      approvals: { leave: createApprovalController(leaves), onsite: createApprovalController(onsite) },
+      location: createLocationController({ locations, geocoder }),
+      onsite: createOnsiteController({ onsite }),
+      staffing: createStaffingController({ staffing }),
+    }),
+    jobs,
+    absence,
+    location,
+    availability,
+    services: { balance, leaves, onsite, locations, staffing, types },
+    api: {
+      pendingFor: { leave: leaves.pendingFor, onsite: onsite.pendingFor },
+      balance: balance.myBalance,
+      staffingWarning: staffing.warning,
+      expiringCarry: leaveRepo.expiringCarry,
+      absenceCalendar: staffing.calendar,
+    },
+  };
+}

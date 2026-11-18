@@ -1,0 +1,147 @@
+import { Upload } from 'lucide-react';
+import { useState } from 'react';
+import { FilterSelect, FormDialog, toFormData, type FormValues } from '@/components/data/form';
+import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
+import { DataTable } from '@/components/data/table';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { api, fileUrl } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { fmtDateTime, monthRange, todayText } from '@/lib/format';
+import { useAction, useEmployeeOptions, useFetch } from '@/lib/hooks';
+import { PUNCH_SOURCES } from '@/lib/labels';
+import { PunchPhoto } from './shared';
+
+interface PunchRow {
+  id: number;
+  employeeName: string;
+  at: string;
+  source: string;
+  ip: string | null;
+  lat: number | null;
+  lng: number | null;
+  place: string | null;
+  distance: number | null;
+  device: string | null;
+  photoFileId: number | null;
+}
+
+interface ImportRow {
+  id: number;
+  fileName: string;
+  total: number;
+  okCount: number;
+  errorCount: number;
+  status: string;
+  resultFileId: number | null;
+  createdBy: string;
+  createdAt: string;
+  errors?: { line: number; code: string; error: string }[];
+}
+
+const SAMPLE = 'data:text/csv;charset=utf-8,%EF%BB%BF' + encodeURIComponent('Mã NV,Thời điểm,Mã thiết bị\nNV00001,30/10/2026 08:01,MAY-01\n');
+
+function Imports() {
+  const [uploading, setUploading] = useState(false);
+  const [preview, setPreview] = useState<ImportRow | null>(null);
+  const query = useFetch<ImportRow[]>('/att/imports');
+  const upload = useAction((values: FormValues) => api.post<ImportRow>('/att/imports', toFormData(values)), {
+    refresh: '/att/imports',
+    onDone: (row: ImportRow) => {
+      setUploading(false);
+      setPreview(row);
+    },
+  });
+  const confirm = useAction(() => api.post(`/att/imports/${preview?.id}/confirm`), { refresh: ['/att'], success: 'Đã nhập dữ liệu chấm công.', onDone: () => setPreview(null) });
+  return (
+    <Panel
+      title="Import file chấm công"
+      actions={
+        <span className="flex gap-2">
+          <Button variant="outline" size="sm" asChild><a href={SAMPLE} download="mau-cham-cong.csv">Tải file mẫu</a></Button>
+          <Button size="sm" onClick={() => setUploading(true)}><Upload />Tải file lên</Button>
+        </span>
+      }
+    >
+      <DataBlock query={query}>
+        {(rows) => (
+          <DataTable
+            rows={rows}
+            rowKey={(r) => r.id}
+            empty="Chưa có lần import nào."
+            columns={[
+              { header: 'Thời điểm', cell: (r) => <span className="num">{fmtDateTime(r.createdAt)}</span> },
+              { header: 'File', cell: (r) => r.fileName, primary: true },
+              { header: 'Dòng nhập', cell: (r) => r.okCount, align: 'right' },
+              { header: 'Dòng lỗi', cell: (r) => r.errorCount, align: 'right' },
+              { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status === 'DONE' ? 'DONE' : 'DRAFT'} label={r.status === 'DONE' ? 'Đã nhập' : 'Chưa xác nhận'} /> },
+              { header: 'Kết quả', cell: (r) => (r.resultFileId ? <a className="text-primary font-medium hover:underline" href={fileUrl(r.resultFileId)}>Tải về</a> : <Dash />) },
+            ]}
+          />
+        )}
+      </DataBlock>
+      <FormDialog open={uploading} onOpenChange={setUploading} title="Tải file chấm công" description="File .xlsx hoặc .csv, tối đa 10 MB và 50.000 dòng." fields={[{ name: 'file', label: 'File', type: 'file', required: true, accept: '.xlsx,.csv' }]} submitLabel="Xem trước" busy={upload.isPending} onSubmit={(v) => upload.mutate(v)} />
+      <FormDialog open={Boolean(preview)} onOpenChange={() => setPreview(null)} title="Xem trước file" fields={[]} submitLabel={`Nhập ${preview?.okCount ?? 0} dòng hợp lệ`} busy={confirm.isPending} onSubmit={() => confirm.mutate()}>
+        <p>Tổng <b className="num">{preview?.total}</b> dòng, hợp lệ <b className="num">{preview?.okCount}</b>, lỗi <b className="num">{preview?.errorCount}</b>.</p>
+        {preview?.errors?.length ? (
+          <ul className="text-muted-foreground max-h-40 overflow-y-auto text-xs">
+            {preview.errors.map((e) => <li key={e.line}>Dòng {e.line}: {e.error}</li>)}
+          </ul>
+        ) : null}
+      </FormDialog>
+    </Panel>
+  );
+}
+
+// F10.3: lượt có tọa độ mở được bản đồ để HR đối chiếu vị trí.
+function PunchPlace({ row }: { row: PunchRow }) {
+  if (row.lat === null || row.lng === null) return row.ip ?? row.device ?? <Dash />;
+  const label = row.place ? `${row.place}, cách ${row.distance} m` : 'Xem bản đồ';
+  return <a className="text-primary font-medium hover:underline" href={`https://www.openstreetmap.org/?mlat=${row.lat}&mlon=${row.lng}#map=18/${row.lat}/${row.lng}`} target="_blank" rel="noreferrer">{label}</a>;
+}
+
+function Punches() {
+  const [employeeId, setEmployeeId] = useState('');
+  const people = useEmployeeOptions();
+  const query = useFetch<PunchRow[]>('/att/punches', { ...monthRange(todayText()), employeeId });
+  return (
+    <Panel title="Lượt chấm tháng này" actions={<FilterSelect value={employeeId} onChange={setEmployeeId} options={people} placeholder="Tất cả nhân viên" className="w-56" />}>
+      <DataBlock query={query}>
+        {(rows) => (
+          <DataTable
+            rows={rows}
+            rowKey={(r) => r.id}
+            empty="Chưa có lượt chấm."
+            columns={[
+              { header: 'Thời điểm', cell: (r) => <span className="num">{fmtDateTime(r.at)}</span> },
+              { header: 'Nhân viên', cell: (r) => r.employeeName, primary: true },
+              { header: 'Nguồn', cell: (r) => PUNCH_SOURCES[r.source] },
+              { header: 'Vị trí, thiết bị', cell: (r) => <PunchPlace row={r} /> },
+              // Công ty không bật camera thì không có cột ảnh.
+              ...(rows.some((r) => r.photoFileId) ? [{ header: 'Ảnh', cell: (r: PunchRow) => (r.photoFileId ? <PunchPhoto fileId={r.photoFileId} label={`${r.employeeName}, ${fmtDateTime(r.at)}`} /> : <Dash />) }] : []),
+            ]}
+          />
+        )}
+      </DataBlock>
+    </Panel>
+  );
+}
+
+export function PunchesPage() {
+  const { can, me } = useAuth();
+  // Chấm công trên hệ thống thì không nhập file (quyết định của chủ dự án).
+  const device = me?.attendanceMode === 'DEVICE';
+  return (
+    <>
+      <PageHeader title="Lượt chấm" />
+      <Tabs defaultValue="punches">
+        <TabsList>
+          <TabsTrigger value="punches">Lượt chấm</TabsTrigger>
+          {device && can('att.import', 'create') ? <TabsTrigger value="imports">Import file</TabsTrigger> : null}
+        </TabsList>
+        <TabsContent value="punches"><Punches /></TabsContent>
+        {device ? <TabsContent value="imports"><Imports /></TabsContent> : null}
+      </Tabs>
+    </>
+  );
+}

@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, test } from 'node:test';
+import { eq } from 'drizzle-orm';
+import { createApp } from '../src/app.ts';
+import { savePolicy } from '../src/modules/core/services/approval.ts';
+import { findUserByEmail } from '../src/modules/core/index.ts';
+import { resolveChain } from '../src/modules/core/models/policy.ts';
+import { setClock } from '../src/shared/clock.ts';
+import { db } from '../src/shared/db.ts';
+import { notifications } from '../src/shared/schema.ts';
+import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
+
+// Vai trò Ban giám đốc: quyết định của chủ dự án, thêm vào 5 vai trò của BR-CORE-19.
+let c: Awaited<ReturnType<typeof boot>>;
+let f: Awaited<ReturnType<typeof orgFixture>>;
+let boardMember: { id: number };
+let server: Server;
+let base: string;
+
+const MONDAY = '2026-11-02';
+const core = () => c.modules.core.services;
+const att = () => c.modules.att.services;
+const lvo = () => c.modules.lvo.services;
+const rec = () => c.modules.rec.services;
+
+const staff = () => actorOf('staff@test.vn');
+const hr = () => actorOf('hr@test.vn');
+const manager = () => actorOf('manager@test.vn');
+const board = () => actorOf('board@test.vn');
+
+const period = { from: '2026-11-01', to: '2026-11-30' };
+const leaveInput = (typeId: number, date: string) => ({ typeId, fromDate: date, toDate: date, firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason: 'Việc gia đình riêng tư' });
+const unpaidId = async () => (await lvo().leaves.types()).find((t) => t.code === 'KL')!.id;
+
+async function titlesFor(email: string) {
+  const user = (await findUserByEmail(email))!;
+  return (await db().select().from(notifications).where(eq(notifications.userId, user.id))).map((n) => n.title);
+}
+
+async function call(path: string, cookie: string, options: { method?: string; body?: unknown } = {}) {
+  return fetch(`${base}/api${path}`, {
+    method: options.method ?? 'GET',
+    headers: { 'Content-Type': 'application/json', Cookie: cookie },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+}
+
+async function login(email: string) {
+  const response = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'Test@123' }) });
+  return response.headers.get('set-cookie')!.split(';')[0];
+}
+
+before(async () => {
+  setClock('2026-10-05 09:00:00');
+  c = await boot();
+  f = await orgFixture(c);
+  boardMember = await f.person('board@test.vn', 'BOARD', { nationalId: '012345678901' });
+  const { hashPassword } = await import('../src/modules/core/services/auth.service.ts');
+  const accounts = await import('../src/modules/core/models/account.repo.ts');
+  for (const email of ['board@test.vn', 'hr@test.vn', 'manager@test.vn', 'staff@test.vn']) {
+    await accounts.setPassword((await accounts.findUserByEmail(email))!.id, hashPassword('Test@123'), false);
+  }
+  await new Promise<void>((resolve) => {
+    server = createApp(c).listen(0, () => resolve());
+  });
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  setClock(`${MONDAY} 09:00:00`);
+});
+
+after(async () => {
+  setClock(null);
+  server.close();
+  await closeDb();
+});
+
+test('Là vai trò hệ thống, có sẵn khi cài đặt, chỉ Admin gán được', async () => {
+  const roles = await core().accounts.listRoles();
+  const role = roles.find((r) => r.code === 'BOARD')!;
+  assert.deepEqual([role.name, role.isSystem], ['Ban giám đốc', true]);
+  const person = await core().employees.create(SYSTEM_HR, { ...(await import('./helpers.ts')).employeeInput(f.department.id, f.position.id) });
+  await expectCode('FORBIDDEN', async () => core().accounts.create(await hr(), { employeeId: person.id, roleIds: [role.id] }));
+  const admin = await actorOf('admin@hrm.local');
+  const { id } = await core().accounts.create(admin, { employeeId: person.id, roleIds: [role.id] });
+  await core().accounts.setRoles(admin, id, [f.roleId('EMPLOYEE')]);
+});
+
+test('Xem được toàn công ty nhưng không sửa được gì, không vào được cấu hình', async () => {
+  const cookie = await login('board@test.vn');
+  const range = `from=${period.from}&to=${period.to}`;
+  for (const path of ['/employees', `/att/timesheet?${range}`, `/att/timesheet/matrix?${range}`, `/att/punches?${range}`, '/contracts', '/lvo/leave', '/lvo/balances?year=2026', '/rec/requests', '/rec/candidates']) {
+    assert.equal((await call(path, cookie)).status, 200, path);
+  }
+  const edit = { employeeId: f.staff.id, date: MONDAY, field: 'WORK', value: 1, reason: 'Thử' };
+  assert.equal((await call('/att/timesheet/cell', cookie, { method: 'PUT', body: edit })).status, 403);
+  assert.equal((await call('/lvo/balance/adjust', cookie, { method: 'POST', body: { employeeId: f.staff.id, year: 2026, delta: 1, reason: 'Thử' } })).status, 403);
+  assert.equal((await call(`/employees/${f.staff.id}`, cookie, { method: 'PUT', body: {} })).status, 403);
+  assert.equal((await call('/contracts/1', cookie, { method: 'DELETE' })).status, 403);
+  assert.equal((await call('/att/periods/1/close', cookie, { method: 'POST' })).status, 403);
+  // Chính sách phép ai cũng đọc được (LVO mục 2.2), nhưng không ai ngoài HR sửa được.
+  for (const module of ['att', 'core', 'contract', 'rec']) assert.equal((await call(`/settings/${module}`, cookie)).status, 403, module);
+  assert.equal((await call('/settings/lvo', cookie, { method: 'PUT', body: {} })).status, 403);
+  assert.equal((await call('/roles/1/permissions', cookie)).status, 403);
+});
+
+test('Trang số liệu chỉ Ban giám đốc mở được', async () => {
+  const path = `/home/board?from=${period.from}&to=${period.to}`;
+  assert.equal((await call(path, await login('board@test.vn'))).status, 200);
+  for (const email of ['hr@test.vn', 'manager@test.vn', 'staff@test.vn']) assert.equal((await call(path, await login(email))).status, 403, email);
+});
+
+test('Đọc đủ dữ liệu nhạy cảm: hồ sơ, lý do nghỉ, ghi chú hợp đồng, liên hệ và điểm AI ứng viên', async () => {
+  const detail = await core().employees.detail(await board(), boardMember.id);
+  assert.equal(detail.nationalId, '012345678901');
+  assert.ok('birthDate' in (await core().employees.detail(await board(), f.staff.id)));
+
+  const leave = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-04'), []);
+  assert.equal((await lvo().leaves.detail(await board(), leave.id)).request.reason, 'Việc gia đình riêng tư');
+  await lvo().leaves.cancel(await staff(), leave.id);
+
+  await core().contracts.create(await hr(), { employeeId: f.staff.id, number: 'HD-BGD', type: 'FIXED_TERM', signedDate: '2026-01-01', startDate: '2026-01-01', endDate: '2027-12-31', note: 'Ghi chú nội bộ' });
+  assert.equal((await core().contracts.ofEmployee(await board(), f.staff.id))[0].note, 'Ghi chú nội bộ');
+
+  const row = { email: 'a@b.vn', phone: '0901', source: 'LinkedIn', note: 'n', aiScore: 80, aiConfirmed: false };
+  assert.deepEqual(rec().candidates.visible(await board(), row), row);
+});
+
+test('Chuỗi duyệt: cấp Ban giám đốc là cả nhóm; thành viên duy nhất gửi đơn thì bỏ qua; chưa ai giữ vai trò thì HR duyệt', () => {
+  const who = { employeeId: 1, managerId: 7, headId: null };
+  const steps = [{ kind: 'MANAGER' as const }, { kind: 'BOARD' as const }];
+  assert.deepEqual(resolveChain(steps, { ...who, boardIds: [9, 10] }), [{ kind: 'MANAGER', employeeId: 7 }, { kind: 'BOARD', employeeId: null }]);
+  assert.deepEqual(resolveChain(steps, { ...who, boardIds: [1, 9] }), [{ kind: 'MANAGER', employeeId: 7 }, { kind: 'BOARD', employeeId: null }]);
+  assert.deepEqual(resolveChain(steps, { ...who, boardIds: [1] }), [{ kind: 'MANAGER', employeeId: 7 }]);
+  assert.deepEqual(resolveChain(steps, { ...who, boardIds: [] }), [{ kind: 'MANAGER', employeeId: 7 }, { kind: 'HR', employeeId: null }]);
+  assert.deepEqual(resolveChain([{ kind: 'HR' }, { kind: 'BOARD' }], { ...who, boardIds: [9] }), [{ kind: 'HR', employeeId: null }, { kind: 'BOARD', employeeId: null }]);
+  assert.deepEqual(resolveChain([{ kind: 'BOARD' }], { ...who, boardIds: [1] }), [{ kind: 'HR', employeeId: null }]);
+});
+
+test('Cấp duyệt Ban giám đốc: Quản lý duyệt trước, thành viên Ban giám đốc duyệt sau; HR không duyệt thay được cấp này', async () => {
+  await savePolicy(await hr(), 'leave', [{ kind: 'MANAGER' }, { kind: 'BOARD' }]);
+  const leave = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-05'), []);
+  await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await board(), leave.id));
+  await lvo().leaves.approve(await manager(), leave.id);
+  assert.ok((await titlesFor('board@test.vn')).some((t) => t.includes('chờ bạn duyệt (cấp 2/2)')));
+  assert.ok((await c.modules.home.services.home.inbox(await board())).some((i) => i.code === leave.code));
+  await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await hr(), leave.id));
+  const trail = await lvo().leaves.trail(await board(), leave.id);
+  assert.equal(trail.steps[1].approverName, 'Bất kỳ ai có vai trò Ban giám đốc');
+  assert.equal((await lvo().leaves.approve(await board(), leave.id))?.status, 'APPROVED');
+});
+
+test('Thành viên duy nhất của Ban giám đốc gửi đơn: bỏ qua cấp của mình, không ai bị kẹt', async () => {
+  const leave = await lvo().leaves.create(await board(), leaveInput(await unpaidId(), '2026-11-06'), []);
+  assert.deepEqual((await lvo().leaves.preview(await board(), leaveInput(await unpaidId(), '2026-11-09'))).approvers, ['HR']);
+  assert.equal((await lvo().leaves.approve(await hr(), leave.id))?.status, 'APPROVED');
+});
+
+test('Duyệt đơn của người mình quản lý trực tiếp như một Manager', async () => {
+  await savePolicy(await hr(), 'leave', [{ kind: 'MANAGER' }]);
+  const report = await f.person('report@test.vn', 'EMPLOYEE', { managerId: boardMember.id });
+  const leave = await lvo().leaves.create(await actorOf('report@test.vn'), leaveInput(await unpaidId(), '2026-11-10'), []);
+  assert.equal(leave.employeeId, report.id);
+  assert.equal((await lvo().leaves.approve(await board(), leave.id))?.status, 'APPROVED');
+});
+
+test('Nhu cầu tuyển dụng: HR và Ban giám đốc cùng được báo, ai duyệt trước cũng được', async () => {
+  const input = { departmentId: f.department.id, positionId: f.position.id, quantity: 2, reason: 'NEW' as const, replacedEmployeeId: null, neededBy: '2027-01-15', summary: 'Tuyển thêm lập trình viên' };
+  const first = await rec().hiring.createRequest(await manager(), input);
+  assert.equal(first.status, 'PENDING');
+  assert.ok((await titlesFor('board@test.vn')).includes('Có nhu cầu tuyển dụng chờ duyệt'));
+  assert.ok((await titlesFor('hr@test.vn')).includes('Có nhu cầu tuyển dụng chờ duyệt'));
+  assert.ok((await c.modules.home.services.home.inbox(await board())).some((i) => i.type === 'recruit'));
+  assert.equal((await rec().hiring.decideRequest(await board(), first.id, 'APPROVE'))?.status, 'APPROVED');
+  const second = await rec().hiring.createRequest(await manager(), input);
+  assert.equal((await rec().hiring.decideRequest(await hr(), second.id, 'APPROVE'))?.status, 'APPROVED');
+});
+
+test('Số liệu khớp bảng công; phòng ban cộng lại bằng toàn công ty; có so với kỳ trước', async () => {
+  await f.person('newcomer@test.vn', 'EMPLOYEE', { joinDate: '2026-11-01', employeeType: 'PROBATION' });
+  await core().contracts.create(await hr(), { employeeId: f.manager.id, number: 'HD-SAP-HET', type: 'FIXED_TERM', signedDate: '2026-01-01', startDate: '2026-01-01', endDate: '2026-11-20', note: null });
+  const pending = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-11'), []);
+
+  const data = await c.modules.home.services.home.board(await board(), period.from, period.to);
+  const sheet = await att().timesheet.list(await hr(), period);
+  assert.deepEqual(data.previous, { from: '2026-10-01', to: '2026-10-31' });
+  assert.equal(data.work.standard, sheet.reduce((sum, r) => sum + r.standard, 0));
+  assert.equal(data.work.actual, sheet.reduce((sum, r) => sum + r.actual, 0));
+  assert.equal(data.people.joined, 1);
+  assert.equal(data.people.before.joined, 0);
+  assert.equal(data.people.probation, 1);
+  assert.equal(data.people.active, data.people.official + data.people.probation);
+  assert.equal(data.contracts.expiring, 1);
+  assert.ok(data.pending >= 1);
+  assert.equal(data.departments.reduce((sum, d) => sum + d.active, 0), data.people.active);
+  assert.equal(data.departments.reduce((sum, d) => sum + d.standard, 0), data.work.standard);
+  await lvo().leaves.cancel(await staff(), pending.id);
+});
+
+test('Biến động nhân sự theo đúng kỳ: kỳ đã qua đếm người vào, người nghỉ của kỳ đó', async () => {
+  const hrActor = await hr();
+  const person = await f.person('leaver@test.vn', 'EMPLOYEE', { joinDate: '2026-10-10' });
+  await core().employees.changeStatus(hrActor, person.id, { action: 'RESIGN', date: '2026-10-20', reason: 'Xin nghỉ', headReplacementId: null, managerReplacementId: null });
+  const october = await c.modules.home.services.home.board(await board(), '2026-10-01', '2026-10-31');
+  assert.equal(october.people.joined, 1);
+  assert.equal(october.people.left, 1);
+  const november = await c.modules.home.services.home.board(await board(), period.from, period.to);
+  assert.equal(november.people.before.left, 1);
+  assert.equal(november.people.left, 0);
+});

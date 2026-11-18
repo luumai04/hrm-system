@@ -1,0 +1,58 @@
+import type { NextFunction, Request, Response } from 'express';
+import { z } from 'zod';
+import { AppError, fail } from './errors.ts';
+
+export function parse<T extends z.ZodType>(schema: T, data: unknown): z.output<T> {
+  const result = schema.safeParse(data);
+  if (result.success) return result.data;
+  const issue = result.error.issues[0];
+  fail('VALIDATION', issue.message);
+}
+
+export type Query = Record<string, string | undefined>;
+export const queryOf = (req: Request) => req.query as Query;
+
+export function pageOf(query: Query, defaultSize = 20) {
+  const page = Math.max(1, Number(query.page) || 1);
+  const size = Math.min(200, Number(query.size) || defaultSize);
+  return { page, size, limit: size, offset: (page - 1) * size };
+}
+
+export const id = z.coerce.number().int().positive();
+export const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày không hợp lệ.');
+export const timeStr = z.string().regex(/^\d{2}:\d{2}$/, 'Giờ không hợp lệ.');
+// Nội dung trao đổi khi duyệt đơn: yêu cầu bổ sung, bổ sung thông tin.
+export const noteSchema = z.object({ note: z.string().trim().min(1, 'Vui lòng nhập nội dung.').max(1000, 'Nội dung tối đa 1000 ký tự.') });
+export const reason = z.string().trim().min(1, 'Vui lòng nhập lý do.').max(500, 'Lý do tối đa 500 ký tự.');
+export const optionalId = id.nullish().transform((v) => v ?? null);
+export const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
+export const blankToNull = <T extends z.ZodType>(schema: T) => schema.nullish().or(z.literal('')).transform((v) => v || null);
+
+export const idParam = (req: Request) => parse(id, req.params.id);
+
+// MVC: controller là nhóm hàm xử lý request của một chủ đề; routes.ts nối URL và quyền vào từng hàm.
+export type Handler = (req: Request, res: Response) => Promise<void> | void;
+export const controller = <T extends Record<string, Handler>>(handlers: T) => handlers;
+
+export function sendExcel(res: Response, fileName: string, file: Buffer) {
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+  res.send(file);
+}
+
+export function notFoundApi(_req: Request, res: Response) {
+  res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy API.' } });
+}
+
+export function errorHandler(error: Error, _req: Request, res: Response, _next: NextFunction) {
+  if (error instanceof AppError) {
+    res.status(error.status).json({ error: { code: error.code, message: error.message, details: error.details } });
+    return;
+  }
+  if (error.name === 'MulterError') {
+    res.status(422).json({ error: { code: 'FILE', message: 'File vượt quá dung lượng cho phép.' } });
+    return;
+  }
+  console.error(error);
+  res.status(500).json({ error: { code: 'SERVER', message: 'Hệ thống gặp lỗi, vui lòng thử lại.' } });
+}
