@@ -8,7 +8,7 @@
   },
   "scripts": {
     "start": "node src/server.ts",
-    "dev": "node --watch src/server.ts",
+    "dev": "node --watch src/server.ts --ui",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "seed:demo": "node src/seed-demo.ts",

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { createServer } from 'node:http';
 import { createApp } from './app.ts';
 import { createContainer } from './container.ts';
 import { openDb } from './shared/db.ts';
@@ -15,6 +16,10 @@ await container.seed();
 await startScheduler(container.jobs);
 await container.modules.aie.startWorker();
 
-createApp(container).listen(port, () => {
+// npm run dev có --ui: giao diện chạy chung cổng với API. npm start thì phục vụ bản build.
+const httpServer = createServer();
+const frontEnd = process.argv.includes('--ui') ? await (await import('./dev-ui.ts')).createDevUi(httpServer) : undefined;
+httpServer.on('request', createApp(container, frontEnd));
+httpServer.listen(port, () => {
   console.log(`HRM chạy tại http://localhost:${port}`);
 });

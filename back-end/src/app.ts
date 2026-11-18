@@ -1,14 +1,15 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
-import express from 'express';
+import express, { type RequestHandler } from 'express';
 import type { Container } from './container.ts';
 import { session } from './modules/core/index.ts';
 import { errorHandler, notFoundApi } from './shared/http.ts';
 
 const frontEndDist = fileURLToPath(new URL('../../front-end/dist', import.meta.url));
 
-export function createApp({ modules }: Container) {
+// frontEnd: khi phát triển là Vite chạy trong Express (dev-ui.ts); bỏ trống thì phục vụ bản build trong front-end/dist.
+export function createApp({ modules }: Container, frontEnd?: RequestHandler) {
   const app = express();
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
@@ -31,8 +32,10 @@ export function createApp({ modules }: Container) {
   app.use('/api', modules.core.router);
   app.use('/api', notFoundApi);
 
-  // Monolith: production chỉ chạy một process, Express phục vụ luôn bản build của front-end.
-  if (existsSync(frontEndDist)) {
+  // Monolith: chỉ một process, một cổng; Express phục vụ luôn giao diện.
+  if (frontEnd) {
+    app.use(frontEnd);
+  } else if (existsSync(frontEndDist)) {
     app.use(express.static(frontEndDist));
     app.get('/{*path}', (_req, res) => {
       res.sendFile('index.html', { root: frontEndDist });

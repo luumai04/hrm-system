@@ -15,7 +15,7 @@ import { createRecModule, type AvailabilityPort, type InterviewQuestionPort } fr
 // Phụ thuộc đi một chiều core ← att ← lvo, core ← rec ← aie, và home đọc từ tất cả.
 // Chiều ngược lại đi qua port (nối ở đây) và event.
 // Loại file lưu lên S3 khi .env có S3_BUCKET (quyết định của chủ dự án): CV ứng viên, file scan hợp đồng, ảnh chấm công.
-export const S3_FILE_TYPES = ['cv', 'contract', 'att-punch'];
+export const S3_FILE_TYPES = ['cv', 'contract', 'att-punch', 'company-document'];
 
 export function createContainer() {
   configureObjectStore(createS3Store(process.env), S3_FILE_TYPES);

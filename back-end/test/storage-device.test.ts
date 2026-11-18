@@ -56,14 +56,16 @@ test('S3: CV, hợp đồng, ảnh chấm công lưu lên kho đối tượng; f
   assert.equal(store.objects.has(cv.path), false);
 });
 
-test('S3: lệnh chuyển file cũ đưa CV, hợp đồng lên kho, giữ bản trên ổ đĩa, chạy lại không chuyển trùng', async () => {
+test('S3: lệnh chuyển file cũ đưa CV, hợp đồng, tài liệu công ty lên kho, giữ bản trên ổ đĩa, chạy lại không chuyển trùng', async () => {
   configureObjectStore(null, []);
   const oldContract = await saveFile(SYSTEM_HR, upload('hd.pdf'), 'contract', 1);
   const oldLeave = await saveFile(SYSTEM_HR, upload('don.pdf'), 'leave', 1);
+  const oldDocument = await saveFile(SYSTEM_HR, upload('noi-quy.pdf'), 'company-document', 1);
   configureObjectStore(store, S3_FILE_TYPES);
   const local = (await readStoredFile(oldContract))!.path;
   const first = await moveToObjectStore();
-  assert.equal(first.moved, 1);
+  assert.equal(first.moved, 2);
+  assert.equal((await readStoredFile(oldDocument))!.storage, 'S3');
   const moved = (await readStoredFile(oldContract))!;
   assert.equal(moved.storage, 'S3');
   assert.equal((await moved.read()).toString(), 'noi dung hd.pdf');
