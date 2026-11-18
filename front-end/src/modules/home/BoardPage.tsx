@@ -1,105 +1,149 @@
-import { AlertTriangle, BriefcaseBusiness, CalendarClock, CalendarOff, ChevronRight, ClipboardList, Clock, FileClock, Timer, UserCheck, UserMinus, UserPlus, Users, UserX } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, BriefcaseBusiness, CalendarClock, ClipboardList, FileClock, Minus, Timer, UserCheck, UserMinus, Users, UserX, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { FilterSelect } from '@/components/data/form';
 import { DataBlock, KpiStrip, Panel } from '@/components/data/page';
-import { fmtDate, fmtNumber, monthRange, todayText } from '@/lib/format';
+import type { Dimension, Measure } from '@/components/report/pivot';
+import { ReportExplorer } from '@/components/report/ReportExplorer';
+import { fmtDate, fmtNumber } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
+import { cn } from '@/lib/utils';
+import { usePeriod } from '../reports/PeriodSelect';
 
-interface Period {
-  id: number;
-  startDate: string;
-  endDate: string;
-}
-
-interface WorkTotals {
-  standard: number;
-  actual: number;
-  late: number;
-  early: number;
-  missing: number;
-  absent: number;
-  paidLeave: number;
-  unpaidLeave: number;
-  ot: number;
-}
-
-interface Headcount {
-  active: number;
-  official: number;
-  probation: number;
-  joined: number;
-  left: number;
+interface Figures {
+  headcount: number;
+  turnoverRate: number | null;
+  workRate: number | null;
+  absenceRate: number | null;
+  otPerPerson: number | null;
+  openJobs: number;
+  contractsExpiring: number;
+  overdue: number;
 }
 
 interface BoardData {
   from: string;
   to: string;
-  people: Headcount & { before: Headcount };
-  work: WorkTotals & { before: WorkTotals };
+  running: boolean;
+  through: string | null;
+  previous: { from: string; to: string };
+  company: Figures & { before: Pick<Figures, 'headcount' | 'turnoverRate' | 'workRate' | 'absenceRate' | 'otPerPerson'> };
+  departments: (Figures & { name: string })[];
   pending: number;
-  contracts: { expiring: number; expired: number };
-  hiring: { openJobs: number; target: number; hired: number };
-  departments: (Headcount & WorkTotals & { name: string })[];
+  expiredContracts: number;
 }
 
-function Group({ title, link, children }: { title: string; link?: { to: string; label: string }; children: ReactNode }) {
+const pct = (value: number | null) => (value === null ? '–' : `${fmtNumber(value, 1)}%`);
+const hours = (value: number | null) => (value === null ? '–' : fmtNumber(value, 1));
+
+// Chiều tốt của chỉ số: tăng là tốt, giảm là tốt, hoặc chỉ để tham khảo. Màu đi kèm mũi tên và số nên không chỉ dựa vào màu.
+type Better = 'up' | 'down' | 'none';
+
+function Delta({ value, before, better, unit }: { value: number | null; before: number | null; better: Better; unit: string }) {
+  if (value === null || before === null) return <span>chưa có số kỳ trước</span>;
+  const change = Math.round((value - before) * 100) / 100;
+  const Icon = change > 0 ? ArrowUp : change < 0 ? ArrowDown : Minus;
+  const good = better === 'none' || change === 0 ? null : change > 0 === (better === 'up');
   return (
-    <section aria-label={title} className="space-y-2">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2>{title}</h2>
-        {link ? (
-          <Link className="text-primary inline-flex items-center gap-0.5 text-sm font-medium hover:underline" to={link.to}>
-            {link.label} <ChevronRight aria-hidden className="size-4" />
-          </Link>
-        ) : null}
-      </div>
-      {children}
-    </section>
+    <span className="inline-flex flex-wrap items-center gap-x-1.5">
+      <span className={cn('inline-flex items-center gap-0.5 font-medium', good === null ? 'text-muted-foreground' : good ? 'text-[var(--good-ink)]' : 'text-[var(--bad-ink)]')}>
+        <Icon aria-hidden className="size-3.5" />
+        {change === 0 ? 'Không đổi' : `${change > 0 ? '+' : '−'}${fmtNumber(Math.abs(change), 1)}${unit}`}
+      </span>
+      <span>kỳ trước {unit === '%' ? pct(before) : fmtNumber(before, 1)}</span>
+    </span>
   );
 }
 
-const before = (value: number) => `kỳ trước ${fmtNumber(value)}`;
+type Tone = 'info' | 'good' | 'warn' | 'bad' | 'off';
+
+function Indicators({ data }: { data: BoardData }) {
+  const { company: c } = data;
+  const b = c.before;
+  const item = (label: string, value: string | number, icon: LucideIcon, tone: Tone, note: ReactNode) => ({ label, value, icon, tone, note });
+  return (
+    <KpiStrip
+      items={[
+        item('Tổng nhân sự', c.headcount, Users, 'info', <Delta value={c.headcount} before={b.headcount} better="none" unit="" />),
+        item('Tỷ lệ nghỉ việc', pct(c.turnoverRate), UserMinus, 'off', <Delta value={c.turnoverRate} before={b.turnoverRate} better="down" unit="%" />),
+        item('Công / định mức', pct(c.workRate), UserCheck, 'good', <Delta value={c.workRate} before={b.workRate} better="up" unit="%" />),
+        item('OT bình quân (giờ/người)', hours(c.otPerPerson), Timer, 'info', <Delta value={c.otPerPerson} before={b.otPerPerson} better="none" unit="" />),
+        item('Tỷ lệ vắng', pct(c.absenceRate), UserX, 'bad', <Delta value={c.absenceRate} before={b.absenceRate} better="down" unit="%" />),
+        item('Vị trí đang mở', c.openJobs, BriefcaseBusiness, 'info', 'tình trạng hiện tại'),
+        item('Hợp đồng hết hạn trong 90 ngày', c.contractsExpiring, FileClock, 'warn', data.expiredContracts ? `và ${data.expiredContracts} đã hết hạn chưa ký mới` : 'tình trạng hiện tại'),
+        item('Đơn chờ duyệt quá hạn', c.overdue, ClipboardList, c.overdue ? 'bad' : 'good', `quá 2 ngày làm việc, ${data.pending} đơn đang chờ`),
+      ]}
+    />
+  );
+}
 
 // Bảng thật, cột phòng ban ghim bên trái, vì lãnh đạo xem trên điện thoại vẫn cần biết từng số là chỉ số nào.
-const COLUMNS: { header: string; cell: (d: Headcount & WorkTotals) => number }[] = [
-  { header: 'Nhân sự', cell: (d) => d.active },
-  { header: 'Vào mới', cell: (d) => d.joined },
-  { header: 'Nghỉ việc', cell: (d) => d.left },
-  { header: 'Công thực tế', cell: (d) => d.actual },
-  { header: 'Công chuẩn', cell: (d) => d.standard },
-  { header: 'Đi muộn', cell: (d) => d.late },
-  { header: 'Về sớm', cell: (d) => d.early },
-  { header: 'Thiếu chấm công', cell: (d) => d.missing },
-  { header: 'Vắng', cell: (d) => d.absent },
-  { header: 'Nghỉ có lương', cell: (d) => d.paidLeave },
-  { header: 'Không lương', cell: (d) => d.unpaidLeave },
-  { header: 'OT (giờ)', cell: (d) => d.ot },
+const COLUMNS: { header: string; cell: (d: Figures) => string | number }[] = [
+  { header: 'Nhân sự', cell: (d) => d.headcount },
+  { header: 'Tỷ lệ nghỉ việc', cell: (d) => pct(d.turnoverRate) },
+  { header: 'Công / định mức', cell: (d) => pct(d.workRate) },
+  { header: 'OT bình quân (giờ)', cell: (d) => hours(d.otPerPerson) },
+  { header: 'Tỷ lệ vắng', cell: (d) => pct(d.absenceRate) },
+  { header: 'Vị trí mở', cell: (d) => d.openJobs },
+  { header: 'HĐ hết hạn ≤ 90 ngày', cell: (d) => d.contractsExpiring },
+  { header: 'Đơn quá hạn', cell: (d) => d.overdue },
+];
+
+type DepartmentRow = Figures & { name: string };
+
+// Chế độ Biểu đồ: một thanh mỗi phòng ban cho chỉ số đã chọn. Mỗi phòng có đúng một dòng nên chỉ số lấy thẳng từ dòng đó.
+const DEPARTMENT: Dimension<DepartmentRow>[] = [{ key: 'department', label: 'Phòng ban', value: (d) => d.name }];
+const pick = (field: keyof Figures) => (rows: DepartmentRow[]) => (rows.length === 1 ? rows[0][field] : rows.reduce((sum, r) => sum + (r[field] ?? 0), 0));
+const FIGURES: Measure<DepartmentRow>[] = [
+  { key: 'headcount', label: 'Nhân sự', unit: 'người', digits: 0, value: pick('headcount') },
+  { key: 'turnoverRate', label: 'Tỷ lệ nghỉ việc', unit: '%', digits: 1, value: pick('turnoverRate') },
+  { key: 'workRate', label: 'Công / định mức', unit: '%', digits: 1, value: pick('workRate') },
+  { key: 'otPerPerson', label: 'OT bình quân', unit: 'giờ/người', digits: 1, value: pick('otPerPerson') },
+  { key: 'absenceRate', label: 'Tỷ lệ vắng', unit: '%', digits: 1, value: pick('absenceRate') },
+  { key: 'openJobs', label: 'Vị trí đang mở', digits: 0, value: pick('openJobs') },
+  { key: 'contractsExpiring', label: 'Hợp đồng hết hạn ≤ 90 ngày', digits: 0, value: pick('contractsExpiring') },
+  { key: 'overdue', label: 'Đơn chờ duyệt quá hạn', digits: 0, value: pick('overdue') },
 ];
 
 function DepartmentTable({ data }: { data: BoardData }) {
-  const total = { ...data.people, ...data.work };
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1040px] border-separate border-spacing-0 text-sm">
+      <table className="w-full min-w-[860px] border-separate border-spacing-0 text-sm">
         <thead>
           <tr className="text-muted-foreground text-xs">
-            <th scope="col" className="bg-card sticky left-0 z-10 border-b p-2 text-left font-medium">Phòng ban</th>
-            {COLUMNS.map((c) => <th key={c.header} scope="col" className="border-b p-2 text-right font-medium">{c.header}</th>)}
+            <th scope="col" className="bg-card sticky left-0 z-10 border-b p-2 text-left font-medium">
+              Phòng ban
+            </th>
+            {COLUMNS.map((c) => (
+              <th key={c.header} scope="col" className="border-b p-2 text-right font-medium">
+                {c.header}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
           {data.departments.map((d) => (
             <tr key={d.name}>
-              <th scope="row" className="bg-card border-rule sticky left-0 z-10 border-b p-2 text-left font-medium">{d.name}</th>
-              {COLUMNS.map((c) => <td key={c.header} className="num border-rule border-b p-2 text-right">{fmtNumber(c.cell(d))}</td>)}
+              <th scope="row" className="bg-card border-rule sticky left-0 z-10 border-b p-2 text-left font-medium">
+                {d.name}
+              </th>
+              {COLUMNS.map((c) => (
+                <td key={c.header} className="num border-rule border-b p-2 text-right">
+                  {c.cell(d)}
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row" className="bg-card sticky left-0 z-10 p-2 text-left font-semibold">Toàn công ty</th>
-            {COLUMNS.map((c) => <td key={c.header} className="num p-2 text-right font-semibold">{fmtNumber(c.cell(total))}</td>)}
+            <th scope="row" className="bg-card sticky left-0 z-10 p-2 text-left font-semibold">
+              Toàn công ty
+            </th>
+            {COLUMNS.map((c) => (
+              <td key={c.header} className="num p-2 text-right font-semibold">
+                {c.cell(data.company)}
+              </td>
+            ))}
           </tr>
         </tfoot>
       </table>
@@ -107,75 +151,55 @@ function DepartmentTable({ data }: { data: BoardData }) {
   );
 }
 
-function Figures({ data }: { data: BoardData }) {
-  const { people, work, contracts, hiring } = data;
-  return (
-    <div className="space-y-6">
-      <Group title="Nhân sự" link={{ to: '/nhan-vien', label: 'Nhân viên' }}>
-        <KpiStrip
-          items={[
-            { label: 'Đang làm việc', value: people.active, note: `${people.official} chính thức, ${people.probation} thử việc`, icon: Users, tone: 'info' },
-            { label: 'Vào mới', value: people.joined, note: before(people.before.joined), icon: UserPlus, tone: 'good' },
-            { label: 'Nghỉ việc', value: people.left, note: before(people.before.left), icon: UserMinus, tone: 'off' },
-          ]}
-        />
-      </Group>
-      <Group title="Chấm công" link={{ to: '/cham-cong/bang-cong', label: 'Bảng công' }}>
-        <KpiStrip
-          items={[
-            { label: 'Công thực tế', value: fmtNumber(work.actual), note: `trên ${fmtNumber(work.standard)} công chuẩn`, icon: UserCheck, tone: 'good' },
-            { label: 'Đi muộn', value: work.late, note: before(work.before.late), icon: Clock, tone: 'warn' },
-            { label: 'Về sớm', value: work.early, note: before(work.before.early), icon: Clock, tone: 'warn' },
-            { label: 'Thiếu chấm công', value: work.missing, note: before(work.before.missing), icon: UserX, tone: 'bad' },
-            { label: 'Vắng', value: work.absent, note: before(work.before.absent), icon: UserX, tone: 'bad' },
-          ]}
-        />
-      </Group>
-      <Group title="Nghỉ phép, OT" link={{ to: '/don-tu', label: 'Đơn từ' }}>
-        <KpiStrip
-          items={[
-            { label: 'Nghỉ có lương', value: fmtNumber(work.paidLeave), note: before(work.before.paidLeave), icon: CalendarOff, tone: 'off' },
-            { label: 'Nghỉ không lương', value: fmtNumber(work.unpaidLeave), note: before(work.before.unpaidLeave), icon: CalendarOff, tone: 'off' },
-            { label: 'Giờ OT', value: fmtNumber(work.ot), note: before(work.before.ot), icon: Timer, tone: 'info' },
-            { label: 'Đơn đang chờ duyệt', value: data.pending, icon: ClipboardList, tone: 'warn' },
-          ]}
-        />
-      </Group>
-      <Group title="Hợp đồng, tuyển dụng" link={{ to: '/hop-dong', label: 'Hợp đồng' }}>
-        <KpiStrip
-          items={[
-            { label: 'Hợp đồng sắp hết hạn', value: contracts.expiring, icon: FileClock, tone: 'warn' },
-            { label: 'Đã hết hạn', value: contracts.expired, note: 'chưa ký mới', icon: AlertTriangle, tone: 'bad' },
-            { label: 'Vị trí đang tuyển', value: hiring.openJobs, icon: BriefcaseBusiness, tone: 'info' },
-            { label: 'Đã tuyển', value: hiring.hired, note: `trên ${hiring.target} chỉ tiêu`, icon: UserCheck, tone: 'good' },
-          ]}
-        />
-      </Group>
-      <Panel title="Theo phòng ban"><DepartmentTable data={data} /></Panel>
-    </div>
-  );
-}
-
-// Phần "Số liệu công ty" của Ban giám đốc trên trang Tổng quan: số liệu theo kỳ công, so kỳ trước, chia phòng ban.
+// Phần "Tổng quan điều hành" của Ban giám đốc trên trang Tổng quan: 8 chỉ số so với kỳ trước, bảng phòng ban × chỉ số.
 export function BoardFigures() {
-  const [periodId, setPeriodId] = useState('');
-  const periods = useFetch<Period[]>('/att/periods');
-  const today = todayText();
-  const period = periods.data?.find((p) => String(p.id) === periodId) ?? periods.data?.find((p) => p.startDate <= today && p.endDate >= today);
-  const range = period ? { from: period.startDate, to: period.endDate } : monthRange(today);
+  const { range, select } = usePeriod();
   const query = useFetch<BoardData>('/home/board', range);
-  const options = (periods.data ?? []).map((p) => ({ value: String(p.id), label: `${fmtDate(p.startDate)} – ${fmtDate(p.endDate)}` }));
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground text-sm">{`${fmtDate(range.from)} đến ${fmtDate(range.to)}${range.to >= today ? ', kỳ đang chạy, số liệu tính đến hôm nay' : ''}`}</p>
-        <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder="Kỳ hiện tại" className="w-60" />
+        <p className="text-muted-foreground text-sm">{`${fmtDate(range.from)} đến ${fmtDate(range.to)}`}</p>
+        {select}
       </div>
-      <DataBlock query={query} rows={8}>{(data) => <Figures data={data} />}</DataBlock>
-      <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-        <CalendarClock aria-hidden className="size-4" />
-        Công và OT lấy từ bảng công của nhân viên đang làm việc; kỳ đang chạy so với kỳ trước đã đủ ngày nên chỉ để tham khảo.
-      </p>
+      <DataBlock query={query} rows={8}>
+        {(data) => (
+          <div className="space-y-4">
+            <Indicators data={data} />
+            <ReportExplorer
+              id="tong-quan-dieu-hanh"
+              title="Tổng quan điều hành"
+              facts={data.departments}
+              dimensions={DEPARTMENT}
+              measures={FIGURES}
+              modes={['table', 'chart']}
+              defaults={{ rows: 'department', cols: null, measure: 'headcount', agg: 'sum', kind: 'bar' }}
+              table={
+                <Panel
+                  title="Theo phòng ban"
+                  actions={
+                    <Link className="text-primary text-sm font-medium hover:underline" to="/bao-cao/nhan-su">
+                      Báo cáo nhân sự
+                    </Link>
+                  }
+                >
+                  <DepartmentTable data={data} />
+                </Panel>
+              }
+            />
+            <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
+              <CalendarClock aria-hidden className="mt-0.5 size-4 flex-none" />
+              <span>
+                {data.running
+                  ? data.through
+                    ? `Kỳ đang chạy: công và OT tính từ đầu kỳ đến hết ${fmtDate(data.through)}, so với cùng số ngày đầu kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`
+                    : 'Kỳ vừa bắt đầu, chưa có số công. Công và OT sẽ có từ ngày mai.'
+                  : `So với kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`}{' '}
+                Vắng gồm vắng không phép, nghỉ không lương và nghỉ phép có lương; loại đơn tính là đi làm (làm việc từ xa, đào tạo, hội nghị) không tính là vắng. Vị trí đang mở, hợp đồng và đơn quá hạn là tình trạng hiện tại nên không có số kỳ trước.
+              </span>
+            </p>
+          </div>
+        )}
+      </DataBlock>
     </div>
   );
 }

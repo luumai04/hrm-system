@@ -1,5 +1,5 @@
 import type { Actor } from '../../../shared/actor.ts';
-import { addDays, dm, dmy, my, round2, today, weekday } from '../../../shared/clock.ts';
+import { addDays, dm, dmy, my, today, weekday } from '../../../shared/clock.ts';
 import { forbidden } from '../../../shared/errors.ts';
 import { firstTime } from '../../../shared/once.ts';
 import { setting } from '../../../shared/settings.ts';
@@ -8,7 +8,7 @@ import { has, hasRole, scopeIds, type ApprovalType, type CoreApi } from '../../c
 import type { AttApi } from '../../att/index.ts';
 import type { LvoApi } from '../../lvo/index.ts';
 import type { RecApi } from '../../rec/index.ts';
-import { overloadAlerts } from '../models/policy.ts';
+import { alignedPrevious, overloadAlerts, workFigures } from '../models/policy.ts';
 
 interface Deps {
   core: CoreApi;
@@ -36,39 +36,6 @@ export interface InboxItem {
   link?: string;
   // LVO-05: duyệt xong thì có ca dưới ngưỡng nhân sự tối thiểu. Chỉ cảnh báo, không chặn duyệt.
   warning?: string | null;
-}
-
-type SheetRow = Awaited<ReturnType<AttApi['timesheetRows']>>[number];
-type Staff = Awaited<ReturnType<CoreApi['staffing']>>[number];
-
-// Cộng dồn bảng công; dùng chung cho toàn công ty, từng phòng ban và kỳ trước.
-function sheetTotals(rows: SheetRow[]) {
-  const sum = (pick: (r: SheetRow) => number) => round2(rows.reduce((total, r) => total + pick(r), 0));
-  return {
-    standard: sum((r) => r.standard),
-    actual: sum((r) => r.actual),
-    late: sum((r) => r.lateCount),
-    early: sum((r) => r.earlyCount),
-    missing: sum((r) => r.missing),
-    absent: sum((r) => r.absent),
-    paidLeave: sum((r) => r.paidLeave),
-    unpaidLeave: sum((r) => r.unpaidLeave),
-    ot: sum((r) => r.ot.WORKDAY + r.ot.WEEKEND + r.ot.HOLIDAY),
-  };
-}
-
-// Quân số tính tại cuối kỳ, kỳ đang chạy thì tính tới hôm nay.
-function headcount(staff: Staff[], from: string, to: string) {
-  const at = to < today() ? to : today();
-  const onRoll = staff.filter((s) => s.joinDate <= at && (!s.resignDate || s.resignDate >= at));
-  const official = onRoll.filter((s) => s.employeeType === 'OFFICIAL' && (!s.officialDate || s.officialDate <= at)).length;
-  return {
-    active: onRoll.length,
-    official,
-    probation: onRoll.length - official,
-    joined: staff.filter((s) => s.joinDate >= from && s.joinDate <= to).length,
-    left: staff.filter((s) => s.resignDate && s.resignDate >= from && s.resignDate <= to).length,
-  };
 }
 
 export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
@@ -202,44 +169,69 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     };
   }
 
-  // Trang số liệu của Ban giám đốc: tổng công ty, so với kỳ trước, chia theo phòng ban.
+  // Hạn nhắc: đơn chờ quá 2 ngày làm việc.
+  async function overdueItems() {
+    let date = today();
+    for (let left = 2; left > 0; date = addDays(date, -1)) if (weekday(addDays(date, -1)) <= 5) left -= 1;
+    const cutoff = `${date} 00:00:00`;
+    return (await collect((await core.activeEmployees()).map((e) => e.id))).filter((item) => item.createdAt < cutoff);
+  }
+
+  // Tổng quan điều hành của Ban giám đốc: 8 chỉ số so với kỳ trước và bảng phòng ban × các chỉ số đó.
+  // Kỳ đang chạy thì công tính từ đầu kỳ đến hết hôm qua (hôm nay chưa chốt) và so với cùng số ngày đầu kỳ trước.
   async function board(actor: Actor, from: string, to: string) {
+    const running = to >= today();
+    const through = running ? addDays(today(), -1) : to;
     const previous = att.previousPeriod(from);
-    const staff = await core.staffing();
-    const rows = await att.timesheetRows(actor, { from, to });
-    const before = await att.timesheetRows(actor, { from: previous.start, to: previous.end });
-    const contracts = await core.contracts(actor);
+    const compare = running ? alignedPrevious(previous, from, through) : { from: previous.start, to: previous.end };
+    const compareHeads = running ? alignedPrevious(previous, from, today()) : { from: previous.start, to: previous.end };
+
+    const sheet = async (start: string, end: string) => (end >= start ? att.timesheetRows(actor, { from: start, to: end }) : []);
+    const [rows, before] = [await sheet(from, through), await sheet(compare.from, compare.to)];
+    const [heads, headsBefore] = [await core.workforce(from, to), await core.workforce(compareHeads.from, compareHeads.to)];
+
+    const staffById = new Map((await core.staffing()).map((s) => [s.id, s.departmentName]));
     const openJobs = (await rec.listJobs(actor)).filter((j) => j.status === 'OPEN');
+    const expiring = (await core.expiringContracts(actor)).filter((c) => c.status !== 'EXPIRED');
+    const overdue = await overdueItems();
     const pending = (await collect((await core.activeEmployees()).map((e) => e.id))).length + (await rec.pendingRequests()).length;
-    const staffOf = Map.groupBy(staff, (s) => s.departmentName);
-    const rowsOf = Map.groupBy(rows, (r) => r.departmentName);
-    const countOf = (status: string) => contracts.filter((c) => c.status === status).length;
+
+    // Chỉ số của một phạm vi (cả công ty hoặc một phòng ban).
+    const snapshot = (department?: string) => ({
+      openJobs: openJobs.filter((j) => !department || j.departmentName === department).length,
+      contractsExpiring: expiring.filter((c) => !department || c.departmentName === department).length,
+      overdue: overdue.filter((i) => !department || (i.employeeId && staffById.get(i.employeeId) === department)).length,
+    });
+    const departmentRows = (list: typeof rows, name: string) => list.filter((r) => r.departmentName === name);
+
     return {
       from,
       to,
-      previous: { from: previous.start, to: previous.end },
-      people: { ...headcount(staff, from, to), before: headcount(staff, previous.start, previous.end) },
-      work: { ...sheetTotals(rows), before: sheetTotals(before) },
+      running,
+      through: through >= from ? through : null,
+      previous: compare,
+      company: {
+        headcount: heads.total.end,
+        turnoverRate: heads.total.turnoverRate,
+        ...workFigures(rows),
+        ...snapshot(),
+        before: { headcount: headsBefore.total.end, turnoverRate: headsBefore.total.turnoverRate, ...workFigures(before) },
+      },
+      departments: heads.departments.map((d) => ({
+        name: d.name,
+        headcount: d.end,
+        turnoverRate: d.turnoverRate,
+        ...workFigures(departmentRows(rows, d.name)),
+        ...snapshot(d.name),
+      })),
       pending,
-      contracts: { expiring: countOf('EXPIRING'), expired: countOf('EXPIRED') },
-      hiring: { openJobs: openJobs.length, target: openJobs.reduce((sum, j) => sum + j.quantity, 0), hired: openJobs.reduce((sum, j) => sum + (j.stageCounts.HIRED ?? 0), 0) },
-      departments: [...staffOf.keys()]
-        .sort((a, b) => a.localeCompare(b, 'vi'))
-        .map((name) => ({ name, ...headcount(staffOf.get(name)!, from, to), ...sheetTotals(rowsOf.get(name) ?? []) }))
-        .filter((d) => d.active || d.joined || d.left),
+      expiredContracts: (await core.expiringContracts(actor)).length - expiring.length,
     };
   }
 
   // NTF-ATT-06, NTF-LVO-08: yêu cầu chờ quá 2 ngày làm việc thì nhắc người duyệt.
   async function remindOverdue() {
-    const workdaysAgo = (count: number) => {
-      let date = today();
-      for (let left = count; left > 0; date = addDays(date, -1)) if (weekday(addDays(date, -1)) <= 5) left -= 1;
-      return date;
-    };
-    const cutoff = `${workdaysAgo(2)} 00:00:00`;
-    // Gom đơn quá hạn theo người duyệt cấp hiện tại; cấp của nhóm HR, Ban giám đốc thì nhắc cả nhóm.
-    const overdue = (await collect((await core.activeEmployees()).map((e) => e.id))).filter((item) => item.createdAt < cutoff);
+    const overdue = await overdueItems();
     const byApprover = new Map<number | string, number>();
     for (const item of overdue) {
       const approver = await core.currentApprover(item.type as ApprovalType, { id: item.id, employeeId: item.employeeId!, status: 'PENDING' });

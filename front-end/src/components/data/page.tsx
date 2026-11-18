@@ -99,7 +99,7 @@ export interface KpiItem {
 }
 
 // Chia đều để không có thẻ lẻ cuối hàng; 6 thẻ thành 3 x 2.
-const KPI_COLS: Record<number, string> = { 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-3 xl:grid-cols-5' };
+const KPI_COLS: Record<number, string> = { 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-3 xl:grid-cols-5', 6: 'sm:grid-cols-3', 8: 'sm:grid-cols-2' };
 
 // Thẻ KPI có icon trong ô tròn màu nhạt; màu theo ý nghĩa dữ liệu (đủ, muộn, vắng...).
 export function KpiStrip({ items }: { items: KpiItem[] }) {

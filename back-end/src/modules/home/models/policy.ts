@@ -1,4 +1,4 @@
-import { addDays, dmy, round2 } from '../../../shared/clock.ts';
+import { addDays, diffDays, dmy, round2 } from '../../../shared/clock.ts';
 
 export type AlertKind = 'OT_MONTH' | 'OT_YEAR' | 'STREAK' | 'CARRY';
 
@@ -55,4 +55,38 @@ export function overloadAlerts(input: AlertInput): OverloadAlert[] {
     alerts.push({ employeeId: c.employeeId, kind: 'CARRY', text: `Còn ${round2(c.remaining)} ngày phép năm trước, hết hạn ${dmy(c.expiry)}`, key: `carry:${c.expiry}:${c.employeeId}` });
   }
   return alerts;
+}
+
+// --- Tổng quan điều hành -------------------------------------------------------
+
+export const percent = (part: number, whole: number) => (whole ? round2((part / whole) * 100) : null);
+
+// Kỳ trước cắt cùng số ngày đã trôi của kỳ này, để so cùng thời điểm khi kỳ đang chạy.
+export function alignedPrevious(previous: { start: string; end: string }, from: string, upTo: string) {
+  const days = diffDays(from, upTo) + 1;
+  const to = addDays(previous.start, days - 1);
+  return { from: previous.start, to: to < previous.end ? to : previous.end };
+}
+
+interface SheetFigures {
+  standard: number;
+  actual: number;
+  paidLeave: number;
+  unpaidLeave: number;
+  absentValue: number;
+  ot: { WORKDAY: number; WEEKEND: number; HOLIDAY: number };
+}
+
+// Công trên định mức, tỷ lệ vắng và OT bình quân (quyết định của chủ dự án 18/11/2026).
+// Vắng = vắng không phép + nghỉ không lương + nghỉ phép có lương; loại đơn "Tính là đi làm" không phải vắng (đã nằm trong công thực tế).
+export function workFigures(rows: SheetFigures[]) {
+  const sum = (pick: (r: SheetFigures) => number) => round2(rows.reduce((total, r) => total + pick(r), 0));
+  const standard = sum((r) => r.standard);
+  const absent = sum((r) => r.absentValue + r.paidLeave + r.unpaidLeave);
+  const ot = sum((r) => r.ot.WORKDAY + r.ot.WEEKEND + r.ot.HOLIDAY);
+  return {
+    workRate: percent(sum((r) => r.actual), standard),
+    absenceRate: percent(absent, standard),
+    otPerPerson: rows.length ? round2(ot / rows.length) : null,
+  };
 }

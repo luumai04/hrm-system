@@ -34,6 +34,10 @@ export const FUNCTIONS: FunctionDef[] = [
   F('core.audit', 'Nhật ký thao tác', 'v', { ADMIN: 'ALL:v', HR: 'ALL:v' }),
   F('core.approval', 'Quy trình duyệt đơn', 'vu', { HR: 'ALL:vu' }),
   F('home.board', 'Trang số liệu công ty', 'v', { BOARD: 'ALL:v' }),
+  // Báo cáo theo kỳ (quyết định của chủ dự án 18/11/2026): nhân sự có hợp đồng nên chỉ HR và Ban giám đốc; chấm công, phép thì Manager xem team.
+  F('core.report', 'Báo cáo nhân sự', 'v', { BOARD: 'ALL:v', HR: 'ALL:v' }),
+  F('att.report', 'Báo cáo chấm công và OT', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v' }),
+  F('lvo.report', 'Báo cáo phép và vắng mặt', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v' }),
   // HOME-01: HR đăng tin (quyết định của chủ dự án); mọi người đọc qua trang Tổng quan, không cần quyền này.
   F('core.announcement', 'Bảng tin nội bộ', 'vcud', { HR: 'ALL:vcud' }),
   // Tài liệu công ty: HR quản lý; mọi người đọc văn bản đang áp dụng, không cần quyền này (chủ dự án chốt 18/11/2026).

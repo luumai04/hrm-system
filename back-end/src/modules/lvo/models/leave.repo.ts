@@ -35,6 +35,22 @@ export const listBalances = (scope: SQL | undefined, year: number) =>
     .where(and(scope, eq(leaveBalances.year, year)))
     .orderBy(asc(employees.code));
 
+// Báo cáo Phép và vắng mặt: số ngày nghỉ đã duyệt theo tháng và loại đơn trong một năm; ids null là cả công ty.
+export const approvedDaysByMonth = (year: number, employeeIds: number[] | null) =>
+  db()
+    .select({
+      month: sql<string>`substr(${leaveRequestDays.date}::text, 6, 2)`,
+      employeeId: leaveRequests.employeeId,
+      code: leaveTypes.code,
+      name: leaveTypes.name,
+      days: sql<number>`sum(${leaveRequestDays.value})::float`,
+    })
+    .from(leaveRequestDays)
+    .innerJoin(leaveRequests, eq(leaveRequests.id, leaveRequestDays.requestId))
+    .innerJoin(leaveTypes, eq(leaveTypes.id, leaveRequests.typeId))
+    .where(and(eq(leaveRequests.status, 'APPROVED'), between(leaveRequestDays.date, `${year}-01-01`, `${year}-12-31`), employeeIds ? inArray(leaveRequests.employeeId, employeeIds) : undefined))
+    .groupBy(sql`substr(${leaveRequestDays.date}::text, 6, 2)`, leaveRequests.employeeId, leaveTypes.code, leaveTypes.name);
+
 export const insertLedger = (values: { employeeId: number; year: number; kind: LedgerKind; delta: number; balanceAfter: number; reference?: string | null; note?: string | null }) =>
   db().insert(leaveLedger).values({ ...values, at: nowStr() });
 export const ledgerOf = (employeeId: number, year: number) => db().select().from(leaveLedger).where(and(eq(leaveLedger.employeeId, employeeId), eq(leaveLedger.year, year))).orderBy(desc(leaveLedger.id));

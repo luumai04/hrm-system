@@ -122,8 +122,9 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     return view(await ensureBalance(employeeId, year));
   }
 
-  async function listAll(actor: Actor, year: number) {
-    const rows = await repo.listBalances(await scopeWhere(actor, 'lvo.balance', employees.id), year);
+  // Báo cáo Phép và vắng mặt dùng lại bảng này nhưng phạm vi theo quyền lvo.report.
+  async function listAll(actor: Actor, year: number, perm = 'lvo.balance') {
+    const rows = await repo.listBalances(await scopeWhere(actor, perm, employees.id), year);
     return Promise.all(rows.map(async (r) => ({ ...r, balance: await view(r.balance) })));
   }
 

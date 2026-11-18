@@ -1,15 +1,18 @@
+import type { Actor } from '../../shared/actor.ts';
 import { today } from '../../shared/clock.ts';
 import type { EventBus } from '../../shared/events.ts';
 import { guardFiles } from '../../shared/files.ts';
 import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings } from '../../shared/settings.ts';
+import { expiringContracts } from './models/workforce.ts';
 import { createAccountController } from './controllers/account.controller.ts';
 import { createAnnouncementController } from './controllers/announcement.controller.ts';
 import { createDocumentController } from './controllers/document.controller.ts';
 import { createApprovalPolicyController } from './controllers/approval-policy.controller.ts';
 import { createAuthController } from './controllers/auth.controller.ts';
 import { createContractController } from './controllers/contract.controller.ts';
+import { createWorkforceReportController } from './controllers/workforce-report.controller.ts';
 import { createEmployeeController } from './controllers/employee.controller.ts';
 import { createOrgController } from './controllers/org.controller.ts';
 import { createProfileRequestController } from './controllers/profile-request.controller.ts';
@@ -29,6 +32,7 @@ import { createDocumentService } from './services/document.service.ts';
 import { approvalSummary, approverNames, currentApprover, isCurrentApprover } from './services/approval.ts';
 import { createAuthService } from './services/auth.service.ts';
 import { createContractService } from './services/contract.service.ts';
+import { createWorkforceReportService } from './services/workforce-report.service.ts';
 import { createEmployeeImportService } from './services/employee-import.service.ts';
 import { createEmployeeService } from './services/employee.service.ts';
 import { createOrgService } from './services/org.service.ts';
@@ -57,6 +61,8 @@ export type { ApprovalRequest, RequestStatus } from './services/approval.ts';
 export { directory, findUserByEmail } from './models/account.repo.ts';
 export type { AttendancePort } from './ports.ts';
 export type { ApprovalType } from './models/schema.ts';
+export { expiringContracts, headcountOf, turnoverRate } from './models/workforce.ts';
+export type { StaffRow } from './models/workforce.ts';
 export { newEmployeeSchema };
 
 defineSettings('core', [
@@ -130,6 +136,7 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
   const employees = createEmployeeService({ attendance, events, notifier });
   const accounts = createAccountService({ notifier, auth });
   const contracts = createContractService({ notifier });
+  const workforceReport = createWorkforceReportService({ contracts });
   const profileRequests = createProfileRequestService({ employeeService: employees, notifier });
   const imports = createEmployeeImportService({ employeeService: employees, accounts });
   const announcements = createAnnouncementService({ notifier });
@@ -149,6 +156,7 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
     announcement: createAnnouncementController({ announcements }),
     document: createDocumentController({ documents }),
     contract: createContractController({ contracts }),
+    workforceReport: createWorkforceReportController({ workforceReport }),
     account: createAccountController({ accounts }),
     role: createRoleController({ accounts }),
     system: createSystemController({ accounts }),
@@ -165,7 +173,7 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
     authRouter: createAuthRoutes(createAuthController({ auth, org })),
     router,
     jobs,
-    services: { auth, org, employees, accounts, contracts, profileRequests, imports, announcements, documents },
+    services: { auth, org, employees, accounts, contracts, profileRequests, imports, announcements, documents, workforceReport },
     api: {
       // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.
       currentDocuments: documents.currentDocuments,
@@ -181,6 +189,9 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
       employeesByIds: employeesRepo.listByIds,
       staffing: employeesRepo.listStaffing,
       contracts: contracts.list,
+      // Tổng quan điều hành: quân số và biến động theo phòng ban, chỉ có số đếm.
+      workforce: workforceReport.headcount,
+      expiringContracts: async (actor: Actor) => expiringContracts(await contracts.list(actor), today()),
       employeeNames: employeesRepo.namesByIds,
       activeEmployees: employeesRepo.listActive,
       activeIdsInDepartments: employeesRepo.activeIdsInDepartments,

@@ -45,6 +45,17 @@
   --off-ink: #54307a;
   --none-bg: #eef0f1;
   --none-ink: #55585a;
+
+  /* Màu biểu đồ phân loại, theo thứ tự cố định của bảng màu đã kiểm tra (nền sáng). Dùng đúng ô cho từng loại, không xoay vòng. */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
+  --series-other: #94a3b8;
 }
 
 @theme inline {

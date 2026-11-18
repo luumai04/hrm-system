@@ -27,6 +27,14 @@ export const otMinutesInRange = async (employeeId: number, from: string, to: str
       .where(and(eq(attOtRequests.employeeId, employeeId), between(attOtRequests.date, from, to), inArray(attOtRequests.status, ['PENDING', 'APPROVED'])))
   )[0].minutes;
 
+// Báo cáo chấm công: giờ OT đã duyệt của từng người trong khoảng.
+export const approvedOtMinutes = (employeeIds: number[], from: string, to: string) =>
+  db()
+    .select({ employeeId: attOtRequests.employeeId, minutes: sql<number>`coalesce(sum(extract(epoch from (${attOtRequests.endTime}::time - ${attOtRequests.startTime}::time)) / 60), 0)::int` })
+    .from(attOtRequests)
+    .where(and(inArray(attOtRequests.employeeId, employeeIds), between(attOtRequests.date, from, to), eq(attOtRequests.status, 'APPROVED')))
+    .groupBy(attOtRequests.employeeId);
+
 const employeeColumns = { employeeCode: employees.code, employeeName: employees.fullName };
 
 export const listOt = (scope: SQL | undefined, from: string, to: string, status?: RequestStatus) =>

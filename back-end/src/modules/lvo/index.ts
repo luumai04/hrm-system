@@ -12,6 +12,7 @@ import { createLeaveTypeController } from './controllers/leave-type.controller.t
 import { createLeaveController } from './controllers/leave.controller.ts';
 import { createLocationController } from './controllers/location.controller.ts';
 import { createOnsiteController } from './controllers/onsite.controller.ts';
+import { createLeaveReportController } from './controllers/leave-report.controller.ts';
 import { createStaffingController } from './controllers/staffing.controller.ts';
 import { createLvoRoutes } from './routes.ts';
 import { createBalanceService } from './services/balance.service.ts';
@@ -21,6 +22,7 @@ import { createLeaveService } from './services/leave.service.ts';
 import { createLocationService } from './services/location.service.ts';
 import * as onsiteRepo from './models/onsite.repo.ts';
 import { createOnsiteService } from './services/onsite.service.ts';
+import { createLeaveReportService } from './services/leave-report.service.ts';
 import { createStaffingService } from './services/staffing.service.ts';
 
 const LEAVE = 'Chính sách phép';
@@ -68,6 +70,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   const locations = createLocationService();
   const staffing = createStaffingService({ core, att });
   const types = createLeaveTypeService();
+  const leaveReport = createLeaveReportService({ core, att, balance });
 
   events.on('calendar.changed', ({ dates }) => leaves.recalcApproved(dates));
   events.on('schedule.changed', ({ employeeId, dates }) => leaves.recalcApproved(dates, employeeId));
@@ -85,6 +88,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
       const trips = await onsiteRepo.relatedOnDate(employeeId, date);
       return [...leave.map((l) => ({ type: l.typeName, code: l.code, status: l.status })), ...trips.map((t) => ({ type: 'Onsite', ...t }))];
     },
+    typeNames: async () => (await leaveRepo.listTypes()).map((t) => ({ code: t.code, name: t.name })),
     async countPendingInRange(from, to) {
       return (await leaveRepo.pendingInRange(from, to)).length + (await onsiteRepo.pendingInRange(from, to)).length;
     },
@@ -119,12 +123,13 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
       location: createLocationController({ locations, geocoder }),
       onsite: createOnsiteController({ onsite }),
       staffing: createStaffingController({ staffing }),
+      leaveReport: createLeaveReportController({ leaveReport }),
     }),
     jobs,
     absence,
     location,
     availability,
-    services: { balance, leaves, onsite, locations, staffing, types },
+    services: { balance, leaves, onsite, locations, staffing, types, leaveReport },
     api: {
       pendingFor: { leave: leaves.pendingFor, onsite: onsite.pendingFor },
       balance: balance.myBalance,

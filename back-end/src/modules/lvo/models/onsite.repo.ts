@@ -118,6 +118,14 @@ export const approvedRunningOn = (date: string) =>
     .from(onsiteRequests)
     .innerJoin(onsiteMembers, eq(onsiteMembers.requestId, onsiteRequests.id))
     .where(and(eq(onsiteRequests.status, 'APPROVED'), lte(onsiteRequests.fromDate, date), gte(onsiteRequests.toDate, date)));
+// Báo cáo Phép và vắng mặt: các đợt Onsite đã duyệt chạm vào một năm, mỗi dòng một người tham gia.
+export const approvedMembersInYear = (year: number, employeeIds: number[] | null) =>
+  db()
+    .select({ employeeId: onsiteMembers.employeeId, fromDate: onsiteRequests.fromDate, toDate: onsiteRequests.toDate })
+    .from(onsiteRequests)
+    .innerJoin(onsiteMembers, eq(onsiteMembers.requestId, onsiteRequests.id))
+    .where(and(eq(onsiteRequests.status, 'APPROVED'), lte(onsiteRequests.fromDate, `${year}-12-31`), gte(onsiteRequests.toDate, `${year}-01-01`), employeeIds ? inArray(onsiteMembers.employeeId, employeeIds) : undefined));
+
 export const approvedEnded = (date: string) => db().select().from(onsiteRequests).where(and(eq(onsiteRequests.status, 'APPROVED'), lte(onsiteRequests.toDate, date)));
 
 export async function insertEvidence(values: Omit<typeof gpsEvidence.$inferInsert, 'id'>) {

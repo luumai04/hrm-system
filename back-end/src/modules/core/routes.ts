@@ -6,6 +6,7 @@ import type { DocumentController } from './controllers/document.controller.ts';
 import type { ApprovalPolicyController } from './controllers/approval-policy.controller.ts';
 import type { AuthController } from './controllers/auth.controller.ts';
 import type { ContractController } from './controllers/contract.controller.ts';
+import type { WorkforceReportController } from './controllers/workforce-report.controller.ts';
 import type { EmployeeController } from './controllers/employee.controller.ts';
 import type { OrgController } from './controllers/org.controller.ts';
 import type { ProfileRequestController } from './controllers/profile-request.controller.ts';
@@ -20,6 +21,7 @@ export interface CoreControllers {
   announcement: AnnouncementController;
   document: DocumentController;
   contract: ContractController;
+  workforceReport: WorkforceReportController;
   account: AccountController;
   role: RoleController;
   system: SystemController;
@@ -95,6 +97,8 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/documents/:id/status', can('core.document', 'update'), c.document.setStatus);
   router.delete('/documents/:id', can('core.document', 'delete'), c.document.remove);
 
+  router.get('/reports/workforce', can('core.report'), c.workforceReport.report);
+  router.post('/reports/table-export', c.workforceReport.exportTable);
   router.get('/contracts', can('core.contract'), c.contract.list);
   router.get('/employees/:id/contracts', can('core.contract'), c.contract.ofEmployee);
   router.post('/contracts', can('core.contract', 'create'), upload.single('file'), c.contract.create);

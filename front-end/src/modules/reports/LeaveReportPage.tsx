@@ -1,0 +1,149 @@
+import { CalendarCheck, CalendarOff, Hourglass, TriangleAlert } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { FilterSelect } from '@/components/data/form';
+import { DataBlock, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
+import { DataTable } from '@/components/data/table';
+import { distinctOf, sumOf, type Dimension, type Measure } from '@/components/report/pivot';
+import { ReportExplorer } from '@/components/report/ReportExplorer';
+import { fmtDate, fmtNumber, todayText } from '@/lib/format';
+import { useFetch, useOptions } from '@/lib/hooks';
+
+interface BalanceRow {
+  employeeId: number;
+  code: string;
+  fullName: string;
+  departmentName: string;
+  granted: number;
+  carry: number;
+  used: number;
+  held: number;
+  available: number;
+  carryLeft: number;
+  carryExpiry: string | null;
+  carryExpiring: boolean;
+}
+
+// Một người, một tháng, một loại đơn (kể cả Onsite theo ngày làm việc).
+interface LeaveFact {
+  month: string;
+  typeCode: string;
+  type: string;
+  department: string;
+  employee: string;
+  days: number;
+}
+
+interface LeaveReport {
+  year: number;
+  balances: BalanceRow[];
+  totals: { granted: number; used: number; available: number; carryExpiring: number };
+  facts: LeaveFact[];
+}
+
+// Màu đi theo loại đơn, không theo thứ hạng: lọc phòng ban làm mất một loại thì các loại còn lại giữ màu.
+// Thứ tự ô theo bảng màu đã kiểm tra (index.css); loại do HR thêm dùng màu xám "khác".
+const SLOTS: Record<string, number> = { P: 1, KL: 2, VR: 3, OM: 4, WFH: 5, DT: 6, HN: 7, ONSITE: 8 };
+
+const MEASURES: Measure<LeaveFact>[] = [
+  { key: 'days', label: 'Số ngày nghỉ', unit: 'ngày', digits: 1, additive: true, value: sumOf((f) => f.days) },
+  { key: 'people', label: 'Số người nghỉ', unit: 'người', digits: 0, value: distinctOf((f) => f.employee) },
+];
+
+const days = (value: number) => <span className="num">{fmtNumber(value)}</span>;
+
+function BalanceTable({ rows }: { rows: BalanceRow[] }) {
+  return (
+    <Panel title="Số dư phép từng người">
+      <DataTable
+        rows={rows}
+        rowKey={(b) => b.employeeId}
+        empty="Chưa có số dư phép nào trong năm này."
+        columns={[
+          {
+            header: 'Nhân viên',
+            primary: true,
+            cell: (b) => (
+              <>
+                {b.fullName} <span className="text-muted-foreground">{b.code}</span>
+              </>
+            ),
+          },
+          { header: 'Phòng ban', cell: (b) => b.departmentName },
+          { header: 'Được cấp', align: 'right', cell: (b) => days(b.granted) },
+          { header: 'Chuyển từ năm trước', align: 'right', cell: (b) => days(b.carry) },
+          { header: 'Đã dùng', align: 'right', cell: (b) => days(b.used) },
+          { header: 'Chờ duyệt', align: 'right', cell: (b) => days(b.held) },
+          { header: 'Còn lại', align: 'right', cell: (b) => <span className="num font-medium">{fmtNumber(b.available)}</span> },
+          {
+            header: 'Phép chuyển năm còn',
+            align: 'right',
+            cell: (b) =>
+              b.carryLeft ? (
+                <span className="inline-flex items-center justify-end gap-2">
+                  <span className="num">
+                    {fmtNumber(b.carryLeft)} đến {fmtDate(b.carryExpiry)}
+                  </span>
+                  {b.carryExpiring ? <StatusBadge label="Sắp hết hạn" tone="warn" /> : null}
+                </span>
+              ) : (
+                <span className="text-muted-foreground">–</span>
+              ),
+          },
+        ]}
+      />
+    </Panel>
+  );
+}
+
+// Báo cáo phép và vắng mặt theo năm: tránh dồn phép, nhận ra mùa cao điểm nghỉ.
+export function LeaveReportPage() {
+  const thisYear = Number(todayText().slice(0, 4));
+  const [year, setYear] = useState(String(thisYear));
+  const [departmentId, setDepartmentId] = useState('');
+  const departments = useOptions('/departments', { status: 'ACTIVE' });
+  const query = useFetch<LeaveReport>('/lvo/report/leave', { year, departmentId });
+  const years = [thisYear + 1, thisYear, thisYear - 1, thisYear - 2].map((y) => ({ value: String(y), label: `Năm ${y}` }));
+  // Trục tháng luôn đủ 12 tháng để thấy cả tháng không ai nghỉ.
+  const dimensions = useMemo<Dimension<LeaveFact>[]>(
+    () => [
+      { key: 'month', label: 'Tháng', value: (f) => f.month, format: (m) => `T${Number(m.slice(5, 7))}`, time: true, domain: Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`) },
+      { key: 'type', label: 'Loại đơn', value: (f) => f.typeCode, format: (code) => query.data?.facts.find((f) => f.typeCode === code)?.type ?? code, order: (a, b) => (SLOTS[a] ?? 99) - (SLOTS[b] ?? 99) || a.localeCompare(b) },
+      { key: 'department', label: 'Phòng ban', value: (f) => f.department },
+      { key: 'employee', label: 'Nhân viên', value: (f) => f.employee },
+    ],
+    [year, query.data],
+  );
+  return (
+    <>
+      <PageHeader title="Báo cáo phép và vắng mặt" note="Số dư phép từng người và số ngày nghỉ đã duyệt theo tháng, chia theo loại đơn; Onsite tính theo ngày làm việc của từng người." />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <FilterSelect value={year} onChange={setYear} options={years} placeholder="Năm" className="w-36" />
+        <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" className="w-60" />
+      </div>
+      <DataBlock query={query} rows={6}>
+        {(data) => (
+          <div className="space-y-4">
+            <KpiStrip
+              items={[
+                { label: 'Phép được cấp', value: fmtNumber(data.totals.granted), note: 'ngày, gồm điều chỉnh', icon: CalendarCheck, tone: 'info' },
+                { label: 'Đã dùng', value: fmtNumber(data.totals.used), note: 'ngày, gồm phép chuyển năm', icon: CalendarOff, tone: 'off' },
+                { label: 'Còn lại', value: fmtNumber(data.totals.available), note: 'ngày, đã trừ đơn chờ duyệt', icon: Hourglass, tone: 'good' },
+                { label: 'Phép chuyển năm sắp hết hạn', value: data.totals.carryExpiring, note: 'người cần dùng sớm', icon: TriangleAlert, tone: data.totals.carryExpiring ? 'warn' : 'good' },
+              ]}
+            />
+            <ReportExplorer
+              id="phep"
+              title="Phép và vắng mặt"
+              facts={data.facts}
+              dimensions={dimensions}
+              measures={MEASURES}
+              defaults={{ mode: 'chart', rows: 'month', cols: 'type', measure: 'days', agg: 'sum', kind: 'bar' }}
+              colorOf={(dimension, value) => (dimension === 'type' ? (SLOTS[value] ? `var(--series-${SLOTS[value]})` : 'var(--series-other)') : null)}
+              table={<BalanceTable rows={data.balances} />}
+            />
+          </div>
+        )}
+      </DataBlock>
+    </>
+  );
+}

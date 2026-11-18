@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getTableColumns, ilike, inArray, isNotNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, count, desc, eq, getTableColumns, ilike, inArray, isNotNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
@@ -132,9 +132,30 @@ export async function insertEmployee(code: string, data: NewEmployeeInput) {
 // Cả người đã nghỉ, để đếm được biến động nhân sự trong một kỳ đã qua.
 export const listStaffing = () =>
   db()
-    .select({ id: employees.id, departmentName: departments.name, employeeType: employees.employeeType, officialDate: employees.officialDate, joinDate: employees.joinDate, resignDate: employees.resignDate })
+    .select({
+      id: employees.id,
+      code: employees.code,
+      fullName: employees.fullName,
+      departmentName: departments.name,
+      employeeType: employees.employeeType,
+      workType: employees.workType,
+      officialDate: employees.officialDate,
+      joinDate: employees.joinDate,
+      resignDate: employees.resignDate,
+      resignReason: employees.resignReason,
+    })
     .from(employees)
     .innerJoin(departments, eq(departments.id, employees.departmentId));
+
+// Báo cáo nhân sự: điều chuyển đã có hiệu lực trong kỳ, và các lần đổi phòng ban (chuyển đi, chuyển đến) lấy từ lịch sử.
+export const appliedTransfersInRange = (from: string, to: string) =>
+  db().select({ id: transfers.id }).from(transfers).where(and(eq(transfers.status, 'APPLIED'), between(transfers.effectiveDate, from, to)));
+// Đổi phòng ban từ ngày `from` trở đi; lần sửa trực tiếp không có ngày hiệu lực thì lấy ngày ghi lịch sử.
+export const departmentMovesSince = (from: string) =>
+  db()
+    .select({ employeeId: employeeHistory.employeeId, from: employeeHistory.oldValue, to: employeeHistory.newValue, date: sql<string>`coalesce(${employeeHistory.effectiveDate}::text, substr(${employeeHistory.at}::text, 1, 10))` })
+    .from(employeeHistory)
+    .where(and(eq(employeeHistory.field, 'Phòng ban'), sql`coalesce(${employeeHistory.effectiveDate}::text, substr(${employeeHistory.at}::text, 1, 10)) >= ${from}`));
 
 export const employeeIdsWithRole = async (code: string) =>
   (

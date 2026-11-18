@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   BookOpen,
   BriefcaseBusiness,
   FileText,
@@ -99,6 +100,17 @@ export const NAV: NavItem[] = [
       { label: 'Báo cáo', to: '/tuyen-dung/bao-cao', access: [['rec.report']] },
       // AC-06.10: HR, Ban giám đốc (cùng nhóm quyền báo cáo tuyển dụng); Manager không xem.
       { label: 'Chất lượng AI', to: '/tuyen-dung/chat-luong-ai', access: [['rec.report']] },
+    ],
+  },
+  {
+    // Báo cáo theo kỳ: Nhân sự (HR, Ban giám đốc), Chấm công và OT, Phép và vắng mặt (thêm Manager, phạm vi team).
+    label: 'Báo cáo',
+    icon: BarChart3,
+    prefix: '/bao-cao',
+    tabs: [
+      { label: 'Nhân sự', to: '/bao-cao/nhan-su', access: [['core.report']] },
+      { label: 'Chấm công và OT', to: '/bao-cao/cham-cong', access: [['att.report']] },
+      { label: 'Phép và vắng mặt', to: '/bao-cao/phep', access: [['lvo.report']] },
     ],
   },
   {

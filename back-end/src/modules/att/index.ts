@@ -10,6 +10,7 @@ import { createCalendarController } from './controllers/calendar.controller.ts';
 import { createConfirmationController } from './controllers/confirmation.controller.ts';
 import { createDeviceController } from './controllers/device.controller.ts';
 import { createPeriodController } from './controllers/period.controller.ts';
+import { createPeriodReportController } from './controllers/period-report.controller.ts';
 import { createPunchController } from './controllers/punch.controller.ts';
 import { createRequestController } from './controllers/request.controller.ts';
 import { createScheduleController } from './controllers/schedule.controller.ts';
@@ -21,6 +22,7 @@ import { createConfirmationService } from './services/confirmation.service.ts';
 import { createDeviceService } from './services/device.service.ts';
 import { createOverviewService } from './services/overview.service.ts';
 import { createPeriodService } from './services/period.service.ts';
+import { createPeriodReportService } from './services/period-report.service.ts';
 import type { AbsencePort, LocationPort } from './ports.ts';
 import { createProcessingService } from './services/processing.service.ts';
 import { createPunchService } from './services/punch.service.ts';
@@ -108,6 +110,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
   const punchService = createPunchService({ core, absence, location, periods, processing });
   const timesheet = createTimesheetService({ core, absence, calendar, periods });
   const confirmations = createConfirmationService({ timesheet, notifier });
+  const periodReport = createPeriodReportService({ timesheet, absence, periods });
   const overview = createOverviewService({ core, periods });
   const devices = createDeviceService({ punchService });
 
@@ -146,6 +149,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     period: createPeriodController({ periods, confirmations }),
     confirmation: createConfirmationController({ confirmations }),
     device: createDeviceController({ devices }),
+    periodReport: createPeriodReportController({ periodReport }),
   };
 
   return {
@@ -158,7 +162,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     deviceRouter: createDeviceIngestRoutes(controllers.device),
     jobs,
     attendance,
-    services: { calendar, periods, processing, shiftService, scheduleService, punchService, shiftChanges, adjustments, ot, timesheet, confirmations, devices },
+    services: { calendar, periods, processing, shiftService, scheduleService, punchService, shiftChanges, adjustments, ot, timesheet, confirmations, devices, periodReport },
     api: {
       dayTypeResolver: calendar.resolver,
       effectiveShifts: schedule.effectiveShifts,

@@ -176,35 +176,52 @@ test('Nhu cầu tuyển dụng: HR và Ban giám đốc cùng được báo, ai 
   assert.equal((await rec().hiring.decideRequest(await hr(), second.id, 'APPROVE'))?.status, 'APPROVED');
 });
 
-test('Số liệu khớp bảng công; phòng ban cộng lại bằng toàn công ty; có so với kỳ trước', async () => {
-  await f.person('newcomer@test.vn', 'EMPLOYEE', { joinDate: '2026-11-01', employeeType: 'PROBATION' });
+test('Tổng quan điều hành: chỉ số khớp bảng công, quân số và hợp đồng; so với kỳ trước; phòng ban cộng lại bằng toàn công ty', async () => {
+  const newcomer = await f.person('newcomer@test.vn', 'EMPLOYEE', { joinDate: '2026-11-01', employeeType: 'PROBATION' });
   await core().contracts.create(await hr(), { employeeId: f.manager.id, number: 'HD-SAP-HET', type: 'FIXED_TERM', signedDate: '2026-01-01', startDate: '2026-01-01', endDate: '2026-11-20', note: null });
+  await core().contracts.create(await hr(), { employeeId: newcomer.id, number: 'HD-90-NGAY', type: 'PROBATION', signedDate: '2026-11-01', startDate: '2026-11-01', endDate: '2026-12-20', note: null });
   const pending = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-11'), []);
 
+  // Kỳ 11/2026 đã kết thúc: số liệu tính cả kỳ và so với cả kỳ 10/2026.
+  setClock('2026-12-01 09:00:00');
   const data = await c.modules.home.services.home.board(await board(), period.from, period.to);
+  setClock(`${MONDAY} 09:00:00`);
   const sheet = await att().timesheet.list(await hr(), period);
+  const sum = (pick: (r: (typeof sheet)[number]) => number) => sheet.reduce((total, r) => total + pick(r), 0);
+
+  assert.equal(data.running, false);
   assert.deepEqual(data.previous, { from: '2026-10-01', to: '2026-10-31' });
-  assert.equal(data.work.standard, sheet.reduce((sum, r) => sum + r.standard, 0));
-  assert.equal(data.work.actual, sheet.reduce((sum, r) => sum + r.actual, 0));
-  assert.equal(data.people.joined, 1);
-  assert.equal(data.people.before.joined, 0);
-  assert.equal(data.people.probation, 1);
-  assert.equal(data.people.active, data.people.official + data.people.probation);
-  assert.equal(data.contracts.expiring, 1);
+  assert.equal(data.company.workRate, sum((r) => r.standard) ? Math.round((sum((r) => r.actual) / sum((r) => r.standard)) * 10000) / 100 : null);
+  assert.equal(data.company.otPerPerson, Math.round((sum((r) => r.ot.WORKDAY + r.ot.WEEKEND + r.ot.HOLIDAY) / sheet.length) * 100) / 100);
+  const heads = await core().workforceReport.headcount(period.from, period.to);
+  assert.equal(data.company.headcount, heads.total.end);
+  assert.equal(heads.total.joined, 1);
+  assert.equal(data.company.before.headcount, (await core().workforceReport.headcount('2026-10-01', '2026-10-31')).total.end);
+  // Hợp đồng hết hạn trong 90 ngày: tính cả hợp đồng còn 19 ngày; hợp đồng đã hết hạn chưa ký tiếp tách riêng.
+  assert.equal(data.company.contractsExpiring, 1);
+  assert.equal(data.expiredContracts, 1);
   assert.ok(data.pending >= 1);
-  assert.equal(data.departments.reduce((sum, d) => sum + d.active, 0), data.people.active);
-  assert.equal(data.departments.reduce((sum, d) => sum + d.standard, 0), data.work.standard);
+  for (const key of ['headcount', 'openJobs', 'contractsExpiring', 'overdue'] as const) {
+    assert.equal(data.departments.reduce((total, d) => total + d[key], 0), data.company[key], key);
+  }
   await lvo().leaves.cancel(await staff(), pending.id);
 });
 
-test('Biến động nhân sự theo đúng kỳ: kỳ đã qua đếm người vào, người nghỉ của kỳ đó', async () => {
-  const hrActor = await hr();
-  const person = await f.person('leaver@test.vn', 'EMPLOYEE', { joinDate: '2026-10-10' });
-  await core().employees.changeStatus(hrActor, person.id, { action: 'RESIGN', date: '2026-10-20', reason: 'Xin nghỉ', headReplacementId: null, managerReplacementId: null });
-  const october = await c.modules.home.services.home.board(await board(), '2026-10-01', '2026-10-31');
-  assert.equal(october.people.joined, 1);
-  assert.equal(october.people.left, 1);
-  const november = await c.modules.home.services.home.board(await board(), period.from, period.to);
-  assert.equal(november.people.before.left, 1);
-  assert.equal(november.people.left, 0);
+test('Kỳ đang chạy: công tính đến hết hôm qua và so với cùng số ngày đầu kỳ trước', async () => {
+  setClock('2026-11-11 09:00:00');
+  const data = await c.modules.home.services.home.board(await board(), period.from, period.to);
+  setClock(`${MONDAY} 09:00:00`);
+  assert.equal(data.running, true);
+  assert.equal(data.through, '2026-11-10');
+  assert.deepEqual(data.previous, { from: '2026-10-01', to: '2026-10-10' });
+});
+
+test('Đơn chờ quá 2 ngày làm việc được đếm là quá hạn, ở đúng phòng ban của người gửi', async () => {
+  const request = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-12'), []);
+  setClock('2026-11-06 09:00:00');
+  const data = await c.modules.home.services.home.board(await board(), period.from, period.to);
+  setClock(`${MONDAY} 09:00:00`);
+  assert.equal(data.company.overdue, 1);
+  assert.equal(data.departments.find((d) => d.name === f.department.name)?.overdue, 1);
+  await lvo().leaves.cancel(await staff(), request.id);
 });

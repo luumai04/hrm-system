@@ -7,6 +7,7 @@ import type { LeaveTypeController } from './controllers/leave-type.controller.ts
 import type { LeaveController } from './controllers/leave.controller.ts';
 import type { LocationController } from './controllers/location.controller.ts';
 import type { OnsiteController } from './controllers/onsite.controller.ts';
+import type { LeaveReportController } from './controllers/leave-report.controller.ts';
 import type { StaffingController } from './controllers/staffing.controller.ts';
 
 export interface LvoControllers {
@@ -17,6 +18,7 @@ export interface LvoControllers {
   location: LocationController;
   onsite: OnsiteController;
   staffing: StaffingController;
+  leaveReport: LeaveReportController;
 }
 
 // Mỗi dòng: URL, quyền, hàm của controller. Giữ thứ tự khai báo vì Express khớp route theo thứ tự.
@@ -31,6 +33,7 @@ export function createLvoRoutes(c: LvoControllers) {
 
   router.get('/lvo/balance', can('lvo.balance'), c.balance.mine);
   router.get('/lvo/balances', can('lvo.balance'), c.balance.listAll);
+  router.get('/lvo/report/leave', can('lvo.report'), c.leaveReport.report);
   router.get('/lvo/ledger', can('lvo.balance'), c.balance.ledger);
   router.post('/lvo/balance/adjust', can('lvo.balance', 'update'), c.balance.adjust);
 

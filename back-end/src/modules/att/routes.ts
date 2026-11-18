@@ -6,6 +6,7 @@ import type { CalendarController } from './controllers/calendar.controller.ts';
 import type { ConfirmationController } from './controllers/confirmation.controller.ts';
 import type { DeviceController } from './controllers/device.controller.ts';
 import type { PeriodController } from './controllers/period.controller.ts';
+import type { PeriodReportController } from './controllers/period-report.controller.ts';
 import type { PunchController } from './controllers/punch.controller.ts';
 import type { RequestController } from './controllers/request.controller.ts';
 import type { ScheduleController } from './controllers/schedule.controller.ts';
@@ -23,6 +24,7 @@ export interface AttControllers {
   period: PeriodController;
   confirmation: ConfirmationController;
   device: DeviceController;
+  periodReport: PeriodReportController;
 }
 
 // Mỗi dòng: URL, quyền, hàm của controller. Giữ thứ tự khai báo vì Express khớp route theo thứ tự.
@@ -89,6 +91,8 @@ export function createAttRoutes(c: AttControllers) {
   router.get('/att/timesheet', can('att.timesheet'), c.timesheet.list);
   router.get('/att/timesheet/matrix', can('att.timesheet'), c.timesheet.matrix);
   router.get('/att/timesheet/export', can('att.export'), c.timesheet.exportExcel);
+  router.get('/att/report/period', can('att.report'), c.periodReport.report);
+  router.get('/att/report/period/export', can('att.report'), c.periodReport.exportExcel);
   router.get('/att/timesheet/calendar/:id', can('att.timesheet'), c.timesheet.calendar);
   router.get('/att/timesheet/day/:id', can('att.result'), c.timesheet.day);
   router.put('/att/timesheet/cell', can('att.timesheet', 'update'), c.timesheet.editCell);

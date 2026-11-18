@@ -41,6 +41,8 @@ const blankRow = () => ({
   earlyMinutes: 0,
   missing: 0,
   absent: 0,
+  absentValue: 0,
+  leaveByCode: {} as Record<string, number>,
   ot: { WORKDAY: 0, WEEKEND: 0, HOLIDAY: 0 } as Record<OtType, number>,
   needsReview: false,
 });
@@ -57,22 +59,23 @@ const dayOutcome = (date: string, day: DayResult[], edit?: { value: number }) =>
 export type TimesheetService = ReturnType<typeof createTimesheetService>;
 
 export function createTimesheetService({ core, absence, calendar, periods }: Deps) {
-  async function targetIds(actor: Actor, departmentId?: number) {
-    const scope = await scopeIds(actor, 'att.timesheet');
+  // Báo cáo chấm công dùng chung công thức bảng công nhưng phạm vi theo quyền att.report.
+  async function targetIds(actor: Actor, departmentId?: number, perm = 'att.timesheet') {
+    const scope = await scopeIds(actor, perm);
     const ids = scope ?? (await core.activeEmployees()).map((e) => e.id);
     if (!departmentId) return ids;
     const inDepartment = await core.activeIdsInDepartments(await departmentTree(departmentId));
     return ids.filter((id) => inDepartment.includes(id));
   }
 
-  async function visibleEmployees(actor: Actor, filter: TimesheetFilter) {
-    const employees = await core.employeesByIds(await targetIds(actor, filter.departmentId));
+  async function visibleEmployees(actor: Actor, filter: TimesheetFilter, perm?: string) {
+    const employees = await core.employeesByIds(await targetIds(actor, filter.departmentId, perm));
     return employees.filter((e) => !filter.q || `${e.code} ${e.fullName}`.toLowerCase().includes(filter.q.toLowerCase()));
   }
 
   // BR-ATT-17 và bảng cột F17.1. Số công chuẩn tính theo lịch hiệu lực cả kỳ, kể cả ngày chưa tới.
-  async function list(actor: Actor, filter: TimesheetFilter) {
-    const employees = await visibleEmployees(actor, filter);
+  async function list(actor: Actor, filter: TimesheetFilter, perm?: string) {
+    const employees = await visibleEmployees(actor, filter, perm);
     const ids = employees.map((e) => e.id);
     const rows = new Map(employees.map((e) => [e.id, { employeeId: e.id, code: e.code, fullName: e.fullName, departmentName: e.departmentName, ...blankRow() }]));
 
@@ -97,7 +100,11 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
         row.earlyMinutes += r.earlyMinutes;
       }
       if (r.final && (r.status === 'MISSING_IN' || r.status === 'MISSING_OUT')) row.missing += 1;
-      if (r.final && r.status === 'ABSENT') row.absent += 1;
+      if (r.final && r.status === 'ABSENT') {
+        row.absent += 1;
+        row.absentValue += r.normValue;
+      }
+      if (r.leaveCode) row.leaveByCode[r.leaveCode] = (row.leaveByCode[r.leaveCode] ?? 0) + r.normValue;
     }
     for (const a of await punches.otActualsInRange(ids, filter.from, filter.to)) {
       const row = rows.get(a.employeeId);
@@ -118,6 +125,8 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
       holiday: round2(row.holiday),
       paidLeave: round2(row.paidLeave),
       unpaidLeave: round2(row.unpaidLeave),
+      absentValue: round2(row.absentValue),
+      leaveByCode: Object.fromEntries(Object.entries(row.leaveByCode).map(([code, value]) => [code, round2(value)])),
       actual: round2(row.worked + row.holiday + row.paidLeave),
       ot: { WORKDAY: round2(row.ot.WORKDAY / 60), WEEKEND: round2(row.ot.WEEKEND / 60), HOLIDAY: round2(row.ot.HOLIDAY / 60) },
     }));

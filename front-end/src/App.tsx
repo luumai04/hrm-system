@@ -38,6 +38,9 @@ import { JobDetailPage } from '@/modules/rec/JobDetailPage';
 import { JobsPage } from '@/modules/rec/JobsPage';
 import { OfferResponsePage } from '@/modules/rec/OfferResponsePage';
 import { RecruitmentReportPage } from '@/modules/rec/RecruitmentReportPage';
+import { AttendanceReportPage } from '@/modules/reports/AttendanceReportPage';
+import { LeaveReportPage } from '@/modules/reports/LeaveReportPage';
+import { WorkforceReportPage } from '@/modules/reports/WorkforceReportPage';
 import { RequestsPage } from '@/modules/rec/RequestsPage';
 import { ApprovalSettingsPage } from '@/modules/requests/ApprovalSettingsPage';
 import { RequestsCenterPage } from '@/modules/requests/RequestsCenterPage';
@@ -109,6 +112,9 @@ export function App() {
         <Route path="tuyen-dung/ho-so/:id" element={<ApplicationPage />} />
         <Route path="tuyen-dung/phong-van" element={<InterviewsPage />} />
         <Route path="tuyen-dung/bao-cao" element={<RecruitmentReportPage />} />
+        <Route path="bao-cao/nhan-su" element={<WorkforceReportPage />} />
+        <Route path="bao-cao/cham-cong" element={<AttendanceReportPage />} />
+        <Route path="bao-cao/phep" element={<LeaveReportPage />} />
         <Route path="tuyen-dung/chat-luong-ai" element={<AiQualityPage />} />
         <Route path="he-thong/tai-khoan" element={<AccountsPage />} />
         <Route path="he-thong/vai-tro" element={<RolesPage />} />

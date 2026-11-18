@@ -167,6 +167,15 @@ export function dayToneOf(statuses: ResultStatus[]): DayTone {
   return 'good';
 }
 
+// Báo cáo chấm công: mức OT lũy kế so với giới hạn tháng, năm. NEAR từ ngưỡng cảnh báo (% giới hạn), OVER từ 100%; giới hạn 0 là không giới hạn.
+export type OtLevel = 'OK' | 'NEAR' | 'OVER';
+
+export function otLevel(figures: { monthHours: number; yearHours: number }, limits: { month: number; year: number; percent: number }): OtLevel {
+  const ratios = [limits.month ? figures.monthHours / limits.month : 0, limits.year ? figures.yearHours / limits.year : 0];
+  const top = Math.max(...ratios);
+  return top >= 1 ? 'OVER' : top >= limits.percent / 100 ? 'NEAR' : 'OK';
+}
+
 export const otTypeOf = (dayType: DayType): OtType =>
   dayType === 'HOLIDAY' ? 'HOLIDAY' : dayType === 'WEEKLY_OFF' || dayType === 'SPECIAL_OFF' ? 'WEEKEND' : 'WORKDAY';
 
