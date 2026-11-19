@@ -3,8 +3,8 @@ import { useFetch } from '@/lib/hooks';
 import type { InboxItem } from '@/modules/home/InboxPage';
 
 // Màn Đơn từ gộp ở giao diện: đơn nghỉ, Onsite thuộc LVO; điều chỉnh công, đổi ca, OT thuộc ATT; mỗi module giữ bảng của mình.
-export type RequestKind = 'leave' | 'adjustment' | 'shift-change' | 'ot' | 'onsite';
-export type RequestGroup = 'Nghỉ' | 'Chấm công' | 'OT' | 'Onsite';
+export type RequestKind = 'leave' | 'adjustment' | 'shift-change' | 'ot' | 'onsite' | 'resignation';
+export type RequestGroup = 'Nghỉ' | 'Chấm công' | 'OT' | 'Onsite' | 'Nghỉ việc';
 
 export interface RequestItem {
   kind: RequestKind;
@@ -46,6 +46,11 @@ interface OtRow {
   employeeName: string;
 }
 
+interface ResignationRow {
+  request: { id: number; code: string; employeeId: number; lastDate: string; reason: string; status: string; decisionReason: string | null; createdAt: string };
+  employeeName: string;
+}
+
 interface OnsiteRow {
   onsite: { id: number; code: string; employeeId: number; title: string; fromDate: string; toDate: string; purpose: string; status: string; decisionReason: string | null; createdAt: string };
   employeeName: string;
@@ -53,8 +58,8 @@ interface OnsiteRow {
 }
 
 // Đường dẫn API theo loại đơn, dùng cho duyệt / từ chối / yêu cầu bổ sung / hủy và quy trình duyệt.
-export const REQUEST_ENDPOINTS: Record<RequestKind, string> = { leave: '/lvo/leave', adjustment: '/att/adjustments', 'shift-change': '/att/shift-changes', ot: '/att/ot', onsite: '/lvo/onsite' };
-export const INBOX_TYPE: Record<RequestKind, InboxItem['type']> = { leave: 'leave', adjustment: 'adjustment', 'shift-change': 'shift-change', ot: 'ot', onsite: 'onsite' };
+export const REQUEST_ENDPOINTS: Record<RequestKind, string> = { leave: '/lvo/leave', adjustment: '/att/adjustments', 'shift-change': '/att/shift-changes', ot: '/att/ot', onsite: '/lvo/onsite', resignation: '/resignations' };
+export const INBOX_TYPE: Record<RequestKind, InboxItem['type']> = { leave: 'leave', adjustment: 'adjustment', 'shift-change': 'shift-change', ot: 'ot', onsite: 'onsite', resignation: 'resignation' };
 
 function eachDay(from: string, to: string) {
   const days: string[] = [];
@@ -142,6 +147,22 @@ const fromOnsite = (r: OnsiteRow): RequestItem => ({
   createdAt: r.onsite.createdAt,
 });
 
+const fromResignation = (r: ResignationRow): RequestItem => ({
+  kind: 'resignation',
+  id: r.request.id,
+  code: r.request.code,
+  title: 'Xin nghỉ việc',
+  group: 'Nghỉ việc',
+  employeeId: r.request.employeeId,
+  employeeName: r.employeeName,
+  dates: [r.request.lastDate],
+  when: `Ngày nghỉ việc dự kiến ${fmtDate(r.request.lastDate)}`,
+  status: r.request.status,
+  reason: r.request.reason,
+  decisionReason: r.request.decisionReason,
+  createdAt: r.request.createdAt,
+});
+
 // Đọc các nguồn theo quyền của người xem; nguồn nào không có quyền thì bỏ qua.
 export function useRequests(can: (fn: string) => boolean) {
   const year = Number(todayText().slice(0, 4));
@@ -150,13 +171,15 @@ export function useRequests(can: (fn: string) => boolean) {
   const change = useFetch<ChangeRow[]>(can('att.shift_change') ? '/att/shift-changes' : null);
   const ot = useFetch<OtRow[]>(can('att.ot') ? '/att/ot' : null, { from: shiftDate(todayText(), -120), to: shiftDate(todayText(), 90) });
   const onsite = useFetch<OnsiteRow[]>(can('lvo.onsite') ? '/lvo/onsite' : null);
-  const queries = [leave, adjust, change, ot, onsite];
+  const resignation = useFetch<ResignationRow[]>(can('core.resignation') ? '/resignations' : null);
+  const queries = [leave, adjust, change, ot, onsite, resignation];
   const items = [
     ...(leave.data ?? []).map(fromLeave),
     ...(adjust.data ?? []).map(fromAdjustment),
     ...(change.data ?? []).map(fromChange),
     ...(ot.data ?? []).map(fromOt),
     ...(onsite.data ?? []).map(fromOnsite),
+    ...(resignation.data ?? []).map(fromResignation),
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return {
     data: queries.some((q) => q.isLoading) ? undefined : items,

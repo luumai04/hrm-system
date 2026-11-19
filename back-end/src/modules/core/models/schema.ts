@@ -9,7 +9,7 @@ export type WorkType = 'FULL_TIME' | 'PART_TIME';
 export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'OTHER';
 export type EducationLevel = 'HIGH_SCHOOL' | 'VOCATIONAL' | 'COLLEGE' | 'BACHELOR' | 'MASTER' | 'DOCTOR' | 'OTHER';
 export type AccountStatus = 'ACTIVE' | 'TEMP_LOCKED' | 'LOCKED';
-export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change';
+export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'resignation';
 // Trạng thái chung của mọi yêu cầu cần duyệt; bảng của ATT, LVO, REC dùng chung.
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | 'COMPLETED';
 // Ghi vào yêu cầu khi duyệt, từ chối, hủy.
@@ -26,6 +26,7 @@ export interface ApprovalStep {
 export type ApprovalAction = 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT';
 export type TransferStatus = 'PENDING' | 'APPLIED' | 'CANCELLED' | 'FAILED';
 export type ContractType = 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE';
+export type ResignationRequest = typeof resignationRequests.$inferSelect;
 export type ProfileRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 export interface ProfileChange {
   field: string;
@@ -268,6 +269,20 @@ export const approvalActions = pgTable(
   },
   (t) => [index('idx_approval_actions_request').on(t.requestType, t.requestId)],
 );
+
+// Đơn xin nghỉ việc (chủ dự án chốt 19/11/2026): nhân viên gửi, duyệt nhiều cấp như các đơn khác; duyệt xong HR cho nghỉ việc ở hồ sơ thì đơn Hoàn thành.
+export const resignationRequests = pgTable('resignation_requests', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  employeeId: integer('employee_id').notNull().references(() => employees.id),
+  lastDate: day('last_date').notNull(),
+  reason: text('reason').notNull(),
+  status: text('status').$type<RequestStatus>().notNull().default('PENDING'),
+  deciderId: integer('decider_id'),
+  decidedAt: at('decided_at'),
+  decisionReason: text('decision_reason'),
+  createdAt: at('created_at').notNull(),
+});
 
 // HOME-01: bảng tin nội bộ do HR đăng. departmentIds rỗng là gửi cả công ty; chọn phòng ban thì gồm cả phòng con.
 export const announcements = pgTable('announcements', {

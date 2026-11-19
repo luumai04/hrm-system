@@ -74,6 +74,10 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
 
   events.on('calendar.changed', ({ dates }) => leaves.recalcApproved(dates));
   events.on('schedule.changed', ({ employeeId, dates }) => leaves.recalcApproved(dates, employeeId));
+  events.on('employee.resigned', async ({ employeeId, date }) => {
+    await leaves.cancelAfterResignation(employeeId, date);
+    await onsite.leaveAfterResignation(employeeId, date);
+  });
 
   guardFiles('leave', async (actor, requestId) => {
     const request = await leaveRepo.findRequest(requestId);

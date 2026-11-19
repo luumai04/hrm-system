@@ -82,7 +82,7 @@ export const REQUEST_REASONS: Record<string, string> = { REPLACE: 'Thay thế', 
 export const CRITERION_KINDS: Record<string, string> = { REQUIRED: 'Bắt buộc', PREFERRED: 'Ưu tiên' };
 export const RECOMMENDATIONS: Record<string, string> = { PASS: 'Đạt', FAIL: 'Không đạt', CONSIDER: 'Cân nhắc' };
 export const INTERVIEW_MODES: Record<string, string> = { ONSITE: 'Trực tiếp', ONLINE: 'Online' };
-export const REQUEST_STATUSES: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy' };
+export const REQUEST_STATUSES: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy', COMPLETED: 'Hoàn thành' };
 export const CONTRACT_TYPES: Record<string, string> = { PROBATION: 'Thử việc', FIXED_TERM: 'Xác định thời hạn', INDEFINITE: 'Không xác định thời hạn' };
 
 export const CONTRACT_STATUSES: Record<string, { label: string; tone: Tone }> = {

@@ -19,7 +19,7 @@ const VIEWS = [
   { value: 'list', label: 'Danh sách', icon: List },
   { value: 'calendar', label: 'Lịch biểu', icon: CalendarDays },
 ];
-const GROUPS = { 'Nghỉ': 'Nghỉ', 'Chấm công': 'Chấm công', OT: 'OT', Onsite: 'Onsite' };
+const GROUPS = { 'Nghỉ': 'Nghỉ', 'Chấm công': 'Chấm công', OT: 'OT', Onsite: 'Onsite', 'Nghỉ việc': 'Nghỉ việc' };
 const keyOf = (i: { kind: string; id: number }) => `${i.kind}-${i.id}`;
 
 // Dòng quỹ phép gọn ở đầu danh sách; chi tiết và lịch sử ở trang Quỹ phép của tôi.
@@ -129,7 +129,7 @@ export function RequestsCenterPage() {
   const inbox = useFetch<InboxItem[]>('/home/inbox');
   const inboxOf = new Map((inbox.data ?? []).map((i) => [`${i.type}-${i.id}`, i]));
   const findInbox = (i: RequestItem) => inboxOf.get(`${INBOX_TYPE[i.kind]}-${i.id}`);
-  const seesOthers = ['lvo.leave', 'att.adjustment', 'att.ot', 'lvo.onsite'].some((fn) => me?.perms[fn]?.scope && me.perms[fn].scope !== 'SELF');
+  const seesOthers = ['lvo.leave', 'att.adjustment', 'att.ot', 'lvo.onsite', 'core.resignation'].some((fn) => me?.perms[fn]?.scope && me.perms[fn].scope !== 'SELF');
   const todoCount = inbox.data?.filter(isRequestItem).length ?? 0;
   const tabs = [
     { value: 'can-duyet', label: 'Cần duyệt', count: todoCount },
@@ -138,7 +138,7 @@ export function RequestsCenterPage() {
   ];
   const tab = tabs.some((t) => t.value === params.get('xem')) ? params.get('xem')! : todoCount ? 'can-duyet' : 'cua-toi';
   const selectedKey = params.get('don');
-  const canCreate = can('lvo.leave', 'update') || (Boolean(me?.employeeId) && ['lvo.leave', 'att.adjustment', 'att.shift_change'].some((fn) => can(fn, 'create')));
+  const canCreate = can('lvo.leave', 'update') || (Boolean(me?.employeeId) && ['lvo.leave', 'att.adjustment', 'att.shift_change', 'core.resignation'].some((fn) => can(fn, 'create')));
   const setParam = (patch: Record<string, string | null>) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
@@ -167,7 +167,7 @@ export function RequestsCenterPage() {
     <>
       <PageHeader
         title="Đơn từ"
-        note="Nghỉ phép, điều chỉnh chấm công, đổi ca, OT, Onsite: gửi, theo dõi và duyệt ở một chỗ."
+        note="Nghỉ phép, điều chỉnh chấm công, đổi ca, OT, Onsite, xin nghỉ việc: gửi, theo dõi và duyệt ở một chỗ."
         actions={
           <>
             <ViewSwitch value={view} onChange={setView} options={VIEWS} />

@@ -191,6 +191,15 @@ const LITE = {
 };
 
 export const findLite = (id: number) => first(db().select(LITE).from(employees).where(eq(employees.id, id)));
+// Người chưa nghỉ việc kèm dữ kiện để kiểm tra hồ sơ đã đủ để vận hành chưa; mới vào làm xếp trước.
+export const listForSetup = () =>
+  db()
+    .select({ id: employees.id, code: employees.code, fullName: employees.fullName, joinDate: employees.joinDate, managerId: employees.managerId, departmentName: departments.name, hasAccount: sql<boolean>`${users.id} is not null` })
+    .from(employees)
+    .innerJoin(departments, eq(departments.id, employees.departmentId))
+    .leftJoin(users, eq(users.employeeId, employees.id))
+    .where(ne(employees.status, 'RESIGNED'))
+    .orderBy(desc(employees.joinDate), asc(employees.fullName));
 export const listActive = () => db().select(LITE).from(employees).where(ne(employees.status, 'RESIGNED'));
 export const listByIds = (ids: number[]) =>
   db()

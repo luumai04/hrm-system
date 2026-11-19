@@ -19,7 +19,7 @@ interface Deps {
 }
 
 export interface InboxItem {
-  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'recruit' | 'profile';
+  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'resignation' | 'recruit' | 'profile';
   id: number;
   code: string;
   employeeName: string;
@@ -45,12 +45,13 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
   }
 
   const collect = async (ids: number[]): Promise<InboxItem[]> => {
-    const [leave, onsite, ot, adjustments, changes] = await Promise.all([
+    const [leave, onsite, ot, adjustments, changes, resignations] = await Promise.all([
       lvo.pendingFor.leave(ids),
       lvo.pendingFor.onsite(ids),
       att.pendingFor.ot(ids),
       att.pendingFor.adjustments(ids),
       att.pendingFor.shiftChanges(ids),
+      core.pendingResignations(ids),
     ]);
     return [
       ...leave.map((r) => ({
@@ -94,6 +95,17 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
         employeeName: r.employeeName,
         title: `Điều chỉnh chấm công ca ${r.shiftCode}`,
         detail: `${dmy(r.request.date)}, vào ${r.request.checkIn ?? '–'}, ra ${r.request.checkOut ?? '–'}`,
+        reason: r.request.reason,
+        createdAt: r.request.createdAt,
+      })),
+      ...resignations.map((r) => ({
+        type: 'resignation' as const,
+        id: r.request.id,
+        employeeId: r.request.employeeId,
+        code: r.request.code,
+        employeeName: r.employeeName,
+        title: 'Xin nghỉ việc',
+        detail: `Nghỉ việc từ ${dmy(r.request.lastDate)}`,
         reason: r.request.reason,
         createdAt: r.request.createdAt,
       })),
@@ -316,10 +328,21 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     }
   }
 
-  // Việc của HR ngoài hộp duyệt: hợp đồng, đề nghị sửa hồ sơ, xác nhận bảng công, offer chờ ứng viên.
+  // Nhân viên chưa đủ hồ sơ để vận hành: thiếu tài khoản, hợp đồng, lịch làm việc hoặc quản lý trực tiếp (chủ dự án chốt 19/11/2026).
+  async function incompleteProfiles() {
+    const people = await core.setupGaps();
+    const unscheduled = new Set(await att.withoutSchedule(people.map((p) => p.id), today()));
+    return people
+      .map(({ noAccount, noContract, noManager, ...p }) => ({ ...p, missing: [noAccount && 'ACCOUNT', noContract && 'CONTRACT', unscheduled.has(p.id) && 'SCHEDULE', noManager && 'MANAGER'].filter(Boolean) as string[] }))
+      .filter((p) => p.missing.length);
+  }
+
+  // Việc của HR ngoài hộp duyệt: hợp đồng, đề nghị sửa hồ sơ, xác nhận bảng công, offer chờ ứng viên, hồ sơ chưa đủ, đơn nghỉ việc chờ cho nghỉ.
   async function hrTasks(actor: Actor) {
     const contracts = await core.contracts(actor);
     return {
+      incompleteProfiles: (await incompleteProfiles()).length,
+      resignationsWaiting: await core.resignationsWaiting(),
       contractsExpiring: contracts.filter((c) => c.status === 'EXPIRING').length,
       contractsExpired: contracts.filter((c) => c.status === 'EXPIRED').length,
       profileRequests: (await core.pendingProfileRequests()).filter((r) => r.employeeId !== actor.employeeId).length,
@@ -328,5 +351,5 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     };
   }
 
-  return { inbox, summary, board, remindOverdue, todos, absentToday, alerts, runAlerts, hrTasks, celebrations: core.celebrations, adminOverview: core.adminOverview };
+  return { inbox, summary, board, incompleteProfiles, remindOverdue, todos, absentToday, alerts, runAlerts, hrTasks, celebrations: core.celebrations, adminOverview: core.adminOverview };
 }

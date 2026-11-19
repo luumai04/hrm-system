@@ -1,6 +1,8 @@
 // Sự kiện nghiệp vụ giữa các module.
 export interface DomainEvents {
   'employee.changed': { employeeId: number };
+  // Nghỉ việc đã có hiệu lực: date là ngày nghỉ cuối cùng; module khác dọn các đơn của người đó.
+  'employee.resigned': { employeeId: number; date: string };
   'calendar.changed': { dates: string[] };
   'schedule.changed': { employeeId: number; dates: string[] };
   'leave.changed': { employeeId: number; dates: string[] };

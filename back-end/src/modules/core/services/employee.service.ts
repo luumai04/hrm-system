@@ -11,8 +11,10 @@ import { setting } from '../../../shared/settings.ts';
 import { createStateMachine } from '../../../shared/state-machine.ts';
 import { assertInScope, has, hasRole, inScope, scopeWhere, seesEverything } from './access.ts';
 import * as accounts from '../models/account.repo.ts';
+import * as contracts from '../models/contract.repo.ts';
 import * as repo from '../models/employee.repo.ts';
 import * as org from '../models/org.repo.ts';
+import * as resignations from '../models/resignation.repo.ts';
 import { profileGaps, seniority } from '../models/policy.ts';
 import type { AttendancePort } from '../ports.ts';
 import { employees as employeesTable, type Employee, type EmployeeStatus, type Transfer } from '../models/schema.ts';
@@ -306,6 +308,18 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
       await accounts.setUserStatus(user.id, 'LOCKED');
       await accounts.deleteUserSessions(user.id);
     }
+    await endContracts(actor, employee.id, date);
+    await events.emit('employee.resigned', { employeeId: employee.id, date });
+  }
+
+  // Hợp đồng đang hiệu lực kết thúc đúng ngày nghỉ việc; hợp đồng tự hết hạn đúng ngày đó thì không cần.
+  async function endContracts(actor: Actor, employeeId: number, date: string) {
+    for (const c of await contracts.contractsOf(employeeId)) {
+      if (c.terminatedDate || c.startDate > date || (c.endDate && c.endDate <= date)) continue;
+      const reason = 'Nhân viên nghỉ việc';
+      await contracts.updateContract(c.id, { terminatedDate: date, terminationReason: reason });
+      await audit(actor, 'Chấm dứt hợp đồng', 'core.contract', c.id, null, { date, reason });
+    }
   }
 
   // BR-CORE-12: phải chỉ định người thay thế trước khi cho nghỉ việc.
@@ -337,6 +351,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
       if (data.date < employee.joinDate) fail('VALIDATION', 'Ngày nghỉ việc phải từ ngày vào làm trở đi.');
       await handOver(actor, employee, data.headReplacementId, data.managerReplacementId);
       await repo.updateEmployee(employee.id, { resignDate: data.date, resignReason: data.reason });
+      await resignations.settleOnResign(employee.id);
       // Ngày nghỉ từ hôm nay trở đi: vẫn làm việc đến hết ngày đó (CORE mục 6.3).
       if (data.date < today()) await finishResignation(actor, employee, data.date, data.reason);
     },
@@ -355,6 +370,15 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
       await events.emit('employee.changed', { employeeId: id });
       return repo.findEmployeeView(id);
     });
+  }
+
+  // Hồ sơ chưa đủ để vận hành (chủ dự án chốt 19/11/2026): chưa có tài khoản, hợp đồng đang hiệu lực, quản lý trực tiếp.
+  // Người thuộc Ban giám đốc không có cấp trên nên không bị tính thiếu quản lý. Lịch làm việc thuộc ATT, do home ghép thêm.
+  async function setupGaps() {
+    const [people, withContract, board] = await Promise.all([repo.listForSetup(), contracts.employeeIdsWithLiveContract(today()), repo.employeeIdsWithRole('BOARD')]);
+    const hasContract = new Set(withContract);
+    const isBoard = new Set(board);
+    return people.map(({ hasAccount, managerId, ...p }) => ({ ...p, noAccount: !hasAccount, noContract: !hasContract.has(p.id), noManager: !managerId && !isBoard.has(p.id) }));
   }
 
   // Việc 00:00 của System.
@@ -396,6 +420,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     updateAvatar,
     history,
     changeStatus,
+    setupGaps,
     createTransfer,
     cancelTransfer,
     bulkAssignManager,

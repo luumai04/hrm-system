@@ -10,6 +10,7 @@ import type { WorkforceReportController } from './controllers/workforce-report.c
 import type { EmployeeController } from './controllers/employee.controller.ts';
 import type { OrgController } from './controllers/org.controller.ts';
 import type { ProfileRequestController } from './controllers/profile-request.controller.ts';
+import type { ResignationController } from './controllers/resignation.controller.ts';
 import type { RoleController } from './controllers/role.controller.ts';
 import type { SystemController } from './controllers/system.controller.ts';
 import { can, requireLogin } from './controllers/middleware.ts';
@@ -18,6 +19,7 @@ export interface CoreControllers {
   org: OrgController;
   employee: EmployeeController;
   profileRequest: ProfileRequestController;
+  resignation: ResignationController;
   announcement: AnnouncementController;
   document: DocumentController;
   contract: ContractController;
@@ -82,6 +84,16 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/profile-requests/:id/approve', can('core.profile_request', 'approve'), c.profileRequest.approve);
   router.post('/profile-requests/:id/reject', can('core.profile_request', 'approve'), c.profileRequest.reject);
   router.post('/profile-requests/:id/cancel', can('core.profile_request', 'create'), c.profileRequest.cancel);
+
+  // Đơn xin nghỉ việc; duyệt kiểm tra trong service theo chuỗi duyệt, như các đơn của ATT, LVO.
+  router.get('/resignations', can('core.resignation'), c.resignation.list);
+  router.post('/resignations', can('core.resignation', 'create'), c.resignation.create);
+  router.post('/resignations/:id/approve', c.resignation.approve);
+  router.post('/resignations/:id/reject', c.resignation.reject);
+  router.post('/resignations/:id/cancel', c.resignation.cancel);
+  router.post('/resignations/:id/request-info', c.resignation.requestInfo);
+  router.post('/resignations/:id/supplement', c.resignation.supplement);
+  router.get('/resignations/:id/approval', c.resignation.trail);
 
   router.get('/announcements', c.announcement.list);
   router.post('/announcements', can('core.announcement', 'create'), upload.array('files', 5), c.announcement.create);

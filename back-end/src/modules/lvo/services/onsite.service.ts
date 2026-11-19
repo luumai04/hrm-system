@@ -1,4 +1,4 @@
-import type { Actor } from '../../../shared/actor.ts';
+import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addDays, dm, eachDay, fromMin, nowStr, nowTime, toMin, today } from '../../../shared/clock.ts';
@@ -244,6 +244,19 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     for (const r of await repo.pendingInRange(from, to)) await flow.expire(r);
   }
 
+  // Người nghỉ việc đi cùng người khác thì chỉ bớt khỏi đợt Onsite; đi một mình thì hủy cả đợt.
+  async function leaveAfterResignation(employeeId: number, resignDate: string) {
+    for (const r of await repo.toLeaveAfterResignation(employeeId, resignDate)) {
+      if ((await repo.memberIds(r.id)).length === 1) {
+        await flow.cancelForResignation(r);
+        continue;
+      }
+      await repo.removeMember(r.id, employeeId);
+      await events.emit('onsite.changed', { employeeIds: [employeeId], dates: eachDay(r.fromDate, r.toDate) });
+      await audit(SYSTEM, 'Bớt người tham gia Onsite', 'lvo.onsite', r.id, null, { employeeId, reason: 'Nhân viên đã nghỉ việc' });
+    }
+  }
+
   // BR-LVO-18: tự chuyển Hoàn thành sau ngày kết thúc.
   async function runDailyJobs() {
     for (const r of await repo.approvedEnded(addDays(today(), -1))) await repo.setOnsiteStatus(r.id, 'COMPLETED', {});
@@ -262,5 +275,5 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     }
   }
 
-  return { ...flow, runCheckinReminders, create, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, expireInRange, runDailyJobs, pendingFor: repo.pendingOnsiteFor };
+  return { ...flow, runCheckinReminders, create, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, expireInRange, leaveAfterResignation, runDailyJobs, pendingFor: repo.pendingOnsiteFor };
 }

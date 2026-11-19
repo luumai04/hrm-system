@@ -1,4 +1,4 @@
-import type { Actor } from '../../../shared/actor.ts';
+import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { nowStr } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
@@ -9,7 +9,7 @@ import { hasRole, inScope } from './access.ts';
 import * as repo from '../models/approval.repo.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as org from '../models/org.repo.ts';
-import { approvalProgress, DEFAULT_CHAIN, resolveChain, type Approver } from '../models/policy.ts';
+import { approvalProgress, defaultChain, resolveChain, type Approver } from '../models/policy.ts';
 import type { ApprovalStep, ApprovalType, ApproverKind, Decision, RequestStatus } from '../models/schema.ts';
 
 export type { Decision, RequestStatus };
@@ -23,7 +23,9 @@ export const REQUEST_LABELS: Record<RequestStatus, string> = {
   COMPLETED: 'Hoàn thành',
 };
 
-export const APPROVAL_TYPES: Record<ApprovalType, string> = { leave: 'Đơn nghỉ', ot: 'Yêu cầu OT', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', onsite: 'Onsite' };
+const RESIGNED_REASON = 'Nhân viên đã nghỉ việc';
+
+export const APPROVAL_TYPES: Record<ApprovalType, string> = { leave: 'Đơn nghỉ', ot: 'Yêu cầu OT', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', onsite: 'Onsite', resignation: 'Xin nghỉ việc' };
 export const APPROVER_KINDS: Record<ApproverKind, string> = { MANAGER: 'Quản lý trực tiếp', HEAD: 'Trưởng phòng', HR: 'HR', BOARD: 'Ban giám đốc', EMPLOYEE: 'Người cụ thể' };
 
 // Cấp không gắn người cụ thể thuộc về cả nhóm: HR hoặc Ban giám đốc.
@@ -67,7 +69,7 @@ export interface ApprovalSpec<R extends ApprovalRequest> {
 
 export async function listPolicies() {
   const saved = new Map((await repo.listPolicies()).map((p) => [p.requestType, p.steps]));
-  return (Object.keys(APPROVAL_TYPES) as ApprovalType[]).map((type) => ({ type, label: APPROVAL_TYPES[type], steps: saved.get(type) ?? DEFAULT_CHAIN }));
+  return (Object.keys(APPROVAL_TYPES) as ApprovalType[]).map((type) => ({ type, label: APPROVAL_TYPES[type], steps: saved.get(type) ?? defaultChain(type) }));
 }
 
 export async function savePolicy(actor: Actor, type: ApprovalType, steps: ApprovalStep[]) {
@@ -80,12 +82,12 @@ export async function savePolicy(actor: Actor, type: ApprovalType, steps: Approv
   const clean = steps.map((s) => (s.kind === 'EMPLOYEE' ? { kind: s.kind, employeeId: s.employeeId } : { kind: s.kind }));
   const before = await repo.findPolicy(type);
   await repo.savePolicy(type, clean);
-  await audit(actor, 'Sửa quy trình duyệt', 'core.approval', null, before?.steps ?? DEFAULT_CHAIN, { type, steps: clean });
+  await audit(actor, 'Sửa quy trình duyệt', 'core.approval', null, before?.steps ?? defaultChain(type), { type, steps: clean });
   return listPolicies();
 }
 
 async function chainOf(type: ApprovalType, employeeId: number): Promise<Approver[]> {
-  const steps = (await repo.findPolicy(type))?.steps ?? DEFAULT_CHAIN;
+  const steps = (await repo.findPolicy(type))?.steps ?? defaultChain(type);
   const employee = await employees.findLite(employeeId);
   const department = employee ? await org.findDepartment(employee.departmentId) : undefined;
   const boardIds = steps.some((s) => s.kind === 'BOARD') ? await employees.employeeIdsWithRole('BOARD') : [];
@@ -292,6 +294,14 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
         await spec.afterCancel?.(request, actor, reason);
         await audit(actor, `Hủy ${title}`, spec.fn, id, request.status, { status, reason });
         return load(id);
+      }),
+    // Hệ thống hủy khi người gửi nghỉ việc: không xét quyền hủy, hạn hủy hay kỳ công đã chốt.
+    cancelForResignation: (request: R) =>
+      tx(async () => {
+        const status = requestMachine.next(request.status, 'CANCEL');
+        await spec.setStatus(request.id, status, { reason: RESIGNED_REASON });
+        await spec.afterCancel?.(request, SYSTEM, RESIGNED_REASON);
+        await audit(SYSTEM, `Hủy ${title}`, spec.fn, request.id, request.status, { status, reason: RESIGNED_REASON });
       }),
     async expire(request: R) {
       await spec.setStatus(request.id, requestMachine.next(request.status, 'EXPIRE'), {});

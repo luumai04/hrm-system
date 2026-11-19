@@ -9,7 +9,7 @@ import { fmtDateTime } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 
 export interface InboxItem {
-  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'recruit' | 'profile';
+  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'resignation' | 'recruit' | 'profile';
   id: number;
   code: string;
   employeeName: string;
@@ -34,6 +34,7 @@ const ENDPOINTS: Record<InboxItem['type'], string> = {
   ot: '/att/ot',
   adjustment: '/att/adjustments',
   'shift-change': '/att/shift-changes',
+  resignation: '/resignations',
   recruit: '/rec/requests',
   profile: '/profile-requests',
 };
@@ -43,7 +44,7 @@ export const isRequestItem = (item: { type: string }) => item.type !== 'recruit'
 
 export function InboxList({ items }: { items: InboxItem[] }) {
   const [rejecting, setRejecting] = useState<InboxItem | null>(null);
-  const refresh = ['/home', '/lvo', '/att', '/rec', '/profile-requests', '/employees'];
+  const refresh = ['/home', '/lvo', '/att', '/rec', '/profile-requests', '/resignations', '/employees'];
   const approve = useAction((item: InboxItem) => api.post(`${ENDPOINTS[item.type]}/${item.id}/approve`), { refresh, success: 'Đã duyệt.' });
   const reject = useAction(({ item, reason }: { item: InboxItem; reason: string }) => api.post(`${ENDPOINTS[item.type]}/${item.id}/reject`, { reason }), {
     refresh,

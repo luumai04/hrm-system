@@ -99,7 +99,14 @@ export function createShiftChangeService({ core, absence, periods, processing, s
 
   const list = async (actor: Actor, status?: RequestStatus) => repo.listShiftChanges(await scopeWhere(actor, 'att.shift_change', attShiftChanges.employeeId), status);
 
-  return { ...flow, create, list };
+  // Đơn chờ duyệt hủy hết; đơn đã duyệt chỉ hủy khi mọi ngày đổi đều sau ngày nghỉ.
+  async function cancelAfterResignation(employeeId: number, resignDate: string) {
+    for (const r of await repo.openShiftChangesOf(employeeId)) {
+      if (r.status === 'PENDING' || (await repo.shiftChangeDays(r.id)).every((d) => d.date > resignDate)) await flow.cancelForResignation(r);
+    }
+  }
+
+  return { ...flow, create, list, cancelAfterResignation };
 }
 
 export function createAdjustmentService({ core, periods, processing, notifier }: Deps) {
@@ -193,7 +200,11 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     return repo.adjustmentsOfDay(employeeId, date);
   }
 
-  return { ...flow, create, createDirect, list, history };
+  async function cancelAfterResignation(employeeId: number) {
+    for (const r of await repo.pendingAdjustmentsOf(employeeId)) await flow.cancelForResignation(r);
+  }
+
+  return { ...flow, create, createDirect, list, history, cancelAfterResignation };
 }
 
 export function createOtService({ core, calendar, periods, processing, notifier }: Deps) {
@@ -312,5 +323,9 @@ export function createOtService({ core, calendar, periods, processing, notifier 
   const list = async (actor: Actor, from: string, to: string, status?: RequestStatus) =>
     repo.listOt(await scopeWhere(actor, 'att.ot', attOtRequests.employeeId), from, to, status);
 
-  return { ...flow, create, list };
+  async function cancelAfterResignation(employeeId: number, resignDate: string) {
+    for (const r of await repo.otToCancel(employeeId, resignDate)) await flow.cancelForResignation(r);
+  }
+
+  return { ...flow, create, list, cancelAfterResignation };
 }

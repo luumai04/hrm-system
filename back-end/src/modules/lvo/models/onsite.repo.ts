@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import { employees, type ActiveStatus, type Decision, type RequestStatus } from '../../core/models/schema.ts';
@@ -32,6 +32,15 @@ export const updateLocation = (id: number, data: Partial<LocationInput> & { stat
 export const openOnsiteAtLocation = async (locationId: number, date: string) =>
   (await db().select({ n: count() }).from(onsiteRequests).where(and(eq(onsiteRequests.locationId, locationId), inArray(onsiteRequests.status, ['PENDING', 'APPROVED']), gte(onsiteRequests.toDate, date))))[0].n;
 
+// Đợt Onsite có người đã nghỉ việc tham gia mà cần xử lý: đang chờ duyệt, hoặc đã duyệt nhưng bắt đầu sau ngày nghỉ.
+export const toLeaveAfterResignation = async (employeeId: number, resignDate: string) =>
+  (
+    await db()
+      .select({ request: onsiteRequests })
+      .from(onsiteRequests)
+      .innerJoin(onsiteMembers, eq(onsiteMembers.requestId, onsiteRequests.id))
+      .where(and(eq(onsiteMembers.employeeId, employeeId), or(eq(onsiteRequests.status, 'PENDING'), and(eq(onsiteRequests.status, 'APPROVED'), gt(onsiteRequests.fromDate, resignDate)))))
+  ).map((r) => r.request);
 export const findOnsite = (id: number) => first(db().select().from(onsiteRequests).where(eq(onsiteRequests.id, id)));
 export interface OnsiteInsert {
   code: string;

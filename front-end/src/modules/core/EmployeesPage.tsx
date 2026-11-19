@@ -136,6 +136,7 @@ function PendingProfileRequests({ onOpen }: { onOpen: (employeeId: number) => vo
 export function EmployeesPage() {
   const { can } = useAuth();
   const navigate = useNavigate();
+  const incomplete = useFetch<{ id: number }[]>(can('core.employee', 'create') ? '/home/incomplete-profiles' : null);
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -229,6 +230,7 @@ export function EmployeesPage() {
         actions={
           can('core.employee', 'create') ? (
             <>
+              <Button variant="outline" onClick={() => navigate('/nhan-vien/can-hoan-tat')}>Hồ sơ cần hoàn tất{incomplete.data?.length ? ` (${incomplete.data.length})` : ''}</Button>
               <Button variant="outline" onClick={() => setBulk(true)}>Gán quản lý hàng loạt</Button>
               <Button variant="outline" onClick={() => setImporting(true)}><FileSpreadsheet />Nhập từ Excel</Button>
               <Button onClick={() => setCreating(true)}><Plus />Thêm nhân viên</Button>

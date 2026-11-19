@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, gte, inArray, lte, ne, sql, sum, type SQL } from 'drizzle-orm';
+import { and, asc, between, desc, eq, gt, gte, inArray, lte, ne, or, sql, sum, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import { departments, employees, type ActiveStatus, type Decision, type RequestStatus } from '../../core/models/schema.ts';
@@ -66,6 +66,9 @@ export const heldDays = async (employeeId: number, year: number) =>
     )[0].n ?? 0,
   );
 
+// Đơn của người đã nghỉ việc cần hủy: đang chờ duyệt, hoặc đã duyệt nhưng bắt đầu sau ngày nghỉ.
+export const toCancelAfterResignation = (employeeId: number, resignDate: string) =>
+  db().select().from(leaveRequests).where(and(eq(leaveRequests.employeeId, employeeId), or(eq(leaveRequests.status, 'PENDING'), and(eq(leaveRequests.status, 'APPROVED'), gt(leaveRequests.fromDate, resignDate)))));
 export const findRequest = (id: number) => first(db().select().from(leaveRequests).where(eq(leaveRequests.id, id)));
 export async function insertRequest(values: Omit<typeof leaveRequests.$inferInsert, 'id' | 'createdAt'>, days: { date: string; session: DaySession; value: number }[]) {
   const [row] = await db().insert(leaveRequests).values({ ...values, createdAt: nowStr() }).returning();

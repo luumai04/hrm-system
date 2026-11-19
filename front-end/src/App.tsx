@@ -21,6 +21,7 @@ import { ChangePasswordPage, ForgotPasswordPage, LoginPage, ResetPasswordPage } 
 import { ContractsPage } from '@/modules/core/ContractsPage';
 import { EmployeeDetailPage, MyProfilePage } from '@/modules/core/EmployeeDetailPage';
 import { EmployeesPage } from '@/modules/core/EmployeesPage';
+import { IncompleteProfilesPage } from '@/modules/core/IncompleteProfilesPage';
 import { OrgPage } from '@/modules/core/OrgPage';
 import { RolesPage } from '@/modules/core/RolesPage';
 import { SettingsPage } from '@/modules/core/SettingsPage';
@@ -90,6 +91,7 @@ export function App() {
         <Route path="ho-so" element={<MyProfilePage />} />
         <Route path="phep-cua-toi" element={<MyBalancePage />} />
         <Route path="nhan-vien" element={<EmployeesPage />} />
+        <Route path="nhan-vien/can-hoan-tat" element={<IncompleteProfilesPage />} />
         <Route path="nhan-vien/:id" element={<EmployeeDetailPage />} />
         <Route path="hop-dong" element={<ContractsPage />} />
         <Route path="to-chuc" element={<OrgPage />} />

@@ -256,6 +256,10 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     for (const r of await repo.pendingInRange(from, to)) await flow.expire(r);
   }
 
+  async function cancelAfterResignation(employeeId: number, resignDate: string) {
+    for (const r of await repo.toCancelAfterResignation(employeeId, resignDate)) await flow.cancelForResignation(r);
+  }
+
   return {
     ...flow,
     preview,
@@ -265,6 +269,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     calendar,
     recalcApproved,
     expireInRange,
+    cancelAfterResignation,
     types: repo.listTypes,
     pendingFor: repo.pendingFor,
   };

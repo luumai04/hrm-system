@@ -95,6 +95,15 @@ const team = [
 ];
 const staff = [ceo, techLead, salesLead, opsLead, hr, devLead, ...team];
 
+// Hợp đồng mẫu: vào làm từ 2025 ký có thời hạn 2 năm (Trương Ngọc Mai sắp hết hạn), còn lại không thời hạn.
+// Tô Hoài Nam chưa có hợp đồng, để thấy trang Hồ sơ cần hoàn tất.
+const { contracts } = container.modules.core.services;
+for (const employee of staff.filter((e) => e.id !== team[8].id)) {
+  const fixedTerm = employee.joinDate >= '2025-01-01';
+  const endDate = employee.id === team[9].id ? addDays(today(), 25) : addDays(employee.joinDate, 730);
+  await contracts.create(actor, { employeeId: employee.id, number: `HD-${employee.code}`, type: fixedTerm ? 'FIXED_TERM' : 'INDEFINITE', signedDate: employee.joinDate, startDate: employee.joinDate, endDate: fixedTerm ? endDate : null, note: null });
+}
+
 // Kiểm thử chất lượng và Kinh doanh miền Nam để trống Trưởng phòng, giống doanh nghiệp đang kiện toàn nhân sự.
 const headOf = (unit: Awaited<ReturnType<typeof department>>, head: { id: number }) => org.updateDepartment(actor, unit.id, { name: unit.name, parentId: unit.parentId, headEmployeeId: head.id, description: null });
 await headOf(board, ceo);

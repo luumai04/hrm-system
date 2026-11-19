@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, ne, type SQL } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gt, gte, isNull, ne, or, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import { contracts, departments, employees } from './schema.ts';
@@ -21,6 +21,14 @@ export const listContracts = (scope: SQL | undefined, employeeId?: number) =>
     .orderBy(asc(contracts.startDate));
 
 export const findContract = (id: number) => first(db().select().from(contracts).where(eq(contracts.id, id)));
+// Người có hợp đồng chưa chấm dứt và chưa hết hạn tại ngày đó (kể cả hợp đồng sắp có hiệu lực).
+export const employeeIdsWithLiveContract = async (date: string) =>
+  (
+    await db()
+      .selectDistinct({ id: contracts.employeeId })
+      .from(contracts)
+      .where(and(or(isNull(contracts.terminatedDate), gt(contracts.terminatedDate, date)), or(isNull(contracts.endDate), gte(contracts.endDate, date))))
+  ).map((r) => r.id);
 export const contractsOf = (employeeId: number) => db().select().from(contracts).where(eq(contracts.employeeId, employeeId));
 
 export const findByNumber = (number: string, exceptId?: number) =>

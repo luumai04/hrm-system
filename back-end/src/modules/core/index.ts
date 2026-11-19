@@ -16,6 +16,7 @@ import { createWorkforceReportController } from './controllers/workforce-report.
 import { createEmployeeController } from './controllers/employee.controller.ts';
 import { createOrgController } from './controllers/org.controller.ts';
 import { createProfileRequestController } from './controllers/profile-request.controller.ts';
+import { createResignationController } from './controllers/resignation.controller.ts';
 import { createRoleController } from './controllers/role.controller.ts';
 import { createSystemController } from './controllers/system.controller.ts';
 import * as accountsRepo from './models/account.repo.ts';
@@ -37,6 +38,7 @@ import { createEmployeeImportService } from './services/employee-import.service.
 import { createEmployeeService } from './services/employee.service.ts';
 import { createOrgService } from './services/org.service.ts';
 import { createProfileRequestService } from './services/profile-request.service.ts';
+import { createResignationService } from './services/resignation.service.ts';
 
 // Phần ổn định dùng cho mọi module: middleware HTTP, phân quyền và khung duyệt yêu cầu.
 export { can, requireLogin, session } from './controllers/middleware.ts';
@@ -138,6 +140,7 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
   const contracts = createContractService({ notifier });
   const workforceReport = createWorkforceReportService({ contracts });
   const profileRequests = createProfileRequestService({ employeeService: employees, notifier });
+  const resignations = createResignationService({ notifier });
   const imports = createEmployeeImportService({ employeeService: employees, accounts });
   const announcements = createAnnouncementService({ notifier });
   const documents = createDocumentService({ announcements });
@@ -153,6 +156,7 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
     org: createOrgController({ org }),
     employee: createEmployeeController({ employees, imports }),
     profileRequest: createProfileRequestController({ requests: profileRequests }),
+    resignation: createResignationController({ resignations }),
     announcement: createAnnouncementController({ announcements }),
     document: createDocumentController({ documents }),
     contract: createContractController({ contracts }),
@@ -173,11 +177,14 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
     authRouter: createAuthRoutes(createAuthController({ auth, org })),
     router,
     jobs,
-    services: { auth, org, employees, accounts, contracts, profileRequests, imports, announcements, documents, workforceReport },
+    services: { auth, org, employees, accounts, contracts, profileRequests, resignations, imports, announcements, documents, workforceReport },
     api: {
       // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.
       currentDocuments: documents.currentDocuments,
       pendingProfileRequests: profileRequests.pending,
+      pendingResignations: resignations.pendingFor,
+      setupGaps: employees.setupGaps,
+      resignationsWaiting: resignations.waitingForHr,
       // HOME-04 và trang Tổng quan của System Admin.
       celebrations: async () => celebrations(await employeesRepo.celebrationRows(), today()),
       async adminOverview() {

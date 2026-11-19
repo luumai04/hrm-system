@@ -27,6 +27,14 @@ export async function effectiveShifts(employeeId: number, date: string, includeD
   return rows.map((r) => r.shift);
 }
 
+// Người không có ca đã xuất bản nào từ ngày đó trở đi.
+export async function withoutSchedule(employeeIds: number[], from: string) {
+  if (!employeeIds.length) return [];
+  const rows = await db().selectDistinct({ id: attSchedule.employeeId }).from(attSchedule).where(and(inArray(attSchedule.employeeId, employeeIds), gte(attSchedule.date, from), eq(attSchedule.status, 'PUBLISHED')));
+  const scheduled = new Set(rows.map((r) => r.id));
+  return employeeIds.filter((id) => !scheduled.has(id));
+}
+
 export const entriesInRange = (employeeIds: number[], from: string, to: string) =>
   db()
     .select({ employeeId: attSchedule.employeeId, date: attSchedule.date, status: attSchedule.status, origin: attSchedule.origin, shift: attShifts })

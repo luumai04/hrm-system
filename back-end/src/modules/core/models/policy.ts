@@ -1,5 +1,5 @@
 import { addDays } from '../../../shared/clock.ts';
-import type { ApprovalAction, ApprovalStep, ApproverKind } from './schema.ts';
+import type { ApprovalAction, ApprovalStep, ApprovalType, ApproverKind } from './schema.ts';
 
 export type ContractStatus = 'UPCOMING' | 'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'ENDED' | 'TERMINATED';
 
@@ -28,7 +28,10 @@ export interface Approver {
   employeeId: number | null;
 }
 
-export const DEFAULT_CHAIN: ApprovalStep[] = [{ kind: 'MANAGER' }];
+const DEFAULT_CHAIN: ApprovalStep[] = [{ kind: 'MANAGER' }];
+
+// Đơn xin nghỉ việc mặc định qua Quản lý trực tiếp rồi HR; các đơn khác chỉ Quản lý trực tiếp.
+export const defaultChain = (type: ApprovalType): ApprovalStep[] => (type === 'resignation' ? [{ kind: 'MANAGER' }, { kind: 'HR' }] : DEFAULT_CHAIN);
 
 // employeeId null là cả nhóm, nên hai cấp liền nhau chỉ trùng khi cùng người hoặc cùng nhóm.
 const sameApprover = (a: Approver, b: Approver) => a.employeeId === b.employeeId && (a.employeeId !== null || a.kind === b.kind);

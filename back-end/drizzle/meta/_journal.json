@@ -127,6 +127,13 @@
       "when": 1794991375357,
       "tag": "0017_melted_the_hunter",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795054580179,
+      "tag": "0018_real_hercules",
+      "breakpoints": true
     }
   ]
 }

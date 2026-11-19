@@ -52,6 +52,10 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 - **[Bổ sung]** Thâm niên (từ ngày vào làm đến hôm nay hoặc ngày nghỉ việc) và mức hoàn thiện hồ sơ (chỉ HR thấy).
 - Điều chuyển phòng ban, chức danh, quản lý trực tiếp: áp dụng ngay hoặc hẹn ngày hiệu lực, hủy điều chuyển chờ hiệu lực, gán quản lý hàng loạt.
 - Đổi trạng thái: Đang làm việc, Tạm nghỉ, Đã nghỉ việc.
+- **[Bổ sung]** Vòng đời nhân viên khép kín (chủ dự án chốt 19/11/2026):
+  - **Đơn xin nghỉ việc:** nhân viên tự gửi ở Đơn từ (ngày nghỉ dự kiến từ hôm nay, lý do, không ràng buộc báo trước). Mặc định duyệt hai cấp Quản lý trực tiếp rồi HR, đổi được ở Thiết lập duyệt. Duyệt xong đơn chuyển Đã duyệt và HR nhận thông báo; HR bấm Cho nghỉ việc ở hồ sơ (form điền sẵn ngày và lý do, HR chọn người thay thế theo BR-CORE-12) thì đơn Hoàn thành. HR cho nghỉ việc thẳng khi đơn còn chờ thì đơn tự hủy. Người gửi tự hủy khi đơn còn chờ, đơn đã duyệt chỉ HR hủy.
+  - **Khi nghỉ việc có hiệu lực** (đến ngày nghỉ hoặc HR cho nghỉ ngay): tự hủy mọi đơn đang chờ duyệt của người đó (nghỉ phép, OT, Onsite, điều chỉnh chấm công, đổi ca), hủy đơn đã duyệt bắt đầu sau ngày nghỉ (đơn nghỉ phép được hoàn phép; Onsite đi chung thì chỉ bớt người nghỉ việc khỏi đợt), chấm dứt hợp đồng đang hiệu lực đúng ngày nghỉ. Đơn đã duyệt bắt đầu trước hoặc đúng ngày nghỉ giữ nguyên.
+  - **Hồ sơ cần hoàn tất:** trang riêng cho HR (Nhân viên / Hồ sơ cần hoàn tất, kèm dòng trên Việc của HR) liệt kê nhân viên đang làm việc chưa có tài khoản, hợp đồng đang hiệu lực, lịch làm việc từ hôm nay hoặc quản lý trực tiếp (Ban giám đốc không bị tính thiếu quản lý). Không làm: đánh giá thử việc, danh sách việc nhận việc và bàn giao khi nghỉ (chủ dự án chốt 19/11/2026).
 - Lịch sử thay đổi của nhân viên (chỉ thêm, không sửa, không xóa).
 - Không có lương, thuế, bảo hiểm.
 
@@ -187,15 +191,13 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 
 ### 2.6. AGT – AI HR Agent
 
-**Trạng thái: chưa làm.** Trợ lý AI tương tác bằng ngôn ngữ tự nhiên, giữ nguyên phạm vi của đề cương. Danh sách chức năng:
+**Trạng thái: chưa làm.** Trợ lý AI tương tác bằng ngôn ngữ tự nhiên, giữ nguyên phạm vi của đề cương. **[Thay đổi]** Phạm vi rút xuống còn 3 chức năng (chủ dự án chốt 18/11/2026): bỏ AGT-04 (hỏi số liệu bằng lời) và AGT-05 (tin tóm tắt chủ động). Số liệu đã có ở các báo cáo và trang Tổng quan; việc cần làm đã có ở Tổng quan, hộp việc cần duyệt và cảnh báo quá tải. Danh sách chức năng:
 
 | Mã | Chức năng | Mô tả ngắn |
 | --- | --- | --- |
 | AGT-01 | Hội thoại và tra cứu theo quyền | Hỏi bằng tiếng Việt, giữ ngữ cảnh; tra nhân viên, công, phép, OT, Onsite, tuyển dụng trong phạm vi được cấp |
 | AGT-02 | Thực hiện nghiệp vụ có xác nhận | Tạo đơn nghỉ, OT, điều chỉnh chấm công sau khi người dùng xác nhận; Admin xem nhật ký trợ lý |
 | AGT-03 | Hỏi đáp nội quy công ty | Trả lời kèm trích dẫn mục văn bản, lấy từ Tài liệu công ty ở CORE; nối sang tạo đơn |
-| AGT-04 | Hỏi số liệu bằng lời | Trả lời bằng số liệu và biểu đồ từ báo cáo có sẵn, so với kỳ trước; dành cho Ban giám đốc, HR, Manager |
-| AGT-05 | Tin tóm tắt chủ động | Mỗi sáng gửi việc cần làm theo vai trò: đơn chờ duyệt, hợp đồng sắp hết hạn, phỏng vấn, cảnh báo |
 
 Tính chất chung:
 - Tương tác ngôn ngữ tự nhiên với hệ thống HRM.
@@ -212,7 +214,7 @@ Tính chất chung:
 
 **[Thay đổi]** Tài liệu ban đầu: một cấp duyệt (Quản lý trực tiếp, không có thì HR), không có Workflow Builder.
 
-- HR thiết lập chuỗi duyệt cố định cho từng loại đơn (nghỉ phép, OT, điều chỉnh chấm công, đổi ca, Onsite), từ 1 đến 5 cấp. Mỗi cấp là Quản lý trực tiếp, Trưởng phòng, HR, Ban giám đốc hoặc một người cụ thể. Mặc định 1 cấp Quản lý trực tiếp.
+- HR thiết lập chuỗi duyệt cố định cho từng loại đơn (nghỉ phép, OT, điều chỉnh chấm công, đổi ca, Onsite, xin nghỉ việc), từ 1 đến 5 cấp. Mỗi cấp là Quản lý trực tiếp, Trưởng phòng, HR, Ban giám đốc hoặc một người cụ thể. Mặc định 1 cấp Quản lý trực tiếp; riêng đơn xin nghỉ việc mặc định 2 cấp: Quản lý trực tiếp, HR.
 - Cấp rơi vào chính người gửi thì tự bỏ qua; thiếu quản lý hoặc trưởng phòng thì HR duyệt.
 - **Yêu cầu bổ sung:** đơn vẫn ở trạng thái Chờ duyệt, gắn nhãn "Chờ bổ sung" cho tới khi người gửi bổ sung.
 - Từ chối bắt buộc có lý do. Đơn chờ duyệt quá 2 ngày làm việc thì nhắc người duyệt.

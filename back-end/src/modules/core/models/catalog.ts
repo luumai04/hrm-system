@@ -20,6 +20,8 @@ export const FUNCTIONS: FunctionDef[] = [
   F('core.department', 'Phòng ban', 'vcu', { BOARD: 'ALL:v', ADMIN: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'ALL:v', EMP: 'ALL:v' }),
   F('core.position', 'Chức danh', 'vcu', { BOARD: 'ALL:v', ADMIN: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'ALL:v', EMP: 'ALL:v' }),
   F('core.employee', 'Hồ sơ nhân viên', 'vcu', { BOARD: 'ALL:v', ADMIN: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'TEAM:v', EMP: 'SELF:v' }),
+  // Đơn xin nghỉ việc: ai cũng tự gửi; Manager xem và duyệt Team, Ban giám đốc duyệt khi nằm trong chuỗi duyệt (quyết định của chủ dự án 19/11/2026).
+  F('core.resignation', 'Đơn xin nghỉ việc', 'vca', { BOARD: 'ALL:vca', HR: 'ALL:vc', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),
   F('core.assignment', 'Điều chuyển nhân viên', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu' }),
   F('core.history', 'Lịch sử nhân viên', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v', EMP: 'SELF:v' }),
   // CORE-05: ai có hồ sơ cũng tự đề nghị sửa được; chỉ HR duyệt (quyết định của chủ dự án).

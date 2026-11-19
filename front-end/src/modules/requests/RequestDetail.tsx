@@ -1,5 +1,6 @@
-import { ArrowLeft, Check, CircleDot, MessageSquareReply, MessageSquareWarning, X } from 'lucide-react';
+import { ArrowLeft, Check, CircleDot, MessageSquareReply, MessageSquareWarning, UserMinus, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ReasonDialog } from '@/components/data/form';
 import { DataBlock, KeyValues, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
@@ -50,7 +51,8 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
   const trail = useTrail(item);
   const leave = useFetch<LeaveDetail>(item.kind === 'leave' ? `/lvo/leave/${item.id}` : null);
   const path = `${REQUEST_ENDPOINTS[item.kind]}/${item.id}`;
-  const refresh = ['/lvo', '/att', '/home'];
+  const navigate = useNavigate();
+  const refresh = ['/lvo', '/att', '/home', '/resignations', '/employees'];
   const close = { refresh, onDone: () => setMode(null) };
   const approve = useAction(() => api.post(`${path}/approve`), { refresh, success: 'Đã duyệt đơn.' });
   const reject = useAction((reason: string) => api.post(`${path}/reject`, { reason }), { ...close, success: 'Đã từ chối đơn.' });
@@ -60,8 +62,12 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
   const t = trail.data;
   const mine = item.employeeId === me?.employeeId;
   // Đơn đã duyệt vẫn hủy được trừ điều chỉnh công; back-end kiểm tra lại hạn hủy của từng loại.
-  const cancellable = (mine && (item.status === 'PENDING' || (item.status === 'APPROVED' && item.kind !== 'adjustment'))) || (item.kind === 'leave' && (item.status === 'PENDING' || item.status === 'APPROVED') && hasRole('HR'));
-  const askReason = item.kind === 'leave' || item.kind === 'onsite';
+  // Đơn xin nghỉ việc đã duyệt thì chỉ HR hủy được (nhân viên đổi ý).
+  const cancellable =
+    item.kind === 'resignation'
+      ? (mine && item.status === 'PENDING') || ((item.status === 'PENDING' || item.status === 'APPROVED') && hasRole('HR'))
+      : (mine && (item.status === 'PENDING' || (item.status === 'APPROVED' && item.kind !== 'adjustment'))) || (item.kind === 'leave' && (item.status === 'PENDING' || item.status === 'APPROVED') && hasRole('HR'));
+  const askReason = item.kind === 'leave' || item.kind === 'onsite' || item.kind === 'resignation';
 
   return (
     <article className="bg-card flex min-h-0 flex-col rounded-xl border shadow-xs">
@@ -76,7 +82,7 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
             {t && t.levels > 1 && item.status === 'PENDING' ? <span className="text-muted-foreground">Cấp {t.level}/{t.levels}</span> : null}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
           {t?.canDecide ? (
             <>
               <Button disabled={approve.isPending} onClick={() => approve.mutate()}><Check />Duyệt</Button>
@@ -84,6 +90,7 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
               <Button variant="outline" onClick={() => setMode('info')}><MessageSquareWarning />Yêu cầu bổ sung</Button>
             </>
           ) : null}
+          {item.kind === 'resignation' && item.status === 'APPROVED' && hasRole('HR') ? <Button onClick={() => navigate(`/nhan-vien/${item.employeeId}?nghi-viec=1`)}><UserMinus />Cho nghỉ việc</Button> : null}
           {t?.canSupplement ? <Button onClick={() => setMode('supplement')}><MessageSquareReply />Bổ sung thông tin</Button> : null}
           {cancellable ? <Button variant="ghost" onClick={() => (askReason ? setMode('cancel') : cancel.mutate(undefined))}>Hủy đơn</Button> : null}
         </div>

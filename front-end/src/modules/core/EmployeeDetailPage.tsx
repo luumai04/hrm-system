@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { FormDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, KeyValues, PageHeader, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -71,7 +71,12 @@ interface HistoryRow {
 
 type DialogName = 'edit' | 'transfer' | 'suspend' | 'resign' | 'rehire' | 'account' | null;
 
-function ActionDialogs({ employee, dialog, setDialog }: { employee: EmployeeDetail; dialog: DialogName; setDialog: (d: DialogName) => void }) {
+// Đơn xin nghỉ việc đã duyệt của nhân viên; HR cho nghỉ việc thì ngày và lý do điền sẵn từ đơn.
+interface ApprovedResignation {
+  request: { id: number; code: string; lastDate: string; reason: string };
+}
+
+function ActionDialogs({ employee, dialog, setDialog, resignation }: { employee: EmployeeDetail; dialog: DialogName; setDialog: (d: DialogName) => void; resignation?: ApprovedResignation['request'] }) {
   const departments = useOptions('/departments', { status: 'ACTIVE' });
   const positions = useOptions('/positions', { status: 'ACTIVE' });
   const people = useEmployeeOptions();
@@ -111,7 +116,7 @@ function ActionDialogs({ employee, dialog, setDialog }: { employee: EmployeeDeta
       <FormDialog open={dialog === 'edit'} onOpenChange={close} title="Sửa hồ sơ" wide fields={profileFields} initial={employee as unknown as FormValues} busy={update.isPending} onSubmit={(v) => update.mutate(v)} />
       <FormDialog open={dialog === 'transfer'} onOpenChange={close} title="Điều chuyển" description="Ngày hiệu lực trong tương lai sẽ được áp dụng tự động." fields={transferFields} initial={{ effectiveDate: todayText() }} busy={transfer.isPending} onSubmit={(v) => transfer.mutate(v)} />
       <FormDialog open={dialog === 'suspend'} onOpenChange={close} title="Tạm nghỉ" fields={[{ name: 'from', label: 'Từ ngày', type: 'date', required: true }, { name: 'to', label: 'Đến ngày', type: 'date', required: true }, { name: 'reason', label: 'Lý do', type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'SUSPEND' })} />
-      <FormDialog open={dialog === 'resign'} onOpenChange={close} title="Cho nghỉ việc" description="Tài khoản sẽ bị khóa sau ngày nghỉ việc." fields={resignFields} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} submitLabel="Xác nhận nghỉ việc" />
+      <FormDialog open={dialog === 'resign'} onOpenChange={close} title="Cho nghỉ việc" description="Tài khoản sẽ bị khóa sau ngày nghỉ việc." fields={resignFields} initial={resignation ? { date: resignation.lastDate, reason: resignation.reason } : undefined} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} submitLabel="Xác nhận nghỉ việc" />
       <FormDialog open={dialog === 'rehire'} onOpenChange={close} title="Tiếp nhận lại" description="Giữ nguyên mã nhân viên cũ." fields={[{ name: 'reason', label: 'Lý do', type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'REHIRE' })} />
       <FormDialog open={dialog === 'account'} onOpenChange={close} title="Tạo tài khoản" description={`Tên đăng nhập: ${employee.workEmail}`} fields={[{ name: 'roleIds', label: 'Vai trò', type: 'multi', required: true, options: (roles ?? []).filter((r) => r.code !== 'ADMIN' && r.code !== 'BOARD').map((r) => ({ value: String(r.id), label: r.name })) }]} initial={{ roleIds: (roles ?? []).filter((r) => r.code === 'EMPLOYEE').map((r) => String(r.id)) }} busy={createAccount.isPending} onSubmit={(v) => createAccount.mutate(v)} />
       <FormDialog open={Boolean(temp)} onOpenChange={() => setTemp(null)} title="Mật khẩu tạm" description="Chưa cấu hình email nên hãy chuyển mật khẩu này cho nhân viên. Mật khẩu chỉ hiện một lần." fields={[]} submitLabel="Đã ghi lại" onSubmit={() => setTemp(null)}>
@@ -139,6 +144,15 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
   const history = useFetch<HistoryRow[]>(can('core.history') ? `/employees/${id}/history` : null);
   const cancelTransfer = useAction((transferId: number) => api.post(`/transfers/${transferId}/cancel`), { refresh: '/employees', success: 'Đã hủy điều chuyển.' });
   const manage = can('core.employee', 'update');
+  const [params, setParams] = useSearchParams();
+  const approvedResignation = useFetch<ApprovedResignation[]>(manage && can('core.resignation') ? '/resignations' : null, { employeeId: id, status: 'APPROVED' });
+  const resignation = approvedResignation.data?.[0]?.request;
+  // Từ đơn xin nghỉ việc đã duyệt, HR bấm Cho nghỉ việc thì mở sẵn form ở đây, đợi đơn tải xong để điền sẵn ngày và lý do.
+  useEffect(() => {
+    if (params.get('nghi-viec') !== '1' || approvedResignation.isLoading) return;
+    if (manage) setDialog('resign');
+    setParams({}, { replace: true });
+  }, [params, manage, approvedResignation.isLoading, setParams]);
   const avatar = useAction((file: File) => api.post(`/employees/${id}/avatar`, toFormData({ file })), { refresh: '/employees', success: 'Đã cập nhật ảnh đại diện.' });
   // API chỉ trả ngày sinh khi người xem được xem đầy đủ hồ sơ.
   const full = Boolean(query.data && 'birthDate' in query.data);
@@ -174,6 +188,14 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               ) : null
             }
           />
+          {manage && resignation && e.status !== 'RESIGNED' && !e.resignDate ? (
+            <div className="tone-info mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3">
+              <p>
+                Đơn xin nghỉ việc {resignation.code} đã duyệt: nghỉ từ <b className="num">{fmtDate(resignation.lastDate)}</b>. Lý do: {resignation.reason}
+              </p>
+              <Button size="sm" onClick={() => setDialog('resign')}>Cho nghỉ việc</Button>
+            </div>
+          ) : null}
           <Tabs defaultValue="profile">
             <TabsList className="max-w-full overflow-x-auto">
               <TabsTrigger value="profile">Tổng quan</TabsTrigger>
@@ -320,7 +342,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
             </TabsContent>
           </Tabs>
           {!own ? <Button variant="ghost" size="sm" className="mt-3" onClick={() => navigate('/nhan-vien')}>Quay lại danh sách</Button> : null}
-          {manage ? <ActionDialogs employee={e} dialog={dialog} setDialog={setDialog} /> : null}
+          {manage ? <ActionDialogs employee={e} dialog={dialog} setDialog={setDialog} resignation={resignation} /> : null}
           {mine ? <ProfileRequestDialog open={requesting} onOpenChange={setRequesting} profile={e as unknown as Record<string, unknown>} /> : null}
         </>
       )}

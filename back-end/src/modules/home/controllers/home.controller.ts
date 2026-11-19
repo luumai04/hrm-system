@@ -29,6 +29,9 @@ export function createHomeController({ home }: { home: ReturnType<typeof createH
     async hrTasks(req, res) {
       res.json(await home.hrTasks(req.user));
     },
+    async incompleteProfiles(_req, res) {
+      res.json(await home.incompleteProfiles());
+    },
     async adminOverview(_req, res) {
       res.json(await home.adminOverview());
     },

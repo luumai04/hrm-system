@@ -14,6 +14,7 @@ export function createHomeRoutes(home: HomeController) {
   router.get('/home/alerts', home.alerts);
   router.get('/home/celebrations', home.celebrations);
   router.get('/home/hr', can('core.contract', 'create'), home.hrTasks);
+  router.get('/home/incomplete-profiles', can('core.employee', 'create'), home.incompleteProfiles);
   router.get('/home/admin', can('core.account'), home.adminOverview);
   return router;
 }

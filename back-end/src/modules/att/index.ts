@@ -121,6 +121,11 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     for (const employeeId of employeeIds) await processing.processDays(employeeId, dates);
   });
   events.on('punch.gps', (punch) => punchService.addGpsPunch(punch));
+  events.on('employee.resigned', async ({ employeeId, date }) => {
+    await shiftChanges.cancelAfterResignation(employeeId, date);
+    await adjustments.cancelAfterResignation(employeeId);
+    await ot.cancelAfterResignation(employeeId, date);
+  });
 
   // Ảnh chấm công là của nhân viên, chỉ người xem được lượt chấm của họ mới mở được.
   guardFiles('att-punch', (actor, employeeId) => inScope(actor, 'att.punch', employeeId));
@@ -167,6 +172,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
       dayTypeResolver: calendar.resolver,
       effectiveShifts: schedule.effectiveShifts,
       effectiveInRange: schedule.effectiveInRange,
+      withoutSchedule: schedule.withoutSchedule,
       findShift: shiftRepo.findShift,
       pendingShiftChangeDays: requestRepo.pendingShiftChangeDaysInRange,
       async shiftChange(id: number) {

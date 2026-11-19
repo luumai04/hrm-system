@@ -25,10 +25,12 @@ interface Preview {
 
 const ADJUST = 'adjustment';
 const CHANGE = 'shift-change';
+const RESIGN = 'resignation';
 const SELF = 'self';
 const NOTES: Record<string, string> = {
   [ADJUST]: 'Bổ sung giờ vào / ra khi quên chấm công hoặc máy chấm lỗi. Được duyệt thì công ngày đó tính lại.',
   [CHANGE]: 'Đổi sang mẫu khung giờ khác cho các ngày đã có lịch. Được duyệt thì lịch mới thay lịch cũ.',
+  [RESIGN]: 'Đơn đi qua Quản lý trực tiếp rồi HR. Duyệt xong HR hoàn tất thủ tục nghỉ việc; trong thời gian đó bạn vẫn làm việc bình thường.',
 };
 
 // Một nút Tạo đơn từ cho mọi loại: loại nghỉ (LVO) và điều chỉnh công, đổi ca (ATT); gửi đúng API của module sở hữu.
@@ -49,14 +51,16 @@ export function CreateRequest({ open, onOpenChange, initialType }: { open: boole
     ...(types ?? []).filter((t) => t.status === 'ACTIVE').map((t) => ({ value: `leave:${t.id}`, label: t.name, group: 'Nghỉ' })),
     ...(can('att.adjustment', 'create') ? [{ value: ADJUST, label: 'Điều chỉnh chấm công', group: 'Chấm công' }] : []),
     ...(can('att.shift_change', 'create') ? [{ value: CHANGE, label: 'Đổi ca', group: 'Chấm công' }] : []),
+    ...(me?.employeeId && can('core.resignation', 'create') ? [{ value: RESIGN, label: 'Xin nghỉ việc', group: 'Nghỉ việc' }] : []),
   ];
 
   const targetId = draft.employeeId && draft.employeeId !== SELF ? String(draft.employeeId) : undefined;
   const autoApprove = Boolean(targetId && draft.autoApprove);
-  const refresh = ['/lvo', '/att', '/home'];
+  const refresh = ['/lvo', '/att', '/home', '/resignations'];
   const done = { refresh, success: autoApprove ? 'Đã tạo và duyệt đơn nghỉ.' : 'Đã gửi đơn, người duyệt sẽ nhận thông báo.', onDone: () => onOpenChange(false) };
   const create = useAction((v: FormValues) => {
     if (leaveType) return api.post('/lvo/leave', toFormData({ ...v, type: undefined, typeId: leaveType.id, employeeId: targetId, autoApprove }));
+    if (v.type === RESIGN) return api.post('/resignations', { lastDate: v.lastDate, reason: v.reason });
     if (v.type === ADJUST) return api.post('/att/adjustments', { date: v.date, shiftId: Number(v.shiftId), kind: v.kind, checkIn: v.kind === 'OUT' ? null : v.checkIn, checkOut: v.kind === 'IN' ? null : v.checkOut, reason: v.reason });
     return api.post('/att/shift-changes', { reason: v.reason, days: ((v.dates as string[] | undefined) ?? []).map((date) => ({ date, dayTemplateId: Number(v.dayTemplateId), shiftId: null })) });
   }, done);
@@ -92,6 +96,7 @@ export function CreateRequest({ open, onOpenChange, initialType }: { open: boole
       when: (v) => isLeave(v) && halfDay,
     },
     { name: 'lastSession', label: 'Buổi ngày cuối', type: 'select', required: true, options: [{ value: 'ALL', label: 'Cả ngày' }, { value: 'AM', label: 'Buổi sáng' }], when: (v) => isLeave(v) && halfDay && !single },
+    { name: 'lastDate', label: 'Ngày nghỉ việc dự kiến', type: 'date', required: true, help: 'Ngày làm việc cuối cùng của bạn', when: (v) => v.type === RESIGN },
     { name: 'date', label: 'Ngày cần điều chỉnh', type: 'date', required: true, when: (v) => v.type === ADJUST },
     {
       name: 'shiftId',
@@ -126,7 +131,7 @@ export function CreateRequest({ open, onOpenChange, initialType }: { open: boole
       title="Tạo đơn từ"
       submitLabel="Gửi đơn"
       busy={create.isPending}
-      initial={{ type: initialType, employeeId: me?.employeeId ? SELF : undefined, fromDate: todayText(), toDate: todayText(), date: todayText(), firstSession: 'ALL', lastSession: 'ALL', kind: 'BOTH', dates: [] }}
+      initial={{ type: initialType, employeeId: me?.employeeId ? SELF : undefined, lastDate: todayText(), fromDate: todayText(), toDate: todayText(), date: todayText(), firstSession: 'ALL', lastSession: 'ALL', kind: 'BOTH', dates: [] }}
       onChange={setDraft}
       fields={fields}
       onSubmit={(v) => create.mutate(v)}

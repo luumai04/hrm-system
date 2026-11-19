@@ -265,6 +265,8 @@ export function CelebrationsBlock() {
 // --- Việc của HR ngoài hộp duyệt ---------------------------------------------------
 
 interface HrTasks {
+  incompleteProfiles: number;
+  resignationsWaiting: number;
   contractsExpiring: number;
   contractsExpired: number;
   profileRequests: number;
@@ -279,6 +281,8 @@ export function HrTasksBlock() {
       <DataBlock query={query} rows={3}>
         {(t) => {
           const rows = [
+            { show: t.resignationsWaiting > 0, text: `${t.resignationsWaiting} đơn xin nghỉ việc đã duyệt, chờ HR cho nghỉ việc`, to: '/don-tu?xem=tat-ca' },
+            { show: t.incompleteProfiles > 0, text: `${t.incompleteProfiles} nhân viên chưa đủ hồ sơ (tài khoản, hợp đồng, lịch làm việc, quản lý)`, to: '/nhan-vien/can-hoan-tat' },
             { show: t.contractsExpiring + t.contractsExpired > 0, text: `${t.contractsExpiring} hợp đồng sắp hết hạn, ${t.contractsExpired} đã hết hạn chưa ký mới`, to: '/hop-dong' },
             { show: t.profileRequests > 0, text: `${t.profileRequests} đề nghị cập nhật hồ sơ chờ duyệt`, to: '/nhan-vien' },
             ...t.confirmations.map((c) => ({

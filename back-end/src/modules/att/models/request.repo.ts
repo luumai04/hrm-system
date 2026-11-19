@@ -1,4 +1,4 @@
-import { and, asc, between, count, desc, eq, inArray, lte, ne, gte, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, count, desc, eq, gt, inArray, lte, ne, gte, or, sql, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import { employees, type Decision, type RequestStatus } from '../../core/models/schema.ts';
@@ -57,6 +57,11 @@ export const pendingOtFor = (employeeIds: number[] | null) =>
     .where(and(eq(attOtRequests.status, 'PENDING'), employeeIds ? inArray(attOtRequests.employeeId, employeeIds) : undefined))
     .orderBy(asc(attOtRequests.date));
 
+// Yêu cầu của người đã nghỉ việc cần hủy: đang chờ duyệt, hoặc đã duyệt nhưng ở sau ngày nghỉ (ca đổi thì xét ở service vì có nhiều ngày).
+export const otToCancel = (employeeId: number, resignDate: string) =>
+  db().select().from(attOtRequests).where(and(eq(attOtRequests.employeeId, employeeId), or(eq(attOtRequests.status, 'PENDING'), and(eq(attOtRequests.status, 'APPROVED'), gt(attOtRequests.date, resignDate)))));
+export const pendingAdjustmentsOf = (employeeId: number) => db().select().from(attAdjustments).where(and(eq(attAdjustments.employeeId, employeeId), eq(attAdjustments.status, 'PENDING')));
+export const openShiftChangesOf = (employeeId: number) => db().select().from(attShiftChanges).where(and(eq(attShiftChanges.employeeId, employeeId), inArray(attShiftChanges.status, ['PENDING', 'APPROVED'])));
 export const findAdjustment = (id: number) => first(db().select().from(attAdjustments).where(eq(attAdjustments.id, id)));
 export const setAdjustmentStatus = (id: number, status: RequestStatus, d: Decision) => db().update(attAdjustments).set(decisionColumns(status, d)).where(eq(attAdjustments.id, id));
 
