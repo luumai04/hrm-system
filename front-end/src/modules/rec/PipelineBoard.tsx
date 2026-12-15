@@ -1,4 +1,4 @@
-import { MoreHorizontal } from 'lucide-react';
+import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { FormDialog, ReasonDialog } from '@/components/data/form';
@@ -10,8 +10,9 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { daysBetween, fmtDate, initials, todayText } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
-import { BOARD_STAGES, ENDED_STAGES, stageLabel } from '@/lib/labels';
+import { BOARD_STAGES, ENDED_STAGES, OUTCOMES, stageLabel } from '@/lib/labels';
 import { cn } from '@/lib/utils';
+import { ConfirmQueue } from './AddCandidate';
 
 export interface BoardCard {
   id: number;
@@ -22,6 +23,11 @@ export interface BoardCard {
   aiScore: number | null;
   aiStale: boolean;
   interviewScore: number | null;
+  outcome: string | null;
+}
+
+export function OutcomeTag({ outcome }: { outcome: string | null }) {
+  return outcome ? <StatusBadge tone={OUTCOMES[outcome]?.tone} label={OUTCOMES[outcome]?.label ?? outcome} /> : null;
 }
 
 // BR-REC-11: chỉ tiến hoặc lùi 1 bước trong Mới → Đã tuyển; Chờ xác nhận phải xác nhận ở hồ sơ, Đã tuyển không lùi.
@@ -94,6 +100,9 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
   const [over, setOver] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [sortAi, setSortAi] = useState(false);
+  const [confirming, setConfirming] = useState<number[] | null>(null);
+  const [showEnded, setShowEnded] = useState(false);
+  const canConfirm = can('rec.candidate', 'update');
   const { data: settings } = useFetch<{ key: string; value: string[] }[]>(pending?.kind === 'REJECTED' ? '/settings/rec' : null);
   const rejectReasons = (settings?.find((s) => s.key === 'rec.reject_reasons')?.value ?? []).map((value) => ({ value, label: value }));
   const close = () => setPending(null);
@@ -112,6 +121,8 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
   const has = applications.length > 0;
   const sorted = sortAi ? sortByAi(applications) : applications;
   const ended = sorted.filter((a) => ENDED_STAGES.includes(a.stage));
+  // Chờ xác nhận chỉ có sau khi tải CV; không có hồ sơ nào thì bỏ cột cho bảng gọn.
+  const stages = BOARD_STAGES.filter((stage) => stage !== 'CONFIRMING' || sorted.some((a) => a.stage === stage));
   const menu = (card: BoardCard) => (canMove ? <CardMenu card={card} onMove={(to) => move.mutate({ id: card.id, to })} onPending={setPending} /> : null);
 
   return (
@@ -130,6 +141,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
             { header: 'Họ tên', cell: (r) => r.fullName, primary: true },
             ...(showJob ? [{ header: 'Vị trí', cell: (r: BoardCard) => r.jobTitle }] : []),
             { header: 'Giai đoạn', cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
+            { header: 'Kết quả', cell: (r) => <OutcomeTag outcome={r.outcome} /> },
             { header: 'Điểm AI', cell: (r) => <AiScore score={r.aiScore} stale={r.aiStale} />, align: 'right' },
             { header: 'Điểm PV', cell: (r) => r.interviewScore ?? <Dash />, align: 'right' },
             { header: 'Vào giai đoạn', cell: (r) => <span className="num">{fmtDate(r.stageAt.slice(0, 10))}</span> },
@@ -140,7 +152,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
       {has && view === 'kanban' ? (
         <>
           <div className="flex gap-2 overflow-x-auto pb-2">
-            {BOARD_STAGES.map((stage) => {
+            {stages.map((stage) => {
               const cards = sorted.filter((a) => a.stage === stage);
               return (
                 <section
@@ -154,6 +166,9 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
                   <h3 className="mb-2 flex justify-between px-1 text-xs font-medium">
                     {stageLabel(stage)} <span className="num text-muted-foreground">{cards.length}</span>
                   </h3>
+                  {stage === 'CONFIRMING' && canConfirm ? (
+                    <Button size="sm" className="mb-2 w-full" onClick={() => setConfirming(cards.map((c) => c.id))}>Xác nhận lần lượt</Button>
+                  ) : null}
                   <ul className="space-y-1.5">
                     {cards.map((card) => (
                       <li
@@ -178,7 +193,12 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
                           </span>
                           <span className="num" title={`Vào giai đoạn ngày ${fmtDate(card.stageAt.slice(0, 10))}`}>{daysIn(card)} ngày</span>
                         </div>
-                        {card.aiStale ? <div className="mt-1"><StatusBadge tone="warn" label="Cần đánh giá lại" /></div> : null}
+                        {card.outcome || card.aiStale ? (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            <OutcomeTag outcome={card.outcome} />
+                            {card.aiStale ? <StatusBadge tone="warn" label="Cần đánh giá lại" /> : null}
+                          </div>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -187,22 +207,34 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
             })}
           </div>
           {ended.length ? (
-            <Panel title={`Đã kết thúc (${ended.length})`} className="mt-3">
-              <ul className="divide-rule divide-y">
-                {ended.map((card) => (
-                  <li key={card.id} className="flex items-center justify-between gap-2 py-2">
-                    <Link className="min-w-0 truncate hover:underline" to={`/tuyen-dung/ho-so/${card.id}`}>
-                      {card.fullName}
-                      {showJob ? <span className="text-muted-foreground">, {card.jobTitle}</span> : null}
-                    </Link>
-                    <StatusBadge code={card.stage} label={stageLabel(card.stage)} />
-                  </li>
-                ))}
-              </ul>
+            <Panel
+              title={`Đã kết thúc (${ended.length})`}
+              className="mt-3"
+              actions={
+                <Button variant="ghost" size="sm" aria-expanded={showEnded} onClick={() => setShowEnded(!showEnded)}>
+                  {showEnded ? 'Thu gọn' : 'Xem'}
+                  <ChevronDown className={cn('transition-transform duration-150', showEnded && 'rotate-180')} />
+                </Button>
+              }
+            >
+              {showEnded ? (
+                <ul className="divide-rule divide-y">
+                  {ended.map((card) => (
+                    <li key={card.id} className="flex items-center justify-between gap-2 py-2">
+                      <Link className="min-w-0 truncate hover:underline" to={`/tuyen-dung/ho-so/${card.id}`}>
+                        {card.fullName}
+                        {showJob ? <span className="text-muted-foreground">, {card.jobTitle}</span> : null}
+                      </Link>
+                      <StatusBadge code={card.stage} label={stageLabel(card.stage)} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </Panel>
           ) : null}
         </>
       ) : null}
+      {confirming ? <ConfirmQueue ids={confirming} onClose={() => setConfirming(null)} /> : null}
       <ReasonDialog open={pending?.kind === 'back'} onOpenChange={close} title="Lùi giai đoạn" submitLabel="Lùi" busy={move.isPending} onSubmit={(reason) => pending?.kind === 'back' && move.mutate({ id: pending.id, to: pending.to, reason })} />
       <FormDialog
         open={pending?.kind === 'REJECTED'}

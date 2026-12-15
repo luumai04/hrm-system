@@ -162,3 +162,18 @@ test('Bộ ngày lễ mặc định có đủ 5 kỳ và Tết năm 2027', () =>
   assert.equal(holidays.length, 5);
   assert.ok(holidays.some((h) => h.name === 'Tết Nguyên đán' && h.fromDate === '2027-02-05'));
 });
+
+test('Đơn đi muộn, về sớm đã duyệt phủ đúng số phút; phần vượt vẫn tính, vẫn có số phút linh hoạt', () => {
+  const excused = (late: number, early: number) => ({ ...ctx, excused: { late, early } });
+  // Đăng ký muộn 30 phút, vào 08:24: không muộn, đủ công.
+  const covered = evaluateShift(afternoon, [punch('13:24'), punch('17:00')], excused(30, 0));
+  assert.deepEqual([covered.status, covered.lateMinutes, covered.workValue], ['FULL', 0, 0.5]);
+  // Vào 13:34: vượt 4 phút, trong linh hoạt 5 phút nên không muộn; 13:40 vượt 10 phút thì tính 10 phút.
+  assert.equal(evaluateShift(afternoon, [punch('13:34'), punch('17:00')], excused(30, 0)).lateMinutes, 0);
+  const over = evaluateShift(afternoon, [punch('13:40'), punch('17:00')], excused(30, 0));
+  assert.deepEqual([over.status, over.lateMinutes], ['LATE', 10]);
+  // Đơn về sớm không phủ đi muộn.
+  const early = evaluateShift(afternoon, [punch('13:00'), punch('16:30')], excused(0, 30));
+  assert.deepEqual([early.status, early.earlyMinutes, early.workValue], ['FULL', 0, 0.5]);
+  assert.equal(evaluateShift(afternoon, [punch('13:20'), punch('17:00')], excused(0, 30)).lateMinutes, 20);
+});

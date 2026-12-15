@@ -1,0 +1,133 @@
+import { z } from 'zod';
+import { defineTool } from '../../../shared/agent-tool.ts';
+import type { Actor } from '../../../shared/actor.ts';
+import { dmy, today } from '../../../shared/clock.ts';
+import { fail } from '../../../shared/errors.ts';
+import { dateStr, id } from '../../../shared/http.ts';
+import { employeeIdOf, type RequestStatus } from '../../core/index.ts';
+import type { BalanceService } from '../services/balance.service.ts';
+import type { LeaveTypeService } from '../services/leave-type.service.ts';
+import type { LeaveService } from '../services/leave.service.ts';
+import type { OnsiteService } from '../services/onsite.service.ts';
+
+interface Deps {
+  balance: BalanceService;
+  types: LeaveTypeService;
+  leaves: LeaveService;
+  onsite: OnsiteService;
+}
+
+const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED'] as const;
+const SESSION_LABELS = { ALL: 'cả ngày', AM: 'buổi sáng', PM: 'buổi chiều' };
+
+// LVO mục 9.1. Trợ lý không duyệt, không điều chỉnh số dư, không tạo địa điểm, không GPS Check-in thay,
+// không trả lý do nghỉ và tọa độ GPS của người khác. Hủy đơn và tạo Onsite không mở cho trợ lý (chủ dự án chốt 13/12/2026).
+export function createLvoTools({ balance, types, leaves, onsite }: Deps) {
+  const leaveInput = z.object({
+    leaveType: z.string().trim().min(1).describe('Mã hoặc tên loại nghỉ, lấy từ get_leave_types'),
+    fromDate: dateStr,
+    toDate: dateStr,
+    firstSession: z.enum(['ALL', 'AM', 'PM']).default('ALL').describe('Buổi nghỉ của ngày đầu: ALL cả ngày, AM sáng, PM chiều'),
+    lastSession: z.enum(['ALL', 'AM', 'PM']).default('ALL').describe('Buổi nghỉ của ngày cuối'),
+    reason: z.string().trim().min(1, 'Vui lòng nhập lý do.').max(500),
+  });
+  type LeaveArgs = z.output<typeof leaveInput>;
+
+  async function toLeave(actor: Actor, { leaveType, ...input }: LeaveArgs) {
+    const wanted = leaveType.toLowerCase();
+    const type = (await types.list(actor)).find((t) => t.status === 'ACTIVE' && (t.code.toLowerCase() === wanted || t.name.toLowerCase() === wanted));
+    if (!type) fail('VALIDATION', `Không có loại nghỉ "${leaveType}". Hãy chọn một loại trong danh sách loại nghỉ.`);
+    return { type, input: { ...input, typeId: type.id } };
+  }
+
+  return [
+    defineTool({
+      name: 'get_leave_balance',
+      description: 'Số dư phép năm (khả dụng, chuyển từ năm trước và hạn dùng, đã dùng, đang tạm giữ) của một nhân viên trong năm. Bỏ trống employeeId là của người hỏi.',
+      kind: 'READ',
+      fn: 'lvo.balance',
+      action: 'view',
+      input: z.object({ employeeId: id.optional(), year: z.coerce.number().int().min(2000).max(2100).optional() }),
+      run: (actor, input) => balance.myBalance(actor, input.employeeId ?? employeeIdOf(actor), input.year ?? Number(today().slice(0, 4))),
+    }),
+    defineTool({
+      name: 'get_leave_types',
+      description: 'Các loại nghỉ đang áp dụng và điều kiện: có lương không, trừ phép năm không, báo trước bao nhiêu ngày, được nghỉ nửa ngày không, bắt buộc đính kèm không, tối đa bao nhiêu ngày.',
+      kind: 'READ',
+      fn: 'lvo.leave_type',
+      action: 'view',
+      input: z.object({}),
+      async run(actor) {
+        return (await types.list(actor))
+          .filter((t) => t.status === 'ACTIVE')
+          .map((t) => ({ code: t.code, name: t.name, paid: t.paid, deductAnnual: t.deductAnnual, noticeDays: t.noticeDays, backdateDays: t.backdateDays, allowHalfDay: t.allowHalfDay, requireAttachment: t.requireAttachment, maxDays: t.maxDays }));
+      },
+    }),
+    defineTool({
+      name: 'get_leave_requests',
+      description: 'Đơn nghỉ trong năm theo trạng thái: của người hỏi và người họ được xem; waitingForMe = true là đơn đang chờ chính người hỏi duyệt.',
+      kind: 'READ',
+      fn: 'lvo.leave',
+      action: 'view',
+      input: z.object({ status: z.enum(STATUSES).optional(), year: z.coerce.number().int().min(2000).max(2100).optional() }),
+      async run(actor, input) {
+        const rows = await leaves.list(actor, { year: input.year ?? Number(today().slice(0, 4)), status: input.status as RequestStatus | undefined });
+        return Promise.all(
+          rows.slice(0, 50).map(async (r) => ({
+            code: r.request.code,
+            employee: r.employeeName,
+            type: r.typeName,
+            fromDate: r.request.fromDate,
+            toDate: r.request.toDate,
+            days: r.request.days,
+            status: r.request.status,
+            // Không trả lý do nghỉ của người khác (LVO mục 9.1), kể cả khi người hỏi xem được trên màn hình.
+            reason: r.request.employeeId === actor.employeeId ? r.request.reason : undefined,
+            waitingForMe: r.request.status === 'PENDING' && (await leaves.isCurrentApprover(actor, { ...r.request, reason: r.request.reason ?? '' })),
+          })),
+        );
+      },
+    }),
+    defineTool({
+      name: 'get_onsite_list',
+      description: 'Yêu cầu Onsite của người hỏi hoặc Team trong khoảng ngày: địa điểm, ngày, người tham gia, trạng thái.',
+      kind: 'READ',
+      fn: 'lvo.onsite',
+      action: 'view',
+      input: z.object({ status: z.enum(STATUSES).optional(), from: dateStr.optional(), to: dateStr.optional() }),
+      async run(actor, input) {
+        const rows = (await onsite.list(actor, input.status as RequestStatus | undefined)).filter((r) => (!input.from || r.onsite.toDate >= input.from) && (!input.to || r.onsite.fromDate <= input.to));
+        return rows.slice(0, 50).map((r) => ({ code: r.onsite.code, title: r.onsite.title, location: r.locationName, fromDate: r.onsite.fromDate, toDate: r.onsite.toDate, createdBy: r.employeeName, members: r.members, status: r.onsite.status }));
+      },
+    }),
+    defineTool({
+      name: 'create_leave_request',
+      description: 'Tạo đơn nghỉ cho chính người hỏi. Không đính kèm được file: loại nghỉ bắt buộc minh chứng phải tạo trên màn hình Đơn từ. Hệ thống hiện thẻ (loại, ngày, buổi, số ngày, số dư sau khi nghỉ) để người dùng xác nhận rồi mới gửi.',
+      kind: 'WRITE',
+      fn: 'lvo.leave',
+      action: 'create',
+      input: leaveInput,
+      async confirm(actor, args) {
+        const { type, input } = await toLeave(actor, args);
+        const preview = await leaves.check(actor, input);
+        const sessionNote = (session: keyof typeof SESSION_LABELS) => (session === 'ALL' ? '' : ` (${SESSION_LABELS[session]})`);
+        return {
+          title: 'Đơn nghỉ',
+          fields: [
+            { label: 'Loại nghỉ', value: type.name },
+            { label: 'Từ ngày', value: dmy(input.fromDate) + sessionNote(input.firstSession) },
+            { label: 'Đến ngày', value: dmy(input.toDate) + (input.toDate === input.fromDate ? '' : sessionNote(input.lastSession)) },
+            { label: 'Số ngày nghỉ', value: `${preview.total} ngày` },
+            ...(type.deductAnnual ? [{ label: 'Phép năm còn lại sau khi nghỉ', value: `${preview.afterLeave} ngày` }] : []),
+            { label: 'Lý do', value: input.reason },
+            { label: 'Người duyệt', value: preview.approvers.join(' → ') },
+          ],
+        };
+      },
+      async run(actor, args) {
+        const row = await leaves.create(actor, (await toLeave(actor, args)).input, []);
+        return { ref: row.code };
+      },
+    }),
+  ];
+}

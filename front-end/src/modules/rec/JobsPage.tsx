@@ -1,5 +1,5 @@
 import { LayoutGrid, List, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FilterSelect, FormDialog, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, EmptyBlock, PageHeader, Panel, StatusBadge, ViewSwitch } from '@/components/data/page';
@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { daysBetween, fmtDate, fmtSalaryRange, todayText } from '@/lib/format';
 import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
 import { EDUCATION_LEVELS, stageLabel, toOptions, WORK_TYPES } from '@/lib/labels';
+import { RequestsPanel, waitingForJob, type RequestRow } from './RequestsPanel';
 
 export interface JobRow {
   id: number;
@@ -51,13 +52,13 @@ export function useJobFields(): Field[] {
   const departments = useOptions('/departments', { status: 'ACTIVE' });
   const positions = useOptions('/positions', { status: 'ACTIVE' });
   const owners = useEmployeeOptions();
-  const { data: requests } = useFetch<{ id: number; code: string; positionName: string; departmentName: string; status: string }[]>('/rec/requests');
+  const { data: requests } = useFetch<RequestRow[]>('/rec/requests');
   const general = 'Thông tin chung';
   const condition = 'Điều kiện làm việc';
   const jd = 'Mô tả công việc (JD)';
   return [
     { name: 'title', label: 'Tiêu đề', required: true, full: true, section: general },
-    { name: 'requestId', label: 'Từ nhu cầu', type: 'select', options: (requests ?? []).filter((r) => r.status === 'APPROVED').map((r) => ({ value: String(r.id), label: `${r.code}: ${r.positionName}, ${r.departmentName}` })), section: general },
+    { name: 'requestId', label: 'Từ nhu cầu', type: 'select', options: (requests ?? []).filter(waitingForJob).map((r) => ({ value: String(r.id), label: `${r.code}: ${r.positionName}, ${r.departmentName}` })), section: general },
     { name: 'quantity', label: 'Số lượng', type: 'number', required: true, section: general },
     { name: 'departmentId', label: 'Phòng ban', type: 'select', required: true, options: departments, section: general },
     { name: 'positionId', label: 'Chức danh', type: 'select', required: true, options: positions, section: general },
@@ -126,12 +127,31 @@ function JobCard({ job, onOpen }: { job: JobRow; onOpen: () => void }) {
   );
 }
 
+const NEW_JOB: FormValues = { quantity: 1, workType: 'FULL_TIME' };
+const fromRequest = (r: RequestRow): FormValues => ({ ...NEW_JOB, title: r.positionName, requestId: String(r.id), departmentId: String(r.departmentId), positionId: String(r.positionId), quantity: r.quantity - r.allocated });
+
+// Chọn "Từ nhu cầu" trong form thì điền sẵn phòng ban, chức danh, số người còn lại, khỏi nhập lại.
+function useRequestPrefill() {
+  const { data: requests } = useFetch<RequestRow[]>('/rec/requests');
+  const last = useRef<unknown>(undefined);
+  const [patch, setPatch] = useState<FormValues | null>(null);
+  const onChange = (values: FormValues) => {
+    if (values.requestId === last.current) return;
+    const first = last.current === undefined;
+    last.current = values.requestId;
+    const request = requests?.find((r) => String(r.id) === values.requestId);
+    if (request && !first) setPatch({ departmentId: String(request.departmentId), positionId: String(request.positionId), quantity: request.quantity - request.allocated, title: values.title || request.positionName });
+  };
+  return { onChange, patch };
+}
+
 export function JobsPage() {
   const { can } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<FormValues | null>(null);
   const query = useFetch<JobRow[]>('/rec/jobs');
+  const prefill = useRequestPrefill();
   const fields = useJobFields();
   const create = useAction((v: FormValues) => api.post<JobRow>('/rec/jobs', v), { refresh: '/rec/jobs', success: 'Đã mở vị trí ở trạng thái Nháp.', onDone: (row: JobRow) => navigate(`/tuyen-dung/vi-tri/${row.id}`) });
   const view = params.get('view') === 'list' ? 'list' : 'cards';
@@ -149,7 +169,8 @@ export function JobsPage() {
 
   return (
     <>
-      <PageHeader title="Vị trí tuyển dụng" note={query.data ? `${visible(query.data).length} vị trí` : undefined} actions={can('rec.job', 'create') ? <Button onClick={() => setCreating(true)}><Plus />Mở vị trí</Button> : null} />
+      <PageHeader title="Vị trí tuyển dụng" note={query.data ? `${visible(query.data).length} vị trí` : undefined} actions={can('rec.job', 'create') ? <Button onClick={() => setCreating(NEW_JOB)}><Plus />Mở vị trí</Button> : null} />
+      {can('rec.request') ? <RequestsPanel onOpenJob={(r) => setCreating(fromRequest(r))} /> : null}
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <FilterSelect value={status} onChange={(value) => set('status', value)} options={toOptions(JOB_STATUSES)} placeholder="Chưa đóng" />
         <div className="ml-auto">
@@ -189,7 +210,7 @@ export function JobsPage() {
           );
         }}
       </DataBlock>
-      <FormDialog open={creating} onOpenChange={setCreating} title="Mở vị trí tuyển dụng" wide busy={create.isPending} initial={{ quantity: 1, workType: 'FULL_TIME' }} fields={fields} onSubmit={(v) => create.mutate(v)} />
+      <FormDialog open={Boolean(creating)} onOpenChange={(o) => !o && setCreating(null)} title="Mở vị trí tuyển dụng" wide busy={create.isPending} initial={creating ?? undefined} fields={fields} onChange={prefill.onChange} patch={prefill.patch} onSubmit={(v) => create.mutate(v)} />
     </>
   );
 }

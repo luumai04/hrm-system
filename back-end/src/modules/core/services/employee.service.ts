@@ -9,7 +9,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { nextSeq } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { createStateMachine } from '../../../shared/state-machine.ts';
-import { assertInScope, has, hasRole, inScope, scopeWhere, seesEverything } from './access.ts';
+import { assertInScope, has, actsAsHr, inScope, scopeWhere, seesEverything } from './access.ts';
 import * as accounts from '../models/account.repo.ts';
 import * as contracts from '../models/contract.repo.ts';
 import * as repo from '../models/employee.repo.ts';
@@ -33,7 +33,7 @@ export const FIELD_LABELS: Partial<Record<keyof repo.ProfileInput, string>> = {
   joinDate: 'Ngày vào làm',
   employeeType: 'Loại nhân viên',
   officialDate: 'Ngày chính thức',
-  workType: 'Phân loại nhân sự',
+  workType: 'Hình thức làm việc',
   birthPlace: 'Nơi sinh',
   hometown: 'Quê quán',
   nationality: 'Quốc tịch',
@@ -91,7 +91,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
 
   // Danh sách rút gọn cho ô chọn nhân viên trong các form.
   async function pick(actor: Actor, q?: string, status: EmployeeStatus = 'ACTIVE') {
-    const everyone = seesEverything(actor) || hasRole(actor, 'ADMIN');
+    const everyone = seesEverything(actor);
     return repo.pickEmployees(everyone ? undefined : await scopeWhere(actor, 'core.employee', employeesTable.id), q, status);
   }
 
@@ -104,7 +104,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     return {
       ...visible,
       seniority: full ? seniority(row.joinDate, row.resignDate && row.resignDate < today() ? row.resignDate : today()) : null,
-      profileGaps: hasRole(actor, 'HR') ? profileGaps(row) : null,
+      profileGaps: actsAsHr(actor) ? profileGaps(row) : null,
       account: has(actor, 'core.account') && account ? { id: account.id, status: account.status } : null,
       pendingTransfers: has(actor, 'core.assignment') ? (await repo.listTransfers(id)).filter((t) => t.status === 'PENDING') : [],
     };
@@ -215,6 +215,12 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     if (!(await repo.findLite(id))) notFound('Nhân viên');
     await repo.updateEmployee(id, { avatarFileId: await saveFile(actor, file, 'avatar', id) });
     return repo.findEmployeeView(id);
+  }
+
+  // Nhân viên tự đổi ảnh đại diện của mình, lưu ngay, không qua duyệt (chủ dự án chốt 13/12/2026).
+  async function updateMyAvatar(actor: Actor, file: UploadedFile) {
+    if (!actor.employeeId) fail('VALIDATION', 'Tài khoản chưa gắn hồ sơ nhân viên nên không có ảnh đại diện.');
+    return updateAvatar(actor, actor.employeeId, file);
   }
 
   async function history(actor: Actor, id: number) {
@@ -418,6 +424,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     assertPersonalChanges,
     applyPersonalChanges,
     updateAvatar,
+    updateMyAvatar,
     history,
     changeStatus,
     setupGaps,

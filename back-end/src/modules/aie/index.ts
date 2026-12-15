@@ -3,6 +3,7 @@ import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings, setting } from '../../shared/settings.ts';
 import type { RecApi } from '../rec/index.ts';
+import { createAieTools } from './controllers/agent-tools.ts';
 import { createAiModelController } from './controllers/ai-model.controller.ts';
 import { createInterviewSummaryController } from './controllers/interview-summary.controller.ts';
 import { createQuestionController } from './controllers/question.controller.ts';
@@ -21,7 +22,7 @@ const WORKER_INTERVAL_MS = 5000;
 const scoreSetting = (key: string, label: string, value: number) => ({ key, label, type: 'number' as const, min: 0, max: 100, default: value, group: 'Bảng quy đổi mức đáp ứng sang điểm' });
 
 defineSettings('aie', [
-  { key: 'aie.auto_run', label: 'Tự động đánh giá khi có CV mới', type: 'bool', default: false, help: 'Tắt: HR bấm "Phân tích" ở từng hồ sơ hoặc cả vị trí. Bật: CV mới tự được phân tích.' },
+  { key: 'aie.auto_run', label: 'Tự động đánh giá khi có CV mới', type: 'bool', default: true, help: 'Bật: lưu hồ sơ, xác nhận hồ sơ tải hàng loạt hoặc thay CV thì tự chấm. Tắt: HR bấm "Phân tích" ở từng hồ sơ hoặc cả vị trí.' },
   { key: 'aie.anonymize', label: 'Ẩn thông tin cá nhân trước khi chấm', type: 'bool', default: true, help: 'Họ tên, email, SĐT, địa chỉ, ngày sinh, giới tính, tình trạng hôn nhân, link mạng xã hội. Dùng dịch vụ bên ngoài thì luôn ẩn.' },
   scoreSetting('aie.score_exceeds', 'Vượt yêu cầu', 100),
   scoreSetting('aie.score_meets', 'Đáp ứng', 100),
@@ -35,13 +36,13 @@ defineSettings('aieops', [
   { key: 'aie.timeout_seconds', label: 'Thời gian tối đa mỗi lượt', type: 'number', min: 30, max: 600, default: 180, unit: 'giây' },
   { key: 'aie.retries', label: 'Số lần thử lại khi lỗi', type: 'number', min: 0, max: 5, default: 2, unit: 'lần' },
   { key: 'aie.concurrency', label: 'Số lượt xử lý song song', type: 'number', min: 1, max: 10, default: 2, unit: 'lượt' },
-  { key: 'aie.allow_external', label: 'Cho phép gửi CV ra ngoài', type: 'bool', default: false, help: 'Bật để dùng dịch vụ AI không nằm trên máy chủ nội bộ. Khi đó thông tin cá nhân luôn được ẩn trước khi chấm.' },
+  { key: 'aie.allow_external', label: 'Cho phép gửi dữ liệu ra dịch vụ AI bên ngoài', type: 'bool', default: false, help: 'Dùng chung cho đánh giá CV và Trợ lý AI. CV luôn được ẩn thông tin cá nhân trước khi chấm; Trợ lý gửi dữ liệu nhân sự mà người hỏi được xem.' },
 ]);
 
 export function createAieModule({ rec, events, notifier }: { rec: RecApi; events: EventBus; notifier: Notifier }) {
   const models = createModelService();
   const pipeline = createPipeline({ rec, models, notifier });
-  const review = createReviewService({ rec });
+  const review = createReviewService({ rec, modelProblem: async () => (await models.usable()).problem });
   const questions = createQuestionService({ rec, models });
   const summaries = createInterviewSummaryService({ rec, models });
   const talent = createTalentService({ rec, models, pipeline });
@@ -70,6 +71,10 @@ export function createAieModule({ rec, events, notifier }: { rec: RecApi; events
     // Cài đặt port InterviewQuestionPort của REC.
     questions: { forInterview: questions.forInterview },
     jobs,
+    // AIE mục 9.4: tool cho AI HR Agent.
+    tools: createAieTools({ review }),
+    // AGT dùng chung mô hình LLM, embedding và cờ gửi dữ liệu ra ngoài (chủ dự án chốt 13/12/2026).
+    api: { usableModels: models.usable },
     services: { models, pipeline, review, questions, summaries, talent },
     seed: async () => {
       await models.checkVector();

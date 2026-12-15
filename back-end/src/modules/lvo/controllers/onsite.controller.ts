@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { controller, dateStr, id, idParam, parse, queryOf, sendExcel } from '../../../shared/http.ts';
+import { controller, dateStr, id, idParam, optionalId, parse, queryOf, sendExcel } from '../../../shared/http.ts';
 import type { RequestStatus } from '../../core/index.ts';
 import type { OnsiteService } from '../services/onsite.service.ts';
 
@@ -11,7 +11,7 @@ const onsiteFields = z.object({
   toDate: dateStr,
   purpose: z.string().trim().min(1, 'Vui lòng nhập mục đích.').max(1000),
 });
-const onsiteSchema = onsiteFields.extend({ memberIds: z.array(id).default([]) });
+const onsiteSchema = onsiteFields.extend({ memberIds: z.array(id).default([]), requestTypeId: optionalId });
 const memberSchema = z.object({ employeeId: id, add: z.boolean() });
 
 const gpsSchema = z.object({

@@ -3,7 +3,6 @@ import { upload } from '../../shared/files.ts';
 import type { AccountController } from './controllers/account.controller.ts';
 import type { AnnouncementController } from './controllers/announcement.controller.ts';
 import type { DocumentController } from './controllers/document.controller.ts';
-import type { ApprovalPolicyController } from './controllers/approval-policy.controller.ts';
 import type { AuthController } from './controllers/auth.controller.ts';
 import type { ContractController } from './controllers/contract.controller.ts';
 import type { WorkforceReportController } from './controllers/workforce-report.controller.ts';
@@ -13,6 +12,8 @@ import type { ProfileRequestController } from './controllers/profile-request.con
 import type { ResignationController } from './controllers/resignation.controller.ts';
 import type { RoleController } from './controllers/role.controller.ts';
 import type { SystemController } from './controllers/system.controller.ts';
+import type { ApprovalController } from './controllers/approval.controller.ts';
+import type { WorkflowController } from './controllers/workflow.controller.ts';
 import { can, requireLogin } from './controllers/middleware.ts';
 
 export interface CoreControllers {
@@ -27,7 +28,8 @@ export interface CoreControllers {
   account: AccountController;
   role: RoleController;
   system: SystemController;
-  approvalPolicy: ApprovalPolicyController;
+  workflow: WorkflowController;
+  approvals: Record<'resignations' | 'profile-requests', ApprovalController>;
 }
 
 // /api/auth: đăng nhập, phiên, mật khẩu; chưa đăng nhập vẫn gọi được.
@@ -74,6 +76,8 @@ export function createCoreRoutes(c: CoreControllers) {
   router.put('/employees/:id', can('core.employee', 'update'), c.employee.update);
   router.post('/employees/:id/status', can('core.employee', 'update'), c.employee.changeStatus);
   router.post('/employees/:id/avatar', can('core.employee', 'update'), upload.single('file'), c.employee.updateAvatar);
+  // Ảnh của chính mình: chỉ cần đăng nhập, không qua duyệt.
+  router.post('/me/avatar', upload.single('file'), c.employee.updateMyAvatar);
   router.get('/employees/:id/history', can('core.history'), c.employee.history);
   router.get('/employees/:id/transfers', can('core.assignment'), c.employee.listTransfers);
   router.post('/employees/:id/transfers', can('core.assignment', 'update'), c.employee.createTransfer);
@@ -81,19 +85,19 @@ export function createCoreRoutes(c: CoreControllers) {
 
   router.get('/profile-requests', can('core.profile_request'), c.profileRequest.list);
   router.post('/profile-requests', can('core.profile_request', 'create'), upload.array('files', 3), c.profileRequest.create);
-  router.post('/profile-requests/:id/approve', can('core.profile_request', 'approve'), c.profileRequest.approve);
-  router.post('/profile-requests/:id/reject', can('core.profile_request', 'approve'), c.profileRequest.reject);
-  router.post('/profile-requests/:id/cancel', can('core.profile_request', 'create'), c.profileRequest.cancel);
 
   // Đơn xin nghỉ việc; duyệt kiểm tra trong service theo chuỗi duyệt, như các đơn của ATT, LVO.
   router.get('/resignations', can('core.resignation'), c.resignation.list);
   router.post('/resignations', can('core.resignation', 'create'), c.resignation.create);
-  router.post('/resignations/:id/approve', c.resignation.approve);
-  router.post('/resignations/:id/reject', c.resignation.reject);
-  router.post('/resignations/:id/cancel', c.resignation.cancel);
-  router.post('/resignations/:id/request-info', c.resignation.requestInfo);
-  router.post('/resignations/:id/supplement', c.resignation.supplement);
-  router.get('/resignations/:id/approval', c.resignation.trail);
+  // Quyền duyệt kiểm tra trong service theo quy trình duyệt của từng đơn.
+  for (const [path, approval] of Object.entries(c.approvals)) {
+    router.post(`/${path}/:id/approve`, approval.approve);
+    router.post(`/${path}/:id/reject`, approval.reject);
+    router.post(`/${path}/:id/cancel`, approval.cancel);
+    router.post(`/${path}/:id/request-info`, approval.requestInfo);
+    router.post(`/${path}/:id/supplement`, approval.supplement);
+    router.get(`/${path}/:id/approval`, approval.trail);
+  }
 
   router.get('/announcements', c.announcement.list);
   router.post('/announcements', can('core.announcement', 'create'), upload.array('files', 5), c.announcement.create);
@@ -140,8 +144,15 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/notifications/:id/read', c.system.readNotification);
   router.get('/files/:id', c.system.file);
 
-  router.get('/approval-policies', can('core.approval'), c.approvalPolicy.list);
-  router.put('/approval-policies/:type', can('core.approval', 'update'), c.approvalPolicy.save);
+  router.get('/approval-workflows', can('core.approval'), c.workflow.list);
+  router.post('/approval-workflows', can('core.approval', 'update'), c.workflow.create);
+  router.put('/approval-workflows/:id', can('core.approval', 'update'), c.workflow.update);
+  router.delete('/approval-workflows/:id', can('core.approval', 'update'), c.workflow.remove);
+  router.get('/approval-workflows/roles', can('core.approval'), c.workflow.roles);
+  router.get('/request-types', can('core.approval'), c.workflow.types);
+  router.get('/request-types/active', c.workflow.activeTypes);
+  router.post('/request-types', can('core.approval', 'update'), c.workflow.createType);
+  router.put('/request-types/:id', can('core.approval', 'update'), c.workflow.updateType);
 
   return router;
 }

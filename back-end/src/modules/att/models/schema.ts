@@ -1,7 +1,7 @@
 import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, serial, text, unique } from 'drizzle-orm/pg-core';
 import { at, day } from '../../../shared/schema.ts';
-import { employees, type ActiveStatus, type RequestStatus } from '../../core/models/schema.ts';
-import type { AdjustmentKind, CalendarPeriodType, OtType, PunchKind, PunchSource, ResultStatus, WorkMode } from './policy.ts';
+import { employees, requestTypes, type ActiveStatus, type RequestStatus } from '../../core/models/schema.ts';
+import type { AdjustmentKind, CalendarPeriodType, LateEarlyKind, OtType, PunchKind, PunchSource, ResultStatus, WorkMode } from './policy.ts';
 
 export const attCalendarPeriods = pgTable('att_calendar_periods', {
   id: serial('id').primaryKey(),
@@ -87,6 +87,7 @@ export const attShiftChanges = pgTable('att_shift_changes', {
   id: serial('id').primaryKey(),
   code: text('code').notNull().unique(),
   employeeId: integer('employee_id').notNull().references(() => employees.id),
+  requestTypeId: integer('request_type_id').references(() => requestTypes.id),
   reason: text('reason').notNull(),
   status: text('status').$type<RequestStatus>().notNull().default('PENDING'),
   deciderId: integer('decider_id'),
@@ -164,6 +165,7 @@ export const attAdjustments = pgTable('att_adjustments', {
   id: serial('id').primaryKey(),
   code: text('code').notNull().unique(),
   employeeId: integer('employee_id').notNull().references(() => employees.id),
+  requestTypeId: integer('request_type_id').references(() => requestTypes.id),
   date: day('date').notNull(),
   shiftId: integer('shift_id').notNull().references(() => attShifts.id),
   kind: text('kind').$type<AdjustmentKind>().notNull(),
@@ -179,10 +181,29 @@ export const attAdjustments = pgTable('att_adjustments', {
   createdAt: at('created_at').notNull(),
 });
 
+// Đơn đi muộn, về sớm (chủ dự án chốt 13/12/2026): duyệt xong thì số phút đăng ký không tính muộn / sớm ở ca đó.
+export const attLateEarly = pgTable('att_late_early', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  employeeId: integer('employee_id').notNull().references(() => employees.id),
+  requestTypeId: integer('request_type_id').references(() => requestTypes.id),
+  date: day('date').notNull(),
+  shiftId: integer('shift_id').notNull().references(() => attShifts.id),
+  kind: text('kind').$type<LateEarlyKind>().notNull(),
+  minutes: integer('minutes').notNull(),
+  reason: text('reason').notNull(),
+  status: text('status').$type<RequestStatus>().notNull().default('PENDING'),
+  deciderId: integer('decider_id'),
+  decidedAt: at('decided_at'),
+  decisionReason: text('decision_reason'),
+  createdAt: at('created_at').notNull(),
+});
+
 export const attOtRequests = pgTable('att_ot_requests', {
   id: serial('id').primaryKey(),
   code: text('code').notNull().unique(),
   employeeId: integer('employee_id').notNull().references(() => employees.id),
+  requestTypeId: integer('request_type_id').references(() => requestTypes.id),
   date: day('date').notNull(),
   startTime: text('start_time').notNull(),
   endTime: text('end_time').notNull(),
@@ -286,6 +307,7 @@ export type Punch = typeof attPunches.$inferSelect;
 export type Result = typeof attResults.$inferSelect;
 export type OtRequest = typeof attOtRequests.$inferSelect;
 export type Adjustment = typeof attAdjustments.$inferSelect;
+export type LateEarly = typeof attLateEarly.$inferSelect;
 export type ShiftChange = typeof attShiftChanges.$inferSelect;
 export type Period = typeof attPeriods.$inferSelect;
 export type Feedback = typeof attFeedback.$inferSelect;

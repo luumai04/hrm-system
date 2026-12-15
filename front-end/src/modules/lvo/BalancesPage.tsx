@@ -1,6 +1,6 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { FormDialog, type FormValues } from '@/components/data/form';
+import { FormDialog, type FormValues, type Option } from '@/components/data/form';
 import { DataBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
@@ -35,6 +35,7 @@ interface LeaveType {
   description: string | null;
   status: string;
   isSystem: boolean;
+  workflowId: number | null;
 }
 
 function Balances() {
@@ -98,14 +99,15 @@ function Balances() {
   );
 }
 
-function LeaveTypes() {
+// Loại nghỉ thuộc nhóm Đơn vắng mặt; mỗi loại chọn quy trình duyệt, bỏ trống là dùng quy trình mặc định của đơn nghỉ.
+export function LeaveTypes({ workflows, defaultWorkflow }: { workflows: Option[]; defaultWorkflow: string }) {
   const [editing, setEditing] = useState<Partial<LeaveType> | null>(null);
   const query = useFetch<LeaveType[]>('/lvo/types');
   const close = () => setEditing(null);
-  const save = useAction((v: FormValues) => (editing?.id ? api.put(`/lvo/types/${editing.id}`, v) : api.post('/lvo/types', v)), { refresh: '/lvo/types', success: 'Đã lưu loại đơn.', onDone: close });
+  const save = useAction((v: FormValues) => (editing?.id ? api.put(`/lvo/types/${editing.id}`, v) : api.post('/lvo/types', v)), { refresh: '/lvo/types', success: 'Đã lưu loại nghỉ.', onDone: close });
   const toggle = useAction((r: LeaveType) => api.post(`/lvo/types/${r.id}/status`, { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), { refresh: '/lvo/types' });
   return (
-    <Panel title="Loại đơn" actions={<Button size="sm" onClick={() => setEditing({ paid: true, deductAnnual: false, allowHalfDay: true, noticeDays: 1, backdateDays: 0 })}><Plus />Thêm loại đơn</Button>}>
+    <Panel title="Loại nghỉ" actions={<Button size="sm" onClick={() => setEditing({ paid: true, deductAnnual: false, allowHalfDay: true, noticeDays: 1, backdateDays: 0 })}><Plus />Thêm loại nghỉ</Button>}>
       <DataBlock query={query}>
         {(rows) => (
           <DataTable
@@ -118,6 +120,7 @@ function LeaveTypes() {
               { header: 'Trừ phép năm', cell: (r) => (r.deductAnnual ? 'Có' : 'Không') },
               { header: 'Tính là đi làm', cell: (r) => (r.countsAsWork ? 'Có' : 'Không') },
               { header: 'Báo trước', cell: (r) => `${r.noticeDays} ngày`, align: 'right' },
+              { header: 'Quy trình duyệt', cell: (r) => workflows.find((w) => w.value === String(r.workflowId))?.label ?? defaultWorkflow, hideOnMobile: true },
               { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} label={r.status === 'ACTIVE' ? 'Hoạt động' : undefined} /> },
             ]}
             actions={(r) => (
@@ -132,13 +135,14 @@ function LeaveTypes() {
       <FormDialog
         open={Boolean(editing)}
         onOpenChange={close}
-        title={editing?.id ? 'Sửa loại đơn' : 'Thêm loại đơn'}
+        title={editing?.id ? 'Sửa loại nghỉ' : 'Thêm loại nghỉ'}
         wide
         busy={save.isPending}
-        initial={editing as FormValues}
+        initial={{ ...editing, workflowId: editing?.workflowId ? String(editing.workflowId) : undefined } as FormValues}
         fields={[
           { name: 'code', label: 'Mã ký hiệu', required: true, help: 'Hiển thị trên bảng công' },
-          { name: 'name', label: 'Tên loại đơn', required: true },
+          { name: 'name', label: 'Tên loại nghỉ', required: true },
+          { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', options: workflows, placeholder: defaultWorkflow, help: 'Bỏ trống là dùng quy trình mặc định của đơn nghỉ' },
           { name: 'countsAsWork', label: 'Tính là đi làm', type: 'bool', help: 'WFH, đào tạo, hội nghị: đủ công như ngày đi làm, không cần chấm công, không trừ phép' },
           { name: 'paid', label: 'Có lương', type: 'bool', when: (v) => !v.countsAsWork },
           { name: 'deductAnnual', label: 'Trừ phép năm', type: 'bool', when: (v) => Boolean(v.paid) && !v.countsAsWork },
@@ -152,7 +156,7 @@ function LeaveTypes() {
         onSubmit={(v) => {
           const work = Boolean(v.countsAsWork);
           const paid = work || Boolean(v.paid);
-          save.mutate({ ...v, countsAsWork: work, paid, deductAnnual: paid && !work ? Boolean(v.deductAnnual) : false, maxDays: v.maxDays === '' ? null : v.maxDays });
+          save.mutate({ ...v, countsAsWork: work, paid, deductAnnual: paid && !work ? Boolean(v.deductAnnual) : false, maxDays: v.maxDays === '' ? null : v.maxDays, workflowId: v.workflowId ? Number(v.workflowId) : null });
         }}
       />
     </Panel>
@@ -168,12 +172,3 @@ export function BalancesPage() {
   );
 }
 
-// Loại đơn nghỉ do HR cấu hình; Điều chỉnh chấm công và Đổi ca là loại cố định của hệ thống.
-export function LeaveTypesPage() {
-  return (
-    <>
-      <PageHeader title="Loại đơn" note="Các loại nghỉ nhân viên chọn khi tạo đơn từ. Điều chỉnh chấm công và Đổi ca là loại cố định của hệ thống." />
-      <LeaveTypes />
-    </>
-  );
-}

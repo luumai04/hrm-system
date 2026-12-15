@@ -9,9 +9,6 @@ import { hashPassword, tempPassword, type AuthService } from './auth.service.ts'
 import { FUNCTIONS } from '../models/catalog.ts';
 import * as employees from '../models/employee.repo.ts';
 
-// Hai chức năng này không gỡ được khỏi System Admin, tránh khóa hệ thống (CORE mục 2.3).
-const ADMIN_LOCKED_FUNCTIONS = ['core.role', 'core.permission'];
-
 export async function createUser(values: { employeeId?: number | null; email: string; password: string; mustChange?: boolean; roleIds: number[] }) {
   const passwordHash = hashPassword(values.password);
   const id = await repo.insertUser({ employeeId: values.employeeId ?? null, email: values.email, passwordHash, mustChange: values.mustChange ?? true });
@@ -153,13 +150,13 @@ export function createAccountService({ notifier, auth }: { notifier: Notifier; a
 
   async function setPermissions(actor: Actor, id: number, items: PermissionInput[]) {
     const role = (await repo.findRole(id)) ?? notFound('Vai trò');
+    // System Admin luôn toàn quyền (chủ dự án chốt 13/12/2026), cũng tránh khóa hệ thống (CORE mục 2.3).
+    if (role.code === 'ADMIN') fail('VALIDATION', 'System Admin luôn có toàn quyền hệ thống, không sửa được quyền của vai trò này.');
     if (hasRole(actor, role.code)) fail('VALIDATION', 'Không ai được tự sửa quyền của vai trò mình đang giữ.');
-    const locked = role.code === 'ADMIN' ? ADMIN_LOCKED_FUNCTIONS : [];
     const before = await permissions(id);
     await tx(async () => {
-      await repo.deletePermissions(id, locked);
+      await repo.deletePermissions(id, []);
       for (const item of items) {
-        if (locked.includes(item.key)) continue;
         // BR-CORE-22: có quyền ghi hoặc duyệt thì tự có quyền xem.
         const view = item.view || item.create || item.update || item.delete || item.approve;
         if (view) await repo.insertPermission(id, item.key, { ...item, view });

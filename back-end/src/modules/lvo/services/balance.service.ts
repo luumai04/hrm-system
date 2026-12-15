@@ -37,7 +37,8 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     const employee = (await core.employee(employeeId))!;
     const base = setting('lvo.annual_days');
     const fullYear = fullYearGrant(employee.joinDate, year, base, setting('lvo.seniority_days'), setting('lvo.seniority_years'));
-    const yearTotal = proratedTotal(fullYear, firstGrantMonth(employee.joinDate, year));
+    // Bán thời gian không được cấp phép năm.
+    const yearTotal = employee.workType === 'PART_TIME' ? 0 : proratedTotal(fullYear, firstGrantMonth(employee.joinDate, year));
     const previous = await repo.findBalance(employeeId, year - 1);
     const carry = previous ? Math.min(Math.max(0, availableBalance(previous, 0, `${year - 1}-12-31`)), setting('lvo.carry_max')) : 0;
     const balance = await repo.insertBalance({ employeeId, year, yearTotal, carry, carryExpiry: carry ? carryExpiryOf(year) : null });
@@ -50,10 +51,21 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     const balance = await ensureBalance(employeeId, year);
     if (balance.accruedMonth >= month) return;
     const employee = (await core.employee(employeeId))!;
+    if (employee.workType === 'PART_TIME') {
+      await repo.updateBalance(balance.id, { accruedMonth: month, partTimeUntil: month, grantBase: balance.granted });
+      return;
+    }
     const method = setting<GrantMethod>('lvo.grant_method');
-    const target = GRANT_STRATEGIES[method](balance.yearTotal, firstGrantMonth(employee.joinDate, year), month);
+    let { yearTotal } = balance;
+    let first = firstGrantMonth(employee.joinDate, year);
+    // Từng là bán thời gian trong năm: phần đã cấp giữ nguyên, cấp thêm từ tháng sau tháng chuyển như người mới vào.
+    if (balance.partTimeUntil) {
+      first = Math.max(first, balance.partTimeUntil + 1);
+      yearTotal = proratedTotal(fullYearGrant(employee.joinDate, year, setting('lvo.annual_days'), setting('lvo.seniority_days'), setting('lvo.seniority_years')), first);
+    }
+    const target = balance.grantBase + GRANT_STRATEGIES[method](yearTotal, first, month);
     const delta = target - balance.granted;
-    await repo.updateBalance(balance.id, { granted: target, accruedMonth: month });
+    await repo.updateBalance(balance.id, { granted: target, accruedMonth: month, ...(balance.partTimeUntil ? { yearTotal: balance.grantBase + yearTotal } : {}) });
     if (delta > 0) await record(balance, 'GRANT', delta, null, `Cấp phép đến tháng ${month}`);
   }
 

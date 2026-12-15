@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { controller, idParam, optionalText, parse } from '../../../shared/http.ts';
+import { controller, idParam, optionalId, optionalText, parse } from '../../../shared/http.ts';
 import type { LeaveTypeService } from '../services/leave-type.service.ts';
 
 const typeSchema = z
@@ -14,6 +14,7 @@ const typeSchema = z
     backdateDays: z.coerce.number().int().min(0).max(30).default(0),
     maxDays: z.coerce.number().min(0.5).max(365).nullish().transform((v) => v ?? null),
     requireAttachment: z.boolean().default(false),
+    workflowId: optionalId,
     description: optionalText(500),
   })
   // BR-LVO-01.

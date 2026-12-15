@@ -57,7 +57,7 @@ export function employeeFields(departments: Opt, positions: Opt, managers: Opt):
     { name: 'joinDate', label: 'Ngày vào làm', type: 'date', required: true, section: job },
     { name: 'employeeType', label: 'Loại nhân viên', type: 'select', required: true, options: toOptions(EMPLOYEE_TYPES), section: job },
     { name: 'officialDate', label: 'Ngày chính thức', type: 'date', section: job },
-    { name: 'workType', label: 'Phân loại nhân sự', type: 'select', required: true, options: toOptions(WORK_TYPES), section: job },
+    { name: 'workType', label: 'Hình thức làm việc', type: 'select', required: true, options: toOptions(WORK_TYPES), section: job },
     { name: 'departmentId', label: 'Phòng ban', type: 'select', required: true, options: departments, section: job },
     { name: 'positionId', label: 'Chức danh', type: 'select', required: true, options: positions, section: job },
     { name: 'managerId', label: 'Quản lý trực tiếp', type: 'select', options: managers, help: 'Bỏ trống để lấy Trưởng phòng', section: job },

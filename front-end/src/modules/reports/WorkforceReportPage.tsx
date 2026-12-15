@@ -96,7 +96,7 @@ const DIMENSIONS: Dimension<WorkforceFact>[] = [
     time: true,
   },
   { key: 'department', label: 'Phòng ban', value: (f) => f.department },
-  { key: 'workType', label: 'Full-time, Part-time', value: (f) => f.workType },
+  { key: 'workType', label: 'Hình thức làm việc', value: (f) => f.workType },
   {
     key: 'employeeType',
     label: 'Loại nhân viên',
@@ -321,7 +321,7 @@ export function WorkforceReportPage() {
                   </Panel>
                   <div className="grid gap-4 lg:grid-cols-3">
                     <Structure title="Cơ cấu theo phòng ban" rows={r.structure.departments} total={r.totals.end} />
-                    <Structure title="Full-time, Part-time" rows={r.structure.workTypes} total={r.totals.end} />
+                    <Structure title="Hình thức làm việc" rows={r.structure.workTypes} total={r.totals.end} />
                     <Structure title="Cơ cấu thâm niên" rows={r.structure.tenure} total={r.totals.end} />
                   </div>
                   <div className="space-y-4">

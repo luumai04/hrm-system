@@ -38,7 +38,7 @@ const HANOI = { lat: 21.0285, lng: 105.8542 };
 
 // F09, F10: tọa độ chỉ được lưu sau khi người dùng xác nhận trên bản đồ (BR-LVO-13).
 function LocationDialog({ draft, onClose }: { draft: Draft; onClose: () => void }) {
-  const { hasRole } = useAuth();
+  const { actsAsHr } = useAuth();
   const [value, setValue] = useState(draft);
   const [confirmed, setConfirmed] = useState(Boolean(draft.id));
   const [results, setResults] = useState<{ label: string; lat: number; lng: number }[]>([]);
@@ -90,7 +90,7 @@ function LocationDialog({ draft, onClose }: { draft: Draft; onClose: () => void 
         ) : null}
         <LocationMap lat={value.lat} lng={value.lng} radius={value.radius} onPlace={place} />
         <p className="num text-muted-foreground text-xs">Tọa độ: {value.lat.toFixed(6)}, {value.lng.toFixed(6)}</p>
-        {hasRole('HR') ? (
+        {actsAsHr ? (
           <label className="flex items-center gap-2">
             <Checkbox checked={value.forAttendance} onCheckedChange={(on) => set({ forAttendance: Boolean(on) })} />
             Dùng để chấm công hằng ngày (văn phòng, công trường)

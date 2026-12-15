@@ -1,6 +1,7 @@
 import { CalendarCheck, CalendarOff, Hourglass, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { FilterSelect } from '@/components/data/form';
+import { toOptions, WORK_TYPES } from '@/lib/labels';
 import { DataBlock, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { distinctOf, sumOf, type Dimension, type Measure } from '@/components/report/pivot';
@@ -100,8 +101,9 @@ export function LeaveReportPage() {
   const thisYear = Number(todayText().slice(0, 4));
   const [year, setYear] = useState(String(thisYear));
   const [departmentId, setDepartmentId] = useState('');
+  const [workType, setWorkType] = useState('');
   const departments = useOptions('/departments', { status: 'ACTIVE' });
-  const query = useFetch<LeaveReport>('/lvo/report/leave', { year, departmentId });
+  const query = useFetch<LeaveReport>('/lvo/report/leave', { year, departmentId, workType });
   const years = [thisYear + 1, thisYear, thisYear - 1, thisYear - 2].map((y) => ({ value: String(y), label: `Năm ${y}` }));
   // Trục tháng luôn đủ 12 tháng để thấy cả tháng không ai nghỉ.
   const dimensions = useMemo<Dimension<LeaveFact>[]>(
@@ -119,6 +121,7 @@ export function LeaveReportPage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterSelect value={year} onChange={setYear} options={years} placeholder="Năm" className="w-36" />
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" className="w-60" />
+        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi hình thức" />
       </div>
       <DataBlock query={query} rows={6}>
         {(data) => (

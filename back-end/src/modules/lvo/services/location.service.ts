@@ -4,7 +4,7 @@ import { today } from '../../../shared/clock.ts';
 import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import { setting } from '../../../shared/settings.ts';
 import type { GeoPosition } from '../../att/index.ts';
-import { has, hasRole } from '../../core/index.ts';
+import { has, actsAsHr } from '../../core/index.ts';
 import type { ActiveStatus } from '../../core/models/schema.ts';
 import * as repo from '../models/onsite.repo.ts';
 import { nearestSite } from '../models/policy.ts';
@@ -17,11 +17,11 @@ export function createLocationService() {
   }
 
   const assertEditable = (actor: Actor, createdBy: number | null) => {
-    if (!hasRole(actor, 'HR') && createdBy !== actor.employeeId) forbidden('Bạn chỉ sửa được địa điểm do mình tạo.');
+    if (!actsAsHr(actor) && createdBy !== actor.employeeId) forbidden('Bạn chỉ sửa được địa điểm do mình tạo.');
   };
 
   // Chỉ HR quyết định nơi nào được chấm công hằng ngày; Manager tạo địa điểm để đi Onsite.
-  const withAttendanceFlag = (actor: Actor, data: repo.LocationInput, current = false) => ({ ...data, forAttendance: hasRole(actor, 'HR') ? Boolean(data.forAttendance) : current });
+  const withAttendanceFlag = (actor: Actor, data: repo.LocationInput, current = false) => ({ ...data, forAttendance: actsAsHr(actor) ? Boolean(data.forAttendance) : current });
 
   async function create(actor: Actor, input: repo.LocationInput) {
     const data = withAttendanceFlag(actor, input);

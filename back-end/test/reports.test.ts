@@ -52,7 +52,7 @@ after(async () => {
   await closeDb();
 });
 
-test('Quyền xem: nhân sự chỉ HR và Ban giám đốc; chấm công và phép thêm Manager (team); Employee và Admin không có', async () => {
+test('Quyền xem: nhân sự chỉ HR, Ban giám đốc và Admin; chấm công và phép thêm Manager (team); Employee không có', async () => {
   const grants = async (key: string) => ({
     hr: has(await hr(), key),
     board: has(await board(), key),
@@ -60,8 +60,8 @@ test('Quyền xem: nhân sự chỉ HR và Ban giám đốc; chấm công và ph
     staff: has(await staff(), key),
     admin: has(await admin(), key),
   });
-  assert.deepEqual(await grants('core.report'), { hr: true, board: true, manager: false, staff: false, admin: false });
-  for (const key of ['att.report', 'lvo.report']) assert.deepEqual(await grants(key), { hr: true, board: true, manager: true, staff: false, admin: false }, key);
+  assert.deepEqual(await grants('core.report'), { hr: true, board: true, manager: false, staff: false, admin: true });
+  for (const key of ['att.report', 'lvo.report']) assert.deepEqual(await grants(key), { hr: true, board: true, manager: true, staff: false, admin: true }, key);
   assert.equal((await manager()).perms['att.report'].scope, 'TEAM');
   assert.equal((await manager()).perms['lvo.report'].scope, 'TEAM');
   assert.equal((await board()).perms['att.report'].scope, 'ALL');
@@ -112,7 +112,7 @@ test('Nhân sự: đầu kỳ, cuối kỳ, vào, nghỉ, điều chuyển và t
   assert.equal(report.joiners[0].date, '2026-11-05');
   assert.equal(report.leavers[0].reason, 'Xin nghỉ');
   assert.equal(report.leavers[0].departmentName, f.department.name);
-  assert.equal(report.structure.workTypes.find((w) => w.label === 'Part-time')?.count, 1);
+  assert.equal(report.structure.workTypes.find((w) => w.label === 'Bán thời gian')?.count, 1);
   for (const group of [report.structure.departments, report.structure.workTypes, report.structure.tenure]) assert.equal(group.reduce((sum, g) => sum + g.count, 0), totals.end);
 
   // Dữ liệu chi tiết cho pivot: cộng theo phòng trong tháng 11 khớp bảng theo phòng ban; người đổi phòng có dòng ở cả hai phòng.
@@ -120,7 +120,7 @@ test('Nhân sự: đầu kỳ, cuối kỳ, vào, nghỉ, điều chuyển và t
   for (const key of ['start', 'end', 'joined', 'left', 'moveIn', 'moveOut'] as const) {
     for (const d of report.departments) assert.equal(november.filter((r) => r.department === d.name).reduce((sum, r) => sum + r[key], 0), d[key], `${d.name} ${key}`);
   }
-  assert.equal(november.find((r) => r.joined)?.workType, 'Part-time');
+  assert.equal(november.find((r) => r.joined)?.workType, 'Bán thời gian');
   await expectCode('VALIDATION', () => core().workforceReport.facts('2025-01-01', '2026-11-30'));
 });
 
@@ -186,7 +186,7 @@ test('Chấm công và OT: mỗi người một dòng, công theo loại đơn, 
   assert.ok(Buffer.isBuffer(file) && file.length > 500);
 });
 
-test('Chấm công và OT: Manager chỉ thấy team, Ban giám đốc thấy cả công ty, Employee và Admin không có quyền', async () => {
+test('Chấm công và OT: Manager chỉ thấy team, Ban giám đốc thấy cả công ty, Employee không có quyền', async () => {
   const filter = { from: '2026-11-01', to: '2026-11-08' };
   const ids = async (actor: Awaited<ReturnType<typeof hr>>) => (await att().periodReport.report(actor, filter)).people.map((p) => p.employeeId).sort();
   assert.deepEqual(await ids(await manager()), [f.manager.id, f.staff.id].sort());

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import { aieChunks, aieDocuments, aieEvaluations, aieModels, aieResults } from '../src/modules/aie/models/schema.ts';
-import { recApplications } from '../src/modules/rec/models/schema.ts';
+import { recApplications, recCandidates } from '../src/modules/rec/models/schema.ts';
 import { has } from '../src/modules/core/index.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
@@ -103,7 +103,7 @@ beforeEach(() => {
   fake.reset();
   Object.assign(fake.state.decisions, {
     'Node.js': { level: 'EXCEEDS', evidence: ['building API with Node.js and PostgreSQL'] },
-    'Kinh nghiệm': { level: 'MEETS', evidence: ['Backend developer at Sao Viet'], requiredMonths: 24, relevantExperience: [0] },
+    'Kinh nghiệm': { level: 'MEETS', evidence: ['Backend developer at Sao Viet'], requiredMonths: 24, relevantExperience: [1] },
     'Tiếng Anh': { level: 'UNKNOWN', evidence: [] },
   });
 });
@@ -156,20 +156,20 @@ test('BR-AIE-15: dịch vụ bên ngoài bị chặn đến khi Admin cho phép,
   await aie().models.activate(actor, outside.id);
   await saveSetting('aie.allow_external', false);
   // Tắt lại quyền thì mô hình đang chọn không được dùng nữa.
-  assert.match((await aie().models.ops()).problem ?? '', /gửi CV ra ngoài/);
+  assert.match((await aie().models.ops()).problem ?? '', /gửi dữ liệu ra dịch vụ AI bên ngoài/);
   const [local] = (await aie().models.list()).filter((m) => m.kind === 'LLM' && m.name === 'qwen3:8b');
   await aie().models.activate(actor, local.id);
 });
 
 test('AIE mục 6.1, BR-AIE-05, 06, 07, 08, 09: chấm đúng, ẩn danh trước khi đối chiếu, bằng chứng do code kiểm tra', async () => {
   fake.state.decisions['Node.js'] = { level: 'EXCEEDS', evidence: ['building API with Node.js and PostgreSQL', 'mười năm Java tại Google'] };
-  fake.state.decisions['Kinh nghiệm'] = { level: 'NOT_MET', evidence: ['Backend developer at Sao Viet'], requiredMonths: 24, relevantExperience: [0, 7] };
+  fake.state.decisions['Kinh nghiệm'] = { level: 'NOT_MET', evidence: ['Backend developer at Sao Viet'], requiredMonths: 24, relevantExperience: [1, 7] };
   fake.state.decisions['Tiếng Anh'] = { level: 'MEETS', evidence: ['IELTS 8.0'] };
   const row = await evaluated();
   const evaluation = await current(row.id);
   assert.equal(evaluation.status, 'REVIEW');
   assert.equal(evaluation.anonymized, true);
-  assert.equal(evaluation.promptVersion, 'aie-1');
+  assert.equal(evaluation.promptVersion, 'aie-5');
   assert.equal(evaluation.llmModel, 'qwen3:8b');
   assert.equal(evaluation.embeddingModel, 'bge-m3');
   assert.equal(evaluation.cvVersion, 1);
@@ -177,7 +177,8 @@ test('AIE mục 6.1, BR-AIE-05, 06, 07, 08, 09: chấm đúng, ẩn danh trướ
 
   const results = await db().select().from(aieResults).where(eq(aieResults.evaluationId, evaluation.id)).orderBy(aieResults.id);
   const [node, years, english] = results;
-  assert.deepEqual(node.evidence, ['building API with Node.js and PostgreSQL']);
+  // Câu bịa không có trong CV bị bỏ; câu có thật được thay bằng nguyên dòng CV chứa nó.
+  assert.deepEqual(node.evidence, ['Backend developer at Sao Viet building API with Node.js and PostgreSQL from 01/2020 to 12/2022']);
   assert.equal(node.aiLevel, 'EXCEEDS');
   // 36 tháng so với 24 tháng yêu cầu: code ghi đè kết luận của LLM, số thứ tự không tồn tại bị bỏ.
   assert.equal(years.aiLevel, 'EXCEEDS');
@@ -194,6 +195,9 @@ test('AIE mục 6.1, BR-AIE-05, 06, 07, 08, 09: chấm đúng, ẩn danh trướ
   assert.ok(scoring.length >= 5);
   for (const secret of ['Nguyen Van An', 'an.nguyen', '0912', '20/05/1995', 'Le Loi']) assert.ok(!scoring.some((r) => r.user.includes(secret)), secret);
   assert.ok(evaluation.scoringText?.includes('Date of birth: [ẨN]'));
+  // Chốt 13/12/2026: bằng chứng là đúng dòng CV theo số dòng mô hình trả về.
+  const englishPrompt = fake.state.requests.find((r) => r.system.includes('đối chiếu') && r.user.includes('Tên: Tiếng Anh |'))!;
+  assert.match(englishPrompt.user, /^\[1\] /m);
 
   const extraction = fake.state.requests.find((r) => r.system.includes('trích xuất'))!;
   assert.ok(extraction.user.includes('Nguyen Van An'));
@@ -207,7 +211,7 @@ test('AIE mục 6.1, BR-AIE-05, 06, 07, 08, 09: chấm đúng, ẩn danh trướ
 });
 
 test('BR-AIE-09: tiêu chí bắt buộc không đạt thì cảnh báo, không tự loại và không trừ điểm', async () => {
-  fake.state.decisions['Node.js'] = { level: 'NOT_MET', evidence: [] };
+  fake.state.decisions['Node.js'] = { level: 'NOT_MET', evidence: ['Node.js'] };
   const row = await evaluated();
   const evaluation = await current(row.id);
   assert.deepEqual(evaluation.warnings, ['Node.js']);
@@ -224,7 +228,7 @@ test('BR-AIE-05: tắt ẩn danh ở chế độ nội bộ thì văn bản gi�
   assert.ok(evaluation.scoringText?.includes('an.nguyen@example.com'));
 });
 
-test('BR-AIE-13, REC mục 2.3: Manager chỉ thấy lượt đã xác nhận; Interviewer, Admin không có quyền; Ban giám đốc xem như HR nhưng chỉ đọc', async () => {
+test('BR-AIE-13, REC mục 2.3: Manager chỉ thấy lượt đã xác nhận; Interviewer không có quyền, Admin toàn quyền; Ban giám đốc xem như HR nhưng chỉ đọc', async () => {
   const row = await evaluated();
   const evaluation = await current(row.id);
 
@@ -249,9 +253,12 @@ test('BR-AIE-13, REC mục 2.3: Manager chỉ thấy lượt đã xác nhận; I
   assert.deepEqual(seen.history, []);
   assert.ok(!seen.evaluation?.scoringText?.includes('Nguyen Van An'));
   assert.equal((await rec().candidates.detail(await manager(), row.id)).aiScore, 80);
-  await expectCode('FORBIDDEN', async () => aie().review.compare(await manager(), [row.id, row.id]));
+  // Lương mong muốn, nguồn chỉ HR, Ban giám đốc thấy trên bảng tổng hợp.
+  const managerRow = (await aie().review.table(await manager(), jobId)).rows.find((r) => r.applicationId === row.id)!;
+  assert.deepEqual([managerRow.expectedSalary, managerRow.source], [null, null]);
 
-  for (const actor of [await interviewer(), await admin()]) assert.equal(has(actor, 'aie.result'), false);
+  assert.equal(has(await interviewer(), 'aie.result'), false);
+  assert.equal(has(await admin(), 'aie.result', 'update'), true);
   assert.equal(has(await board(), 'aie.result', 'update'), false);
   assert.equal(has(await admin(), 'aie.model', 'update'), true);
   assert.equal(has(await hr(), 'aie.model'), false);
@@ -369,6 +376,71 @@ test('REC mục 6.2: upload hàng loạt chỉ trích xuất, điền vào hồ 
   await aie().pipeline.drain();
   assert.equal((await current(row.id)).status, 'REVIEW');
   assert.equal(fake.state.requests.filter((r) => r.system.includes('trích xuất')).length, 1);
+});
+
+test('Thêm ứng viên: AI điền học vấn, công việc vào ô trống, không ghi đè điều HR đã nhập; Hủy thì xóa hẳn hồ sơ chờ xác nhận', async () => {
+  const saved = fake.state.profile;
+  fake.state.profile = {
+    ...saved,
+    education: [
+      { school: 'Cao đẳng FPT', level: 'COLLEGE', major: 'Lập trình', graduationYear: 2017 },
+      { school: 'Đại học Bách khoa', level: 'BACHELOR', major: 'Khoa học máy tính', graduationYear: 2019 },
+    ],
+    experience: [
+      { company: 'Sao Viet', title: 'Backend', fromYear: 2020, fromMonth: 1, toYear: 2022, toMonth: 12, isCurrent: false, description: 'API Node.js', skills: ['Node.js'] },
+      { company: 'Mây Xanh', title: 'Trưởng nhóm Backend', fromYear: 2023, fromMonth: 1, toYear: null, toMonth: null, isCurrent: true, description: 'Dẫn nhóm', skills: ['Node.js'] },
+    ],
+  };
+  try {
+    const [row] = await rec().candidates.bulkUpload(await hr(), jobId, [file(makePdf([CV_LINES]), 'mot-cv.pdf')]);
+    await aie().pipeline.drain();
+    const filled = await rec().candidates.detail(await hr(), row.id);
+    assert.deepEqual(
+      [filled.educationLevel, filled.school, filled.major, filled.currentCompany, filled.currentTitle],
+      ['BACHELOR', 'Đại học Bách khoa', 'Khoa học máy tính', 'Mây Xanh', 'Trưởng nhóm Backend'],
+    );
+    assert.ok(Number(filled.yearsExperience) >= 3);
+
+    // HR đã nhập công ty thì AI không ghi đè.
+    const manual = await rec().candidates.create(await hr(), jobId, candidate({ currentCompany: 'Công ty HR nhập' }), cv(), true);
+    await aie().pipeline.rerun(await hr(), manual.id);
+    await aie().pipeline.drain();
+    const kept = await rec().candidates.detail(await hr(), manual.id);
+    assert.equal(kept.currentCompany, 'Công ty HR nhập');
+    assert.equal(kept.school, 'Đại học Bách khoa');
+
+    // Hủy: xóa hồ sơ, file CV, kết quả AI và ứng viên tạm.
+    await expectCode('VALIDATION', async () => rec().candidates.discard(await hr(), manual.id));
+    await rec().candidates.discard(await hr(), row.id);
+    assert.equal(await application(row.id), undefined);
+    assert.equal((await evaluationsOf(row.id)).length, 0);
+    assert.equal((await db().select().from(recCandidates).where(eq(recCandidates.id, row.candidateId))).length, 0);
+  } finally {
+    fake.state.profile = saved;
+  }
+});
+
+test('Xác nhận hồ sơ tạm bằng ứng viên có sẵn: chặn nếu đã có hồ sơ ở vị trí này, bỏ ứng viên tạm khi dùng', async () => {
+  const actor = await hr();
+  const applied = await apply();
+  const [draft] = await rec().candidates.bulkUpload(actor, jobId, [file(makePdf([CV_LINES]), 'trung.pdf')]);
+  const input = { fullName: 'Ứng viên trùng', email: null, phone: '0900000001', source: 'LinkedIn', referrerId: null, consent: true, note: null };
+  await expectCode('MSG-REC-03', () => rec().candidates.confirm(actor, draft.id, input, applied.candidateId));
+
+  const other = await rec().hiring.createJob(actor, { title: 'Kiểm thử viên', departmentId: f.department.id, positionId: f.position.id, quantity: 1, description: 'Kiểm thử', requirements: 'Cẩn thận', benefits: 'Tốt', deadline: null, ownerId: null, requestId: null });
+  await rec().hiring.saveCriteria(actor, other.id, CRITERIA);
+  await rec().hiring.changeJobStatus(actor, other.id, 'OPEN');
+  const [second] = await rec().candidates.bulkUpload(actor, other.id, [file(makePdf([CV_LINES]), 'trung-2.pdf')]);
+  await rec().candidates.confirm(actor, second.id, input, applied.candidateId);
+  assert.equal((await application(second.id)).candidateId, applied.candidateId);
+  assert.equal((await db().select().from(recCandidates).where(eq(recCandidates.id, second.candidateId))).length, 0);
+});
+
+test('Tải nhiều CV: tối đa 10 file mỗi lần (chốt 15/12/2026)', async () => {
+  const files = Array.from({ length: 11 }, (_, i) => file(makePdf([CV_LINES]), `cv-${i}.pdf`));
+  const actor = await hr();
+  await expectCode('VALIDATION', () => rec().candidates.bulkUpload(actor, jobId, files));
+  await rec().candidates.bulkUpload(actor, jobId, files.slice(0, 10));
 });
 
 test('AIE mục 4: tắt tự động đánh giá thì CV mới không chạy, HR tự bấm được; hồ sơ hàng loạt vẫn trích xuất', async () => {
@@ -498,12 +570,22 @@ test('Khởi động lại: lượt đang xử lý dở quay lại hàng đợi'
   assert.equal((await current(row.id)).status, 'REVIEW');
 });
 
-test('F03.1: mỗi tiêu chí nhận đoạn liên quan nhất, tối đa 5 đoạn', async () => {
+test('Chấm theo cả CV (chốt 13/12/2026): CV thường gửi nguyên CV có số dòng; CV quá dài mới lọc đoạn gần nhất', async () => {
   const sections = Array.from({ length: 8 }, (_, i) => [`SECTION ${'ABCDEFGH'[i]}`, `Unrelated gardening topic number ${i}`, '']).flat();
   await evaluated([...sections, 'SKILLS', 'Node.js expert with deep Node.js runtime knowledge']);
-  const prompt = fake.state.requests.filter((r) => r.system.includes('đối chiếu')).find((r) => r.user.startsWith('Tiêu chí: Node.js'))!;
-  const passages = prompt.user.slice(prompt.user.indexOf('<cv>')).split('\n---\n');
-  assert.equal(passages.length, 5);
+  const promptOf = () => fake.state.requests.filter((r) => r.system.includes('đối chiếu')).findLast((r) => r.user.includes('Tên: Node.js |'))!;
+  const whole = promptOf().user;
+  assert.ok(!whole.includes('\n---\n'));
+  for (const text of ['gardening topic number 0', 'gardening topic number 7', 'Node.js expert']) assert.ok(whole.includes(text), text);
+
+  // 8 trang, mỗi trang 45 dòng x 25 từ ngắn (vừa khổ giấy), khoảng 9.000 từ: lọc 8 đoạn gần tiêu chí nhất.
+  fake.reset();
+  const page = (i: number) => [`SECTION ${'ABCDEFGH'[i]}`, ...Array.from({ length: 45 }, () => Array.from({ length: 25 }, () => `g${i}`).join(' '))];
+  const pages = [...Array.from({ length: 7 }, (_, i) => page(i)), [...page(7), '', 'SKILLS', 'Node.js expert with deep Node.js runtime knowledge']];
+  await rec().candidates.create(await hr(), jobId, candidate(), file(makePdf(pages)), true);
+  await aie().pipeline.drain();
+  const passages = promptOf().user.slice(promptOf().user.indexOf('<cv>')).split('\n---\n');
+  assert.equal(passages.length, 8);
   assert.ok(passages[0].includes('Node.js expert'));
 });
 
@@ -533,16 +615,22 @@ test('F05.1, BR-AIE-11: hồ sơ Loại không xếp hạng; hồ sơ chưa có 
   await aie().pipeline.drain();
 });
 
-test('F05.2: so sánh 2 đến 4 ứng viên cùng vị trí', async () => {
-  fake.state.decisions['Node.js'] = { level: 'NOT_MET', evidence: [] };
+test('Bảng tổng hợp ứng viên: mỗi tiêu chí một cột, so sánh ngay trên bảng; lọc và xuất Excel (chốt 13/12/2026)', async () => {
+  fake.state.decisions['Node.js'] = { level: 'NOT_MET', evidence: ['Node.js'] };
   const weak = await evaluated();
   fake.state.decisions['Node.js'] = { level: 'MEETS', evidence: ['Node.js'] };
   const strong = await evaluated();
-  await expectCode('VALIDATION', async () => aie().review.compare(await hr(), [weak.id]));
-  const result = await aie().review.compare(await hr(), [weak.id, strong.id]);
-  assert.deepEqual(result.candidates.map((x) => x.score), [30, 80]);
-  const row = result.criteria.find((x) => x.name === 'Node.js')!;
-  assert.deepEqual(row.cells, [{ level: 'NOT_MET', score: 0 }, { level: 'MEETS', score: 100 }]);
+  const { criteria, rows } = await aie().review.table(await hr(), jobId);
+  assert.ok(criteria.includes('Node.js'));
+  const levelOf = (id: number) => rows.find((r) => r.applicationId === id)!.levels['Node.js'];
+  assert.deepEqual([levelOf(weak.id), levelOf(strong.id)], ['NOT_MET', 'MEETS']);
+  // Tiếng Anh không có trong CV: 2/3 tiêu chí có dữ liệu, dưới 70% nên cần xác minh; câu trích đi kèm mức.
+  const row = rows.find((r) => r.applicationId === strong.id)!;
+  assert.deepEqual([row.known, row.total, row.needsCheck], [2, 3, true]);
+  assert.equal(row.notes['Node.js'].evidence.length, 1);
+  const warned = await aie().review.table(await hr(), jobId, { warning: 'yes' });
+  assert.ok(warned.rows.every((r) => r.warnings.length > 0));
+  assert.ok((await aie().review.exportExcel(await hr(), jobId, {})).length > 0);
 });
 
 test('F02, BR-AIE-04: gợi ý tối đa 10 tiêu chí, tổng 100%, không lưu gì khi chưa chọn; JD đổi thì phân tích lại', async () => {
@@ -578,4 +666,31 @@ test('BR-REC-15, BR-AIE-14: ẩn danh ứng viên thì xóa toàn bộ dữ li�
   const anonymized = await application(row.id);
   assert.deepEqual([anonymized.stage, anonymized.aiScore], ['ANONYMIZED', null]);
   await expectCode('VALIDATION', async () => aie().pipeline.rerun(await hr(), row.id));
+});
+
+test('Chốt 15/12/2026: tiêu chí ưu tiên trọng số thấp gộp một lượt gọi; thử lại chỉ gọi nhóm tiêu chí chưa có kết quả', async () => {
+  await rec().hiring.saveCriteria(await hr(), jobId, [
+    { name: 'Node.js', groupName: 'Kỹ năng chuyên môn', level: 'Thành thạo', weight: 60, kind: 'REQUIRED' },
+    { name: 'Docker', groupName: 'Kỹ năng chuyên môn', level: 'Biết dùng', weight: 10, kind: 'PREFERRED' },
+    { name: 'Redis', groupName: 'Kỹ năng chuyên môn', level: 'Biết dùng', weight: 10, kind: 'PREFERRED' },
+    { name: 'Tiếng Anh', groupName: 'Ngoại ngữ', level: 'IELTS 6.0', weight: 20, kind: 'PREFERRED' },
+  ]);
+  // Đổi tiêu chí làm các hồ sơ cũ của vị trí chấm lại; chạy xong trước để chỉ đếm lượt gọi của hồ sơ mới.
+  await aie().pipeline.drain();
+  fake.reset();
+  fake.state.decisions['Docker'] = { level: 'PARTIAL', evidence: ['Node.js'] };
+  await saveSetting('aie.retries', 1);
+  fake.state.failStatus = 500;
+  fake.state.failWhen = (user) => user.includes('Tên: Docker |');
+  const row = await evaluated();
+  await saveSetting('aie.retries', 0);
+
+  const evaluation = await current(row.id);
+  assert.deepEqual([evaluation.status, evaluation.attempts], ['REVIEW', 2]);
+  const prompts = fake.state.requests.filter((r) => r.system.includes('đối chiếu')).map((r) => [...r.user.matchAll(/^\d+\. Tên: (.+?) \|/gm)].map((m) => m[1]));
+  // Bắt buộc và trọng số từ 15% chấm riêng; Docker, Redis chung một lượt. Lượt lỗi không gọi lại Node.js, Tiếng Anh.
+  assert.deepEqual(prompts, [['Node.js'], ['Tiếng Anh'], ['Docker', 'Redis']]);
+  const results = await db().select().from(aieResults).where(eq(aieResults.evaluationId, evaluation.id)).orderBy(aieResults.id);
+  assert.deepEqual(results.map((r) => [r.name, r.aiLevel]), [['Node.js', 'EXCEEDS'], ['Docker', 'PARTIAL'], ['Redis', 'MEETS'], ['Tiếng Anh', 'UNKNOWN']]);
+  assert.equal(evaluation.aiScore, 75);
 });

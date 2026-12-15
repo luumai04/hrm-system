@@ -4,7 +4,6 @@ import { FormDialog, ReasonDialog, toFormData, type FormValues } from '@/compone
 import { Dash, DataBlock, Panel, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { api, fileUrl } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { EDUCATION_LEVELS, MARITAL_STATUSES } from '@/lib/labels';
@@ -37,6 +36,9 @@ export const PERSONAL_FIELDS = [
 
 export interface ProfileRequest {
   id: number;
+  code: string | null;
+  // Người xem là người duyệt ở cấp hiện tại của quy trình duyệt.
+  canDecide: boolean;
   employeeId: number;
   employeeName: string;
   employeeCode: string;
@@ -90,19 +92,10 @@ export function ProfileRequestDialog({ open, onOpenChange, profile }: { open: bo
   );
 }
 
-function RequestCard({ request, canDecide, canCancel }: { request: ProfileRequest; canDecide: boolean; canCancel: boolean }) {
-  const [rejecting, setRejecting] = useState(false);
-  const approve = useAction(() => api.post(`/profile-requests/${request.id}/approve`), { refresh: REFRESH, success: 'Đã duyệt và cập nhật hồ sơ.' });
-  const reject = useAction((reason: string) => api.post(`/profile-requests/${request.id}/reject`, { reason }), { refresh: REFRESH, success: 'Đã từ chối đề nghị.', onDone: () => setRejecting(false) });
-  const cancel = useAction(() => api.post(`/profile-requests/${request.id}/cancel`), { refresh: REFRESH, success: 'Đã hủy đề nghị.' });
-  const pending = request.status === 'PENDING';
+// Các thay đổi, ghi chú và file minh chứng của một đề nghị; dùng ở trang hồ sơ và chi tiết đơn ở Đơn từ.
+export function ProfileChanges({ request }: { request: Pick<ProfileRequest, 'changes' | 'note' | 'files'> }) {
   return (
-    <li className="space-y-2 py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge code={request.status} />
-        <span className="text-muted-foreground text-xs">Gửi lúc <span className="num">{fmtDateTime(request.createdAt)}</span></span>
-        {request.decidedBy && !pending ? <span className="text-muted-foreground text-xs">· {request.decidedBy}, <span className="num">{fmtDateTime(request.decidedAt)}</span></span> : null}
-      </div>
+    <div className="space-y-2">
       <ul className="space-y-1">
         {request.changes.map((change) => (
           <li key={change.field} className="grid gap-x-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
@@ -126,6 +119,25 @@ function RequestCard({ request, canDecide, canCancel }: { request: ProfileReques
           ))}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function RequestCard({ request, canCancel }: { request: ProfileRequest; canCancel: boolean }) {
+  const canDecide = request.canDecide;
+  const [rejecting, setRejecting] = useState(false);
+  const approve = useAction(() => api.post(`/profile-requests/${request.id}/approve`), { refresh: REFRESH, success: 'Đã duyệt và cập nhật hồ sơ.' });
+  const reject = useAction((reason: string) => api.post(`/profile-requests/${request.id}/reject`, { reason }), { refresh: REFRESH, success: 'Đã từ chối đề nghị.', onDone: () => setRejecting(false) });
+  const cancel = useAction(() => api.post(`/profile-requests/${request.id}/cancel`), { refresh: REFRESH, success: 'Đã hủy đề nghị.' });
+  const pending = request.status === 'PENDING';
+  return (
+    <li className="space-y-2 py-3 first:pt-0 last:pb-0">
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge code={request.status} />
+        <span className="text-muted-foreground text-xs">Gửi lúc <span className="num">{fmtDateTime(request.createdAt)}</span></span>
+        {request.decidedBy && !pending ? <span className="text-muted-foreground text-xs">· {request.decidedBy}, <span className="num">{fmtDateTime(request.decidedAt)}</span></span> : null}
+      </div>
+      <ProfileChanges request={request} />
       {request.decisionReason ? <p className="tone-bad rounded-md px-3 py-1.5 text-xs">Lý do từ chối: {request.decisionReason}</p> : null}
       {pending && (canDecide || canCancel) ? (
         <div className="flex flex-wrap gap-2 pt-1">
@@ -145,17 +157,15 @@ function RequestCard({ request, canDecide, canCancel }: { request: ProfileReques
 
 // Người gửi thấy mọi đề nghị của mình; HR mở hồ sơ người khác chỉ thấy đề nghị đang chờ.
 export function ProfileRequestPanel({ employeeId, own }: { employeeId: number; own: boolean }) {
-  const { can, me } = useAuth();
   const query = useFetch<ProfileRequest[]>('/profile-requests', { employeeId, status: own ? undefined : 'PENDING' });
   // Khối phụ của trang hồ sơ: chưa có đề nghị nào thì không chiếm chỗ, lỗi thì vẫn hiện để biết mà tải lại.
   if (!query.error && !query.data?.length) return null;
-  const decider = can('core.profile_request', 'approve') && me?.employeeId !== employeeId;
   return (
     <Panel title={own ? 'Đề nghị cập nhật hồ sơ' : 'Đề nghị cập nhật chờ duyệt'}>
       <DataBlock query={query} rows={2}>
         {(rows) => (
           <ul className="divide-rule divide-y">
-            {rows.slice(0, own ? 5 : undefined).map((r) => <RequestCard key={r.id} request={r} canDecide={decider} canCancel={own} />)}
+            {rows.slice(0, own ? 5 : undefined).map((r) => <RequestCard key={r.id} request={r} canCancel={own} />)}
           </ul>
         )}
       </DataBlock>

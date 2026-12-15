@@ -5,8 +5,8 @@ import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings } from '../../shared/settings.ts';
 import type { AbsencePort, AttApi, LocationPort } from '../att/index.ts';
-import { inScope, type CoreApi } from '../core/index.ts';
-import { createApprovalController } from './controllers/approval.controller.ts';
+import { createApprovalController, inScope, type CoreApi } from '../core/index.ts';
+import { createLvoTools } from './controllers/agent-tools.ts';
 import { createBalanceController } from './controllers/balance.controller.ts';
 import { createLeaveTypeController } from './controllers/leave-type.controller.ts';
 import { createLeaveController } from './controllers/leave.controller.ts';
@@ -96,13 +96,11 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     async countPendingInRange(from, to) {
       return (await leaveRepo.pendingInRange(from, to)).length + (await onsiteRepo.pendingInRange(from, to)).length;
     },
-    async expirePendingInRange(from, to) {
-      await leaves.expireInRange(from, to);
-      await onsite.expireInRange(from, to);
-    },
   };
 
   const location: LocationPort = { matchSite: locations.matchSite };
+  // container.ts nối vào WorkflowUsagePort của CORE: không xóa quy trình duyệt loại nghỉ đang dùng.
+  const workflowUsage = { leaveTypesUsing: leaveRepo.typesUsingWorkflow };
   // REC-04: container.ts nối vào AvailabilityPort của REC.
   const availability = { workingWindows: staffing.workingWindows };
 
@@ -131,11 +129,13 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     }),
     jobs,
     absence,
+    workflowUsage,
     location,
     availability,
+    // LVO mục 9.1: tool cho AI HR Agent.
+    tools: createLvoTools({ balance, types, leaves, onsite }),
     services: { balance, leaves, onsite, locations, staffing, types, leaveReport },
     api: {
-      pendingFor: { leave: leaves.pendingFor, onsite: onsite.pendingFor },
       balance: balance.myBalance,
       staffingWarning: staffing.warning,
       expiringCarry: leaveRepo.expiringCarry,

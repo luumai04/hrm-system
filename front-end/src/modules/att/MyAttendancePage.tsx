@@ -26,7 +26,7 @@ export function MonthCalendar({ days, onPick }: { days: CalendarDay[]; onPick: (
           <button key={day.date} type="button" onClick={() => onPick(day.date)} className={cn('flex min-h-20 flex-col rounded p-1.5 text-left text-xs transition-opacity hover:opacity-80', `tone-${day.tone}`, day.future && 'opacity-60')}>
             <span className="num flex justify-between font-medium">
               {Number(day.date.slice(8, 10))}
-              {day.workValue ? <span>{day.workValue}{day.edited ? '*' : ''}</span> : null}
+              {day.workValue ? <span>{day.workValue}{day.unit === 'SHIFT' ? ' ca' : ''}{day.edited ? '*' : ''}</span> : null}
             </span>
             {day.shifts.length ? (
               day.shifts.map((s) => (
@@ -53,7 +53,7 @@ export function MyAttendancePage() {
   const range = monthRange(month);
   const employeeId = me?.employeeId ?? 0;
   const query = useFetch<CalendarDay[]>(`/att/timesheet/calendar/${employeeId}`, range);
-  const sheet = useFetch<{ employeeId: number; standard: number; actual: number; lateCount: number; missing: number }[]>('/att/timesheet', range);
+  const sheet = useFetch<{ employeeId: number; workType: 'FULL_TIME' | 'PART_TIME'; standard: number; actual: number; standardShifts: number; workedShifts: number; lateCount: number; missing: number }[]>('/att/timesheet', range);
   const row = sheet.data?.find((r) => r.employeeId === employeeId);
   const adjust = useAction((values: FormValues) => api.post('/att/adjustments', { ...values, date: adjusting?.date }), {
     refresh: ['/att', '/home'],
@@ -81,8 +81,16 @@ export function MyAttendancePage() {
         {row ? (
           <KpiStrip
             items={[
-              { label: 'Công chuẩn', value: row.standard, icon: CalendarCheck, tone: 'info' },
-              { label: 'Công thực tế', value: row.actual, icon: UserCheck, tone: 'good' },
+              // Bán thời gian tính theo ca có chấm công.
+              ...(row.workType === 'PART_TIME'
+                ? [
+                    { label: 'Ca chuẩn', value: row.standardShifts, note: 'bán thời gian', icon: CalendarCheck, tone: 'info' as const },
+                    { label: 'Ca thực tế', value: row.workedShifts, note: 'ca có chấm công', icon: UserCheck, tone: 'good' as const },
+                  ]
+                : [
+                    { label: 'Công chuẩn', value: row.standard, icon: CalendarCheck, tone: 'info' as const },
+                    { label: 'Công thực tế', value: row.actual, icon: UserCheck, tone: 'good' as const },
+                  ]),
               { label: 'Đi muộn', value: row.lateCount, note: 'lần', icon: Clock, tone: 'warn' },
               { label: 'Thiếu chấm công', value: row.missing, note: 'ca', icon: UserX, tone: 'bad' },
             ]}

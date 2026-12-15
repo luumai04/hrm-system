@@ -1,7 +1,7 @@
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
-import { addDays, dm, eachDay, fromMin, nowStr, nowTime, toMin, today } from '../../../shared/clock.ts';
+import { addDays, dm, dmy, eachDay, fromMin, nowStr, nowTime, toMin, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import type { EventBus } from '../../../shared/events.ts';
@@ -11,7 +11,7 @@ import { claimOnce } from '../../../shared/scheduler.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { windowOf, type AttApi } from '../../att/index.ts';
-import { createApprovalFlow, employeeIdOf, hasRole, scopeIds, scopeWhere, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { createApprovalFlow, employeeIdOf, actsAsHr, requestTypeFor, scopeIds, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import * as leaves from '../models/leave.repo.ts';
 import * as repo from '../models/onsite.repo.ts';
@@ -26,6 +26,7 @@ export interface OnsiteInput {
   toDate: string;
   purpose: string;
   memberIds: number[];
+  requestTypeId?: number | null;
 }
 
 interface GpsInput {
@@ -59,13 +60,26 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     fn: 'lvo.onsite',
     title: 'Yêu cầu Onsite',
     find: repo.findOnsite,
+    workflowOf: (r) => workflowOfType('onsite', r.requestTypeId),
     setStatus: repo.setOnsiteStatus,
     assertOpen: (r) => att.assertOpen(eachDay(r.fromDate, r.toDate)),
+    pending: async (ids) =>
+      (await repo.pendingOnsiteFor(ids)).map((r) => ({
+        id: r.onsite.id,
+        employeeId: r.onsite.employeeId,
+        code: r.onsite.code,
+        employeeName: r.employeeName,
+        title: `Onsite: ${r.onsite.title}`,
+        detail: `${dmy(r.onsite.fromDate)} đến ${dmy(r.onsite.toDate)}, ${r.locationName}`,
+        reason: r.onsite.purpose,
+        createdAt: r.onsite.createdAt,
+      })),
+    pendingInRange: repo.pendingInRange,
     // BR-LVO-18: người tạo hoặc người duyệt, chỉ khi chưa tới ngày bắt đầu.
     async canCancel(actor, r) {
       if (r.fromDate <= today()) return false;
       const employee = await core.employee(r.employeeId);
-      return actor.employeeId === r.employeeId || actor.employeeId === employee?.managerId || (!employee?.managerId && hasRole(actor, 'HR'));
+      return actor.employeeId === r.employeeId || actor.employeeId === employee?.managerId || (!employee?.managerId && actsAsHr(actor));
     },
     async afterApprove(r) {
       const members = await repo.memberIds(r.id);
@@ -112,7 +126,8 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     const team = memberIds.filter((id) => id !== self);
     for (const id of team) if ((await core.employee(id))?.managerId !== self) forbidden('Chỉ chọn nhân viên trong Team của bạn.');
     for (const id of memberIds) await assertMember(id, input.fromDate, input.toDate);
-    const { memberIds: _ignored, ...fields } = input;
+    const { memberIds: _ignored, requestTypeId: wanted, ...rest } = input;
+    const fields = { ...rest, requestTypeId: await requestTypeFor('onsite', wanted) };
     return tx(async () => {
       const created: OnsiteRequest[] = [];
       if (team.length) {
@@ -240,10 +255,6 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     return repo.listOnsite(await scopeIds(actor, 'lvo.onsite'), status);
   }
 
-  async function expireInRange(from: string, to: string) {
-    for (const r of await repo.pendingInRange(from, to)) await flow.expire(r);
-  }
-
   // Người nghỉ việc đi cùng người khác thì chỉ bớt khỏi đợt Onsite; đi một mình thì hủy cả đợt.
   async function leaveAfterResignation(employeeId: number, resignDate: string) {
     for (const r of await repo.toLeaveAfterResignation(employeeId, resignDate)) {
@@ -275,5 +286,5 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     }
   }
 
-  return { ...flow, runCheckinReminders, create, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, expireInRange, leaveAfterResignation, runDailyJobs, pendingFor: repo.pendingOnsiteFor };
+  return { ...flow, runCheckinReminders, create, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, leaveAfterResignation, runDailyJobs };
 }

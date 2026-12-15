@@ -4,7 +4,8 @@ import { controller, idParam, noteSchema, parse } from '../../../shared/http.ts'
 
 const decisionSchema = z.object({ reason: z.string().trim().max(500).optional() });
 
-// Phần chung của mọi luồng duyệt (createApprovalFlow ở CORE). Đơn nghỉ, Onsite hủy được kèm lý do.
+// Hành động duyệt chung của mọi loại đơn (createApprovalFlow); mỗi module gắn controller này vào đường dẫn đơn của mình.
+// Hủy kèm lý do tùy chọn (đơn nghỉ, Onsite, xin nghỉ việc hỏi lý do).
 interface Flow {
   approve(actor: Actor, id: number): Promise<unknown>;
   reject(actor: Actor, id: number, reason: string): Promise<unknown>;

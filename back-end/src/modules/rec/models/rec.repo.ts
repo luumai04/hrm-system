@@ -1,18 +1,20 @@
-import { and, asc, count, desc, eq, getTableColumns, gte, ilike, inArray, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import { departments, employees, positions, type RequestStatus } from '../../core/models/schema.ts';
-import type { ApplicationStage, CriterionKind, ScorecardStatus } from './policy.ts';
-import { recApplications, recCandidates, recCriteria, recCvs, recInterviewers, recInterviews, recJobs, recOffers, recRequests, recScorecardItems, recScorecards, recStageHistory, type RecApplication, type RecJob } from './schema.ts';
+import type { ApplicationStage, CriterionKind, Outcome, QuestionSection, QuestionSource, ScorecardStatus } from './policy.ts';
+import { recApplications, recCandidates, recCriteria, recCvs, recInterviewers, recInterviews, recJobQuestions, recJobs, recOffers, recRequests, recScorecardItems, recScorecardQuestions, recScorecards, recStageHistory, type RecApplication, type RecJob } from './schema.ts';
 
 export type RequestInput = Pick<typeof recRequests.$inferInsert, 'departmentId' | 'positionId' | 'quantity' | 'reason' | 'replacedEmployeeId' | 'neededBy' | 'summary'>;
 
 const hiredOfRequest = sql<number>`(SELECT count(*)::int FROM ${recApplications} a JOIN ${recJobs} j ON j.id = a.job_id WHERE j.request_id = ${recRequests.id} AND a.stage = 'HIRED')`;
+// Số người đã mở thành vị trí (vị trí chưa đóng), để biết nhu cầu đã duyệt còn chờ mở vị trí không (BR-REC-02).
+const allocatedOfRequest = sql<number>`(SELECT coalesce(sum(j.quantity), 0)::int FROM ${recJobs} j WHERE j.request_id = ${recRequests.id} AND j.status <> 'CLOSED')`;
 
 export const findRequest = (id: number) => first(db().select().from(recRequests).where(eq(recRequests.id, id)));
 export const listRequests = (scope: SQL | undefined) =>
   db()
-    .select({ ...getTableColumns(recRequests), departmentName: departments.name, positionName: positions.name, hired: hiredOfRequest })
+    .select({ ...getTableColumns(recRequests), departmentName: departments.name, positionName: positions.name, hired: hiredOfRequest, allocated: allocatedOfRequest })
     .from(recRequests)
     .innerJoin(departments, eq(departments.id, recRequests.departmentId))
     .innerJoin(positions, eq(positions.id, recRequests.positionId))
@@ -57,7 +59,7 @@ export const listJobs = (scope: SQL | undefined) =>
     .orderBy(desc(recJobs.id));
 
 export const criteriaOf = (jobId: number) => db().select().from(recCriteria).where(eq(recCriteria.jobId, jobId)).orderBy(asc(recCriteria.id));
-export async function replaceCriteria(jobId: number, items: { name: string; groupName: string; level: string; weight: number; kind: CriterionKind }[]) {
+export async function replaceCriteria(jobId: number, items: { name: string; groupName: string; level: string; weight: number; kind: CriterionKind; interviewOnly?: boolean }[]) {
   await db().delete(recCriteria).where(eq(recCriteria.jobId, jobId));
   if (items.length) await db().insert(recCriteria).values(items.map((i) => ({ ...i, jobId })));
 }
@@ -98,6 +100,7 @@ const applicationColumns = {
   phone: recCandidates.phone,
   source: recCandidates.source,
   note: recCandidates.note,
+  retainConsentAt: recCandidates.retainConsentAt,
   birthDate: recCandidates.birthDate,
   gender: recCandidates.gender,
   address: recCandidates.address,
@@ -126,6 +129,7 @@ export interface CandidateFilter {
   jobId?: number;
   stage?: ApplicationStage;
   source?: string;
+  outcome?: Outcome;
   from?: string;
   to?: string;
 }
@@ -138,6 +142,7 @@ export const searchApplications = (scope: SQL | undefined, f: CandidateFilter) =
         f.q ? or(ilike(recCandidates.fullName, `%${f.q}%`), ilike(recCandidates.email, `%${f.q}%`), ilike(recCandidates.phone, `%${f.q}%`)) : undefined,
         f.jobId ? eq(recApplications.jobId, f.jobId) : undefined,
         f.stage ? eq(recApplications.stage, f.stage) : undefined,
+        f.outcome ? eq(recApplications.outcome, f.outcome) : undefined,
         f.source ? eq(recCandidates.source, f.source) : undefined,
         f.from ? gte(recApplications.createdAt, `${f.from} 00:00:00`) : undefined,
         f.to ? lte(recApplications.createdAt, `${f.to} 23:59:59`) : undefined,
@@ -152,6 +157,9 @@ export async function addCv(applicationId: number, fileId: number) {
   await db().insert(recCvs).values({ applicationId, fileId, version, createdAt: nowStr() });
 }
 export const deleteCvsOf = (applicationId: number) => db().delete(recCvs).where(eq(recCvs.applicationId, applicationId));
+// Bảng của AIE và lịch sử giai đoạn xóa theo khóa ngoại cascade.
+export const deleteApplication = (id: number) => db().delete(recApplications).where(eq(recApplications.id, id));
+export const deleteCandidate = (id: number) => db().delete(recCandidates).where(eq(recCandidates.id, id));
 
 export const findInterview = (id: number) => first(db().select().from(recInterviews).where(eq(recInterviews.id, id)));
 export const interviewsOf = (applicationId: number) => db().select().from(recInterviews).where(eq(recInterviews.applicationId, applicationId)).orderBy(asc(recInterviews.round));
@@ -215,25 +223,58 @@ export const dueReminders = (until: string) =>
 export const findScorecard = (interviewId: number, employeeId: number) =>
   first(db().select().from(recScorecards).where(and(eq(recScorecards.interviewId, interviewId), eq(recScorecards.employeeId, employeeId))));
 export const scorecardById = (id: number) => first(db().select().from(recScorecards).where(eq(recScorecards.id, id)));
-export const scorecardItems = (scorecardId: number) => db().select().from(recScorecardItems).where(eq(recScorecardItems.scorecardId, scorecardId));
+export const scorecardItems = (scorecardId: number) => db().select().from(recScorecardItems).where(eq(recScorecardItems.scorecardId, scorecardId)).orderBy(asc(recScorecardItems.id));
 
-export interface ScorecardInput {
-  comment: string | null;
-  recommendation: 'PASS' | 'FAIL' | 'CONSIDER' | null;
-  items: { criterionName: string; weight: number; kind: CriterionKind; score: number; note: string | null }[];
+export const scorecardsOfInterview = (interviewId: number) => db().select().from(recScorecards).where(eq(recScorecards.interviewId, interviewId));
+export const scorecardQuestions = (scorecardId: number) => db().select().from(recScorecardQuestions).where(eq(recScorecardQuestions.scorecardId, scorecardId)).orderBy(asc(recScorecardQuestions.section), asc(recScorecardQuestions.position));
+
+export interface NewQuestion {
+  section: QuestionSection;
+  source: QuestionSource;
+  criterionName: string | null;
+  question: string;
+  expected: string | null;
+  answer?: string | null;
 }
-export async function saveScorecard(interviewId: number, employeeId: number, input: ScorecardInput, status: ScorecardStatus, score: number | null) {
-  const values = { comment: input.comment, recommendation: input.recommendation, status, score, submittedAt: status === 'SUBMITTED' ? nowStr() : null };
-  const [row] = await db()
-    .insert(recScorecards)
-    .values({ interviewId, employeeId, ...values })
-    .onConflictDoUpdate({ target: [recScorecards.interviewId, recScorecards.employeeId], set: values })
-    .returning();
-  await db().delete(recScorecardItems).where(eq(recScorecardItems.scorecardId, row.id));
-  if (input.items.length) await db().insert(recScorecardItems).values(input.items.map((i) => ({ ...i, scorecardId: row.id })));
+// HR tạo phiếu: chép khung năng lực và câu hỏi vào phiếu của từng người phỏng vấn.
+export async function insertScorecard(values: { interviewId: number; employeeId: number; assignedBy: string }, items: { criterionName: string; requirement: string | null; weight: number; kind: CriterionKind }[], questions: NewQuestion[]) {
+  const [row] = await db().insert(recScorecards).values({ ...values, status: 'DRAFT', assignedAt: nowStr() }).returning();
+  if (items.length) await db().insert(recScorecardItems).values(items.map((i) => ({ ...i, scorecardId: row.id })));
+  await replaceScorecardQuestions(row.id, questions);
   return row;
 }
+export async function replaceScorecardQuestions(scorecardId: number, questions: NewQuestion[]) {
+  await db().delete(recScorecardQuestions).where(eq(recScorecardQuestions.scorecardId, scorecardId));
+  if (questions.length) await db().insert(recScorecardQuestions).values(questions.map((q, position) => ({ ...q, answer: q.answer ?? null, scorecardId, position })));
+}
+export async function appendScorecardQuestions(scorecardId: number, questions: NewQuestion[]) {
+  const start = (await scorecardQuestions(scorecardId)).length;
+  if (questions.length) await db().insert(recScorecardQuestions).values(questions.map((q, i) => ({ ...q, answer: null, scorecardId, position: start + i })));
+}
+export const updateScorecardItem = (id: number, scorecardId: number, values: { score: number | null; unrated: boolean; note: string | null }) =>
+  db().update(recScorecardItems).set(values).where(and(eq(recScorecardItems.id, id), eq(recScorecardItems.scorecardId, scorecardId)));
+export const updateScorecard = (id: number, values: Partial<typeof recScorecards.$inferInsert>) => db().update(recScorecards).set(values).where(eq(recScorecards.id, id));
+export const deleteScorecard = (id: number) => db().delete(recScorecards).where(eq(recScorecards.id, id));
 export const setScorecardStatus = (id: number, status: ScorecardStatus) => db().update(recScorecards).set({ status, submittedAt: null }).where(eq(recScorecards.id, id));
+// Hồ sơ mà người này còn phiếu chưa nộp ở vòng chưa chốt: chưa được thấy điểm AI, điểm và phiếu của người khác (chốt 13/12/2026).
+export const draftScorecardApplications = async (employeeId: number) =>
+  (
+    await db()
+      .selectDistinct({ id: recInterviews.applicationId })
+      .from(recScorecards)
+      .innerJoin(recInterviews, eq(recInterviews.id, recScorecards.interviewId))
+      .where(and(eq(recScorecards.employeeId, employeeId), eq(recScorecards.status, 'DRAFT'), eq(recInterviews.status, 'SCHEDULED')))
+  ).map((r) => r.id);
+
+// Câu hỏi chung của vị trí.
+export const jobQuestions = (jobId: number) => db().select().from(recJobQuestions).where(eq(recJobQuestions.jobId, jobId)).orderBy(asc(recJobQuestions.position));
+export async function replaceJobQuestions(jobId: number, questions: { question: string; expected: string | null }[]) {
+  await db().delete(recJobQuestions).where(eq(recJobQuestions.jobId, jobId));
+  if (questions.length) await db().insert(recJobQuestions).values(questions.map((q, position) => ({ ...q, jobId, position })));
+}
+// Kết quả vòng Hoàn thành mới nhất, làm tag của hồ sơ ở giai đoạn Phỏng vấn.
+export const latestRoundResult = async (applicationId: number): Promise<Outcome | null> =>
+  (await db().select({ result: recInterviews.result }).from(recInterviews).where(and(eq(recInterviews.applicationId, applicationId), eq(recInterviews.status, 'DONE'))).orderBy(desc(recInterviews.round)).limit(1))[0]?.result ?? null;
 
 // Mỗi vòng Hoàn thành ghép với từng phiếu đã nộp, cho BR-REC-10.
 export const doneRoundScores = (applicationIds: number[]) =>
@@ -256,14 +297,16 @@ export const overdueScorecardInterviews = (before: string) =>
   db().select().from(recInterviews).where(and(eq(recInterviews.status, 'SCHEDULED'), lte(recInterviews.startAt, before)));
 
 // BR-REC-15: hồ sơ kết thúc quá hạn lưu mà ứng viên không còn hồ sơ đang hoạt động.
-export const expiredApplications = (cutoff: string) =>
+// keptCutoff: ứng viên đồng ý lưu hồ sơ; dropCutoff: không đồng ý (chốt 13/12/2026).
+export const expiredApplications = (keptCutoff: string, dropCutoff: string) =>
   db()
     .select({ id: recApplications.id, candidateId: recApplications.candidateId })
     .from(recApplications)
+    .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
     .where(
       and(
         inArray(recApplications.stage, ['REJECTED', 'WITHDRAWN']),
-        lte(recApplications.endedAt, cutoff),
+        or(and(isNotNull(recCandidates.retainConsentAt), lte(recApplications.endedAt, keptCutoff)), and(isNull(recCandidates.retainConsentAt), lte(recApplications.endedAt, dropCutoff))),
         sql`NOT EXISTS (SELECT 1 FROM ${recApplications} o WHERE o.candidate_id = ${recApplications.candidateId} AND o.stage IN ('CONFIRMING', 'NEW', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED'))`,
       ),
     );
@@ -317,8 +360,9 @@ export const pendingScorecardsOf = (employeeId: number, now: string) =>
     .innerJoin(recInterviewers, and(eq(recInterviewers.interviewId, recInterviews.id), eq(recInterviewers.employeeId, employeeId)))
     .innerJoin(recApplications, eq(recApplications.id, recInterviews.applicationId))
     .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
-    .leftJoin(recScorecards, and(eq(recScorecards.interviewId, recInterviews.id), eq(recScorecards.employeeId, employeeId)))
-    .where(and(inArray(recInterviews.status, ['SCHEDULED', 'DONE']), lte(recInterviews.startAt, now), or(isNull(recScorecards.id), ne(recScorecards.status, 'SUBMITTED'))))
+    // Chỉ phiếu HR đã giao mà chưa nộp; vòng đã chốt thì phiếu bị khóa.
+    .innerJoin(recScorecards, and(eq(recScorecards.interviewId, recInterviews.id), eq(recScorecards.employeeId, employeeId), eq(recScorecards.status, 'DRAFT')))
+    .where(and(eq(recInterviews.status, 'SCHEDULED'), lte(recInterviews.startAt, now)))
     .orderBy(asc(recInterviews.startAt));
 export const sentOffersCount = async () => (await db().select({ n: count() }).from(recOffers).where(eq(recOffers.status, 'SENT')))[0].n;
 
@@ -329,4 +373,5 @@ export const poolApplications = () =>
     .from(recApplications)
     .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
     .innerJoin(recJobs, eq(recJobs.id, recApplications.jobId))
-    .where(isNull(recCandidates.anonymized));
+    // Kho hồ sơ AIE-04 chỉ gồm ứng viên đồng ý lưu hồ sơ cho cơ hội sau (chốt 13/12/2026).
+    .where(and(isNull(recCandidates.anonymized), isNotNull(recCandidates.retainConsentAt)));

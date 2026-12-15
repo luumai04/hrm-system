@@ -2,13 +2,13 @@ import type { Request } from 'express';
 import { z } from 'zod';
 import { controller, dateStr, id, idParam, parse, queryOf, reason, sendExcel } from '../../../shared/http.ts';
 import type { TimesheetService } from '../services/timesheet.service.ts';
-import { rangeFrom } from './range.ts';
+import { rangeFrom, workTypeOf } from './range.ts';
 
 const editCellSchema = z.object({ employeeId: id, date: dateStr, field: z.enum(['WORK', 'OT']), value: z.coerce.number(), reason });
 
 const filterOf = (req: Request) => {
   const q = queryOf(req);
-  return { ...rangeFrom(q), departmentId: Number(q.departmentId) || undefined, q: q.q };
+  return { ...rangeFrom(q), departmentId: Number(q.departmentId) || undefined, q: q.q, workType: workTypeOf(q) };
 };
 
 // Bảng công: danh sách, ma trận, xuất Excel, lịch công một người, chi tiết ngày, sửa ô công.

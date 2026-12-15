@@ -8,11 +8,19 @@ interface Decision {
   reason?: string;
   requiredMonths?: number | null;
   relevantExperience?: number[];
+  adjacentExperience?: number[];
 }
 
 interface ChatBody {
   messages: { role: string; content: string }[];
   response_format: { type: string };
+}
+
+// AGT: mỗi bước kịch bản là một lần mô hình trả lời: gọi công cụ hoặc trả lời bằng chữ.
+export type AgentStep = { tools: { name: string; args: Record<string, unknown> }[] } | { content: string };
+interface AgentBody {
+  messages: { role: string; content: string | null; tool_call_id?: string }[];
+  tools?: { function: { name: string } }[];
 }
 
 const DIMENSIONS = 16;
@@ -47,36 +55,58 @@ export async function startFakeLlm() {
     interviewSummary: 'Hai người phỏng vấn đánh giá cao kỹ năng Node.js, còn khác nhau về tiếng Anh.',
     questions: (name: string): { question: string; expected: string }[] => [{ question: `Hãy kể một dự án bạn dùng ${name}.`, expected: 'Vai trò, quy mô, kết quả' }],
     failNext: 0,
+    // Lỗi một lần ở lượt gọi chấm đầu tiên có lời nhắc khớp điều kiện, để kiểm tra thử lại giữa chừng.
+    failWhen: null as ((user: string) => boolean) | null,
     failStatus: 500,
     delayMs: 0,
     rejectJsonSchema: false,
     badJsonNext: 0,
+    // Kịch bản cho trợ lý; hết kịch bản thì trả lời "Xong.".
+    agentSteps: [] as (AgentStep | ((body: AgentBody) => AgentStep))[],
+    agentRequests: [] as { tools: string[]; messages: AgentBody['messages'] }[],
   };
+
+  let callCount = 0;
+  // Kịch bản ghi câu trích cho dễ đọc; mô hình thật trả số dòng nên ở đây đổi câu trích ra số dòng của CV trong lời nhắc.
+  // Câu không có trong CV thành số dòng không tồn tại, để kiểm tra code loại bằng chứng bịa.
+  function withLines({ evidence, ...decision }: Decision, user: string) {
+    const lines = [...user.matchAll(/^\[(\d+)\] (.*)$/gm)].map((m) => ({ n: Number(m[1]), text: m[2].toLowerCase() }));
+    return { ...decision, evidenceLines: evidence.map((quote) => lines.find((l) => l.text.includes(quote.toLowerCase()))?.n ?? 9999) };
+  }
+  function agentReply(body: AgentBody) {
+    state.agentRequests.push({ tools: (body.tools ?? []).map((t) => t.function.name), messages: body.messages });
+    const next = state.agentSteps.shift() ?? { content: 'Xong.' };
+    const step = typeof next === 'function' ? next(body) : next;
+    const message = 'content' in step
+      ? { content: step.content }
+      : { content: null, tool_calls: step.tools.map((t) => ({ id: `call_${(callCount += 1)}`, type: 'function', function: { name: t.name, arguments: JSON.stringify(t.args) } })) };
+    return { choices: [{ message }], usage: { prompt_tokens: 100, completion_tokens: 20 } };
+  }
 
   // Chấm nhanh dùng chung bảng quyết định theo tên tiêu chí với chấm thường.
   function quickCriteria(user: string) {
     const names = [...user.matchAll(/^- (.+) \(/gm)].map((m) => m[1]);
-    return names.map((name) => ({ name, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], ...(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }) }));
+    return names.map((name) => ({ name, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], adjacentExperience: [], ...withLines(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }, user) }));
   }
 
   function chatReply(body: ChatBody) {
     const system = body.messages[0].content;
     const user = body.messages[1].content;
     state.requests.push({ path: 'chat', system, user, format: body.response_format.type });
-    if (system.includes('tóm tắt hồ sơ ứng viên')) return { summary: state.profileSummary };
     if (system.includes('câu hỏi phỏng vấn xác minh')) {
       const names = [...user.matchAll(/^\d+\. Tên: (.+?) \|/gm)].map((m) => m[1]);
       return { questions: names.flatMap((name) => state.questions(name).map((q) => ({ criterionName: name, ...q }))) };
     }
     if (system.includes('chấm nhanh CV')) return { criteria: quickCriteria(user) };
     if (system.includes('tổng hợp nhận xét phỏng vấn')) return { summary: state.interviewSummary };
-    if (system.includes('trích xuất')) return state.profile;
+    if (system.includes('trích xuất')) return { ...state.profile, summary: state.profileSummary };
     if (system.includes('phân tích mô tả công việc')) return { keywords: ['api'], technologies: ['Node.js'], domains: ['phần mềm'] };
     if (system.includes('lập bộ tiêu chí')) return { criteria: state.suggestion };
     if (system.includes('tóm tắt')) return { summary: state.summary };
     if (system.includes('Trả về JSON')) return { ok: true };
-    const name = /Tiêu chí: (.+)/.exec(user)![1];
-    return { reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], ...(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }) };
+    // Chấm thường: một lượt một hoặc vài tiêu chí, trả theo số thứ tự (chốt 15/12/2026).
+    const names = [...user.matchAll(/^(\d+)\. Tên: (.+?) \|/gm)].map((m) => m[2]);
+    return { criteria: names.map((name, i) => ({ number: i + 1, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], adjacentExperience: [], ...withLines(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }, user) })) };
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse) {
@@ -96,6 +126,12 @@ export async function startFakeLlm() {
       state.requests.push({ path: 'embeddings', system: '', user: (body.input as string[]).join('\n'), format: '' });
       return send(200, { data: (body.input as string[]).map((text, index) => ({ index, embedding: wordVector(text) })) });
     }
+    // Trợ lý (AGT) gọi không có response_format.
+    if (!body.response_format) return send(200, agentReply(body));
+    if (state.failWhen?.(body.messages[1].content)) {
+      state.failWhen = null;
+      return send(state.failStatus, { error: { message: 'lỗi giả lập' } });
+    }
     if (state.rejectJsonSchema && body.response_format.type === 'json_schema') return send(400, { error: { message: 'response_format không hỗ trợ' } });
     if (state.badJsonNext > 0) {
       state.badJsonNext -= 1;
@@ -111,7 +147,7 @@ export async function startFakeLlm() {
     baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
     close: () => new Promise((resolve) => server.close(resolve)),
     reset() {
-      Object.assign(state, { requests: [], summary: 'Ứng viên phù hợp với phần lớn tiêu chí.', failNext: 0, delayMs: 0, rejectJsonSchema: false, badJsonNext: 0 });
+      Object.assign(state, { requests: [], summary: 'Ứng viên phù hợp với phần lớn tiêu chí.', profileSummary: 'Kỹ sư backend 3 năm kinh nghiệm Node.js, PostgreSQL.', failNext: 0, failWhen: null, delayMs: 0, rejectJsonSchema: false, badJsonNext: 0, agentSteps: [], agentRequests: [] });
     },
   };
 }

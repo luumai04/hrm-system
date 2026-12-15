@@ -8,18 +8,26 @@ export { jobAnalysisSchema, profileSchema };
 export type { CvProfile, JobAnalysis };
 
 // Tăng khi sửa nội dung lời nhắc, để lịch sử lượt chấm biết kết quả đến từ bản nào (BR-AIE-14).
-export const PROMPT_VERSION = 'aie-1';
+export const PROMPT_VERSION = 'aie-5';
 
 const MATCH_LEVELS = ['EXCEEDS', 'MEETS', 'PARTIAL', 'NOT_MET', 'UNKNOWN'] as const satisfies readonly MatchLevel[];
 
-export const matchSchema = z.object({
+const criterionDecision = z.object({
   level: z.enum(MATCH_LEVELS),
-  evidence: z.array(z.string()),
+  // Số dòng trong CV đã đánh số; code lấy đúng dòng đó làm câu trích (chốt 13/12/2026).
+  evidenceLines: z.array(z.number().int()),
   reason: z.string(),
-  // Chỉ có khi tiêu chí hỏi số năm kinh nghiệm: code tự cộng tháng (BR-AIE-07).
+  // Chỉ có khi tiêu chí hỏi số năm kinh nghiệm: mô hình phân loại mục kinh nghiệm, code tự cộng tháng (BR-AIE-07, chốt 15/12/2026).
   requiredMonths: z.number().int().positive().nullable(),
   relevantExperience: z.array(z.number().int()),
+  adjacentExperience: z.array(z.number().int()),
 });
+
+// Chốt 15/12/2026: một lượt chấm một hoặc vài tiêu chí; number là số thứ tự tiêu chí trong lời nhắc, không phụ thuộc mô hình chép đúng tên.
+export const matchSchema = z.object({ criteria: z.array(criterionDecision.extend({ number: z.number().int() })) });
+
+// Chốt 15/12/2026: tóm tắt ứng viên sinh cùng lượt trích xuất để bớt một lượt gọi (AC-01.11 cũ gọi riêng).
+export const extractionSchema = profileSchema.extend({ summary: z.string().nullable() });
 
 export const summarySchema = z.object({ summary: z.string() });
 
@@ -37,7 +45,8 @@ const jdOf = (job: RecJob) => `<jd>\nMô tả công việc:\n${job.description ?
 export const extractPrompt = (cv: string): ChatPrompt => ({
   system: `Bạn trích xuất thông tin có cấu trúc từ CV tiếng Việt hoặc tiếng Anh. ${DATA_RULE}
 Chỉ ghi điều có trong CV, không suy đoán; thông tin không có thì để null hoặc danh sách rỗng.
-Kinh nghiệm: tháng và năm ghi riêng từng trường; thiếu tháng thì để null; đang làm thì isCurrent = true.`,
+Kinh nghiệm: tháng và năm ghi riêng từng trường; thiếu tháng thì để null; đang làm thì isCurrent = true.
+summary: 3 đến 5 dòng tiếng Việt giới thiệu ứng viên cho HR về học vấn, kinh nghiệm, kỹ năng nổi bật; không ghi họ tên, email, số điện thoại, tuổi, giới tính, hôn nhân, quê quán, địa chỉ.`,
   user: `<cv>\n${cv}\n</cv>`,
 });
 
@@ -49,31 +58,45 @@ export const analyzePrompt = (job: RecJob): ChatPrompt => ({
 export const suggestPrompt = (job: RecJob, groups: string[]): ChatPrompt => ({
   system: `Bạn giúp HR lập bộ tiêu chí đánh giá ứng viên từ mô tả công việc. ${DATA_RULE}
 Tối đa 10 tiêu chí, chỉ dựa trên yêu cầu nghề nghiệp, không dùng tuổi, giới tính, hôn nhân, quê quán, ngoại hình.
-groupName chọn một trong: ${groups.join(', ')}. level là mức yêu cầu ngắn gọn. kind = REQUIRED nếu JD ghi là bắt buộc, còn lại PREFERRED. weight là trọng số, tổng bằng 100.
+groupName chọn một trong: ${groups.join(', ')}. Mỗi tiêu chí chỉ đo một điều, không gộp nhiều kỹ năng khác nhau.
+level là mức yêu cầu kiểm tra được trên CV: ghi rõ số năm (dạng "Tối thiểu 1 năm", không ghi khoảng), loại công việc, công cụ, lĩnh vực, bằng cấp hoặc chứng chỉ mà JD nêu (ví dụ "1 năm làm BA trong dự án phần mềm" thay vì "có kinh nghiệm BA"). Không thêm mức JD không nêu.
+kind: mục có chữ "ưu tiên", "là lợi thế", "là điểm cộng", "nice to have", "preferred", "plus" luôn là PREFERRED, kể cả khi nằm trong phần yêu cầu. REQUIRED chỉ khi JD ghi "bắt buộc", "phải", "tối thiểu", "ít nhất", "must", "required". Phân vân thì chọn PREFERRED.
+weight là trọng số, tổng bằng 100; tiêu chí REQUIRED có trọng số cao hơn tiêu chí PREFERRED.
 Viết bằng tiếng Việt.`,
   user: `Vị trí: ${job.title}\n${jdOf(job)}`,
 });
 
-const LEVEL_GUIDE = `EXCEEDS: vượt yêu cầu. MEETS: đáp ứng. PARTIAL: đáp ứng một phần. NOT_MET: CV cho thấy không đáp ứng. UNKNOWN: CV không đủ thông tin.`;
+const LEVEL_GUIDE = `EXCEEDS: vượt yêu cầu. MEETS: đáp ứng. PARTIAL: đáp ứng một phần, hoặc CV có việc gần giống yêu cầu. NOT_MET: chỉ khi CV có dòng nói ngược với yêu cầu (ví dụ yêu cầu IELTS 6.0, CV ghi IELTS 5.0; yêu cầu tốt nghiệp đại học, CV ghi trình độ trung cấp). UNKNOWN: CV không nhắc tới hoặc không đủ thông tin để kết luận. CV không nhắc tới thì chọn UNKNOWN, có việc gần giống thì chọn PARTIAL, không được chọn NOT_MET.`;
+// Chốt 15/12/2026, sau lần chạy thử Gemini: mô hình chấm rộng tay kinh nghiệm ngành gần và hay bỏ trống kỹ năng mềm.
+const MATCH_RULES = `MEETS, EXCEEDS chỉ khi CV cho thấy đúng loại công việc, công cụ hoặc lĩnh vực mà tiêu chí yêu cầu. Kinh nghiệm ở ngành hoặc vai trò gần (ví dụ tiêu chí là BA phần mềm, CV là nhân viên kinh doanh có làm việc với khách hàng) tối đa PARTIAL, trừ khi mức yêu cầu ghi chấp nhận kinh nghiệm tương đương.
+Kỹ năng mềm (giao tiếp, thuyết trình, làm việc nhóm, lãnh đạo, giải quyết vấn đề...): việc làm cụ thể trong CV là bằng chứng hợp lệ, ví dụ thuyết trình giải pháp cho khách hàng, dẫn dắt nhóm 5 người, phối hợp nhiều phòng ban. Câu tự nhận như "giao tiếp tốt" mà không có việc cụ thể đi kèm thì tối đa PARTIAL.
+Không dùng dòng mục tiêu nghề nghiệp, giới thiệu bản thân hay câu tự đánh giá làm bằng chứng cho MEETS, EXCEEDS.`;
+// Mục kinh nghiệm đánh mã KN1, KN2... khác hẳn số dòng CV [n]: lần thử ngày 15/12/2026 mô hình trả số dòng CV khi mục được đánh 0, 1, 2.
+const experienceList = (experience: CvProfile['experience']) =>
+  experience.map((e, i) => `KN${i + 1}: ${e.title ?? ''} tại ${e.company ?? ''}: ${e.description ?? ''}`).join('\n') || '(không có)';
+// Chốt 15/12/2026 (aie-5): mô hình chỉ phân loại mục kinh nghiệm; số tháng, mức và lý do do code tính.
+const EXPERIENCE_RULE = `Nếu tiêu chí hỏi số năm kinh nghiệm: requiredMonths là số tháng tối thiểu (yêu cầu dạng khoảng như "1 đến 2 năm" thì lấy cận dưới, tức 12); relevantExperience là số của các mục KN làm đúng vai trò mà tiêu chí hỏi (KN2 thì ghi 2, không phải số dòng CV); adjacentExperience là số của các mục KN ở vai trò gần, có làm một phần việc của vai trò đó (ví dụ lập trình viên có làm rõ yêu cầu với khách hàng, khi tiêu chí hỏi kinh nghiệm BA). Một mục chỉ nằm ở một danh sách. Không tự cộng số tháng. Tiêu chí khác: requiredMonths = null, hai danh sách rỗng.`;
+const EVIDENCE_RULE = 'Mỗi dòng CV có số thứ tự trong ngoặc vuông, ví dụ [12]. evidenceLines là số thứ tự các dòng chứng minh trực tiếp kết luận; EXCEEDS, MEETS, PARTIAL, NOT_MET bắt buộc có ít nhất một dòng; UNKNOWN thì để rỗng.';
 
-export function matchPrompt(criterion: RecCriterion, passages: string[], experience: CvProfile['experience'], analysis: JobAnalysis): ChatPrompt {
-  const entries = experience.map((e, i) => `${i}. ${e.title ?? ''} tại ${e.company ?? ''}: ${e.description ?? ''}`).join('\n');
+export function matchPrompt(criteria: RecCriterion[], cv: string, experience: CvProfile['experience'], analysis: JobAnalysis): ChatPrompt {
   return {
-    system: `Bạn đối chiếu CV với một tiêu chí tuyển dụng, chỉ dựa trên các đoạn CV được cung cấp. ${DATA_RULE}
+    system: `Bạn đối chiếu CV với ${criteria.length > 1 ? 'từng tiêu chí trong danh sách' : 'một tiêu chí tuyển dụng'}, chỉ dựa trên nội dung CV được cung cấp. ${DATA_RULE}
 Không dựa vào họ tên, tuổi, giới tính, hôn nhân, địa chỉ. ${LEVEL_GUIDE}
-evidence là các đoạn chép nguyên văn từ CV, không sửa chữ nào; không có thì để rỗng.
+${MATCH_RULES}
+${EVIDENCE_RULE}
+Trả về đúng một phần tử cho mỗi tiêu chí, number là số thứ tự của tiêu chí. Chấm từng tiêu chí độc lập; một dòng CV chỉ làm bằng chứng cho tiêu chí mà nó nói tới trực tiếp.
 reason gồm 1 đến 2 câu tiếng Việt.
-Nếu tiêu chí hỏi số năm kinh nghiệm: requiredMonths là số tháng yêu cầu, relevantExperience là số thứ tự các mục kinh nghiệm liên quan. Tiêu chí khác: requiredMonths = null, relevantExperience rỗng.`,
-    user: `Tiêu chí: ${criterion.name}
-Nhóm: ${criterion.groupName}
-Mức yêu cầu: ${criterion.level}
+${EXPERIENCE_RULE}`,
+    user: `Tiêu chí:
+${criteria.map((c, i) => `${i + 1}. Tên: ${c.name} | Nhóm: ${c.groupName} | Mức yêu cầu: ${c.level}`).join('\n')}
+
 Bối cảnh vị trí: ${[...analysis.technologies, ...analysis.domains, ...analysis.keywords].join(', ')}
 
 Các mục kinh nghiệm:
-${entries || '(không có)'}
+${experienceList(experience)}
 
 <cv>
-${passages.join('\n---\n')}
+${cv}
 </cv>`,
   };
 }
@@ -82,15 +105,6 @@ export function summaryPrompt(results: { name: string; level: MatchLevel; reason
   return {
     system: `Bạn tóm tắt kết quả đánh giá CV cho HR bằng tiếng Việt, 3 đến 5 câu, chỉ dựa trên kết quả được cung cấp. Không nhắc đến họ tên, tuổi, giới tính, hôn nhân, địa chỉ.`,
     user: `Điểm tổng: ${score}/100\n${results.map((r) => `- ${r.name}: ${r.level}. ${r.reason}`).join('\n')}`,
-  };
-}
-
-
-// AC-01.11: chỉ nhận hồ sơ đã bỏ họ tên, email, SĐT.
-export function profileSummaryPrompt(profile: Omit<CvProfile, 'fullName' | 'email' | 'phone'>): ChatPrompt {
-  return {
-    system: `Bạn viết bản tóm tắt hồ sơ ứng viên cho HR bằng tiếng Việt, 3 đến 5 dòng: học vấn, kinh nghiệm, kỹ năng nổi bật. Chỉ dựa trên dữ liệu được cung cấp, không suy đoán, không nhắc tuổi, giới tính, hôn nhân, quê quán, địa chỉ. ${DATA_RULE}`,
-    user: `<cv>\n${JSON.stringify(profile)}\n</cv>`,
   };
 }
 
@@ -118,19 +132,19 @@ ${criteria.map((c, i) => `${i + 1}. Tên: ${c.name} | Nhóm: ${c.groupName} | M�
 }
 
 // AIE-04: một lần gọi cho cả bộ tiêu chí.
-export const quickMatchSchema = z.object({ criteria: z.array(matchSchema.extend({ name: z.string() })) });
+export const quickMatchSchema = z.object({ criteria: z.array(criterionDecision.extend({ name: z.string() })) });
 
 export function quickMatchPrompt(criteria: RecCriterion[], cvText: string, experience: CvProfile['experience']): ChatPrompt {
-  const entries = experience.map((e, i) => `${i}. ${e.title ?? ''} tại ${e.company ?? ''}: ${e.description ?? ''}`).join('\n');
   return {
     system: `Bạn chấm nhanh CV theo bộ tiêu chí tuyển dụng. ${DATA_RULE}
 Không dựa vào họ tên, tuổi, giới tính, hôn nhân, địa chỉ. ${LEVEL_GUIDE}
-Trả về đúng một phần tử cho mỗi tiêu chí, name chép đúng tên tiêu chí. evidence là các đoạn chép nguyên văn từ CV; không có thì để rỗng. reason gồm 1 câu tiếng Việt.
-Nếu tiêu chí hỏi số năm kinh nghiệm: requiredMonths là số tháng yêu cầu, relevantExperience là số thứ tự các mục kinh nghiệm liên quan. Tiêu chí khác: requiredMonths = null, relevantExperience rỗng.`,
+${MATCH_RULES}
+Trả về đúng một phần tử cho mỗi tiêu chí, name chép đúng tên tiêu chí. ${EVIDENCE_RULE} reason gồm 1 câu tiếng Việt.
+${EXPERIENCE_RULE}`,
     user: `Bộ tiêu chí:\n${criteria.map((c) => `- ${c.name} (${c.groupName}): ${c.level}`).join('\n')}
 
 Các mục kinh nghiệm:
-${entries || '(không có)'}
+${experienceList(experience)}
 
 <cv>
 ${cvText}

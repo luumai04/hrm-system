@@ -55,9 +55,12 @@ interface Profile {
 interface AiDetail {
   note: string;
   canManage: boolean;
+  // Chốt 13/12/2026: người còn phiếu phỏng vấn chưa nộp chưa xem kết quả AI.
+  hiddenUntilSubmit: boolean;
   status: string | null;
   evaluation: (Run & { summary: string | null; warnings: string[]; errorMessage: string | null; scoringText: string | null; anonymized: boolean | null; confirmedBy: string | null; confirmedAt: string | null }) | null;
   results: Result[];
+  coverage: { known: number; total: number; needsCheck: boolean } | null;
   explanation: { strengths: Result[]; weaknesses: Result[]; unmet: Result[] };
   document: { profileSummary: string | null; pages: number; pagesRead: number; ocrPages: number; language: string; experienceMonths: number; warning: string | null; profile: Profile | null } | null;
   history: Run[];
@@ -147,6 +150,17 @@ function ProfileView({ document }: { document: NonNullable<AiDetail['document']>
 }
 
 // F06, F07: HR đọc giải thích, bấm bằng chứng để đối chiếu với CV, sửa mức sai rồi xác nhận.
+// Chốt 13/12/2026: "Không đủ thông tin" vẫn 0 điểm, nên HR cần biết điểm dựa trên bao nhiêu tiêu chí có dữ liệu.
+export function CoverageNote({ known, total, needsCheck }: { known: number; total: number; needsCheck: boolean }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm">
+      <span>Có dữ liệu <b className="num">{known}/{total}</b> tiêu chí.</span>
+      {needsCheck ? <StatusBadge tone="warn" label="Cần xác minh" /> : null}
+      {needsCheck ? <span className="text-muted-foreground text-xs">Tiêu chí thiếu dữ liệu tính 0 điểm; hỏi thêm ở vòng phỏng vấn trước khi kết luận.</span> : null}
+    </p>
+  );
+}
+
 export function AiEvaluation({ applicationId, jobId }: { applicationId: number; jobId: number }) {
   const path = `/aie/applications/${applicationId}`;
   const query = useFetch<AiDetail>(path);
@@ -213,7 +227,8 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
                 {evaluation?.warnings.map((name) => <StatusBadge key={name} tone="bad" label={`Chưa đạt tiêu chí bắt buộc: ${name}`} />)}
               </div>
 
-              {!status ? <p className="text-muted-foreground">{data.canManage ? 'Hồ sơ chưa được phân tích. Bấm Phân tích để AI đọc CV, ẩn thông tin cá nhân và chấm theo bộ tiêu chí của vị trí.' : 'Chưa có kết quả đã xác nhận.'}</p> : null}
+              {data.hiddenUntilSubmit ? <p className="text-muted-foreground">Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Kết quả AI hiện sau khi bạn nộp phiếu, để đánh giá không bị ảnh hưởng.</p> : null}
+              {!status && !data.hiddenUntilSubmit ? <p className="text-muted-foreground">{data.canManage ? 'Hồ sơ chưa được phân tích. Bấm Phân tích để AI đọc CV, ẩn thông tin cá nhân và chấm theo bộ tiêu chí của vị trí.' : 'Chưa có kết quả đã xác nhận.'}</p> : null}
               {status && WAITING_TEXT[status] ? <p className="text-muted-foreground">{WAITING_TEXT[status]}</p> : null}
               {status === 'FAILED' && evaluation?.errorMessage ? <ErrorBlock message={evaluation.errorMessage} /> : null}
               {document?.profileSummary ? (
@@ -235,6 +250,7 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
                   {finished ? (
                     <TabsContent value="result" className="space-y-4">
                       {evaluation?.summary ? <p>{evaluation.summary}</p> : null}
+                      {data.coverage ? <CoverageNote {...data.coverage} /> : null}
                       <div className="grid gap-3 sm:grid-cols-3">
                         <ExplainList title="Điểm mạnh" rows={explanation.strengths} tone="good" />
                         <ExplainList title="Điểm yếu" rows={explanation.weaknesses} tone="warn" />

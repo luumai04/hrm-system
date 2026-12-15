@@ -4,14 +4,16 @@ import { guardFiles } from '../../shared/files.ts';
 import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings, isSaved, saveSetting, setting } from '../../shared/settings.ts';
-import { inScope, type AttendancePort, type CoreApi } from '../core/index.ts';
-import { createApprovalController } from './controllers/approval.controller.ts';
+import { createApprovalController, inScope, type AttendancePort, type CoreApi } from '../core/index.ts';
+import { otLimitsFor } from './services/ot-limits.ts';
 import { createCalendarController } from './controllers/calendar.controller.ts';
 import { createConfirmationController } from './controllers/confirmation.controller.ts';
 import { createDeviceController } from './controllers/device.controller.ts';
 import { createPeriodController } from './controllers/period.controller.ts';
 import { createPeriodReportController } from './controllers/period-report.controller.ts';
 import { createPunchController } from './controllers/punch.controller.ts';
+import { createAttTools } from './controllers/agent-tools.ts';
+import { createLateEarlyController } from './controllers/late-early.controller.ts';
 import { createRequestController } from './controllers/request.controller.ts';
 import { createScheduleController } from './controllers/schedule.controller.ts';
 import { createShiftController } from './controllers/shift.controller.ts';
@@ -27,6 +29,7 @@ import type { AbsencePort, LocationPort } from './ports.ts';
 import { createProcessingService } from './services/processing.service.ts';
 import { createPunchService } from './services/punch.service.ts';
 import * as requestRepo from './models/request.repo.ts';
+import { createLateEarlyService } from './services/late-early.service.ts';
 import { createAdjustmentService, createOtService, createShiftChangeService } from './services/request.services.ts';
 import * as schedule from './models/schedule.repo.ts';
 import { createScheduleService } from './services/schedule.service.ts';
@@ -41,6 +44,7 @@ export { sessionOf, windowOf } from './models/policy.ts';
 const SOURCE = 'Nguồn chấm công';
 const ADJUST = 'Điều chỉnh, đổi ca';
 const OT = 'Làm thêm giờ';
+const LATE_EARLY = 'Đi muộn, về sớm';
 const GENERAL = 'Chung';
 
 defineSettings('att', [
@@ -59,6 +63,8 @@ defineSettings('att', [
   { key: 'att.adjust_deadline', label: 'Hạn tạo yêu cầu điều chỉnh', type: 'number', group: ADJUST, min: 0, max: 30, default: 3, unit: 'ngày' },
   { key: 'att.adjust_max', label: 'Số lần điều chỉnh tối đa mỗi kỳ', type: 'number', group: ADJUST, min: 0, max: 31, default: 3, help: '0 là không giới hạn' },
   { key: 'att.shift_change_deadline', label: 'Hạn tạo yêu cầu đổi ca', type: 'number', group: ADJUST, min: 0, max: 30, default: 1, unit: 'ngày trước' },
+  { key: 'att.late_early_max', label: 'Số đơn đi muộn, về sớm tối đa mỗi kỳ', type: 'number', group: LATE_EARLY, min: 0, max: 31, default: 3, help: '0 là không giới hạn' },
+  { key: 'att.late_early_minutes', label: 'Số phút tối đa mỗi đơn', type: 'number', group: LATE_EARLY, min: 1, max: 240, default: 60, unit: 'phút', help: 'Hạn tạo đơn theo Hạn tạo yêu cầu điều chỉnh' },
   { key: 'att.ot_pre_approval', label: 'OT yêu cầu duyệt trước', type: 'bool', group: OT, default: true },
   { key: 'att.ot_late_days', label: 'Cho phép tạo OT bổ sung sau khi làm', type: 'number', group: OT, min: 0, max: 7, default: 1, unit: 'ngày' },
   { key: 'att.ot_min', label: 'Thời lượng OT tối thiểu', type: 'number', group: OT, min: 0, max: 120, default: 30, unit: 'phút' },
@@ -69,6 +75,8 @@ defineSettings('att', [
   { key: 'att.ot_limit_offday', label: 'Giới hạn OT ngày nghỉ', type: 'number', group: OT, min: 0, max: 12, default: 12, unit: 'giờ' },
   { key: 'att.ot_limit_month', label: 'Giới hạn OT tháng', type: 'number', group: OT, min: 0, max: 60, default: 40, unit: 'giờ' },
   { key: 'att.ot_limit_year', label: 'Giới hạn OT năm', type: 'number', group: OT, min: 0, max: 300, default: 200, unit: 'giờ' },
+  { key: 'att.ot_limit_month_part', label: 'Giới hạn OT tháng (bán thời gian)', type: 'number', group: OT, min: 0, max: 60, default: 40, unit: 'giờ' },
+  { key: 'att.ot_limit_year_part', label: 'Giới hạn OT năm (bán thời gian)', type: 'number', group: OT, min: 0, max: 300, default: 200, unit: 'giờ' },
 ]);
 
 // Cài sẵn lịch "Hành chính". Cửa sổ chấm công giữa trưa là 30 phút vì 60/60 làm hai ca chồng nhau (BR-ATT-03).
@@ -100,13 +108,14 @@ export function createAttModule({ core, absence, location, events, notifier }: D
   const activeEmployeeIds = async () => (await core.activeEmployees()).map((e) => e.id);
   const calendar = createCalendarService({ events });
   const periods = createPeriodService({ absence, notifier, activeEmployeeIds });
-  const processing = createProcessingService({ absence, calendar, notifier });
+  const processing = createProcessingService({ core, absence, calendar, notifier });
   const shiftService = createShiftService();
   const scheduleService = createScheduleService({ core, calendar, periods, processing, shiftService, events, notifier });
   const deps = { core, absence, calendar, periods, processing, scheduleService, notifier };
   const shiftChanges = createShiftChangeService(deps);
   const adjustments = createAdjustmentService(deps);
   const ot = createOtService(deps);
+  const lateEarly = createLateEarlyService({ core, periods, processing, notifier });
   const punchService = createPunchService({ core, absence, location, periods, processing });
   const timesheet = createTimesheetService({ core, absence, calendar, periods });
   const confirmations = createConfirmationService({ timesheet, notifier });
@@ -125,6 +134,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     await shiftChanges.cancelAfterResignation(employeeId, date);
     await adjustments.cancelAfterResignation(employeeId);
     await ot.cancelAfterResignation(employeeId, date);
+    await lateEarly.cancelAfterResignation(employeeId, date);
   });
 
   // Ảnh chấm công là của nhân viên, chỉ người xem được lượt chấm của họ mới mở được.
@@ -145,10 +155,12 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     schedule: createScheduleController({ scheduleService }),
     punch: createPunchController({ punchService, timesheet }),
     request: createRequestController({ shiftChanges, adjustments, ot }),
+    lateEarly: createLateEarlyController({ lateEarly }),
     approvals: {
       'shift-changes': createApprovalController(shiftChanges),
       adjustments: createApprovalController(adjustments),
       ot: createApprovalController(ot),
+      'late-early': createApprovalController(lateEarly),
     },
     timesheet: createTimesheetController({ timesheet }),
     period: createPeriodController({ periods, confirmations }),
@@ -167,8 +179,11 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     deviceRouter: createDeviceIngestRoutes(controllers.device),
     jobs,
     attendance,
-    services: { calendar, periods, processing, shiftService, scheduleService, punchService, shiftChanges, adjustments, ot, timesheet, confirmations, devices, periodReport },
+    // ATT mục 9.1: tool cho AI HR Agent.
+    tools: createAttTools({ core, scheduleService, timesheet, shiftChanges, adjustments, ot }),
+    services: { calendar, periods, processing, shiftService, scheduleService, punchService, shiftChanges, adjustments, ot, lateEarly, timesheet, confirmations, devices, periodReport },
     api: {
+      otLimitsFor,
       dayTypeResolver: calendar.resolver,
       effectiveShifts: schedule.effectiveShifts,
       effectiveInRange: schedule.effectiveInRange,
@@ -182,11 +197,6 @@ export function createAttModule({ core, absence, location, events, notifier }: D
       assertOpen: periods.assertOpen,
       isDateClosed: periods.isDateClosed,
       gpsEnabled: () => setting<boolean>('att.source_gps'),
-      pendingFor: {
-        shiftChanges: requestRepo.pendingShiftChangesFor,
-        adjustments: requestRepo.pendingAdjustmentsFor,
-        ot: requestRepo.pendingOtFor,
-      },
       todaySummary: timesheet.todaySummary,
       timesheetRows: timesheet.list,
       previousPeriod: (from: string) => periods.rangeOf(addDays(from, -1)),

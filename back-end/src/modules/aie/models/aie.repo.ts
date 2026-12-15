@@ -68,7 +68,7 @@ export const updateResult = (id: number, data: Partial<typeof aieResults.$inferI
 
 export async function replaceChunks(evaluationId: number, chunks: { text: string; embedding: number[] }[]) {
   await db().delete(aieChunks).where(eq(aieChunks.evaluationId, evaluationId));
-  await db().insert(aieChunks).values(chunks.map((chunk, position) => ({ ...chunk, evaluationId, position })));
+  if (chunks.length) await db().insert(aieChunks).values(chunks.map((chunk, position) => ({ ...chunk, evaluationId, position })));
 }
 export async function nearestChunks(evaluationId: number, vector: number[], limit: number) {
   const rows = await db()

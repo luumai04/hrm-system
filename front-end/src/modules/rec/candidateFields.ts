@@ -18,3 +18,14 @@ export const candidateProfileFields: Field[] = [
 ];
 
 export const CANDIDATE_PROFILE_KEYS = candidateProfileFields.map((f) => f.name);
+
+// Hai ô đồng ý (Luật 91/2025/QH15, chốt 13/12/2026): xử lý cho đợt tuyển này là bắt buộc, lưu hồ sơ cho cơ hội sau là tùy chọn.
+export const CONSENT_FIELD: Field = { name: 'consent', label: 'Ứng viên đồng ý xử lý dữ liệu cá nhân cho đợt tuyển này', type: 'bool', full: true, section: 'Đồng ý' };
+export const RETAIN_FIELD: Field = {
+  name: 'retainConsent',
+  label: 'Ứng viên đồng ý lưu hồ sơ cho cơ hội sau (không bắt buộc)',
+  type: 'bool',
+  full: true,
+  help: 'Không đồng ý thì 30 ngày sau khi Loại hoặc Rút, hệ thống xóa CV, thông tin cá nhân và kết quả AI. Có đồng ý thì hồ sơ được giữ và có thể được gợi ý cho vị trí khác.',
+  section: 'Đồng ý',
+};

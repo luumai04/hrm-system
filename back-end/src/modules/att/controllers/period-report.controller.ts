@@ -1,10 +1,10 @@
 import { controller, queryOf, sendExcel } from '../../../shared/http.ts';
 import type { PeriodReportService } from '../services/period-report.service.ts';
-import { rangeFrom } from './range.ts';
+import { rangeFrom, workTypeOf } from './range.ts';
 
 const filterOf = (req: Parameters<typeof queryOf>[0]) => {
   const q = queryOf(req);
-  return { ...rangeFrom(q), departmentId: Number(q.departmentId) || undefined };
+  return { ...rangeFrom(q), departmentId: Number(q.departmentId) || undefined, workType: workTypeOf(q) };
 };
 
 // Báo cáo Chấm công và OT theo kỳ, xem trên màn hình hoặc xuất Excel.

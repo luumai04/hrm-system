@@ -61,12 +61,18 @@ function PermissionMatrix({ role }: { role: RoleRow }) {
       }),
     );
   const ownRole = role.code ? hasRole(role.code) : false;
+  // System Admin luôn toàn quyền, không sửa được (chủ dự án chốt 13/12/2026).
+  const fixed = role.code === 'ADMIN';
   return (
     <Panel
       title={`Quyền của ${role.name}`}
-      actions={<Button size="sm" disabled={ownRole || save.isPending} onClick={() => save.mutate()}>Lưu quyền</Button>}
+      actions={fixed ? null : <Button size="sm" disabled={ownRole || save.isPending} onClick={() => save.mutate()}>Lưu quyền</Button>}
     >
-      {ownRole ? <p className="text-muted-foreground mb-2">Bạn đang giữ vai trò này nên không tự sửa được quyền của nó.</p> : null}
+      {fixed ? (
+        <p className="text-muted-foreground mb-2">System Admin luôn có toàn quyền hệ thống trên toàn công ty, không sửa được.</p>
+      ) : ownRole ? (
+        <p className="text-muted-foreground mb-2">Bạn đang giữ vai trò này nên không tự sửa được quyền của nó.</p>
+      ) : null}
       <DataBlock query={query}>
         {() => (
           <div className="overflow-x-auto">
@@ -92,11 +98,11 @@ function PermissionMatrix({ role }: { role: RoleRow }) {
                         <td className="py-1.5">{row.name}</td>
                         {ACTIONS.map(([action, letter, label]) => (
                           <td key={action} className="text-center">
-                            {row.actions.includes(letter) ? <Checkbox aria-label={`${label}: ${row.name}`} checked={row[action]} onCheckedChange={(on) => change(row.key, { [action]: Boolean(on) })} /> : null}
+                            {row.actions.includes(letter) ? <Checkbox aria-label={`${label}: ${row.name}`} disabled={fixed} checked={row[action]} onCheckedChange={(on) => change(row.key, { [action]: Boolean(on) })} /> : null}
                           </td>
                         ))}
                         <td>
-                          <Select value={row.scope} disabled={!row.view} onValueChange={(scope) => change(row.key, { scope })}>
+                          <Select value={row.scope} disabled={fixed || !row.view}onValueChange={(scope) => change(row.key, { scope })}>
                             <SelectTrigger className="h-8 w-36" aria-label={`Phạm vi: ${row.name}`}>
                               <SelectValue />
                             </SelectTrigger>

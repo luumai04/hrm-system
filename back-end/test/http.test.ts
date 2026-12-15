@@ -105,7 +105,7 @@ test('HR tạo hộ đơn nghỉ qua multipart và duyệt luôn; Employee gửi
   assert.deepEqual([leave.employeeId, leave.status], [staff.employeeId, 'APPROVED']);
 });
 
-test('Hợp đồng kèm file qua multipart: nhân viên mở được file của mình, Manager và Admin thì không, chỉ HR được sửa', async () => {
+test('Hợp đồng kèm file qua multipart: nhân viên mở được file của mình, Manager thì không, chỉ HR được sửa', async () => {
   const hrCookie = await loginAs('hr@test.vn', 'Test@123');
   const staffCookie = await loginAs('staff@test.vn', 'Test@123');
   const managerCookie = await loginAs('manager@test.vn', 'Test@123');
@@ -147,18 +147,15 @@ test('BR-CORE-16: tài khoản mật khẩu tạm chỉ được đổi mật kh
   assert.equal((await call('/roles', { cookie })).status, 200);
 });
 
-test('Admin chỉ đọc bảng chấm công: xem và xuất được, không sửa, không chốt, không chấm thay', async () => {
+// Chủ dự án chốt 13/12/2026: System Admin toàn quyền hệ thống, gọi được cả API của HR.
+test('Admin toàn quyền: gọi được API của HR; không chấm công khi tài khoản không gắn nhân viên', async () => {
   const cookie = await loginAs('admin@hrm.local', 'Moi@12345');
   const range = 'from=2026-11-01&to=2026-11-30';
-  for (const path of [`/att/timesheet?${range}`, `/att/timesheet/matrix?${range}`, `/att/timesheet/export?${range}`, '/att/periods', `/att/punches?${range}`]) {
+  for (const path of [`/att/timesheet/matrix?${range}`, `/att/timesheet/export?${range}`, '/att/periods', `/att/punches?${range}`, '/att/imports', '/contracts', '/rec/candidates', '/audit', '/accounts']) {
     assert.equal((await call(path, { cookie })).status, 200, path);
   }
-  const edit = { employeeId: 1, date: '2026-11-02', field: 'WORK', value: 1, reason: 'Thử' };
-  assert.equal((await call('/att/timesheet/cell', { method: 'PUT', body: edit, cookie })).status, 403);
-  assert.equal((await call('/att/periods/1/close', { method: 'POST', cookie })).status, 403);
-  assert.equal((await call('/att/imports', { cookie })).status, 403);
-  assert.equal((await call('/contracts', { cookie })).status, 403);
-  assert.equal((await call('/att/punch', { body: { lat: 21, lng: 105, accuracy: 10 }, cookie })).status, 403);
+  const punch = await call('/att/punch', { body: { lat: 21, lng: 105, accuracy: 10 }, cookie });
+  assert.equal(punch.body?.error.message, 'Tài khoản này không gắn với nhân viên.');
 });
 
 test('Employee không gọi được API của HR dù biết đường dẫn', async () => {

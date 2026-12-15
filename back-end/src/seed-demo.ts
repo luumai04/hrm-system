@@ -200,16 +200,21 @@ const job = await hiring.createJob(ha, {
   requestId: request.id,
 });
 await hiring.saveCriteria(ha, job.id, [
-  { name: 'Kinh nghiệm Backend', groupName: 'Kinh nghiệm', level: 'Tối thiểu 2 năm', weight: 40, kind: 'REQUIRED' },
+  { name: 'Kinh nghiệm Backend', groupName: 'Kinh nghiệm', level: 'Tối thiểu 2 năm', weight: 35, kind: 'REQUIRED' },
   { name: 'SQL', groupName: 'Kỹ năng chuyên môn', level: 'Khá', weight: 25, kind: 'REQUIRED' },
-  { name: 'REST API', groupName: 'Kỹ năng chuyên môn', level: 'Có kinh nghiệm', weight: 20, kind: 'PREFERRED' },
-  { name: 'Tiếng Anh', groupName: 'Ngoại ngữ', level: 'Đọc hiểu tài liệu', weight: 15, kind: 'PREFERRED' },
+  { name: 'REST API', groupName: 'Kỹ năng chuyên môn', level: 'Có kinh nghiệm', weight: 15, kind: 'PREFERRED' },
+  { name: 'Tiếng Anh', groupName: 'Ngoại ngữ', level: 'Đọc hiểu tài liệu', weight: 10, kind: 'PREFERRED' },
+  { name: 'Giao tiếp, làm việc nhóm', groupName: 'Kỹ năng mềm', level: 'Trình bày rõ, phối hợp tốt', weight: 15, kind: 'PREFERRED', interviewOnly: true },
+]);
+await hiring.saveQuestions(ha, job.id, [
+  { question: 'Hãy kể về một API bạn thiết kế gần đây và cách bạn xử lý phân trang, lỗi.', expected: 'Nêu được cấu trúc tài nguyên, mã lỗi, phân trang.' },
+  { question: 'Khi một truy vấn SQL chạy chậm, bạn kiểm tra theo các bước nào?', expected: 'EXPLAIN, chỉ mục, giảm dữ liệu trả về.' },
 ]);
 await hiring.changeJobStatus(ha, job.id, 'OPEN');
 
 const cv = (name: string) => ({ buffer: Buffer.from('%PDF-1.4 CV mẫu'), originalname: `${name}.pdf`, mimetype: 'application/pdf', size: 16 }) as Express.Multer.File;
 const applicant = async (fullName: string, email: string, source: string) =>
-  candidates.create(ha, job.id, { fullName, email, phone: null, source, referrerId: null, consent: true, note: null }, cv(email), false);
+  candidates.create(ha, job.id, { fullName, email, phone: null, source, referrerId: null, consent: true, retainConsent: true, note: null }, cv(email), false);
 
 await applicant('Đặng Hoàng Nam', 'nam.dang@ungvien.vn', 'LinkedIn');
 await applicant('Ngô Bảo Châu Anh', 'chauanh.ngo@ungvien.vn', 'Trang tuyển dụng');
@@ -223,9 +228,10 @@ await pipeline.move(ha, offered.id, 'SCREENING');
 await pipeline.move(ha, offered.id, 'INTERVIEW');
 // Sang Đề nghị cần ít nhất 1 vòng phỏng vấn đạt, nên tạo một vòng đã diễn ra.
 const passed = await interviews.create(ha, offered.id, { name: 'Phỏng vấn kỹ thuật', startAt: `${addDays(today(), -3)} 09:00:00`, durationMinutes: 60, mode: 'ONSITE', location: 'Phòng họp tầng 3', link: null, interviewerIds: [techLead.id], force: false });
-await interviews.recordResult(ha, passed.id, { result: 'PASS', note: 'Nắm chắc SQL và thiết kế API.', force: true });
+await interviews.recordResult(ha, passed.id, { result: 'PASS', note: 'Nắm chắc SQL và thiết kế API.', force: true, forceReason: 'Dữ liệu mẫu: vòng ghi kết quả trước khi có phiếu.' });
 await pipeline.move(ha, offered.id, 'OFFER');
-await interviews.create(ha, finalist.id, { name: 'Phỏng vấn kỹ thuật', startAt: `${nextWorkday(1)} 14:00:00`, durationMinutes: 60, mode: 'ONSITE', location: 'Phòng họp tầng 3', link: null, interviewerIds: [techLead.id], force: false });
+const upcoming = await interviews.create(ha, finalist.id, { name: 'Phỏng vấn kỹ thuật', startAt: `${nextWorkday(1)} 14:00:00`, durationMinutes: 60, mode: 'ONSITE', location: 'Phòng họp tầng 3', link: null, interviewerIds: [techLead.id], force: false });
+await interviews.assignScorecards(ha, upcoming.id);
 
 console.log(`Đã tạo dữ liệu mẫu. Đăng nhập bằng mật khẩu ${PASSWORD}:`);
 console.log('  Ban giám đốc: tung.phan@saomai.vn');

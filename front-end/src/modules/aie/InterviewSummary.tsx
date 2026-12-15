@@ -20,6 +20,7 @@ interface Divergence {
 interface SummaryData {
   note: string;
   available: number;
+  blind: boolean;
   summary: { summary: string; divergences: Divergence[]; recommendations: Record<string, number>; scorecardCount: number; stale: boolean; llmModel: string; createdAt: string } | null;
   comparison: { criterionName: string; weight: number; ai: { level: string; score: number } | null; interview: { average: number; count: number } | null }[] | null;
 }
@@ -51,7 +52,7 @@ export function InterviewSummary({ applicationId, interviews }: { applicationId:
         {(d) => (
           <div className="space-y-4">
             {!d.summary ? (
-              <p className="text-muted-foreground">{d.available ? `Có ${d.available} phiếu đã nộp. Bấm Tổng hợp để xem nhận xét chung và tiêu chí chấm lệch.` : 'Chưa có phiếu đánh giá nào đã nộp.'}</p>
+              <p className="text-muted-foreground">{d.blind ? 'Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Tổng hợp hiện sau khi bạn nộp phiếu.' : d.available ? `Có ${d.available} phiếu đã nộp. Bấm Tổng hợp để xem nhận xét chung và tiêu chí chấm lệch.` : 'Chưa có phiếu đánh giá nào đã nộp.'}</p>
             ) : (
               <>
                 {d.summary.stale ? <p role="status" className="tone-warn rounded-lg px-3 py-2 text-xs">Có phiếu mới nộp hoặc được mở lại sau lần tổng hợp này. Bấm Tổng hợp lại để cập nhật.</p> : null}

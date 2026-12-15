@@ -50,13 +50,16 @@ export function createInterviewSummaryService({ rec, models }: { rec: RecApi; mo
     });
   }
 
+  // Chốt 13/12/2026: người còn phiếu chưa nộp ở hồ sơ này chưa xem tổng hợp phiếu của người khác.
   async function get(actor: Actor, applicationId: number, interviewId: number | null) {
     const { cards } = await context(actor, applicationId, interviewId);
-    return { note: REFERENCE_NOTE, available: cards.length, summary: (await repo.findSummary(applicationId, interviewId)) ?? null, comparison: await comparison(applicationId, cards) };
+    if (await rec.isBlind(actor, applicationId)) return { note: REFERENCE_NOTE, blind: true, available: 0, summary: null, comparison: null };
+    return { note: REFERENCE_NOTE, blind: false, available: cards.length, summary: (await repo.findSummary(applicationId, interviewId)) ?? null, comparison: await comparison(applicationId, cards) };
   }
 
   async function generate(actor: Actor, applicationId: number, interviewId: number | null) {
     const { application, cards } = await context(actor, applicationId, interviewId);
+    if (await rec.isBlind(actor, applicationId)) fail('VALIDATION', 'Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Nộp phiếu trước khi tổng hợp.');
     if (!cards.length) fail('VALIDATION', 'Chưa có phiếu đã nộp để tổng hợp.');
     const { llm } = await usableModels(models);
     const labelled = cards.map((c, i) => ({ ...c, label: LABELS[i % LABELS.length] }));
@@ -68,7 +71,7 @@ export function createInterviewSummaryService({ rec, models }: { rec: RecApi; mo
       await repo.replaceSummary({
         applicationId,
         interviewId,
-        summary: maskPersonal(reply.summary.trim(), application.fullName),
+        summary: maskPersonal(reply.summary.trim(), [application.fullName]),
         divergences: divergences(cards.map((c) => ({ interviewer: c.interviewer, items: c.items }))),
         recommendations,
         evaluationId: evaluation && HAS_RESULT.includes(evaluation.status) ? evaluation.id : null,

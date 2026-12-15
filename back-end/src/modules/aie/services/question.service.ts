@@ -74,6 +74,10 @@ export function createQuestionService({ rec, models }: { rec: RecApi; models: Mo
     if (interview && interview.status !== 'SCHEDULED') fail('VALIDATION', 'Câu hỏi đã dùng trong vòng đã phỏng vấn, không thay đổi được.');
   }
 
+  // HR đã giao phiếu cho vòng thì câu chọn thêm vào luôn các phiếu chưa nộp (chốt 13/12/2026).
+  const toScorecards = (interviewId: number, rows: AieQuestion[], source: 'AI' | 'HR') =>
+    rec.appendQuestions(interviewId, rows.map(({ criterionName, question, expected }) => ({ criterionName, question, expected })), source);
+
   async function ownQuestion(actor: Actor, id: number) {
     const question = (await repo.findQuestion(id)) ?? notFound('Câu hỏi');
     await context(actor, question.applicationId);
@@ -86,6 +90,7 @@ export function createQuestionService({ rec, models }: { rec: RecApi; models: Mo
     const waiting = (await repo.questionsOf(applicationId)).filter((q) => q.status === 'SUGGESTED' && q.evaluationId === evaluationId);
     const picked = waiting.slice(0, Math.max(room, 0));
     for (const q of picked) await repo.updateQuestion(q.id, { status: questionMachine.next(q.status, 'SELECT'), interviewId, decidedBy: actor.name });
+    await toScorecards(interviewId, picked, 'AI');
     return { selected: picked.length, skipped: waiting.length - picked.length };
   }
 
@@ -104,7 +109,7 @@ export function createQuestionService({ rec, models }: { rec: RecApi; models: Mo
     const job = (await rec.findJob(application.jobId)) ?? notFound('Vị trí');
     // Hồ sơ trích xuất của đúng CV đã chấm, bỏ liên hệ; phần chữ tự do vẫn lọc thông tin cá nhân lần nữa.
     const document = await aieRepo.latestDocument(evaluation.cvId);
-    const profile = document ? JSON.parse(maskPersonal(JSON.stringify({ ...withoutContacts(document.profile), experienceMonths: document.experienceMonths }), document.profile.fullName)) : null;
+    const profile = document ? JSON.parse(maskPersonal(JSON.stringify({ ...withoutContacts(document.profile), experienceMonths: document.experienceMonths }), [document.profile.fullName])) : null;
     const criteria = targets.map((r) => ({ name: r.name, groupName: r.groupName, requirement: r.requirement, level: r.finalLevel, reason: r.reason }));
     const reply = await askModel((signal) => chatJson(llm, questionsPrompt(criteria, profile, job.title), questionsSchema, signal)).catch(modelFailed);
     const drafts: Parameters<typeof repo.insertQuestions>[0] = [];
@@ -139,7 +144,10 @@ export function createQuestionService({ rec, models }: { rec: RecApi; models: Mo
     await assertEditable(question);
     await assertRound(question.applicationId, interviewId);
     if (question.interviewId !== interviewId) await assertRoom(interviewId, 1);
-    await repo.updateQuestion(id, { status, interviewId, decidedBy: actor.name });
+    await tx(async () => {
+      await repo.updateQuestion(id, { status, interviewId, decidedBy: actor.name });
+      if (question.interviewId !== interviewId) await toScorecards(interviewId, [question], 'AI');
+    });
     return (await repo.findQuestion(id))!;
   }
 
@@ -164,10 +172,13 @@ export function createQuestionService({ rec, models }: { rec: RecApi; models: Mo
     if (!(await rec.criteriaOf(application.jobId)).some((c) => c.name === input.criterionName)) fail('VALIDATION', 'Hãy chọn một tiêu chí của vị trí.');
     await assertRound(applicationId, input.interviewId);
     await assertRoom(input.interviewId, 1);
-    const [row] = await repo.insertQuestions([
-      { evaluationId: evaluation?.id ?? null, applicationId, resultId: null, criterionName: input.criterionName, reason: 'MANUAL', question: input.question, expected: input.expected, interviewId: input.interviewId, status: 'SELECTED', decidedBy: actor.name, llmModel: null },
-    ]);
-    return row;
+    return tx(async () => {
+      const [row] = await repo.insertQuestions([
+        { evaluationId: evaluation?.id ?? null, applicationId, resultId: null, criterionName: input.criterionName, reason: 'MANUAL', question: input.question, expected: input.expected, interviewId: input.interviewId, status: 'SELECTED', decidedBy: actor.name, llmModel: null },
+      ]);
+      await toScorecards(input.interviewId, [row], 'HR');
+      return row;
+    });
   }
 
   // Cài đặt InterviewQuestionPort của REC: chỉ phần interviewer được thấy (AC-03.10).

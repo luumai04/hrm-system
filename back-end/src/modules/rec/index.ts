@@ -10,6 +10,7 @@ import { createHiringService } from './services/hiring.service.ts';
 import { createInterviewService, type InterviewService } from './services/interview.service.ts';
 import { createOfferService } from './services/offer.service.ts';
 import { createPipelineService } from './services/pipeline.service.ts';
+import { createRecTools } from './controllers/agent-tools.ts';
 import { createCandidateController } from './controllers/candidate.controller.ts';
 import { createHiringRequestController } from './controllers/hiring-request.controller.ts';
 import { createInterviewController } from './controllers/interview.controller.ts';
@@ -19,6 +20,10 @@ import { createPipelineController } from './controllers/pipeline.controller.ts';
 import { createPublicRoutes, createRecRoutes } from './routes.ts';
 import type { AvailabilityPort, InterviewQuestionPort } from './ports.ts';
 import * as repo from './models/rec.repo.ts';
+import type { RecScorecardItem } from './models/schema.ts';
+
+// "Chưa đánh giá được" không phải điểm: AIE-05 chỉ nhận tiêu chí đã chấm.
+const rated = (items: RecScorecardItem[]) => items.flatMap((i) => (i.score !== null && !i.unrated ? [{ ...i, score: i.score }] : []));
 
 const TEMPLATES = 'Mẫu thư gửi ứng viên';
 const TEMPLATE_HELP = 'Viết {tên biến} để chèn thông tin, vd. {vi_tri}';
@@ -76,6 +81,8 @@ export function createRecModule({ core, events, notifier, availability, question
     }),
     publicRouter: createPublicRoutes(offer),
     jobs,
+    // REC mục 9.1: tool cho AI HR Agent.
+    tools: createRecTools({ hiring, candidates, pipeline, interviews }),
     services: { hiring, candidates, interviews, pipeline, offers },
     api: {
       pendingRequests: repo.pendingRequests,
@@ -97,10 +104,15 @@ export function createRecModule({ core, events, notifier, availability, question
       saveAiResult: (applicationId: number, data: { aiScore?: number | null; aiConfirmed?: boolean; aiStale?: boolean }) => repo.updateApplication(applicationId, data),
       canSeeApplication: candidates.canSee,
       interviewsOf: repo.interviewsOf,
+      // AIE-03: câu hỏi HR chọn thêm cho vòng sau khi đã giao phiếu.
+      appendQuestions: (interviewId: number, items: { criterionName: string; question: string; expected: string | null }[], source: 'AI' | 'HR') => interviews.appendQuestions(interviewId, items, source),
+      // Người còn phiếu chưa nộp ở hồ sơ này không được thấy điểm AI (chốt 13/12/2026).
+      isBlind: candidates.isBlind,
+      blindIds: candidates.blindIds,
       // AIE-05: phiếu đã nộp kèm tên người phỏng vấn, theo một vòng hoặc mọi vòng.
       submittedScorecards: async (applicationId: number, interviewId: number | null) => {
         const cards = (await repo.scorecardsOfApplication(applicationId)).filter((c) => c.scorecard.status === 'SUBMITTED' && (interviewId === null || c.scorecard.interviewId === interviewId));
-        return Promise.all(cards.map(async (c) => ({ interviewId: c.scorecard.interviewId, round: c.round, interviewer: c.interviewerName, comment: c.scorecard.comment, recommendation: c.scorecard.recommendation, items: await repo.scorecardItems(c.scorecard.id) })));
+        return Promise.all(cards.map(async (c) => ({ interviewId: c.scorecard.interviewId, round: c.round, interviewer: c.interviewerName, comment: c.scorecard.comment, recommendation: c.scorecard.recommendation, items: rated(await repo.scorecardItems(c.scorecard.id)) })));
       },
       findInterview: repo.findInterview,
       assertJobVisible: hiring.detail,

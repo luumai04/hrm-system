@@ -28,6 +28,12 @@ const criterionSchema = z.object({
   level: z.string().trim().min(1, 'Vui lòng nhập mức yêu cầu.').max(200),
   weight: z.coerce.number().int().min(1).max(100),
   kind: z.enum(['REQUIRED', 'PREFERRED']).default('PREFERRED'),
+  interviewOnly: z.boolean().default(false),
+});
+
+const questionSchema = z.object({
+  question: z.string().trim().min(1, 'Vui lòng nhập câu hỏi.').max(1000),
+  expected: optionalText(1000),
 });
 
 const statusSchema = z.object({ action: z.enum(['OPEN', 'PAUSE', 'CLOSE']) });
@@ -53,6 +59,9 @@ export function createJobController({ hiring }: { hiring: HiringService }) {
     },
     async saveCriteria(req, res) {
       res.json(await hiring.saveCriteria(req.user, idParam(req), parse(z.array(criterionSchema), req.body)));
+    },
+    async saveQuestions(req, res) {
+      res.json(await hiring.saveQuestions(req.user, idParam(req), parse(z.array(questionSchema), req.body)));
     },
     async copyCriteria(req, res) {
       res.json(await hiring.copyCriteria(req.user, idParam(req), parse(copySchema, req.body).fromJobId));

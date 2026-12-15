@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { upload } from '../../shared/files.ts';
-import { can, requireLogin } from '../core/index.ts';
-import type { ApprovalController } from './controllers/approval.controller.ts';
+import { can, requireLogin, type ApprovalController } from '../core/index.ts';
 import type { BalanceController } from './controllers/balance.controller.ts';
 import type { LeaveTypeController } from './controllers/leave-type.controller.ts';
 import type { LeaveController } from './controllers/leave.controller.ts';

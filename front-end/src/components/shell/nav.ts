@@ -1,6 +1,7 @@
 import {
   BarChart3,
   BookOpen,
+  BotMessageSquare,
   BriefcaseBusiness,
   FileText,
   Fingerprint,
@@ -35,6 +36,8 @@ export interface NavItem {
 
 export const NAV: NavItem[] = [
   { label: 'Tổng quan', icon: Home, to: '/' },
+  // AGT: mọi vai trò; trợ lý chỉ trả dữ liệu trong quyền của người hỏi.
+  { label: 'Trợ lý AI', icon: BotMessageSquare, to: '/tro-ly', access: [['agt.chat']] },
   {
     label: 'Của tôi',
     icon: UserRound,
@@ -93,17 +96,14 @@ export const NAV: NavItem[] = [
     icon: BriefcaseBusiness,
     prefix: '/tuyen-dung',
     tabs: [
-      { label: 'Nhu cầu', to: '/tuyen-dung/nhu-cau', access: [['rec.request']] },
+      // Nhu cầu tuyển dụng nằm ở đầu trang Vị trí (chốt 15/12/2026); ai có rec.request đều có rec.job.
       { label: 'Vị trí', to: '/tuyen-dung/vi-tri', access: [['rec.job']] },
       { label: 'Ứng viên', to: '/tuyen-dung/ung-vien', access: [['rec.candidate']] },
       { label: 'Phỏng vấn', to: '/tuyen-dung/phong-van', access: [['rec.interview']] },
-      { label: 'Báo cáo', to: '/tuyen-dung/bao-cao', access: [['rec.report']] },
-      // AC-06.10: HR, Ban giám đốc (cùng nhóm quyền báo cáo tuyển dụng); Manager không xem.
-      { label: 'Chất lượng AI', to: '/tuyen-dung/chat-luong-ai', access: [['rec.report']] },
     ],
   },
   {
-    // Báo cáo theo kỳ: Nhân sự (HR, Ban giám đốc), Chấm công và OT, Phép và vắng mặt (thêm Manager, phạm vi team).
+    // Báo cáo theo kỳ: Nhân sự, Tuyển dụng, Chất lượng AI (HR, Ban giám đốc); Chấm công và OT, Phép và vắng mặt (thêm Manager, phạm vi team).
     label: 'Báo cáo',
     icon: BarChart3,
     prefix: '/bao-cao',
@@ -111,6 +111,9 @@ export const NAV: NavItem[] = [
       { label: 'Nhân sự', to: '/bao-cao/nhan-su', access: [['core.report']] },
       { label: 'Chấm công và OT', to: '/bao-cao/cham-cong', access: [['att.report']] },
       { label: 'Phép và vắng mặt', to: '/bao-cao/phep', access: [['lvo.report']] },
+      { label: 'Tuyển dụng', to: '/bao-cao/tuyen-dung', access: [['rec.report']] },
+      // AC-06.10: HR, Ban giám đốc (cùng nhóm quyền báo cáo tuyển dụng); Manager không xem.
+      { label: 'Chất lượng AI', to: '/bao-cao/chat-luong-ai', access: [['rec.report']] },
     ],
   },
   {
@@ -129,8 +132,8 @@ export const NAV: NavItem[] = [
       {
         label: 'Thiết lập đơn từ',
         tabs: [
-          { label: 'Loại đơn', to: '/don-tu/loai-don', access: [['lvo.leave_type', 'update']] },
-          { label: 'Thiết lập duyệt', to: '/don-tu/thiet-lap-duyet', access: [['core.approval']] },
+          { label: 'Loại đơn', to: '/don-tu/loai-don', access: [['lvo.leave_type', 'update'], ['core.approval', 'update']] },
+          { label: 'Quy trình duyệt', to: '/don-tu/quy-trinh-duyet', access: [['core.approval']] },
           { label: 'Ngưỡng nhân sự', to: '/don-tu/nguong-nhan-su', access: [['lvo.staffing', 'create']] },
         ],
       },
@@ -143,8 +146,15 @@ export const NAV: NavItem[] = [
       },
       { label: 'Thiết bị chấm công', to: '/he-thong/thiet-bi', access: [['att.device']] },
       { label: 'Mô hình AI', to: '/he-thong/mo-hinh-ai', access: [['aie.model']] },
-      { label: 'Cấu hình chung', to: '/he-thong/cau-hinh', access: [['att.settings'], ['core.settings']] },
-      { label: 'Nhật ký thao tác', to: '/he-thong/nhat-ky', access: [['core.audit']] },
+      { label: 'Cấu hình chung', to: '/he-thong/cau-hinh', access: [['att.settings'], ['core.settings'], ['agt.settings']] },
+      {
+        label: 'Nhật ký',
+        tabs: [
+          { label: 'Nhật ký thao tác', to: '/he-thong/nhat-ky', access: [['core.audit']] },
+          // AGT-02: Admin xem nhật ký trợ lý, không kèm nội dung hội thoại.
+          { label: 'Nhật ký trợ lý AI', to: '/he-thong/nhat-ky-tro-ly', access: [['agt.log']] },
+        ],
+      },
     ],
   },
 ];

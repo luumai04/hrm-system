@@ -1,5 +1,6 @@
 import type { Actor } from '../../shared/actor.ts';
 import { today } from '../../shared/clock.ts';
+import { tx } from '../../shared/db.ts';
 import type { EventBus } from '../../shared/events.ts';
 import { guardFiles } from '../../shared/files.ts';
 import type { Notifier } from '../../shared/notifier.ts';
@@ -7,9 +8,11 @@ import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings } from '../../shared/settings.ts';
 import { expiringContracts } from './models/workforce.ts';
 import { createAccountController } from './controllers/account.controller.ts';
+import { createApprovalController } from './controllers/approval.controller.ts';
+import { createCoreTools } from './controllers/agent-tools.ts';
 import { createAnnouncementController } from './controllers/announcement.controller.ts';
 import { createDocumentController } from './controllers/document.controller.ts';
-import { createApprovalPolicyController } from './controllers/approval-policy.controller.ts';
+import { createWorkflowController } from './controllers/workflow.controller.ts';
 import { createAuthController } from './controllers/auth.controller.ts';
 import { createContractController } from './controllers/contract.controller.ts';
 import { createWorkforceReportController } from './controllers/workforce-report.controller.ts';
@@ -20,17 +23,18 @@ import { createResignationController } from './controllers/resignation.controlle
 import { createRoleController } from './controllers/role.controller.ts';
 import { createSystemController } from './controllers/system.controller.ts';
 import * as accountsRepo from './models/account.repo.ts';
-import { defaultGrant, FUNCTIONS, ROLES } from './models/catalog.ts';
+import { defaultGrant, fullGrant, FUNCTIONS, ROLES } from './models/catalog.ts';
 import * as employeesRepo from './models/employee.repo.ts';
 import { newEmployeeSchema } from './models/employee.validation.ts';
 import * as orgRepo from './models/org.repo.ts';
 import { celebrations } from './models/policy.ts';
-import type { AttendancePort } from './ports.ts';
+import type { AttendancePort, WorkflowUsagePort } from './ports.ts';
 import { createAuthRoutes, createCoreRoutes } from './routes.ts';
 import { createAccountService, createUser } from './services/account.service.ts';
 import { createAnnouncementService } from './services/announcement.service.ts';
 import { createDocumentService } from './services/document.service.ts';
-import { approvalSummary, approverNames, currentApprover, isCurrentApprover } from './services/approval.ts';
+import { approvalSummary, approverNames, currentApprovers, isCurrentApprover, pendingRequests, requestTypeFor, workflowOfType } from './services/approval.ts';
+import { createWorkflowService } from './services/workflow.service.ts';
 import { createAuthService } from './services/auth.service.ts';
 import { createContractService } from './services/contract.service.ts';
 import { createWorkforceReportService } from './services/workforce-report.service.ts';
@@ -44,6 +48,7 @@ import { createResignationService } from './services/resignation.service.ts';
 export { can, requireLogin, session } from './controllers/middleware.ts';
 export {
   actorDepartmentIds,
+  actsAsHr,
   assertCan,
   assertCanApprove,
   assertInScope,
@@ -58,10 +63,11 @@ export {
   scopeWhere,
   seesEverything,
 } from './services/access.ts';
-export { APPROVAL_TYPES, createApprovalFlow, REQUEST_LABELS, requestMachine } from './services/approval.ts';
+export { APPROVAL_TYPES, assertWorkflow, createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, GROUP_LABELS, GROUP_OF, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
 export type { ApprovalRequest, RequestStatus } from './services/approval.ts';
+export { createApprovalController, type ApprovalController } from './controllers/approval.controller.ts';
 export { directory, findUserByEmail } from './models/account.repo.ts';
-export type { AttendancePort } from './ports.ts';
+export type { AttendancePort, WorkflowUsagePort } from './ports.ts';
 export type { ApprovalType } from './models/schema.ts';
 export { expiringContracts, headcountOf, turnoverRate } from './models/workforce.ts';
 export type { StaffRow } from './models/workforce.ts';
@@ -102,18 +108,21 @@ defineSettings('contract', [
   { key: 'contract.notice_days', label: 'Nhắc HR trước khi hợp đồng hết hạn', type: 'number', min: 1, max: 180, default: 30, unit: 'ngày' },
 ]);
 
-// Chạy mỗi lần khởi động; không đè cấu hình Admin đã sửa.
+// Chạy mỗi lần khởi động; không đè quyền Admin đã sửa ở các vai trò khác.
 async function seedDefaults() {
   await orgRepo.ensureCompany();
   for (const role of ROLES) await accountsRepo.upsertSystemRole(role);
   const roles = await accountsRepo.systemRoles();
+  const adminRole = roles.find((r) => r.code === 'ADMIN')!;
+  // System Admin toàn quyền và bị khóa (chủ dự án chốt 13/12/2026): ghi đè mỗi lần khởi động.
+  await tx(() => accountsRepo.replacePermissions(adminRole.id, FUNCTIONS.map((fn) => ({ key: fn.key, grant: fullGrant(fn) }))));
   for (const role of roles) {
+    if (role.id === adminRole.id) continue;
     for (const fn of FUNCTIONS) {
       const grant = role.code ? defaultGrant(fn, role.code) : null;
       if (grant) await accountsRepo.insertPermission(role.id, fn.key, { ...grant, scope: grant.scope! }, true);
     }
   }
-  const adminRole = roles.find((r) => r.code === 'ADMIN')!;
   if (!(await accountsRepo.roleAccountCount(adminRole.id))) {
     await createUser({
       email: process.env.ADMIN_EMAIL || 'admin@hrm.local',
@@ -125,6 +134,7 @@ async function seedDefaults() {
 
 interface Deps {
   attendance: AttendancePort;
+  workflowUsage: WorkflowUsagePort;
   events: EventBus;
   notifier: Notifier;
 }
@@ -132,8 +142,9 @@ interface Deps {
 export type CoreApi = ReturnType<typeof createCoreModule>['api'];
 
 // Facade của module: bên ngoài chỉ thấy routers, jobs và api.
-export function createCoreModule({ attendance, events, notifier }: Deps) {
+export function createCoreModule({ attendance, workflowUsage, events, notifier }: Deps) {
   const auth = createAuthService({ notifier });
+  const workflows = createWorkflowService({ usage: workflowUsage });
   const org = createOrgService();
   const employees = createEmployeeService({ attendance, events, notifier });
   const accounts = createAccountService({ notifier, auth });
@@ -164,7 +175,8 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
     account: createAccountController({ accounts }),
     role: createRoleController({ accounts }),
     system: createSystemController({ accounts }),
-    approvalPolicy: createApprovalPolicyController(),
+    workflow: createWorkflowController({ workflows }),
+    approvals: { resignations: createApprovalController(resignations), 'profile-requests': createApprovalController(profileRequests) },
   });
 
   const jobs: Job[] = [
@@ -173,16 +185,19 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
   ];
 
   return {
-    seed: seedDefaults,
+    seed: async () => {
+      await seedDefaults();
+      await workflows.seed();
+    },
     authRouter: createAuthRoutes(createAuthController({ auth, org })),
     router,
     jobs,
-    services: { auth, org, employees, accounts, contracts, profileRequests, resignations, imports, announcements, documents, workforceReport },
+    // CORE mục 9.1: tool cho AI HR Agent.
+    tools: createCoreTools({ employees, org }),
+    services: { auth, org, workflows, employees, accounts, contracts, profileRequests, resignations, imports, announcements, documents, workforceReport },
     api: {
       // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.
       currentDocuments: documents.currentDocuments,
-      pendingProfileRequests: profileRequests.pending,
-      pendingResignations: resignations.pendingFor,
       setupGaps: employees.setupGaps,
       resignationsWaiting: resignations.waitingForHr,
       // HOME-04 và trang Tổng quan của System Admin.
@@ -211,8 +226,12 @@ export function createCoreModule({ attendance, events, notifier }: Deps) {
       // Người duyệt cấp hiện tại và tiến độ duyệt nhiều cấp, dùng cho hộp thư duyệt.
       isCurrentApprover,
       approvalSummary,
+      pendingRequests,
       approverNames,
-      currentApprover,
+      currentApprovers,
+      workflowOfType,
+      requestTypeFor,
+      activeRequestTypes: workflows.activeTypes,
     },
   };
 }

@@ -1,5 +1,5 @@
 import { addDays } from '../../../shared/clock.ts';
-import type { ApprovalAction, ApprovalStep, ApprovalType, ApproverKind } from './schema.ts';
+import type { ApprovalAction, ApprovalStep, ApprovalType, ApproverKind, ApproverRef, LevelMode, WorkflowLevel } from './schema.ts';
 
 export type ContractStatus = 'UPCOMING' | 'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'ENDED' | 'TERMINATED';
 
@@ -22,45 +22,101 @@ const lastDayOf = (c: ContractPeriod) => c.terminatedDate ?? c.endDate ?? '9999-
 
 export const contractsOverlap = (a: ContractPeriod, b: ContractPeriod) => a.startDate <= lastDayOf(b) && b.startDate <= lastDayOf(a);
 
-// Một cấp duyệt đã tra ra người cụ thể; employeeId null nghĩa là nhóm HR (ai có vai trò HR cũng duyệt được).
-export interface Approver {
+// Một phần người duyệt của cấp đã tra ra người thật: ai trong employeeIds duyệt là xong phần này.
+// key: E:<id> là một người, R:<id> là một vai trò.
+export interface ApproverSlot {
+  key: string;
   kind: ApproverKind;
+  roleId: number | null;
   employeeId: number | null;
+  employeeIds: number[];
 }
 
-const DEFAULT_CHAIN: ApprovalStep[] = [{ kind: 'MANAGER' }];
-
-// Đơn xin nghỉ việc mặc định qua Quản lý trực tiếp rồi HR; các đơn khác chỉ Quản lý trực tiếp.
-export const defaultChain = (type: ApprovalType): ApprovalStep[] => (type === 'resignation' ? [{ kind: 'MANAGER' }, { kind: 'HR' }] : DEFAULT_CHAIN);
-
-// employeeId null là cả nhóm, nên hai cấp liền nhau chỉ trùng khi cùng người hoặc cùng nhóm.
-const sameApprover = (a: Approver, b: Approver) => a.employeeId === b.employeeId && (a.employeeId !== null || a.kind === b.kind);
-
-// Cấp Ban giám đốc: ai trong nhóm cũng duyệt được. Người gửi là thành viên duy nhất thì bỏ qua như cấp rơi vào chính mình; chưa ai giữ vai trò này thì HR duyệt.
-function boardStep(employeeId: number, boardIds: number[]): Approver[] {
-  if (boardIds.some((id) => id !== employeeId)) return [{ kind: 'BOARD', employeeId: null }];
-  return boardIds.length ? [] : [{ kind: 'HR', employeeId: null }];
+export interface ApprovalLevel {
+  mode: LevelMode;
+  slots: ApproverSlot[];
 }
 
-// Quản lý trực tiếp / Trưởng phòng không có thì HR duyệt (ATT, LVO mục 2.3). Không ai tự duyệt đơn của mình
-// nên cấp rơi vào chính người gửi bị bỏ qua; hai cấp liền nhau cùng một người thì gộp làm một.
-export function resolveChain(steps: ApprovalStep[], who: { employeeId: number; managerId: number | null; headId: number | null; boardIds?: number[] }): Approver[] {
-  const chain = steps
-    .flatMap((step): Approver[] => {
-      if (step.kind === 'BOARD') return boardStep(who.employeeId, who.boardIds ?? []);
-      const id = step.kind === 'MANAGER' ? who.managerId : step.kind === 'HEAD' ? who.headId : step.kind === 'EMPLOYEE' ? (step.employeeId ?? null) : null;
-      return [{ kind: id || step.kind === 'HR' ? step.kind : 'HR', employeeId: id ?? null }];
+// Dữ kiện để tra người duyệt cho một người gửi đơn.
+export interface ChainFacts {
+  employeeId: number;
+  managerId: number | null;
+  upperManagerId: number | null;
+  headId: number | null;
+  // Người cụ thể đã nghỉ việc thì HR duyệt thay.
+  inactiveIds?: number[];
+  // Vai trò -> nhân viên đang giữ vai trò.
+  roles: Map<number, number[]>;
+  hrRoleId: number;
+}
+
+// Mặc định trước khi HR thiết lập: Quản lý trực tiếp duyệt; đơn xin nghỉ việc thêm cấp HR (chủ dự án chốt 19/11/2026).
+export function defaultLevels(type: ApprovalType, hrRoleId: number): WorkflowLevel[] {
+  const manager: WorkflowLevel = { mode: 'ANY', approvers: [{ kind: 'MANAGER' }] };
+  const hr: WorkflowLevel = { mode: 'ANY', approvers: [{ kind: 'ROLE', roleId: hrRoleId }] };
+  // Cập nhật hồ sơ: chỉ HR duyệt như CORE-05 (chủ dự án chốt 13/12/2026).
+  return type === 'resignation' ? [manager, hr] : type === 'profile' ? [hr] : [manager];
+}
+
+// Chuỗi duyệt cũ mỗi cấp một người hoặc một nhóm; HR, Ban giám đốc thành cấp vai trò.
+export const levelsFromSteps = (steps: ApprovalStep[], roleIdOf: (code: 'HR' | 'BOARD') => number): WorkflowLevel[] =>
+  steps.map((s) => ({
+    mode: 'ANY',
+    approvers: [s.kind === 'HR' || s.kind === 'BOARD' ? { kind: 'ROLE', roleId: roleIdOf(s.kind) } : s.kind === 'EMPLOYEE' ? { kind: 'EMPLOYEE', employeeId: s.employeeId ?? null } : { kind: s.kind }],
+  }));
+
+const sameSlots = (a: ApprovalLevel, b: ApprovalLevel) => a.slots.length === 1 && b.slots.length === 1 && a.slots[0].key === b.slots[0].key;
+
+// Quản lý, Trưởng phòng, người cụ thể không có thì HR duyệt (ATT, LVO mục 2.3). Không ai tự duyệt đơn của mình nên
+// phần rơi vào người gửi bị bỏ; vai trò chỉ có người gửi giữ cũng bỏ, vai trò chưa ai giữ thì HR duyệt.
+// Cấp không còn ai thì bỏ; hai cấp liền nhau chỉ có cùng một người duyệt thì gộp làm một.
+export function resolveLevels(levels: WorkflowLevel[], f: ChainFacts): ApprovalLevel[] {
+  const roleSlot = (roleId: number, fallback: boolean): ApproverSlot | null => {
+    const members = f.roles.get(roleId) ?? [];
+    const others = members.filter((id) => id !== f.employeeId);
+    if (others.length) return { key: `R:${roleId}`, kind: 'ROLE', roleId, employeeId: null, employeeIds: others };
+    return members.length || !fallback ? null : roleSlot(f.hrRoleId, false);
+  };
+  const slotOf = (a: ApproverRef): ApproverSlot | null => {
+    if (a.kind === 'ROLE') return roleSlot(a.roleId ?? f.hrRoleId, a.roleId !== f.hrRoleId);
+    const id = a.kind === 'MANAGER' ? f.managerId : a.kind === 'UPPER_MANAGER' ? f.upperManagerId : a.kind === 'HEAD' ? f.headId : (a.employeeId ?? null);
+    if (id === f.employeeId) return null;
+    if (id === null || f.inactiveIds?.includes(id)) return roleSlot(f.hrRoleId, false);
+    return { key: `E:${id}`, kind: a.kind, roleId: null, employeeId: id, employeeIds: [id] };
+  };
+  const resolved = levels
+    .map((level) => {
+      const slots = level.approvers.map(slotOf).filter((s): s is ApproverSlot => s !== null);
+      return { mode: level.mode, slots: slots.filter((s, i) => slots.findIndex((o) => o.key === s.key) === i) };
     })
-    .filter((a) => a.employeeId !== who.employeeId)
-    .filter((a, i, all) => i === 0 || !sameApprover(a, all[i - 1]));
-  return chain.length ? chain : [{ kind: 'HR', employeeId: null }];
+    .filter((level) => level.slots.length)
+    .filter((level, i, all) => i === 0 || !sameSlots(level, all[i - 1]));
+  if (resolved.length) return resolved;
+  return [{ mode: 'ANY', slots: [roleSlot(f.hrRoleId, false) ?? { key: `R:${f.hrRoleId}`, kind: 'ROLE', roleId: f.hrRoleId, employeeId: null, employeeIds: [] }] }];
 }
 
-// Cấp hiện tại = số lần đã duyệt; đang chờ bổ sung khi lần trao đổi gần nhất là yêu cầu bổ sung.
-export function approvalProgress(levels: number, actions: { action: ApprovalAction }[]) {
-  const approved = actions.filter((a) => a.action === 'APPROVE').length;
+export interface ActionLike {
+  action: ApprovalAction;
+  level: number;
+  slots: string[] | null;
+}
+
+// Phần người duyệt đã xong ở một cấp; lượt duyệt cũ không ghi phần nào thì coi như xong cả cấp.
+export const approvedSlots = (actions: ActionLike[], level: number) =>
+  new Set(actions.filter((a) => a.action === 'APPROVE' && a.level === level).flatMap((a) => a.slots ?? ['*']));
+
+export const isLevelDone = (level: ApprovalLevel, done: Set<string>) =>
+  done.has('*') || (level.mode === 'ANY' ? done.size > 0 : level.slots.every((s) => done.has(s.key)));
+
+// Cấp "một người là đủ": mọi phần đều còn chờ; cấp "tất cả": chỉ phần chưa ai duyệt.
+export const pendingSlots = (level: ApprovalLevel, done: Set<string>) => (level.mode === 'ANY' ? level.slots : level.slots.filter((s) => !done.has(s.key)));
+
+// Cấp hiện tại là cấp đầu tiên chưa xong; đang chờ bổ sung khi lần trao đổi gần nhất là yêu cầu bổ sung.
+export function approvalProgress(levels: ApprovalLevel[], actions: ActionLike[]) {
+  let level = 0;
+  while (level < levels.length - 1 && isLevelDone(levels[level], approvedSlots(actions, level))) level += 1;
   const lastTalk = actions.filter((a) => a.action === 'REQUEST_INFO' || a.action === 'SUPPLEMENT').at(-1);
-  return { level: Math.min(approved, levels - 1), isLast: approved >= levels - 1, needsInfo: lastTalk?.action === 'REQUEST_INFO' };
+  return { level, isLast: level === levels.length - 1, done: approvedSlots(actions, level), needsInfo: lastTalk?.action === 'REQUEST_INFO' };
 }
 
 // Thâm niên tính từ ngày vào làm đến hôm nay, người đã nghỉ tính đến ngày nghỉ việc.

@@ -1,0 +1,1 @@
+ALTER TABLE "rec_candidates" ADD COLUMN "retain_consent_at" timestamp;

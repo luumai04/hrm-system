@@ -19,11 +19,24 @@ const interviewSchema = z.object({
   interviewerIds: z.array(id),
   force: z.boolean().default(false),
 });
-const resultSchema = z.object({ result: z.enum(['PASS', 'FAIL']), note: optionalText(2000), force: z.boolean().default(false) });
+const resultSchema = z.object({ result: z.enum(['PASS', 'FAIL', 'CONSIDER']), note: optionalText(2000), force: z.boolean().default(false), forceReason: optionalText(1000) });
 const scorecardSchema = z.object({
   comment: optionalText(2000),
   recommendation: z.enum(['PASS', 'FAIL', 'CONSIDER']).nullish().transform((v) => v ?? null),
-  scores: z.array(z.object({ criterionId: id, score: z.coerce.number().int().min(1).max(5), note: optionalText(500) })),
+  items: z.array(z.object({ id, score: z.coerce.number().int().min(1).max(5).nullish().transform((v) => v ?? null), unrated: z.boolean().default(false), note: optionalText(1000) })),
+  questions: z
+    .array(
+      z.object({
+        id: id.nullish().transform((v) => v ?? null),
+        section: z.enum(['GENERAL', 'SPECIFIC']),
+        criterionName: optionalText(100),
+        question: z.string().trim().min(1, 'Vui lòng nhập câu hỏi.').max(1000),
+        expected: optionalText(1000),
+        answer: optionalText(2000),
+      }),
+    )
+    .max(50, 'Phiếu có tối đa 50 câu hỏi.')
+    .optional(),
   submit: z.boolean().default(false),
 });
 
@@ -62,6 +75,9 @@ export function createInterviewController({ interviews }: { interviews: Intervie
       res.json(await interviews.markNoShow(req.user, idParam(req)));
     },
 
+    async assignScorecards(req, res) {
+      res.json(await interviews.assignScorecards(req.user, idParam(req)));
+    },
     async myScorecard(req, res) {
       res.json(await interviews.myScorecard(req.user, idParam(req)));
     },

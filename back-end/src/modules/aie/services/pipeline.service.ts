@@ -19,33 +19,50 @@ import {
   detectLanguage,
   EVALUATION_ERRORS,
   evaluationMachine,
-  experienceLevel,
   experienceMonths,
+  experienceDecision,
+  evidenceOf,
   findContacts,
-  maskContacts,
+  findName,
   maskPersonal,
+  matchUnits,
   normalizeWeights,
+  cvCriteria,
+  numberLines,
+  profileFacts,
   profileText,
   requiredWarnings,
-  withoutContacts,
   settleLevel,
   splitChunks,
   totalScore,
   validEmail,
-  validEvidence,
   validPhone,
   type MatchLevel,
   type ScoreMap,
 } from '../models/policy.ts';
-import { analyzePrompt, extractPrompt, jobAnalysisSchema, matchPrompt, matchSchema, profileSchema, profileSummaryPrompt, PROMPT_VERSION, suggestionSchema, suggestPrompt, summaryPrompt, summarySchema, type CvProfile, type JobAnalysis } from './prompts.ts';
+import { analyzePrompt, extractionSchema, extractPrompt, jobAnalysisSchema, matchPrompt, matchSchema, PROMPT_VERSION, suggestionSchema, suggestPrompt, summaryPrompt, summarySchema, type CvProfile, type JobAnalysis } from './prompts.ts';
 import type { AieDocument, AieEvaluation } from '../models/schema.ts';
 
-const TOP_PASSAGES = 5; // F03.1
+// Chốt 13/12/2026: mỗi tiêu chí đọc cả CV đã che để không sót bằng chứng nằm rải rác; CV dài hơn mới lọc đoạn theo vector (F03.1).
+const FULL_CV_WORDS = 6000;
+const TOP_PASSAGES = 8;
 const NOTICE_WINDOW_MINUTES = 15; // NTF-AIE-01
 const CONCURRENT_STATES = ['QUEUED', 'PROCESSING'];
 const RERUN_ON_CRITERIA = ['REVIEW', 'CONFIRMED', 'FAILED', 'PROCESSING'];
 
 const MSG_CRITERIA = 'Vị trí chưa có bộ tiêu chí hợp lệ (tổng trọng số 100%).';
+
+interface CriterionMatch {
+  criterion: RecCriterion;
+  level: MatchLevel;
+  evidence: string[];
+  reason: string;
+}
+
+const unitKey = (unit: RecCriterion[]) => unit.map((c) => `${c.name}\n${c.level}`).join('\n\n');
+const missingCriterion = (): never => {
+  throw new ModelError('SCHEMA', 'Mô hình bỏ sót tiêu chí trong kết quả');
+};
 
 
 export type Pipeline = ReturnType<typeof createPipeline>;
@@ -121,15 +138,10 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     });
   }
 
-  // AC-01.11, AC-01.9: phần phụ, lỗi thì để trống chứ không làm hỏng lượt chấm.
-  async function profileExtras(profile: CvProfile, llm: UsableModel, embedding: UsableModel, signal: AbortSignal) {
-    const summary = await chatJson(llm, profileSummaryPrompt(withoutContacts(profile)), summarySchema, signal).then(
-      (r) => maskPersonal(r.summary.trim(), profile.fullName) || null,
-      () => null,
-    );
+  // AC-01.9: phần phụ, lỗi thì để trống chứ không làm hỏng lượt chấm.
+  async function profileVector(profile: CvProfile, embedding: UsableModel, signal: AbortSignal) {
     const text = profileText(profile);
-    const vector = text ? await embed(embedding, [text], signal).then((v) => v[0], () => null) : null;
-    return { profileSummary: summary, embedding: vector };
+    return text ? embed(embedding, [text], signal).then((v) => v[0], () => null) : null;
   }
 
   // BR-AIE-01..03. Cùng phiên bản CV và cùng mô hình thì dùng lại, không OCR và trích xuất lại.
@@ -141,10 +153,14 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     if (!stored) throw new UnreadableFile('Không còn file CV');
     const maxPages = setting<number>('aie.max_pages');
     const read = await readCv(await stored.read(), stored.mime, maxPages, signal);
-    // BR-AIE-15: dịch vụ bên ngoài không nhận email, SĐT; hai trường này lấy thẳng bằng regex.
+    // BR-AIE-15, chốt 13/12/2026: dịch vụ bên ngoài không nhận thông tin cá nhân nào, kể cả ở bước trích xuất.
+    // Code che ngay sau khi đọc file; họ tên, email, SĐT lấy bằng code thay vì nhờ mô hình.
     const contacts = findContacts(read.text);
-    const profile = await chatJson(llm, extractPrompt(llm.external ? maskContacts(read.text) : read.text), profileSchema, signal);
-    const clean: CvProfile = { ...profile, email: validEmail(llm.external ? contacts.email : profile.email), phone: validPhone(llm.external ? contacts.phone : profile.phone) };
+    const known = (await rec.findApplication(evaluation.applicationId))?.fullName;
+    const { summary, ...profile } = await chatJson(llm, extractPrompt(llm.external ? maskPersonal(read.text, [known]) : read.text), extractionSchema, signal);
+    const clean: CvProfile = llm.external
+      ? { ...profile, fullName: findName(read.text), email: validEmail(contacts.email), phone: validPhone(contacts.phone) }
+      : { ...profile, email: validEmail(profile.email), phone: validPhone(profile.phone) };
     return repo.insertDocument({
       applicationId: evaluation.applicationId,
       cvId: evaluation.cvId,
@@ -157,7 +173,9 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
       profile: clean,
       experienceMonths: experienceMonths(profile.experience, nowStr().slice(0, 7)),
       warning: read.pages > read.pagesRead ? `CV dài ${read.pages} trang; chỉ ${read.pagesRead} đầu được phân tích.` : null,
-      ...(await profileExtras(clean, llm, embedding, signal)),
+      // AC-01.11: đầu ra luôn che thông tin cá nhân, dù mô hình có chép họ tên vào.
+      profileSummary: (summary && maskPersonal(summary.trim(), [clean.fullName, known])) || null,
+      embedding: await profileVector(clean, embedding, signal),
     });
   }
 
@@ -173,19 +191,19 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     return { data, embedding: vector };
   }
 
-  // BR-AIE-06, 07: LLM kết luận, code kiểm tra bằng chứng và tự cộng tháng kinh nghiệm.
-  async function matchCriterion(evaluationId: number, criterion: RecCriterion, vector: number[], doc: AieDocument, context: { text: string; llm: ModelEndpoint; analysis: JobAnalysis; signal: AbortSignal }) {
-    const passages = await repo.nearestChunks(evaluationId, vector, TOP_PASSAGES);
+  // BR-AIE-06, 07: LLM kết luận, code kiểm tra bằng chứng và tự cộng tháng kinh nghiệm. Một lượt gọi chấm một nhóm tiêu chí (matchUnits).
+  async function matchUnit(evaluationId: number, unit: RecCriterion[], vector: number[] | null, doc: AieDocument, context: { cv: ReturnType<typeof numberLines>; llm: ModelEndpoint; analysis: JobAnalysis; signal: AbortSignal }) {
+    const passages = vector ? (await repo.nearestChunks(evaluationId, vector, TOP_PASSAGES)).join('\n---\n') : context.cv.text;
     const { experience } = doc.profile;
-    const decision = await chatJson(context.llm, matchPrompt(criterion, passages, experience, context.analysis), matchSchema, context.signal);
-    const evidence = validEvidence(decision.evidence, context.text);
-    let level: MatchLevel = decision.level;
-    if (decision.requiredMonths) {
-      const relevant = decision.relevantExperience.flatMap((i) => (experience[i] ? [experience[i]] : []));
-      level = experienceLevel(experienceMonths(relevant, nowStr().slice(0, 7)), decision.requiredMonths);
-    }
-    // AC-M.13: lý do không được lộ thông tin cá nhân dù mô hình có chép vào.
-    return { criterion, level: settleLevel(level, evidence), evidence, reason: maskPersonal(decision.reason, doc.profile.fullName) };
+    const reply = await chatJson(context.llm, matchPrompt(unit, passages, experience, context.analysis), matchSchema, context.signal);
+    return unit.map((criterion, i) => {
+      // Mô hình bỏ sót tiêu chí thì coi như trả sai schema để thử lại, không lặng lẽ cho 0 điểm.
+      const decision = reply.criteria.find((d) => d.number === i + 1) ?? missingCriterion();
+      const evidence = evidenceOf(decision.evidenceLines, context.cv.lines);
+      const years = experienceDecision(decision, experience, nowStr().slice(0, 7));
+      // AC-M.13: lý do không được lộ thông tin cá nhân dù mô hình có chép vào.
+      return { criterion, level: years?.level ?? settleLevel(decision.level, evidence), evidence, reason: years?.reason ?? maskPersonal(decision.reason, [doc.profile.fullName]) };
+    });
   }
 
   async function notifyOwner(job: RecJob, notice: Parameters<Notifier['toRole']>[1]) {
@@ -197,7 +215,7 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
   async function notifyDone(job: RecJob) {
     const minutes = Math.floor(Date.parse(`${nowStr().replace(' ', 'T')}Z`) / 60000 / NOTICE_WINDOW_MINUTES);
     if (await claimOnce('aie.done', `${job.id}:${minutes}`)) {
-      await notifyOwner(job, { code: 'NTF-AIE-01', title: `Đã có kết quả đánh giá AI cho vị trí ${job.title}`, link: `/tuyen-dung/vi-tri/${job.id}?tab=ai` });
+      await notifyOwner(job, { code: 'NTF-AIE-01', title: `Đã có kết quả đánh giá AI cho vị trí ${job.title}`, link: `/tuyen-dung/vi-tri/${job.id}?view=table` });
     }
   }
 
@@ -206,32 +224,40 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
   }
 
   // AIE mục 6.1. Gọi mô hình nằm ngoài transaction; kết quả chỉ ghi khi lượt chưa bị thay thế.
-  async function evaluate(evaluation: AieEvaluation, llm: UsableModel, embedding: UsableModel, signal: AbortSignal) {
+  async function evaluate(evaluation: AieEvaluation, llm: UsableModel, embedding: UsableModel, signal: AbortSignal, done: Map<string, CriterionMatch[]>) {
     const doc = await documentFor(evaluation, llm, embedding, signal);
     const application = (await rec.findApplication(evaluation.applicationId)) ?? notFound('Hồ sơ');
     // AC-01.12: email, SĐT trên CV điền vào ô còn trống để gửi thư mời, offer.
-    await rec.fillExtracted(application.id, doc.profile);
+    await rec.fillExtracted(application.id, { ...doc.profile, ...profileFacts(doc.profile, doc.experienceMonths) });
     if (application.stage === 'CONFIRMING') return pause(evaluation, 'WAIT_CONFIRM');
     const job = (await rec.findJob(evaluation.jobId)) ?? notFound('Vị trí');
-    const criteria = await rec.criteriaOf(job.id);
-    if (criteriaProblem(criteria)) return pause(evaluation, 'WAIT_CRITERIA');
+    const all = await rec.criteriaOf(job.id);
+    if (criteriaProblem(all)) return pause(evaluation, 'WAIT_CRITERIA');
+    const criteria = cvCriteria(all);
 
     const anonymized = setting<boolean>('aie.anonymize') || llm.external || embedding.external;
-    const text = anonymized ? maskPersonal(doc.text, doc.profile.fullName) : doc.text;
+    const text = anonymized ? maskPersonal(doc.text, [doc.profile.fullName, application.fullName]) : doc.text;
     const map = currentScoreMap();
-    const chunks = splitChunks(text);
-    const vectors = await embed(embedding, [...chunks, ...criteria.map((c) => `${c.name}: ${c.level}`)], signal);
+    const cv = numberLines(text);
+    const long = text.split(/\s+/).length > FULL_CV_WORDS;
+    const chunks = long ? splitChunks(cv.text) : [];
+    const units = matchUnits(criteria);
+    const vectors = long ? await embed(embedding, [...chunks, ...units.map((unit) => unit.map((c) => `${c.name}: ${c.level}`).join('\n'))], signal) : [];
     await repo.replaceChunks(evaluation.id, chunks.map((chunk, i) => ({ text: chunk, embedding: vectors[i] })));
     const { data: analysis } = await jobAnalysis(job, llm, embedding, signal);
 
-    const matches: Awaited<ReturnType<typeof matchCriterion>>[] = [];
-    for (const [i, criterion] of criteria.entries()) {
-      matches.push(await matchCriterion(evaluation.id, criterion, vectors[chunks.length + i], doc, { text, llm, analysis, signal }));
+    // Lượt thử lại sau lỗi 429, 503 chỉ gọi những nhóm tiêu chí chưa có kết quả.
+    for (const [i, unit] of units.entries()) {
+      const key = unitKey(unit);
+      if (!done.has(key)) done.set(key, await matchUnit(evaluation.id, unit, long ? vectors[chunks.length + i] : null, doc, { cv, llm, analysis, signal }));
     }
+    const matches = units
+      .flatMap((unit) => done.get(unitKey(unit))!.map((match, j) => ({ ...match, criterion: unit[j] })))
+      .toSorted((a, b) => criteria.indexOf(a.criterion) - criteria.indexOf(b.criterion));
     const scored = matches.map((m) => ({ name: m.criterion.name, weight: m.criterion.weight, kind: m.criterion.kind, level: m.level }));
     const score = totalScore(scored, map);
     const reply = await chatJson(llm, summaryPrompt(matches.map((m) => ({ name: m.criterion.name, level: m.level, reason: m.reason })), score), summarySchema, signal);
-    const summary = maskPersonal(reply.summary, doc.profile.fullName);
+    const summary = maskPersonal(reply.summary, [doc.profile.fullName]);
 
     await tx(async () => {
       const finished = await repo.updateIfStatus(evaluation.id, 'PROCESSING', {
@@ -265,14 +291,15 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     if (code === 'MSG-AIE-04') await notifier.toRole('ADMIN', { ...notice, body: `Loại lỗi: ${type}`, link: '/he-thong/mo-hinh-ai' });
   }
 
-  // Timeout và thử lại tính theo cả lượt (AIE mục 4); văn bản đã trích giữ lại nên lần sau không làm lại từ đầu.
+  // Timeout và thử lại tính theo cả lượt (AIE mục 4); văn bản đã trích và nhóm tiêu chí đã chấm giữ lại nên lần sau không làm lại từ đầu.
   async function execute(evaluation: AieEvaluation, llm: UsableModel, embedding: UsableModel) {
     const startedAt = Date.now();
     const retries = setting<number>('aie.retries');
+    const done = new Map<string, CriterionMatch[]>();
     for (let attempt = 0; ; attempt += 1) {
       await repo.updateEvaluation(evaluation.id, { attempts: attempt + 1 });
       try {
-        await evaluate(evaluation, llm, embedding, AbortSignal.timeout(setting<number>('aie.timeout_seconds') * 1000));
+        await evaluate(evaluation, llm, embedding, AbortSignal.timeout(setting<number>('aie.timeout_seconds') * 1000), done);
         break;
       } catch (error) {
         if (error instanceof UnreadableFile) {
@@ -284,7 +311,7 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
           await failed(evaluation, 'MSG-AIE-04', error instanceof ModelError ? error.type : 'INTERNAL');
           break;
         }
-        await sleep(2 ** attempt * 1000);
+        await sleep((error instanceof ModelError && error.retryAfterMs) || 2 ** attempt * 1000);
       }
     }
     await repo.updateEvaluation(evaluation.id, { durationMs: Date.now() - startedAt });

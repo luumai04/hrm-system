@@ -1,6 +1,6 @@
 import { boolean, doublePrecision, index, integer, pgTable, primaryKey, serial, text, unique } from 'drizzle-orm/pg-core';
 import { at, day } from '../../../shared/schema.ts';
-import { departments, employees, type ActiveStatus, type RequestStatus } from '../../core/models/schema.ts';
+import { approvalWorkflows, departments, employees, requestTypes, type ActiveStatus, type RequestStatus } from '../../core/models/schema.ts';
 import { attShifts } from '../../att/models/schema.ts';
 import type { DaySession, LedgerKind, OnsiteKind } from './policy.ts';
 
@@ -16,6 +16,8 @@ export const leaveTypes = pgTable('leave_types', {
   backdateDays: integer('backdate_days').notNull().default(0),
   maxDays: doublePrecision('max_days'),
   requireAttachment: boolean('require_attachment').notNull().default(false),
+  // Quy trình duyệt của loại nghỉ (LVO-04); null là quy trình mặc định của đơn nghỉ.
+  workflowId: integer('workflow_id').references(() => approvalWorkflows.id),
   description: text('description'),
   status: text('status').$type<ActiveStatus>().notNull().default('ACTIVE'),
   isSystem: boolean('is_system').notNull().default(false),
@@ -30,6 +32,9 @@ export const leaveBalances = pgTable(
     yearTotal: doublePrecision('year_total').notNull().default(0),
     granted: doublePrecision('granted').notNull().default(0),
     accruedMonth: integer('accrued_month').notNull().default(0),
+    // Tháng cuối cùng còn là bán thời gian trong năm (0 là chưa từng) và số đã cấp trước đó: chuyển lại toàn thời gian thì cấp từ tháng sau như người mới vào.
+    partTimeUntil: integer('part_time_until').notNull().default(0),
+    grantBase: doublePrecision('grant_base').notNull().default(0),
     carry: doublePrecision('carry').notNull().default(0),
     carryExpiry: day('carry_expiry'),
     carryUsed: doublePrecision('carry_used').notNull().default(0),
@@ -116,6 +121,7 @@ export const onsiteRequests = pgTable('onsite_requests', {
   id: serial('id').primaryKey(),
   code: text('code').notNull().unique(),
   employeeId: integer('employee_id').notNull().references(() => employees.id),
+  requestTypeId: integer('request_type_id').references(() => requestTypes.id),
   kind: text('kind').$type<OnsiteKind>().notNull(),
   title: text('title').notNull(),
   locationId: integer('location_id').notNull().references(() => workLocations.id),

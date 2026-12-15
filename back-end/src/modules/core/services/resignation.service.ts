@@ -5,8 +5,8 @@ import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { requestCode } from '../../../shared/sequence.ts';
-import { employeeIdOf, hasRole, scopeWhere } from './access.ts';
-import { createApprovalFlow } from './approval.ts';
+import { employeeIdOf, actsAsHr, scopeWhere } from './access.ts';
+import { createApprovalFlow, pendingPick as pick, requestTypeFor, workflowOfType } from './approval.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as repo from '../models/resignation.repo.ts';
 import { employees as employeesTable, type RequestStatus, type ResignationRequest } from '../models/schema.ts';
@@ -28,10 +28,13 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
       fn: FN,
       title: 'Đơn xin nghỉ việc',
       find: repo.find,
+      workflowOf: (r) => workflowOfType('resignation', r.requestTypeId),
       setStatus: repo.setStatus,
       assertOpen: async () => {},
       // Người gửi tự hủy khi đang chờ duyệt; HR hủy được cả đơn đã duyệt khi nhân viên đổi ý.
-      canCancel: (actor, r) => (actor.employeeId === r.employeeId && r.status === 'PENDING') || (hasRole(actor, 'HR') && (r.status === 'PENDING' || r.status === 'APPROVED')),
+      canCancel: (actor, r) => (actor.employeeId === r.employeeId && r.status === 'PENDING') || (actsAsHr(actor) && (r.status === 'PENDING' || r.status === 'APPROVED')),
+      pending: async (ids) =>
+        (await repo.pendingFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: 'Xin nghỉ việc', detail: `Nghỉ việc từ ${dmy(r.request.lastDate)}` })),
       async afterApprove(r) {
         await result(r, 'Đơn xin nghỉ việc của bạn đã được duyệt', `Ngày nghỉ việc dự kiến ${dmy(r.lastDate)}. HR sẽ hoàn tất thủ tục.`);
         const person = await employees.findLite(r.employeeId);
@@ -53,14 +56,14 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
     notifier,
   );
 
-  async function create(actor: Actor, input: { lastDate: string; reason: string }) {
+  async function create(actor: Actor, input: { lastDate: string; reason: string; requestTypeId?: number | null }) {
     const employeeId = employeeIdOf(actor);
     const employee = (await employees.findEmployee(employeeId)) ?? notFound('Nhân viên');
     if (employee.status === 'RESIGNED' || employee.resignDate) fail('VALIDATION', 'Hồ sơ của bạn đã có ngày nghỉ việc.');
     if (input.lastDate < today()) fail('VALIDATION', 'Ngày nghỉ việc dự kiến phải từ hôm nay trở đi.');
     if ((await repo.openOf(employeeId)).length) fail('VALIDATION', 'Bạn đang có đơn xin nghỉ việc chưa xử lý xong. Hãy chờ kết quả hoặc hủy đơn đó trước.');
     return tx(async () => {
-      const row = await repo.insert({ ...input, code: await requestCode('NV'), employeeId });
+      const row = await repo.insert({ lastDate: input.lastDate, reason: input.reason, requestTypeId: await requestTypeFor('resignation', input.requestTypeId), code: await requestCode('NV'), employeeId });
       await flow.notifySubmitted(row, { code: NOTICE, title: 'Có đơn xin nghỉ việc chờ duyệt', body: `${actor.name}: nghỉ việc từ ${dmy(input.lastDate)}.`, link: '/don-tu', email: true });
       await audit(actor, 'Gửi đơn xin nghỉ việc', FN, row.id, null, input);
       return row;
@@ -71,5 +74,5 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
     return repo.list(await scopeWhere(actor, FN, employeesTable.id), filter);
   }
 
-  return { ...flow, create, list, pendingFor: repo.pendingFor, waitingForHr: async () => (await repo.approvedWaiting()).length };
+  return { ...flow, create, list, waitingForHr: async () => (await repo.approvedWaiting()).length };
 }

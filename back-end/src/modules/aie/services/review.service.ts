@@ -1,12 +1,14 @@
 import type { Actor } from '../../../shared/actor.ts';
+import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
 import { nowStr } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import { has, seesEverything } from '../../core/index.ts';
 import type { RecApi } from '../../rec/index.ts';
+import { STAGE_LABELS as STAGE_TEXT } from '../../rec/models/policy.ts';
 import * as repo from '../models/aie.repo.ts';
-import { EVALUATION_ERRORS, evaluationMachine, explain, maskPersonal, MET_LEVELS, qualityStats, rankRows, requiredScore, requiredWarnings, totalScore, type MatchLevel, type ScoreMap } from '../models/policy.ts';
+import { EVALUATION_ERRORS, STATUS_LABELS, coverage, evaluationMachine, explain, maskPersonal, MET_LEVELS, qualityStats, rankRows, requiredScore, requiredWarnings, totalScore, type MatchLevel, type ScoreMap } from '../models/policy.ts';
 import type { AieEvaluation, AieResult } from '../models/schema.ts';
 
 export const REFERENCE_NOTE = 'Kết quả AI chỉ mang tính tham khảo'; // BR-AIE-12
@@ -16,11 +18,19 @@ const HAS_RESULT = ['REVIEW', 'CONFIRMED'];
 
 const MIN_CRITERION_SAMPLES = 5; // AC-06.9: ít mẫu quá thì tỷ lệ không có ý nghĩa.
 
+const LEVEL_TEXT: Record<MatchLevel, string> = { EXCEEDS: 'Vượt yêu cầu', MEETS: 'Đạt', PARTIAL: 'Đạt một phần', NOT_MET: 'Chưa đạt', UNKNOWN: 'Không rõ' };
+const EDUCATION_TEXT: Record<string, string> = { HIGH_SCHOOL: 'THPT', VOCATIONAL: 'Trung cấp', COLLEGE: 'Cao đẳng', BACHELOR: 'Đại học', MASTER: 'Thạc sĩ', DOCTOR: 'Tiến sĩ', OTHER: 'Khác' };
+
+export interface TableFilter {
+  stage?: string;
+  warning?: 'yes' | 'no';
+}
+
 const scored = (rows: AieResult[]) => rows.map((r) => ({ name: r.name, weight: r.weight, kind: r.kind, level: r.finalLevel }));
 
-export function createReviewService({ rec }: { rec: RecApi }) {
-  // BR-AIE-13: Manager chỉ thấy lượt đã xác nhận.
-  const seesEvaluation = (actor: Actor, evaluation: AieEvaluation) => seesEverything(actor) || evaluation.status === 'CONFIRMED';
+export function createReviewService({ rec, modelProblem }: { rec: RecApi; modelProblem: () => Promise<string | null> }) {
+  // BR-AIE-13: Manager chỉ thấy lượt đã xác nhận. Chốt 13/12/2026: người còn phiếu phỏng vấn chưa nộp không thấy kết quả AI của hồ sơ đó.
+  const seesEvaluation = (actor: Actor, evaluation: AieEvaluation, blind: Set<number>) => !blind.has(evaluation.applicationId) && (seesEverything(actor) || evaluation.status === 'CONFIRMED');
 
   async function assertApplication(actor: Actor, applicationId: number) {
     if (!(await rec.canSeeApplication(actor, applicationId))) forbidden();
@@ -30,15 +40,33 @@ export function createReviewService({ rec }: { rec: RecApi }) {
   async function ranking(actor: Actor, jobId: number) {
     await rec.assertJobVisible(actor, jobId);
     const applications = (await rec.applicationsOfJob(jobId)).filter((a) => !NOT_RANKED.includes(a.stage));
-    const evaluations = (await repo.currentOfJob(jobId)).filter((e) => seesEvaluation(actor, e));
+    const blind = await rec.blindIds(actor);
+    const evaluations = (await repo.currentOfJob(jobId)).filter((e) => seesEvaluation(actor, e, blind));
     const results = await repo.resultsOfMany(evaluations.map((e) => e.id));
     // AC-01.13: bản sau cùng ghi đè bản trước, vì cùng một CV có thể được đọc bằng nhiều mô hình.
     const summaries = new Map((await repo.documentsOfCvs(evaluations.map((e) => e.cvId))).map((d) => [d.cvId, d.profileSummary]));
+    const full = seesEverything(actor);
     const rows = applications.map((application) => {
       const evaluation = evaluations.find((e) => e.applicationId === application.id);
       const own = results.filter((r) => r.evaluationId === evaluation?.id);
       const done = evaluation && HAS_RESULT.includes(evaluation.status);
+      const covered = done ? coverage(scored(own)) : null;
       return {
+        // Bảng tổng hợp: mức từng tiêu chí và thông tin hồ sơ, so sánh ngay trên bảng (chốt 13/12/2026).
+        levels: done ? Object.fromEntries(own.map((r) => [r.name, r.finalLevel])) : {},
+        // Lý do và câu trích của từng tiêu chí, hiện khi HR chạm vào mức trong bảng.
+        notes: done ? Object.fromEntries(own.map((r) => [r.name, { reason: r.adjustReason ? `HR: ${r.adjustReason}` : r.reason, evidence: r.evidence }])) : {},
+        known: covered?.known ?? null,
+        needsCheck: covered?.needsCheck ?? false,
+        yearsExperience: application.yearsExperience,
+        educationLevel: application.educationLevel,
+        school: application.school,
+        major: application.major,
+        currentCompany: application.currentCompany,
+        currentTitle: application.currentTitle,
+        availableDate: application.availableDate,
+        expectedSalary: full ? application.expectedSalary : null,
+        source: full ? application.source : null,
         applicationId: application.id,
         fullName: application.fullName,
         stage: application.stage,
@@ -57,12 +85,51 @@ export function createReviewService({ rec }: { rec: RecApi }) {
     return rankRows(rows);
   }
 
+  // Bảng tổng hợp ứng viên của một vị trí: cột tiêu chí theo bộ tiêu chí hiện hành, thêm tiêu chí chỉ còn trong kết quả cũ.
+  async function table(actor: Actor, jobId: number, filter: TableFilter = {}) {
+    const rows = (await ranking(actor, jobId)).filter((r) => (!filter.stage || r.stage === filter.stage) && (!filter.warning || (filter.warning === 'yes') === r.warnings.length > 0));
+    const current = (await rec.criteriaOf(jobId)).filter((c) => !c.interviewOnly).map((c) => c.name);
+    const old = [...new Set(rows.flatMap((r) => Object.keys(r.levels)))].filter((name) => !current.includes(name));
+    return { criteria: [...current, ...old], rows };
+  }
+
+  async function exportExcel(actor: Actor, jobId: number, filter: TableFilter) {
+    const { criteria, rows } = await table(actor, jobId, filter);
+    const header = ['Hạng', 'Họ tên', 'Giai đoạn', 'Trạng thái AI', 'Điểm AI', 'Tiêu chí đạt', 'Có dữ liệu', 'Cần xác minh', ...criteria, 'Kinh nghiệm (năm)', 'Trình độ', 'Trường', 'Chuyên ngành', 'Công ty hiện tại', 'Chức danh hiện tại', 'Lương mong muốn', 'Ngày có thể đi làm', 'Nguồn', 'Cảnh báo'];
+    return buildWorkbook(
+      'Tổng hợp ứng viên',
+      header,
+      rows.map((r) => [
+        r.rank,
+        r.fullName,
+        STAGE_TEXT[r.stage] ?? r.stage,
+        r.status ? STATUS_LABELS[r.status as keyof typeof STATUS_LABELS] : null,
+        r.score,
+        r.total ? `${r.matched}/${r.total}` : null,
+        r.total ? `${r.known}/${r.total}` : null,
+        r.needsCheck ? 'Có' : null,
+        ...criteria.map((name) => (r.levels[name] ? LEVEL_TEXT[r.levels[name]] : null)),
+        r.yearsExperience,
+        r.educationLevel ? EDUCATION_TEXT[r.educationLevel] : null,
+        r.school,
+        r.major,
+        r.currentCompany,
+        r.currentTitle,
+        r.expectedSalary,
+        r.availableDate,
+        r.source,
+        r.warnings.join('; '),
+      ]),
+    );
+  }
+
   // F01.3, F06.1, F07.4. Manager không thấy liên hệ của ứng viên (REC mục 2.3).
   async function detail(actor: Actor, applicationId: number) {
     await assertApplication(actor, applicationId);
     const full = seesEverything(actor);
-    const current = await repo.currentEvaluation(applicationId);
-    const evaluation = current && seesEvaluation(actor, current) ? current : null;
+    const blind = await rec.blindIds(actor);
+    const current = blind.has(applicationId) ? undefined : await repo.currentEvaluation(applicationId);
+    const evaluation = current && seesEvaluation(actor, current, blind) ? current : null;
     const document = current ? await repo.latestDocument(current.cvId) : undefined;
     const rows = evaluation && HAS_RESULT.includes(evaluation.status) ? await repo.resultsOf(evaluation.id) : [];
     const results = rows.map((row) => ({ ...row, score: (evaluation?.scoreMap as ScoreMap)[row.finalLevel] }));
@@ -70,40 +137,17 @@ export function createReviewService({ rec }: { rec: RecApi }) {
     const scoringText = evaluation?.scoringText ?? null;
     return {
       note: REFERENCE_NOTE,
-      canManage: has(actor, 'aie.result', 'update'),
+      canManage: has(actor, 'aie.result', 'update') && !blind.has(applicationId),
+      hiddenUntilSubmit: blind.has(applicationId),
       status: full ? (current?.status ?? null) : (evaluation?.status ?? null),
-      evaluation: evaluation && { ...evaluation, scoreMap: undefined, errorMessage: evaluation.errorCode ? EVALUATION_ERRORS[evaluation.errorCode] : null, scoringText: full || !scoringText ? scoringText : maskPersonal(scoringText, document?.profile.fullName ?? null) },
+      // Lượt còn chờ mà chưa có mô hình dùng được thì báo lý do, để HR biết mà nhập tay.
+      modelProblem: current?.status === 'QUEUED' ? await modelProblem() : null,
+      evaluation: evaluation && { ...evaluation, scoreMap: undefined, errorMessage: evaluation.errorCode ? EVALUATION_ERRORS[evaluation.errorCode] : null, scoringText: full || !scoringText ? scoringText : maskPersonal(scoringText, [document?.profile.fullName]) },
       results,
+      coverage: results.length ? coverage(scored(rows)) : null,
       explanation: explain(results),
       document: document ? { profileSummary: document.profileSummary, pages: document.pages, pagesRead: document.pagesRead, ocrPages: document.ocrPages, language: document.language, experienceMonths: document.experienceMonths, warning: document.warning, profile } : null,
       history: full ? (await repo.historyOf(applicationId)).map(({ scoringText: _text, scoreMap: _map, summary: _summary, ...run }) => run) : [],
-    };
-  }
-
-  // F05.2.
-  async function compare(actor: Actor, applicationIds: number[]) {
-    if (applicationIds.length < 2 || applicationIds.length > 4) fail('VALIDATION', 'Chọn từ 2 đến 4 ứng viên để so sánh.');
-    if (!seesEverything(actor)) forbidden();
-    const columns = await Promise.all(
-      applicationIds.map(async (id) => {
-        await assertApplication(actor, id);
-        const application = (await rec.findApplication(id)) ?? notFound('Hồ sơ');
-        const current = await repo.currentEvaluation(id);
-        const done = current && HAS_RESULT.includes(current.status);
-        return { applicationId: id, jobId: application.jobId, fullName: application.fullName, score: done ? current.finalScore : null, warnings: done ? current.warnings : [], scoreMap: done ? current.scoreMap : null, results: done ? await repo.resultsOf(current.id) : [] };
-      }),
-    );
-    if (new Set(columns.map((c) => c.jobId)).size > 1) fail('VALIDATION', 'Chỉ so sánh ứng viên trong cùng một vị trí.');
-    const names = [...new Set(columns.flatMap((c) => c.results.map((r) => r.name)))];
-    return {
-      candidates: columns.map(({ applicationId, fullName, score, warnings }) => ({ applicationId, fullName, score, warnings })),
-      criteria: names.map((name) => ({
-        name,
-        cells: columns.map((c) => {
-          const result = c.results.find((r) => r.name === name);
-          return result && c.scoreMap ? { level: result.finalLevel, score: c.scoreMap[result.finalLevel] } : null;
-        }),
-      })),
     };
   }
 
@@ -167,5 +211,5 @@ export function createReviewService({ rec }: { rec: RecApi }) {
     return { ...qualityStats(rows), byJob: byJob.toSorted((a, b) => b.total - a.total), byCriterion };
   }
 
-  return { ranking, detail, compare, adjust, confirm, reopen, quality };
+  return { ranking, table, exportExcel, detail, adjust, confirm, reopen, quality };
 }

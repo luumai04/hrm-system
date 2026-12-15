@@ -9,7 +9,10 @@ export type WorkType = 'FULL_TIME' | 'PART_TIME';
 export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'OTHER';
 export type EducationLevel = 'HIGH_SCHOOL' | 'VOCATIONAL' | 'COLLEGE' | 'BACHELOR' | 'MASTER' | 'DOCTOR' | 'OTHER';
 export type AccountStatus = 'ACTIVE' | 'TEMP_LOCKED' | 'LOCKED';
-export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'resignation';
+// Loại gốc của đơn: mỗi loại gốc có cách xử lý riêng viết trong code; HR tạo loại đơn dựa trên một loại gốc.
+export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'profile';
+// Ba nhóm đơn (chủ dự án chốt 13/12/2026).
+export type RequestGroup = 'ABSENCE' | 'ATTENDANCE' | 'HR';
 // Trạng thái chung của mọi yêu cầu cần duyệt; bảng của ATT, LVO, REC dùng chung.
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | 'COMPLETED';
 // Ghi vào yêu cầu khi duyệt, từ chối, hủy.
@@ -18,9 +21,22 @@ export interface Decision {
   decidedAt?: string;
   reason?: string | null;
 }
-export type ApproverKind = 'MANAGER' | 'HEAD' | 'HR' | 'BOARD' | 'EMPLOYEE';
-export interface ApprovalStep {
+// Người duyệt của một cấp: vị trí so với người gửi, một vai trò (ai giữ vai trò cũng được) hoặc một người cụ thể.
+export type ApproverKind = 'MANAGER' | 'UPPER_MANAGER' | 'HEAD' | 'ROLE' | 'EMPLOYEE';
+export interface ApproverRef {
   kind: ApproverKind;
+  roleId?: number | null;
+  employeeId?: number | null;
+}
+// ANY: một người duyệt là đủ; ALL: mọi người trong cấp cùng duyệt.
+export type LevelMode = 'ANY' | 'ALL';
+export interface WorkflowLevel {
+  mode: LevelMode;
+  approvers: ApproverRef[];
+}
+// Chuỗi duyệt cũ (một người hoặc một nhóm mỗi cấp), chỉ còn dùng để chuyển sang danh mục quy trình.
+export interface ApprovalStep {
+  kind: 'MANAGER' | 'HEAD' | 'HR' | 'BOARD' | 'EMPLOYEE';
   employeeId?: number | null;
 }
 export type ApprovalAction = 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT';
@@ -150,7 +166,10 @@ export const profileRequests = pgTable(
   'profile_requests',
   {
     id: serial('id').primaryKey(),
+    // Đề nghị gửi trước khi vào bộ duyệt (13/12/2026) không có mã và loại đơn.
+    code: text('code').unique(),
     employeeId: integer('employee_id').notNull().references(() => employees.id),
+    requestTypeId: integer('request_type_id').references(() => requestTypes.id),
     changes: jsonb('changes').$type<ProfileChange[]>().notNull(),
     note: text('note'),
     status: text('status').$type<ProfileRequestStatus>().notNull().default('PENDING'),
@@ -247,10 +266,34 @@ export const rolePermissions = pgTable(
   (t) => [primaryKey({ columns: [t.roleId, t.functionKey] })],
 );
 
-// Chuỗi người duyệt theo loại đơn; không có dòng nào thì mặc định 1 cấp Quản lý trực tiếp (ATT, LVO mục 2.3).
+// Chuỗi duyệt cũ theo loại gốc; từ 13/12/2026 chỉ đọc một lần để tạo quy trình mặc định trong danh mục.
 export const approvalPolicies = pgTable('approval_policies', {
   requestType: text('request_type').$type<ApprovalType>().primaryKey(),
   steps: jsonb('steps').$type<ApprovalStep[]>().notNull(),
+});
+
+// Danh mục quy trình duyệt (chủ dự án chốt 13/12/2026): tối đa 5 cấp đi lần lượt, mỗi cấp nhiều người duyệt.
+export const approvalWorkflows = pgTable('approval_workflows', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull().unique(),
+  description: text('description'),
+  levels: jsonb('levels').$type<WorkflowLevel[]>().notNull(),
+  // Quy trình mặc định của một loại gốc: dùng cho đơn cũ và loại đơn chưa chọn quy trình, không xóa được.
+  defaultFor: text('default_for').$type<ApprovalType>().unique(),
+});
+
+// Danh mục loại đơn ngoài loại nghỉ (loại nghỉ ở bảng leave_types của LVO vì có thuộc tính riêng).
+export const requestTypes = pgTable('request_types', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name: text('name').notNull().unique(),
+  base: text('base').$type<ApprovalType>().notNull(),
+  workflowId: integer('workflow_id')
+    .notNull()
+    .references(() => approvalWorkflows.id),
+  description: text('description'),
+  status: text('status').$type<ActiveStatus>().notNull().default('ACTIVE'),
+  isSystem: boolean('is_system').notNull().default(false),
 });
 
 // Nhật ký duyệt từng cấp và yêu cầu bổ sung, dùng chung cho mọi loại đơn của ATT, LVO.
@@ -265,6 +308,8 @@ export const approvalActions = pgTable(
     actorEmployeeId: integer('actor_employee_id'),
     actorName: text('actor_name').notNull(),
     note: text('note'),
+    // Phần người duyệt của cấp mà lượt duyệt này hoàn thành; null là lượt cũ (mỗi cấp một người).
+    slots: jsonb('slots').$type<string[]>(),
     at: at('at').notNull(),
   },
   (t) => [index('idx_approval_actions_request').on(t.requestType, t.requestId)],
@@ -275,6 +320,8 @@ export const resignationRequests = pgTable('resignation_requests', {
   id: serial('id').primaryKey(),
   code: text('code').notNull().unique(),
   employeeId: integer('employee_id').notNull().references(() => employees.id),
+  // Loại đơn trong danh mục; null là loại hệ thống của loại gốc (đơn tạo trước khi có danh mục).
+  requestTypeId: integer('request_type_id').references(() => requestTypes.id),
   lastDate: day('last_date').notNull(),
   reason: text('reason').notNull(),
   status: text('status').$type<RequestStatus>().notNull().default('PENDING'),

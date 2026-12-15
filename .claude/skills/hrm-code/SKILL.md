@@ -173,7 +173,7 @@ Không tiêm những thứ ổn định và chỉ có một cài đặt: `clock`
 | Ban giám đốc | Vài lần mỗi tuần, cả máy tính và điện thoại | Mở lên là số liệu toàn công ty và việc chờ duyệt; xem được mọi dữ liệu nhưng không có nút sửa. Thêm dữ liệu nhạy cảm thì dùng `seesEverything`, không so vai trò HR |
 | Employee | Vài chục giây, thường trên điện thoại | Chấm công và xem công ngay trang đầu, nút lớn, không cần đào menu |
 | Interviewer | Thỉnh thoảng | Chỉ thấy lịch được phân công và phiếu đánh giá; không thấy điểm AI, đánh giá người khác |
-| System Admin | Hiếm khi | Không thấy hồ sơ chi tiết; tập trung tài khoản, vai trò, quyền |
+| System Admin | Hiếm khi | Toàn quyền hệ thống, khóa cứng (chốt 13/12/2026): thấy và làm mọi việc như HR; kiểm tra việc của HR bằng `actsAsHr`, không so vai trò HR. Màn hình chính vẫn là tài khoản, vai trò, cấu hình |
 
 - Giao diện tiếng Việt có dấu, dùng từ của HR (bảng công, phép năm, kỳ công, ca), không dùng từ kỹ thuật ("record", "entity", "submit"). Lỗi nói điều gì sai và phải làm gì.
 - Menu theo vai trò: quyền nào không có thì mục đó không xuất hiện, không hiện rồi báo lỗi.

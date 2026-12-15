@@ -1,7 +1,7 @@
 import { boolean, doublePrecision, index, integer, pgTable, primaryKey, serial, text, unique } from 'drizzle-orm/pg-core';
 import { at, day } from '../../../shared/schema.ts';
 import { departments, employees, positions, type EducationLevel, type RequestStatus, type WorkType } from '../../core/models/schema.ts';
-import type { ApplicationStage, CriterionKind, InterviewMode, InterviewResult, InterviewStatus, JobStatus, OfferContract, OfferStatus, Recommendation, RequestReason, ScorecardStatus } from './policy.ts';
+import type { ApplicationStage, CriterionKind, InterviewMode, InterviewResult, InterviewStatus, JobStatus, OfferContract, OfferStatus, Outcome, QuestionSection, QuestionSource, Recommendation, RequestReason, ScorecardStatus } from './policy.ts';
 
 export const recRequests = pgTable('rec_requests', {
   id: serial('id').primaryKey(),
@@ -54,6 +54,17 @@ export const recCriteria = pgTable('rec_criteria', {
   level: text('level').notNull(),
   weight: integer('weight').notNull(),
   kind: text('kind').$type<CriterionKind>().notNull().default('PREFERRED'),
+  // Chỉ đánh giá khi phỏng vấn (giao tiếp, thái độ...): AI bỏ qua khi chấm CV (chốt 13/12/2026).
+  interviewOnly: boolean('interview_only').notNull().default(false),
+});
+
+// Câu hỏi chung của vị trí: mọi ứng viên được hỏi như nhau để so sánh công bằng (chốt 13/12/2026).
+export const recJobQuestions = pgTable('rec_job_questions', {
+  id: serial('id').primaryKey(),
+  jobId: integer('job_id').notNull().references(() => recJobs.id, { onDelete: 'cascade' }),
+  question: text('question').notNull(),
+  expected: text('expected'),
+  position: integer('position').notNull(),
 });
 
 export const recCandidates = pgTable(
@@ -66,6 +77,8 @@ export const recCandidates = pgTable(
     source: text('source'),
     referrerId: integer('referrer_id').references(() => employees.id),
     consentAt: at('consent_at'),
+    // Đồng ý lưu hồ sơ cho cơ hội sau (Luật 91/2025/QH15, chốt 13/12/2026). Không có thì xóa 30 ngày sau khi Loại/Rút.
+    retainConsentAt: at('retain_consent_at'),
     note: text('note'),
     birthDate: day('birth_date'),
     gender: text('gender'),
@@ -100,6 +113,8 @@ export const recApplications = pgTable(
     aiScore: doublePrecision('ai_score'),
     aiConfirmed: boolean('ai_confirmed').notNull().default(false),
     aiStale: boolean('ai_stale').notNull().default(false),
+    // Tag kết quả của giai đoạn hiện tại, tách khỏi giai đoạn; chuyển giai đoạn thì xóa (chốt 13/12/2026).
+    outcome: text('outcome').$type<Outcome>(),
     employeeId: integer('employee_id').references(() => employees.id),
     createdAt: at('created_at').notNull(),
   },
@@ -138,6 +153,8 @@ export const recInterviews = pgTable('rec_interviews', {
   result: text('result').$type<InterviewResult>(),
   note: text('note'),
   cancelReason: text('cancel_reason'),
+  // HR chốt kết quả khi còn phiếu chưa nộp thì phải ghi lý do.
+  forceReason: text('force_reason'),
   reminded: at('reminded'),
   // REC-06: lần gửi thư mời gần nhất cho ứng viên (HR bấm gửi).
   invitedAt: at('invited_at'),
@@ -164,19 +181,37 @@ export const recScorecards = pgTable(
     recommendation: text('recommendation').$type<Recommendation>(),
     score: doublePrecision('score'),
     submittedAt: at('submitted_at'),
+    assignedBy: text('assigned_by'),
+    assignedAt: at('assigned_at'),
   },
   (t) => [unique('rec_scorecard_once').on(t.interviewId, t.employeeId)],
 );
 
-// Giữ bản sao tiêu chí lúc nộp phiếu, để sửa bộ tiêu chí sau đó không đổi phiếu cũ (BR-REC-03).
+// Khung năng lực chép từ bộ tiêu chí lúc HR tạo phiếu, để sửa bộ tiêu chí sau đó không đổi phiếu (BR-REC-03).
+// score null: chưa chấm; unrated: người phỏng vấn chọn "Chưa đánh giá được" (chốt 13/12/2026).
 export const recScorecardItems = pgTable('rec_scorecard_items', {
   id: serial('id').primaryKey(),
   scorecardId: integer('scorecard_id').notNull().references(() => recScorecards.id, { onDelete: 'cascade' }),
   criterionName: text('criterion_name').notNull(),
+  requirement: text('requirement'),
   weight: integer('weight').notNull(),
   kind: text('kind').$type<CriterionKind>().notNull(),
-  score: integer('score').notNull(),
+  score: integer('score'),
+  unrated: boolean('unrated').notNull().default(false),
   note: text('note'),
+});
+
+// Câu hỏi chung (chép từ vị trí) và câu hỏi riêng (AIE-03, HR, người phỏng vấn) trên từng phiếu; người phỏng vấn sửa, bỏ, thêm được.
+export const recScorecardQuestions = pgTable('rec_scorecard_questions', {
+  id: serial('id').primaryKey(),
+  scorecardId: integer('scorecard_id').notNull().references(() => recScorecards.id, { onDelete: 'cascade' }),
+  section: text('section').$type<QuestionSection>().notNull(),
+  source: text('source').$type<QuestionSource>().notNull(),
+  criterionName: text('criterion_name'),
+  question: text('question').notNull(),
+  expected: text('expected'),
+  answer: text('answer'),
+  position: integer('position').notNull(),
 });
 
 // REC-06: thư mời nhận việc. Ứng viên trả lời qua link có token (chỉ lưu mã băm); không có thông tin lương.
@@ -209,3 +244,5 @@ export type RecCandidate = typeof recCandidates.$inferSelect;
 export type RecApplication = typeof recApplications.$inferSelect;
 export type RecInterview = typeof recInterviews.$inferSelect;
 export type RecOffer = typeof recOffers.$inferSelect;
+export type RecScorecard = typeof recScorecards.$inferSelect;
+export type RecScorecardItem = typeof recScorecardItems.$inferSelect;

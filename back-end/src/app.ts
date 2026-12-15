@@ -29,6 +29,7 @@ export function createApp({ modules }: Container, frontEnd?: RequestHandler) {
   app.use('/api', modules.rec.router);
   app.use('/api', modules.aie.router);
   app.use('/api', modules.home.router);
+  app.use('/api', modules.agt.router);
   app.use('/api', modules.core.router);
   app.use('/api', notFoundApi);
 

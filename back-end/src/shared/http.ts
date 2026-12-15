@@ -50,6 +50,12 @@ export function errorHandler(error: Error, _req: Request, res: Response, _next: 
     return;
   }
   if (error.name === 'MulterError') {
+    // Gửi nhiều file hơn giới hạn của route thì multer báo LIMIT_UNEXPECTED_FILE, không phải lỗi dung lượng.
+    const code = (error as Error & { code?: string }).code;
+    if (code === 'LIMIT_UNEXPECTED_FILE' || code === 'LIMIT_FILE_COUNT') {
+      res.status(422).json({ error: { code: 'FILE', message: 'Số file vượt quá giới hạn mỗi lần tải, vui lòng chọn bớt.' } });
+      return;
+    }
     res.status(422).json({ error: { code: 'FILE', message: 'File vượt quá dung lượng cho phép.' } });
     return;
   }

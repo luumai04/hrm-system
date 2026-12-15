@@ -11,6 +11,7 @@ export const webPunchOn = (mode: string) => mode === 'SYSTEM';
 export const deviceSourcesOn = (mode: string) => mode === 'DEVICE';
 export type PunchKind = 'IN' | 'OUT';
 export type AdjustmentKind = 'IN' | 'OUT' | 'BOTH';
+export type LateEarlyKind = 'LATE' | 'EARLY';
 export type OtType = 'WORKDAY' | 'WEEKEND' | 'HOLIDAY';
 export type ResultStatus = 'FULL' | 'LATE' | 'EARLY' | 'LATE_EARLY' | 'MISSING_IN' | 'MISSING_OUT' | 'ABSENT' | 'LEAVE' | 'UNPAID' | 'HOLIDAY';
 
@@ -77,9 +78,13 @@ export function dedupePunches<P extends PunchLike>(punches: P[], gapMinutes: num
 
 export interface ShiftContext {
   holiday: boolean;
+  // Bán thời gian (chốt 13/12/2026): ngày lễ không được phủ công, có chấm thì tính như ngày thường; không trừ công đi muộn, về sớm.
+  partTime?: boolean;
   absences: Absence[];
   onsite: boolean;
   deductByMinutes: boolean;
+  // Phút đi muộn / về sớm đã có đơn được duyệt cho ca này.
+  excused?: { late: number; early: number };
 }
 
 export interface ShiftEvaluation {
@@ -130,7 +135,7 @@ const timeStatus = (late: number, early: number): ResultStatus => (late && early
 export function evaluateShift(shift: ShiftTimes, punches: PunchLike[], ctx: ShiftContext): ShiftEvaluation {
   const norm = shift.workValue;
   const base = { checkIn: null, checkOut: null, lateMinutes: 0, earlyMinutes: 0, normValue: norm, leaveCode: null, onsite: ctx.onsite, adjusted: false };
-  if (ctx.holiday) return { ...base, workValue: norm, status: 'HOLIDAY' };
+  if (ctx.holiday && !ctx.partTime) return { ...base, workValue: norm, status: 'HOLIDAY' };
 
   const absence = ctx.absences.find((a) => covers(a, shift));
   if (absence?.work) return { ...base, workValue: norm, status: 'FULL', leaveCode: absence.code };
@@ -138,14 +143,15 @@ export function evaluateShift(shift: ShiftTimes, punches: PunchLike[], ctx: Shif
 
   const { checkIn, checkOut, adjusted, missing } = resolveInOut(shift, punches, ctx.onsite);
   const shown = { checkIn: checkIn === null ? null : fromMin(checkIn), checkOut: checkOut === null ? null : fromMin(checkOut), adjusted };
-  if (checkIn === null && checkOut === null) return { ...base, ...shown, workValue: 0, status: 'ABSENT' };
+  if (checkIn === null && checkOut === null) return ctx.holiday ? { ...base, normValue: 0, workValue: 0, status: 'HOLIDAY' } : { ...base, ...shown, workValue: 0, status: 'ABSENT' };
   if (missing) return { ...base, ...shown, workValue: 0, status: missing };
 
+  // Đơn đi muộn, về sớm phủ đúng số phút đăng ký; phần vượt vẫn xét như thường, kể cả số phút linh hoạt của ca.
   const flex = (minutes: number) => (minutes > shift.flexMinutes ? minutes : 0);
-  const late = checkIn === null ? 0 : flex(Math.max(0, checkIn - toMin(shift.startTime)));
-  const early = checkOut === null ? 0 : flex(Math.max(0, toMin(shift.endTime) - checkOut));
+  const late = checkIn === null ? 0 : flex(Math.max(0, checkIn - toMin(shift.startTime) - (ctx.excused?.late ?? 0)));
+  const early = checkOut === null ? 0 : flex(Math.max(0, toMin(shift.endTime) - checkOut - (ctx.excused?.early ?? 0)));
   const standard = standardMinutes(shift);
-  const workValue = ctx.deductByMinutes ? round2(Math.max(0, (norm * (standard - late - early)) / standard)) : norm;
+  const workValue = ctx.deductByMinutes && !ctx.partTime ? round2(Math.max(0, (norm * (standard - late - early)) / standard)) : norm;
   return { ...base, ...shown, lateMinutes: late, earlyMinutes: early, workValue, status: timeStatus(late, early) };
 }
 
@@ -155,6 +161,10 @@ export const requiredPunches = (shifts: ShiftTimes[], holiday: boolean, absences
 
 export const NEEDS_ATTENTION: ResultStatus[] = ['MISSING_IN', 'MISSING_OUT', 'ABSENT'];
 export const PRESENT: ResultStatus[] = ['FULL', 'LATE', 'EARLY', 'LATE_EARLY'];
+
+// Bán thời gian tính theo ca: chỉ ca thực sự đi làm (chấm đủ hoặc được điều chỉnh) mới là 1 ca; mọi loại nghỉ, kể cả có lương, là 0 ca.
+export const workedShift = (r: { status: ResultStatus; leaveCode: string | null }) => PRESENT.includes(r.status) && !r.leaveCode;
+export const shiftCount = (results: { status: ResultStatus; leaveCode: string | null }[]) => results.filter(workedShift).length;
 
 // Màu ngày trên Calendar View (F17.2): good xanh, warn vàng, bad đỏ, off tím, none xám.
 export type DayTone = 'good' | 'warn' | 'bad' | 'off' | 'none';

@@ -5,6 +5,7 @@ import { fail } from '../../../shared/errors.ts';
 import { setting } from '../../../shared/settings.ts';
 import { otLevel, type OtLevel } from '../models/policy.ts';
 import type { AbsencePort } from '../ports.ts';
+import { otLimitsFor } from './ot-limits.ts';
 import * as punches from '../models/punch.repo.ts';
 import * as requests from '../models/request.repo.ts';
 import type { PeriodService } from './period.service.ts';
@@ -47,8 +48,11 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
           period: period.start,
           department: r.departmentName,
           employee: `${r.fullName} (${r.code})`,
+          workType: r.workType,
           standard: r.standard,
           actual: r.actual,
+          standardShifts: r.standardShifts,
+          workedShifts: r.workedShifts,
           lateCount: r.lateCount,
           earlyCount: r.earlyCount,
           missing: r.missing,
@@ -77,7 +81,10 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
     const monthOt = sum(await punches.otActualsInRange(ids, monthStart, end));
     const yearOt = sum(await punches.otActualsInRange(ids, yearStart, end));
     // Ngưỡng cảnh báo dùng chung với cảnh báo quá tải ở trang Tổng quan (SHR-04).
-    const limits = { month: setting<number>('att.ot_limit_month'), year: setting<number>('att.ot_limit_year'), percent: setting<number>('alerts.ot_percent') };
+    // Bán thời gian có giới hạn OT tháng, năm riêng.
+    const percent = setting<number>('alerts.ot_percent');
+    const limits = { ...otLimitsFor('FULL_TIME'), percent };
+    const partLimits = { ...otLimitsFor('PART_TIME'), percent };
 
     const people = rows.map((r) => {
       const monthHours = hours(monthOt.get(r.employeeId));
@@ -87,8 +94,11 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
         code: r.code,
         fullName: r.fullName,
         departmentName: r.departmentName,
+        workType: r.workType,
         standard: r.standard,
         actual: r.actual,
+        standardShifts: r.standardShifts,
+        workedShifts: r.workedShifts,
         lateCount: r.lateCount,
         earlyCount: r.earlyCount,
         missing: r.missing,
@@ -98,7 +108,9 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
         otActual: round2(r.ot.WORKDAY + r.ot.WEEKEND + r.ot.HOLIDAY),
         monthHours,
         yearHours,
-        level: otLevel({ monthHours, yearHours }, limits),
+        limitMonth: (r.workType === 'PART_TIME' ? partLimits : limits).month,
+        limitYear: (r.workType === 'PART_TIME' ? partLimits : limits).year,
+        level: otLevel({ monthHours, yearHours }, r.workType === 'PART_TIME' ? partLimits : limits),
       };
     });
 
@@ -110,6 +122,8 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
       people: list.length,
       standard: add(list, (p) => p.standard),
       actual: add(list, (p) => p.actual),
+      standardShifts: add(list, (p) => p.standardShifts),
+      workedShifts: add(list, (p) => p.workedShifts),
       lateCount: add(list, (p) => p.lateCount),
       earlyCount: add(list, (p) => p.earlyCount),
       missing: add(list, (p) => p.missing),
@@ -127,6 +141,7 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
       end,
       month: end.slice(0, 7),
       limits,
+      partLimits,
       leaveTypes,
       people,
       departments: [...byDepartment.keys()].sort((a, b) => a.localeCompare(b, 'vi')).map((name) => ({ name, ...sumRow(byDepartment.get(name)!) })),
@@ -139,11 +154,11 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
 
   async function exportExcel(actor: Actor, filter: TimesheetFilter) {
     const data = await report(actor, filter);
-    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Công định mức', 'Công thực tế', 'Đi muộn (lần)', 'Về sớm (lần)', 'Thiếu chấm công', 'Vắng (công)', ...data.leaveTypes.map((t) => `${t.name} (công)`), 'OT đã duyệt (giờ)', 'OT thực tế (giờ)', `OT tháng ${data.month} (giờ)`, 'OT năm (giờ)', 'Cảnh báo OT'];
+    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Hình thức', 'Ca chuẩn', 'Ca thực tế', 'Công định mức', 'Công thực tế', 'Đi muộn (lần)', 'Về sớm (lần)', 'Thiếu chấm công', 'Vắng (công)', ...data.leaveTypes.map((t) => `${t.name} (công)`), 'OT đã duyệt (giờ)', 'OT thực tế (giờ)', `OT tháng ${data.month} (giờ)`, 'OT năm (giờ)', 'Cảnh báo OT'];
     return buildWorkbook(
       'Chấm công và OT',
       header,
-      data.people.map((p) => [p.code, p.fullName, p.departmentName, p.standard, p.actual, p.lateCount, p.earlyCount, p.missing, p.absentValue, ...data.leaveTypes.map((t) => p.leaveByCode[t.code] ?? 0), p.otApproved, p.otActual, p.monthHours, p.yearHours, LEVEL_TEXT[p.level]]),
+      data.people.map((p) => [p.code, p.fullName, p.departmentName, p.workType === 'PART_TIME' ? 'Bán thời gian' : 'Toàn thời gian', p.standardShifts, p.workedShifts, p.standard, p.actual, p.lateCount, p.earlyCount, p.missing, p.absentValue, ...data.leaveTypes.map((t) => p.leaveByCode[t.code] ?? 0), p.otApproved, p.otActual, p.monthHours, p.yearHours, LEVEL_TEXT[p.level]]),
     );
   }
 

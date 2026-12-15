@@ -7,11 +7,11 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, shiftDate, todayText } from '@/lib/format';
-import { useAction, useEmployeeOptions, useFetch } from '@/lib/hooks';
+import { useAction, useEmployeeOptions, useFetch, useRequestTypeField } from '@/lib/hooks';
 import { REQUEST_STATUSES, toOptions } from '@/lib/labels';
 
 interface OtRow {
-  request: { id: number; code: string; employeeId: number; date: string; startTime: string; endTime: string; reason: string; status: string; decisionReason: string | null };
+  request: { id: number; code: string; employeeId: number; date: string; startTime: string; endTime: string; reason: string; status: string; decisionReason: string | null; createdById: number | null };
   employeeName: string;
   actualMinutes: number | null;
 }
@@ -29,7 +29,8 @@ export function OtPage() {
   const team = useEmployeeOptions();
   const refresh = ['/att', '/home'];
   const cancel = useAction((id: number) => api.post(`/att/ot/${id}/cancel`), { refresh, success: 'Đã hủy yêu cầu.' });
-  const create = useAction((v: FormValues) => api.post('/att/ot', { ...v, employeeIds: (v.employeeIds as string[] | undefined)?.map(Number) }), { refresh, success: 'Đã gửi yêu cầu OT.', onDone: () => setCreating(false) });
+  const kinds = useRequestTypeField('ot', can('att.ot', 'create'));
+  const create = useAction((v: FormValues) => api.post('/att/ot', { ...v, requestTypeId: kinds.toId(v.requestTypeId), employeeIds: (v.employeeIds as string[] | undefined)?.map(Number) }), { refresh, success: 'Đã gửi yêu cầu OT.', onDone: () => setCreating(false) });
   const visible = (rows: OtRow[]) =>
     rows.filter((r) => (owner === 'mine' ? r.request.employeeId === me?.employeeId : owner === 'team' ? r.request.employeeId !== me?.employeeId : true) && (!status || r.request.status === status));
   return (
@@ -54,7 +55,8 @@ export function OtPage() {
                 { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.request.status} /> },
                 { header: 'Ghi chú', wrap: true, cell: (r) => r.request.decisionReason ?? r.request.reason },
               ]}
-              actions={(r) => (r.request.employeeId === me?.employeeId && ['PENDING', 'APPROVED'].includes(r.request.status) ? <Button size="sm" variant="ghost" onClick={() => cancel.mutate(r.request.id)}>Hủy</Button> : null)}
+              // Người tạo yêu cầu mới hủy được (quản lý tạo cho nhân viên thì quản lý hủy).
+              actions={(r) => (r.request.createdById === me?.employeeId && ['PENDING', 'APPROVED'].includes(r.request.status) ? <Button size="sm" variant="ghost" onClick={() => cancel.mutate(r.request.id)}>Hủy</Button> : null)}
             />
           )}
         </DataBlock>
@@ -65,8 +67,9 @@ export function OtPage() {
         title="Tạo yêu cầu OT"
         submitLabel="Gửi"
         busy={create.isPending}
-        initial={{ date: todayText() }}
+        initial={{ date: todayText(), requestTypeId: kinds.initial }}
         fields={[
+          ...kinds.fields,
           { name: 'date', label: 'Ngày', type: 'date', required: true },
           { name: 'startTime', label: 'Giờ bắt đầu', type: 'time', required: true },
           { name: 'endTime', label: 'Giờ kết thúc', type: 'time', required: true },

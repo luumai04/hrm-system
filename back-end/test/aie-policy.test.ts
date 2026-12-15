@@ -1,18 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  asksPersonal,
   cleanQuestions,
   cosine,
+  cvCriteria,
   detectLanguage,
   divergences,
   evaluationMachine,
   experienceLevel,
   experienceMonths,
+  experienceDecision,
+  experienceResult,
   explain,
   findContacts,
   isLocalUrl,
   maskContacts,
   maskPersonal,
+  matchUnits,
+  numberLines,
+  coverage,
+  evidenceOf,
+  findName,
   normalizeWeights,
   percent,
   profileText,
@@ -25,7 +34,6 @@ import {
   splitChunks,
   totalScore,
   validEmail,
-  validEvidence,
   validPhone,
   withoutContacts,
   type MatchLevel,
@@ -53,13 +61,53 @@ test('BR-AIE-07: ≥150% Vượt, ≥100% Đáp ứng, ≥50% Một phần, còn
   assert.equal(experienceLevel(11, 24), 'NOT_MET');
 });
 
-test('BR-AIE-06: bằng chứng phải nguyên văn (bỏ qua khoảng trắng, hoa thường); thiếu bằng chứng hạ Không đủ thông tin', () => {
-  const cv = 'Xây dựng API bằng\nNode.js   cho hệ thống';
-  assert.deepEqual(validEvidence(['xây dựng api bằng node.js', 'Năm năm Java', '   '], cv), ['xây dựng api bằng node.js']);
+test('BR-AIE-07, chốt 15/12/2026: mục liên quan thiếu năm thì Không đủ thông tin, trừ khi phần đã cộng được đủ yêu cầu', () => {
+  // Không có mục liên quan nào: 0 tháng là kết luận thật.
+  assert.equal(experienceResult([], 0, 24, '2026-12').level, 'NOT_MET');
+  // CV không ghi năm bắt đầu, hoặc đã nghỉ mà không ghi năm kết thúc.
+  assert.equal(experienceResult([period(null, null, 2025, 6)], 0, 24, '2026-12').level, 'UNKNOWN');
+  assert.equal(experienceResult([period(2023, 1, null, null)], 0, 24, '2026-12').level, 'UNKNOWN');
+  // Phần cộng được 12 tháng, mục còn lại thiếu năm: chưa biết có đủ không.
+  assert.equal(experienceResult([period(2024, 1, 2024, 12), period(null, null, null, null)], 0, 24, '2026-12').level, 'UNKNOWN');
+  // Phần cộng được đã đủ thì giữ kết luận.
+  assert.equal(experienceResult([period(2022, 1, 2023, 12), period(null, null, null, null)], 0, 24, '2026-12').level, 'MEETS');
+  // Đủ ngày tháng thì như BR-AIE-07.
+  assert.equal(experienceResult([period(2025, 1, 2025, 6)], 0, 24, '2026-12').level, 'NOT_MET');
+  assert.equal(experienceResult([period(2025, 1, null, null, true)], 0, 24, '2026-12').level, 'MEETS');
+});
+
+test('Chốt 15/12/2026 (aie-5): chỉ cộng tháng mục đúng vai trò; có mục vai trò gần thì tối thiểu Một phần, không được nâng lên Đáp ứng; lý do do code viết', () => {
+  const java = period(2024, null, null, null, true);
+  const ba = period(2025, 1, null, null, true);
+  // Lập trình viên muốn chuyển sang BA: không có mục BA, mục lập trình là vai trò gần.
+  assert.deepEqual(experienceDecision({ requiredMonths: 12, relevantExperience: [], adjacentExperience: [1] }, [java], '2026-12'), {
+    level: 'PARTIAL',
+    reason: 'Cộng được 0 tháng làm đúng vai trò; yêu cầu tối thiểu 12 tháng. Có 1 mục kinh nghiệm ở vai trò gần nên tính đáp ứng một phần.',
+  });
+  // Đủ tháng ở đúng vai trò thì vai trò gần không đổi kết luận.
+  assert.equal(experienceDecision({ requiredMonths: 12, relevantExperience: [2], adjacentExperience: [1] }, [java, ba], '2026-12')!.level, 'EXCEEDS');
+  // Mục nằm ở cả hai danh sách tính là đúng vai trò; số thứ tự không tồn tại bị bỏ.
+  assert.equal(experienceDecision({ requiredMonths: 36, relevantExperience: [2, 9], adjacentExperience: [2] }, [java, ba], '2026-12')!.reason, 'Cộng được 24 tháng làm đúng vai trò; yêu cầu tối thiểu 36 tháng.');
+  // Mục đúng vai trò thiếu năm, có mục vai trò gần: vẫn tối thiểu Một phần.
+  assert.equal(experienceResult([period(null, null, 2025, 6)], 1, 24, '2026-12').level, 'PARTIAL');
+  // Mô hình trả số không ứng với mục nào (ví dụ nhầm sang số dòng CV): Không đủ thông tin, không kết luận 0 tháng.
+  assert.equal(experienceDecision({ requiredMonths: 12, relevantExperience: [7], adjacentExperience: [12] }, [java, ba], '2026-12')!.level, 'UNKNOWN');
+  // Không có mục nào liên quan: 0 tháng là kết luận thật.
+  assert.equal(experienceDecision({ requiredMonths: 12, relevantExperience: [], adjacentExperience: [] }, [java], '2026-12')!.level, 'NOT_MET');
+  // Tiêu chí không hỏi số năm: giữ kết luận của mô hình.
+  assert.equal(experienceDecision({ requiredMonths: null, relevantExperience: [], adjacentExperience: [] }, [ba], '2026-12'), null);
+});
+
+test('BR-AIE-06: bằng chứng theo số dòng; thiếu bằng chứng hạ Không đủ thông tin, kể cả Không đáp ứng', () => {
+  const cv = numberLines('Xây dựng API bằng\n\n  Node.js   cho hệ thống  \nIELTS 5.0');
+  assert.equal(cv.text, '[1] Xây dựng API bằng\n[2] Node.js   cho hệ thống\n[3] IELTS 5.0');
+  assert.deepEqual(evidenceOf([2, 2, 0, 9, 3], cv.lines), ['Node.js   cho hệ thống', 'IELTS 5.0']);
   assert.equal(settleLevel('EXCEEDS', []), 'UNKNOWN');
   assert.equal(settleLevel('PARTIAL', []), 'UNKNOWN');
   assert.equal(settleLevel('MEETS', ['x']), 'MEETS');
-  assert.equal(settleLevel('NOT_MET', []), 'NOT_MET');
+  // CV không nhắc tới thì là Không đủ thông tin; Không đáp ứng phải có dòng cho thấy điều ngược lại.
+  assert.equal(settleLevel('NOT_MET', []), 'UNKNOWN');
+  assert.equal(settleLevel('NOT_MET', ['IELTS 5.0']), 'NOT_MET');
 });
 
 test('BR-AIE-08, 09: điểm tổng theo trọng số, làm tròn 1 chữ số; cảnh báo tiêu chí bắt buộc, không trừ điểm', () => {
@@ -84,10 +132,28 @@ test('BR-AIE-11: điểm giảm dần, rồi ít cảnh báo, điểm nhóm bắ
 
 test('BR-AIE-05: ẩn đúng thông tin cá nhân, không làm hỏng nội dung khác', () => {
   const text = ['Nguyễn Văn An', 'Email: an@ungvien.vn', 'Điện thoại: 0912 345 678', 'Ngày sinh: 20/05/1995', 'Giới tính: Nam', 'Tình trạng hôn nhân: Độc thân', 'Địa chỉ: 12 Lê Lợi', 'https://www.linkedin.com/in/an-nguyen', '27 tuổi', 'NGUYỄN VĂN AN từng làm tại Việt Nam', 'Package: npm', 'Stage: production', 'Node.js 5 năm'].join('\n');
-  const masked = maskPersonal(text, 'Nguyễn Văn An');
+  const masked = maskPersonal(text, ['Nguyễn Văn An']);
   for (const secret of ['Nguyễn', 'NGUYỄN', 'an@ungvien', '0912', '20/05', 'Giới tính: Nam', 'Độc thân', 'Lê Lợi', 'linkedin', '27 tuổi']) assert.ok(!masked.includes(secret), secret);
   for (const kept of ['Việt Nam', 'Package: npm', 'Stage: production', 'Node.js 5 năm', 'Ngày sinh: [ẨN]']) assert.ok(masked.includes(kept), kept);
-  assert.equal(maskPersonal('Tên (lạ) ở đây', 'Tên (lạ)'), '[ẨN] ở đây');
+  assert.equal(maskPersonal('Tên (lạ) ở đây', ['Tên (lạ)']), '[ẨN] ở đây');
+});
+
+test('Độ phủ dữ liệu: Không đủ thông tin vẫn 0 điểm, gắn cờ Cần xác minh khi bắt buộc thiếu dữ liệu hoặc dưới 70%', () => {
+  const item = (kind: 'REQUIRED' | 'PREFERRED', level: 'MEETS' | 'UNKNOWN') => ({ kind, level });
+  assert.deepEqual(coverage([item('REQUIRED', 'MEETS'), item('PREFERRED', 'MEETS'), item('PREFERRED', 'MEETS'), item('PREFERRED', 'UNKNOWN')]), { known: 3, total: 4, needsCheck: false });
+  assert.equal(coverage([item('REQUIRED', 'UNKNOWN'), ...Array.from({ length: 9 }, () => item('PREFERRED', 'MEETS'))]).needsCheck, true);
+  assert.equal(coverage([item('PREFERRED', 'MEETS'), item('PREFERRED', 'MEETS'), item('PREFERRED', 'UNKNOWN')]).needsCheck, true);
+  assert.equal(coverage([]).needsCheck, false);
+});
+
+test('Che trước khi gửi ra ngoài: tìm họ tên bằng code, che CCCD, không cần biết tên trước', () => {
+  const text = ['TRẦN THỊ BÌNH', 'Số CCCD: 001199012345', 'Mã số 079201000123 cấp năm 2021', 'Backend developer, Node.js 5 năm', 'Trần Thị Bình dẫn nhóm 5 người'].join('\n');
+  assert.equal(findName(text), 'TRẦN THỊ BÌNH');
+  assert.equal(findName('Họ và tên: Lê Văn Cường\nKINH NGHIỆM'), 'Lê Văn Cường');
+  assert.equal(findName('Backend developer with 5 years of Node.js\n...'), null);
+  const masked = maskPersonal(text, []);
+  for (const secret of ['TRẦN', 'Trần Thị Bình', '001199012345', '079201000123']) assert.ok(!masked.includes(secret), secret);
+  assert.ok(masked.includes('Backend developer, Node.js 5 năm'));
 });
 
 test('BR-AIE-02: email, SĐT sai định dạng để trống; SĐT đưa về đúng dạng REC yêu cầu', () => {
@@ -159,6 +225,21 @@ test('AIE-03: tiêu chí cần hỏi lại gồm Một phần, Không đáp ứn
   ]);
 });
 
+test('Chốt 13/12/2026: code bỏ câu hỏi về tuổi, hôn nhân, sinh con, tôn giáo, quê quán, sức khỏe', () => {
+  for (const q of ['Bạn bao nhiêu tuổi?', 'Bạn đã lập gia đình chưa?', 'Bạn có kế hoạch sinh con không?', 'Bạn theo tôn giáo nào?', 'Quê quán của bạn ở đâu?', 'Sức khỏe của bạn thế nào?']) assert.equal(asksPersonal(q), true, q);
+  assert.equal(asksPersonal('Bạn lãnh đạo nhóm thế nào khi dự án trễ hạn?'), false);
+  assert.deepEqual(cleanQuestions([{ question: 'Bạn đã kết hôn chưa?', expected: '' }, { question: 'Bạn tối ưu truy vấn thế nào?', expected: '' }], 5).map((q) => q.question), ['Bạn tối ưu truy vấn thế nào?']);
+});
+
+test('Chốt 13/12/2026: AI bỏ tiêu chí "Chỉ PV" và chia lại trọng số cho đủ 100', () => {
+  const rows = cvCriteria([
+    { name: 'Backend', weight: 45, interviewOnly: false },
+    { name: 'Giao tiếp', weight: 25, interviewOnly: true },
+    { name: 'SQL', weight: 30, interviewOnly: false },
+  ]);
+  assert.deepEqual(rows.map((r) => [r.name, r.weight]), [['Backend', 60], ['SQL', 40]]);
+});
+
 test('AIE-05: tiêu chí lệch khi có từ 2 phiếu và chênh từ 2 điểm', () => {
   const card = (interviewer: string, scores: number[]) => ({ interviewer, items: ['A', 'B', 'C'].map((criterionName, i) => ({ criterionName, weight: [50, 30, 20][i], score: scores[i], note: null })) });
   const result = divergences([card('X', [5, 3, 1]), card('Y', [4, 5, 4])]);
@@ -182,4 +263,10 @@ test('AC-01.9, 01.11: văn bản đại diện hồ sơ và đầu vào tóm t�
   const profile = { fullName: 'A', email: 'a@x.vn', phone: '0900000000', experience: [{ title: 'Backend', description: 'API', skills: ['Node.js'] }], skills: ['SQL'], certificates: [{ name: 'AWS' }] };
   assert.deepEqual(Object.keys(withoutContacts(profile)).toSorted(), ['certificates', 'experience', 'skills']);
   assert.equal(profileText(profile), 'Backend. API. Node.js\nSQL\nAWS');
+});
+
+test('Chốt 15/12/2026: tiêu chí bắt buộc hoặc trọng số từ 15% chấm riêng; tiêu chí ưu tiên còn lại gộp theo nhóm, tối đa 4 mỗi lượt', () => {
+  const c = (name: string, groupName: string, weight: number, kind: 'REQUIRED' | 'PREFERRED' = 'PREFERRED') => ({ name, groupName, weight, kind });
+  const units = matchUnits([c('A', 'X', 5, 'REQUIRED'), c('B', 'X', 15), c('C', 'X', 14), c('D', 'Y', 5), c('E', 'X', 5), c('F', 'X', 5), c('G', 'X', 5), c('H', 'X', 5)]);
+  assert.deepEqual(units.map((u) => u.map((x) => x.name)), [['A'], ['B'], ['C', 'E', 'F', 'G'], ['H'], ['D']]);
 });

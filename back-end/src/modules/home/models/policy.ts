@@ -16,6 +16,9 @@ interface AlertInput {
   otMonth: Map<number, number>;
   otYear: Map<number, number>;
   limits: { month: number; year: number; percent: number };
+  // Bán thời gian có giới hạn OT tháng, năm riêng.
+  partTime?: Set<number>;
+  partLimits?: { month: number; year: number; percent: number };
   workedDates: Map<number, Set<string>>;
   streakDays: number;
   carry: { employeeId: number; remaining: number; expiry: string | null }[];
@@ -34,9 +37,10 @@ export function workStreak(dates: Set<string>, today: string) {
 
 // SHR-04: cảnh báo quá tải bằng quy tắc, không dùng AI. Ngưỡng do HR đặt ở Cấu hình / Cảnh báo quá tải.
 export function overloadAlerts(input: AlertInput): OverloadAlert[] {
-  const { today, limits } = input;
+  const { today } = input;
   const alerts: OverloadAlert[] = [];
   for (const id of input.employeeIds) {
+    const limits = input.partTime?.has(id) && input.partLimits ? input.partLimits : input.limits;
     const month = round2((input.otMonth.get(id) ?? 0) / 60);
     const year = round2((input.otYear.get(id) ?? 0) / 60);
     if (limits.month && month >= (limits.month * limits.percent) / 100) {

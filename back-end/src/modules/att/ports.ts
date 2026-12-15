@@ -6,7 +6,6 @@ export interface AbsencePort {
   hasOnsite(employeeId: number, date: string): Promise<boolean>;
   relatedRequests(employeeId: number, date: string): Promise<{ type: string; code: string; status: string }[]>;
   countPendingInRange(from: string, to: string): Promise<number>;
-  expirePendingInRange(from: string, to: string): Promise<void>;
   // Báo cáo chấm công: tên loại đơn để đặt tên cột công theo loại đơn.
   typeNames(): Promise<{ code: string; name: string }[]>;
 }

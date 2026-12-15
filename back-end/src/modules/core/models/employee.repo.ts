@@ -188,6 +188,7 @@ const LITE = {
   joinDate: employees.joinDate,
   resignDate: employees.resignDate,
   employeeType: employees.employeeType,
+  workType: employees.workType,
 };
 
 export const findLite = (id: number) => first(db().select(LITE).from(employees).where(eq(employees.id, id)));

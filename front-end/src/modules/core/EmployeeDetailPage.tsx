@@ -153,7 +153,9 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
     if (manage) setDialog('resign');
     setParams({}, { replace: true });
   }, [params, manage, approvedResignation.isLoading, setParams]);
-  const avatar = useAction((file: File) => api.post(`/employees/${id}/avatar`, toFormData({ file })), { refresh: '/employees', success: 'Đã cập nhật ảnh đại diện.' });
+  // Ảnh của chính mình thì tự đổi, lưu ngay không qua duyệt; HR đổi được cho mọi người.
+  const changesAvatar = manage || mine;
+  const avatar = useAction((file: File) => api.post(manage ? `/employees/${id}/avatar` : '/me/avatar', toFormData({ file })), { refresh: '/employees', success: 'Đã cập nhật ảnh đại diện.' });
   // API chỉ trả ngày sinh khi người xem được xem đầy đủ hồ sơ.
   const full = Boolean(query.data && 'birthDate' in query.data);
   // HR, Ban giám đốc xem mọi hồ sơ, còn lại chỉ xem hợp đồng của chính mình; Manager mở hồ sơ nhân viên Team thì không có tab này.
@@ -220,7 +222,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               <Panel
                 title="Công việc"
                 actions={
-                  manage ? (
+                  changesAvatar ? (
                     <label className="text-primary cursor-pointer text-xs font-medium hover:underline">
                       Đổi ảnh đại diện
                       <input type="file" accept="image/jpeg,image/png" className="sr-only" onChange={(event) => event.target.files?.[0] && avatar.mutate(event.target.files[0])} />
@@ -242,7 +244,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
                               { label: 'Ngày vào làm', value: fmtDate(e.joinDate) },
                               { label: 'Ngày chính thức', value: fmtDate(e.officialDate) },
                               { label: 'Thâm niên', value: fmtSeniority(e.seniority) },
-                              { label: 'Phân loại nhân sự', value: e.workType ? WORK_TYPES[e.workType] : null },
+                              { label: 'Hình thức làm việc', value: e.workType ? WORK_TYPES[e.workType] : null },
                               { label: 'Ngày nghỉ việc', value: fmtDate(e.resignDate) },
                             ]
                           : []),

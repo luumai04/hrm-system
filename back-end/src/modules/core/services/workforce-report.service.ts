@@ -7,7 +7,7 @@ import type { ContractService } from './contract.service.ts';
 
 export type WorkforceReportService = ReturnType<typeof createWorkforceReportService>;
 
-const WORK_TYPES = { FULL_TIME: 'Full-time', PART_TIME: 'Part-time' } as const;
+const WORK_TYPES = { FULL_TIME: 'Toàn thời gian', PART_TIME: 'Bán thời gian' } as const;
 const EMPLOYEE_TYPES = { PROBATION: 'Thử việc', OFFICIAL: 'Chính thức' } as const;
 const MAX_MONTHS = 12;
 

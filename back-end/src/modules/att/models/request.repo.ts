@@ -74,6 +74,7 @@ export interface AdjustmentInsert {
   checkIn: string | null;
   checkOut: string | null;
   reason: string;
+  requestTypeId?: number | null;
   createdBy: string;
   status?: RequestStatus;
   direct?: boolean;
@@ -127,7 +128,7 @@ export const pendingShiftChangeDaysInRange = (employeeIds: number[], from: strin
     .where(and(inArray(attShiftChanges.employeeId, employeeIds), eq(attShiftChanges.status, 'PENDING'), gte(attShiftChangeDays.date, from), lte(attShiftChangeDays.date, to)));
 export const shiftChangeDays = (requestId: number) => db().select().from(attShiftChangeDays).where(eq(attShiftChangeDays.requestId, requestId)).orderBy(asc(attShiftChangeDays.date));
 export const setShiftChangeStatus = (id: number, status: RequestStatus, d: Decision) => db().update(attShiftChanges).set(decisionColumns(status, d)).where(eq(attShiftChanges.id, id));
-export async function insertShiftChange(values: { code: string; employeeId: number; reason: string }, days: { date: string; dayTemplateId: number | null; shiftId: number | null }[]) {
+export async function insertShiftChange(values: { code: string; employeeId: number; reason: string; requestTypeId: number | null }, days: { date: string; dayTemplateId: number | null; shiftId: number | null }[]) {
   const [row] = await db().insert(attShiftChanges).values({ ...values, createdAt: nowStr() }).returning();
   await db().insert(attShiftChangeDays).values(days.map((d) => ({ ...d, requestId: row.id })));
   return row;
@@ -160,10 +161,14 @@ export const pendingShiftChangesFor = (employeeIds: number[] | null) =>
 
 export const pendingShiftChangesInRange = (from: string, to: string) =>
   db()
-    .selectDistinct({ id: attShiftChanges.id, employeeId: attShiftChanges.employeeId, status: attShiftChanges.status })
+    .select()
     .from(attShiftChanges)
-    .innerJoin(attShiftChangeDays, eq(attShiftChangeDays.requestId, attShiftChanges.id))
-    .where(and(eq(attShiftChanges.status, 'PENDING'), gte(attShiftChangeDays.date, from), lte(attShiftChangeDays.date, to)));
+    .where(
+      and(
+        eq(attShiftChanges.status, 'PENDING'),
+        inArray(attShiftChanges.id, db().select({ id: attShiftChangeDays.requestId }).from(attShiftChangeDays).where(and(gte(attShiftChangeDays.date, from), lte(attShiftChangeDays.date, to)))),
+      ),
+    );
 export const pendingAdjustmentsInRange = (from: string, to: string) =>
   db().select().from(attAdjustments).where(and(eq(attAdjustments.status, 'PENDING'), between(attAdjustments.date, from, to)));
 export const pendingOtInRange = (from: string, to: string) =>

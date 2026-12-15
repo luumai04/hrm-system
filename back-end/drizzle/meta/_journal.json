@@ -134,6 +134,55 @@
       "when": 1795054580179,
       "tag": "0018_real_hercules",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797102132358,
+      "tag": "0019_plain_iron_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797107964359,
+      "tag": "0020_charming_lady_ursula",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797110128642,
+      "tag": "0021_salty_vulture",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797110502081,
+      "tag": "0022_famous_fixer",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797146179310,
+      "tag": "0023_sharp_night_nurse",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797151659460,
+      "tag": "0024_faulty_toad",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797153508009,
+      "tag": "0025_calm_nightshade",
+      "breakpoints": true
     }
   ]
 }

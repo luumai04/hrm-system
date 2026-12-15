@@ -1,6 +1,6 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
-import { addDays, dm, eachDay, today } from '../../../shared/clock.ts';
+import { addDays, dm, dmy, eachDay, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { forbidden, notFound } from '../../../shared/errors.ts';
 import { ATTACHMENT, checkFiles, filesOf, saveFile, type UploadedFile } from '../../../shared/files.ts';
@@ -10,7 +10,7 @@ import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { sessionOf, type AttApi } from '../../att/index.ts';
-import { assertInScope, createApprovalFlow, employeeIdOf, has, hasRole, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
+import { assertInScope, createApprovalFlow, defaultWorkflowId, pendingPick, employeeIdOf, has, actsAsHr, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import type { BalanceService } from './balance.service.ts';
 import * as repo from '../models/leave.repo.ts';
@@ -110,6 +110,8 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     async (c) => {
       if (!c.type.deductAnnual) return null;
       const employee = (await core.employee(c.employeeId))!;
+      // Bán thời gian không có phép năm; số dư còn từ lúc toàn thời gian bị khóa (chốt 13/12/2026).
+      if (employee.workType === 'PART_TIME') return violation('VALIDATION', 'Nhân viên bán thời gian không có phép năm. Hãy chọn loại nghỉ khác.');
       if (employee.employeeType === 'PROBATION' && !setting<boolean>('lvo.probation_use')) return violation('MSG-LVO-08', 'Bạn chưa được dùng phép năm trong thời gian thử việc.');
       if (setting<boolean>('lvo.allow_overdraw')) return null;
       const free = await balance.available(await balance.ensureBalance(c.employeeId, Number(c.fromDate.slice(0, 4))));
@@ -136,7 +138,15 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     const context = await buildContext(employeeId, input, 0, employeeId !== actor.employeeId);
     const year = Number(input.fromDate.slice(0, 4));
     const free = await balance.available(await balance.ensureBalance(employeeId, year));
-    return { days: context.days, total: context.total, available: free, afterLeave: context.type.deductAnnual ? free - context.total : free, approvers: await core.approverNames('leave', employeeId) };
+    const workflowId = context.type.workflowId ?? (await defaultWorkflowId('leave'));
+    return { days: context.days, total: context.total, available: free, afterLeave: context.type.deductAnnual ? free - context.total : free, approvers: await core.approverNames(workflowId, employeeId) };
+  }
+
+  // AGT-02: kiểm tra đủ BR trước khi trợ lý hiện thẻ xác nhận. Trợ lý không đính kèm được file,
+  // nên loại nghỉ bắt buộc minh chứng bị chặn ngay ở đây (LVO mục 9.1).
+  async function check(actor: Actor, input: LeaveInput) {
+    await assertRules(rules, await buildContext(employeeIdOf(actor), input, 0, false));
+    return preview(actor, input);
   }
 
   const dates = async (r: LeaveRequest) => (await repo.requestDays(r.id)).map((d) => d.date);
@@ -146,15 +156,21 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     fn: 'lvo.leave',
     title: 'Đơn nghỉ',
     find: repo.findRequest,
+    // LVO-04: quy trình duyệt theo loại nghỉ.
+    workflowOf: async (r) => (await repo.findType(r.typeId))?.workflowId ?? defaultWorkflowId('leave'),
     setStatus: repo.setRequestStatus,
     assertOpen: async (r) => att.assertOpen(await dates(r)),
     // BR-LVO-08.
     canCancel(actor, r) {
       // HR hủy được cả đơn còn chờ duyệt để sửa đơn tạo hộ nhầm.
-      if (hasRole(actor, 'HR')) return true;
+      if (actsAsHr(actor)) return true;
       if (actor.employeeId !== r.employeeId) return false;
       return r.status === 'PENDING' || r.fromDate > today();
     },
+    pending: async (ids) =>
+      (await repo.pendingFor(ids)).map((r) => ({ ...pendingPick(r.request), employeeName: r.employeeName, title: r.typeName, detail: `${dmy(r.request.fromDate)} đến ${dmy(r.request.toDate)}, ${r.request.days} ngày` })),
+    // ATT mục 6.6 và nhánh 3b của LVO mục 6.1: chốt kỳ thì đơn còn chờ hết hạn.
+    pendingInRange: repo.pendingInRange,
     async afterApprove(r, actor) {
       const type = (await repo.findType(r.typeId))!;
       if (type.deductAnnual) await repo.setRequestCarry(r.id, await balance.consume(r.employeeId, r.fromDate, r.days, r.code));
@@ -195,7 +211,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       await audit(actor, onBehalf ? 'Tạo hộ đơn nghỉ' : 'Tạo đơn nghỉ', 'lvo.leave', row.id, null, { ...input, employeeId });
       const employee = await core.employee(employeeId);
       if (onBehalf && options.autoApprove) {
-        const approved = await flow.approveOnBehalf(actor, row.id);
+        const approved = await flow.approveOnBehalf(actor, row.id, 'HR duyệt thay khi tạo hộ');
         await notifier.toEmployees([employee?.managerId], { code: 'NTF-LVO-02', title: `HR đã tạo và duyệt đơn nghỉ ${row.code} của ${employee?.fullName}`, link: '/don-tu' });
         return approved;
       }
@@ -251,11 +267,6 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     }
   }
 
-  // ATT mục 6.6 và nhánh 3b của LVO mục 6.1: chốt kỳ thì đơn còn chờ hết hạn.
-  async function expireInRange(from: string, to: string) {
-    for (const r of await repo.pendingInRange(from, to)) await flow.expire(r);
-  }
-
   async function cancelAfterResignation(employeeId: number, resignDate: string) {
     for (const r of await repo.toCancelAfterResignation(employeeId, resignDate)) await flow.cancelForResignation(r);
   }
@@ -263,15 +274,14 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
   return {
     ...flow,
     preview,
+    check,
     create,
     detail,
     list,
     calendar,
     recalcApproved,
-    expireInRange,
     cancelAfterResignation,
     types: repo.listTypes,
-    pendingFor: repo.pendingFor,
   };
 }
 

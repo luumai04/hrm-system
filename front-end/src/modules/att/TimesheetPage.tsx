@@ -10,6 +10,7 @@ import { api, withQuery } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtNumber, fold, monthRange, todayText } from '@/lib/format';
 import { useAction, useFetch, useOptions } from '@/lib/hooks';
+import { toOptions, WORK_TYPES } from '@/lib/labels';
 import { ConfirmationReview, type ConfirmPeriod } from './Confirmation';
 import { MonthCalendar } from './MyAttendancePage';
 import { AdjustmentDialog, DayDetailDialog, ToneLegend, type CalendarDay, type DayDetail } from './shared';
@@ -22,6 +23,10 @@ interface SheetRow {
   code: string;
   fullName: string;
   departmentName: string;
+  workType: 'FULL_TIME' | 'PART_TIME';
+  // Bán thời gian tính theo ca: ca chuẩn theo lịch trừ ngày lễ, ca thực tế là ca có chấm công. Các cột công của họ bằng 0.
+  standardShifts: number;
+  workedShifts: number;
   standard: number;
   worked: number;
   holiday: number;
@@ -44,7 +49,7 @@ interface Preview {
   confirmation: { opened: boolean; total: number; counts: Record<'CONFIRMED' | 'FEEDBACK' | 'WAITING' | 'AUTO', number>; openFeedback: number };
 }
 
-const HEADERS = ['Công chuẩn', 'Làm việc', 'Lễ', 'Nghỉ có lương', 'Không lương', 'Thực tế', 'Muộn', 'Sớm', 'Thiếu', 'Vắng', 'OT (giờ)'];
+const HEADERS = ['Chuẩn', 'Làm việc', 'Lễ', 'Nghỉ có lương', 'Không lương', 'Thực tế', 'Muộn', 'Sớm', 'Thiếu', 'Vắng', 'OT (giờ)'];
 
 type View = MatrixMode | 'SUMMARY';
 const VIEWS = [
@@ -141,10 +146,21 @@ function SummaryTable({ rows, onPick }: { rows: SheetRow[]; onPick: (row: SheetR
             <tr key={r.employeeId} onClick={() => onPick(r)} className="border-rule hover:bg-accent cursor-pointer border-t">
               <td className="bg-card sticky left-0 z-10 p-2">
                 <span className="font-medium">{r.fullName}</span> <span className="code text-muted-foreground">{r.code}</span>
+                {r.workType === 'PART_TIME' ? <span className="ml-2"><StatusBadge tone="info" label="Bán thời gian" /></span> : null}
                 {r.needsReview ? <span className="ml-2"><StatusBadge tone="warn" label="Cần xem lại" /></span> : null}
               </td>
-              {[r.standard, r.worked, r.holiday, r.paidLeave, r.unpaidLeave].map((v, i) => <td key={i} className="num p-2 text-right">{fmtNumber(v)}</td>)}
-              <td className="num p-2 text-right font-medium">{fmtNumber(r.actual)}</td>
+              {r.workType === 'PART_TIME' ? (
+                <>
+                  <td className="num p-2 text-right">{r.standardShifts} ca</td>
+                  <td colSpan={4} className="text-muted-foreground p-2 text-center text-xs">Tính theo ca có chấm công</td>
+                  <td className="num p-2 text-right font-medium">{r.workedShifts} ca</td>
+                </>
+              ) : (
+                <>
+                  {[r.standard, r.worked, r.holiday, r.paidLeave, r.unpaidLeave].map((v, i) => <td key={i} className="num p-2 text-right">{fmtNumber(v)}</td>)}
+                  <td className="num p-2 text-right font-medium">{fmtNumber(r.actual)}</td>
+                </>
+              )}
               <td className="num p-2 text-right">{r.lateCount} <span className="text-muted-foreground text-xs">{r.lateMinutes}p</span></td>
               <td className="num p-2 text-right">{r.earlyCount} <span className="text-muted-foreground text-xs">{r.earlyMinutes}p</span></td>
               <td className="num p-2 text-right">{r.missing}</td>
@@ -163,6 +179,7 @@ export function TimesheetPage() {
   const [view, setView] = useState<View>('TIME');
   const [periodId, setPeriodId] = useState('');
   const [departmentId, setDepartmentId] = useState('');
+  const [workType, setWorkType] = useState('');
   const [q, setQ] = useState('');
   const [selected, setSelected] = useState<SheetRow | null>(null);
   const [picked, setPicked] = useState<{ employeeId: number; date: string } | null>(null);
@@ -176,8 +193,8 @@ export function TimesheetPage() {
   // Link trong thông báo phản hồi mở thẳng đợt xác nhận đang mở, dù đang xem kỳ nào.
   const confirmPeriod = params.get('xem') === 'xac-nhan' ? (periods.data?.find((p) => p.status === 'OPEN' && p.confirmOpenedAt) ?? period) : period;
   const range = period ? { from: period.startDate, to: period.endDate } : monthRange(todayText());
-  const query = useFetch<SheetRow[]>('/att/timesheet', { ...range, departmentId });
-  const matrix = useFetch<MatrixData>(view === 'SUMMARY' ? null : '/att/timesheet/matrix', { ...range, departmentId });
+  const query = useFetch<SheetRow[]>('/att/timesheet', { ...range, departmentId, workType });
+  const matrix = useFetch<MatrixData>(view === 'SUMMARY' ? null : '/att/timesheet/matrix', { ...range, departmentId, workType });
   const preview = useFetch<Preview>(closing && period ? `/att/periods/${period.id}/preview` : null);
   const refresh = ['/att', '/lvo', '/home'];
   const close = useAction(() => api.post(`/att/periods/${period?.id}/close`), { refresh, success: 'Đã chốt kỳ công.', onDone: () => setClosing(false) });
@@ -199,7 +216,7 @@ export function TimesheetPage() {
           <>
             {can('att.export') ? (
               <Button variant="outline" asChild>
-                <a href={`/api${withQuery('/att/timesheet/export', { ...range, departmentId, q })}`}>Xuất Excel</a>
+                <a href={`/api${withQuery('/att/timesheet/export', { ...range, departmentId, workType, q })}`}>Xuất Excel</a>
               </Button>
             ) : null}
             {can('att.closing', 'update') && period?.status === 'OPEN' && (period.confirmOpenedAt || period.endDate < todayText()) ? (
@@ -213,14 +230,16 @@ export function TimesheetPage() {
       <div className="mb-3 flex flex-wrap gap-2">
         <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder="Kỳ hiện tại" className="w-60" />
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" />
+        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi hình thức" />
         <Input className="h-8 w-full sm:w-60" placeholder="Tìm theo tên, mã" aria-label="Tìm nhân viên" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="sm:ml-auto"><ViewSwitch value={view} onChange={(value) => setView(value as View)} options={VIEWS} /></div>
       </div>
       <div className="space-y-4">
         <KpiStrip
           items={[
-            { label: 'Công chuẩn', value: sum((r) => r.standard), icon: CalendarCheck, tone: 'info' },
-            { label: 'Công thực tế', value: sum((r) => r.actual), icon: UserCheck, tone: 'good' },
+            { label: 'Công chuẩn', value: sum((r) => r.standard), note: 'toàn thời gian', icon: CalendarCheck, tone: 'info' },
+            { label: 'Công thực tế', value: sum((r) => r.actual), note: 'toàn thời gian', icon: UserCheck, tone: 'good' },
+            ...(rows.some((r) => r.workType === 'PART_TIME') ? [{ label: 'Ca bán thời gian', value: sum((r) => r.workedShifts), note: `/ ${sum((r) => r.standardShifts)} ca chuẩn`, icon: Hash, tone: 'off' as const }] : []),
             { label: 'Thiếu chấm công', value: sum((r) => r.missing), note: 'ca', icon: UserX, tone: 'bad' },
             { label: 'OT', value: sum((r) => r.ot.WORKDAY + r.ot.WEEKEND + r.ot.HOLIDAY), note: 'giờ', icon: Timer, tone: 'off' },
           ]}

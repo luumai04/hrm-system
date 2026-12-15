@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { upload } from '../../shared/files.ts';
 import { can, requireLogin } from '../core/index.ts';
+import { MAX_BULK_CV } from './models/policy.ts';
 import type { CandidateController } from './controllers/candidate.controller.ts';
 import type { HiringRequestController } from './controllers/hiring-request.controller.ts';
 import type { InterviewController } from './controllers/interview.controller.ts';
@@ -36,17 +37,20 @@ export function createRecRoutes(c: RecControllers) {
   router.post('/rec/jobs/:id/status', can('rec.job', 'update'), c.job.changeStatus);
   router.put('/rec/jobs/:id/criteria', can('rec.criteria', 'update'), c.job.saveCriteria);
   router.post('/rec/jobs/:id/criteria/copy', can('rec.criteria', 'update'), c.job.copyCriteria);
+  router.put('/rec/jobs/:id/questions', can('rec.criteria', 'update'), c.job.saveQuestions);
   router.get('/rec/jobs/:id/pipeline', can('rec.pipeline'), c.pipeline.board);
 
   router.get('/rec/candidates', can('rec.candidate'), c.candidate.search);
   router.post('/rec/jobs/:id/candidates', can('rec.candidate', 'create'), upload.single('cv'), c.candidate.create);
   router.post('/rec/jobs/:id/candidates/existing', can('rec.candidate', 'create'), upload.single('cv'), c.candidate.attach);
-  router.post('/rec/jobs/:id/candidates/bulk', can('rec.candidate', 'create'), upload.array('files', 50), c.candidate.bulkUpload);
+  router.post('/rec/jobs/:id/candidates/bulk', can('rec.candidate', 'create'), upload.array('files', MAX_BULK_CV), c.candidate.bulkUpload);
   router.put('/rec/candidates/:id', can('rec.candidate', 'update'), c.candidate.update);
 
   router.get('/rec/applications/:id', can('rec.candidate'), c.candidate.application);
   router.post('/rec/applications/:id/cv', can('rec.candidate', 'update'), upload.single('cv'), c.candidate.replaceCv);
+  router.post('/rec/applications/:id/outcome', can('rec.candidate', 'update'), c.candidate.setOutcome);
   router.post('/rec/applications/:id/confirm', can('rec.candidate', 'update'), c.candidate.confirm);
+  router.delete('/rec/applications/:id', can('rec.candidate', 'create'), c.candidate.discard);
   router.post('/rec/applications/:id/move', can('rec.pipeline', 'update'), c.pipeline.move);
   router.post('/rec/applications/:id/conclude', can('rec.pipeline', 'update'), c.pipeline.conclude);
   router.post('/rec/applications/:id/reopen', can('rec.pipeline', 'update'), c.pipeline.reopen);
@@ -73,7 +77,8 @@ export function createRecRoutes(c: RecControllers) {
   router.post('/rec/interviews/:id/no-show', can('rec.interview', 'update'), c.interview.markNoShow);
   router.get('/rec/interviews/:id/scorecard', can('rec.evaluation', 'create'), c.interview.myScorecard);
   router.put('/rec/interviews/:id/scorecard', can('rec.evaluation', 'create'), c.interview.saveScorecard);
-  router.post('/rec/scorecards/:id/reopen', can('rec.interview', 'update'), c.interview.reopenScorecard);
+  router.post('/rec/interviews/:id/scorecards', can('rec.interview', 'update'), c.interview.assignScorecards);
+  router.post('/rec/scorecards/:id/reopen', can('rec.evaluation', 'create'), c.interview.reopenScorecard);
 
   return router;
 }

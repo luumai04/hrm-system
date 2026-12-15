@@ -24,7 +24,7 @@ interface Column {
 
 const GENDERS = { nam: 'Nam', nữ: 'Nữ', khác: 'Khác' };
 const EMPLOYEE_TYPES = { 'thử việc': 'PROBATION', 'chính thức': 'OFFICIAL' };
-const WORK_TYPES = { 'full-time': 'FULL_TIME', 'part-time': 'PART_TIME' };
+const WORK_TYPES = { 'toàn thời gian': 'FULL_TIME', 'bán thời gian': 'PART_TIME', 'full-time': 'FULL_TIME', 'part-time': 'PART_TIME' };
 const MARITAL = { 'độc thân': 'SINGLE', 'đã kết hôn': 'MARRIED', khác: 'OTHER' };
 const EDUCATION = { thpt: 'HIGH_SCHOOL', 'trung cấp': 'VOCATIONAL', 'cao đẳng': 'COLLEGE', 'đại học': 'BACHELOR', 'thạc sĩ': 'MASTER', 'tiến sĩ': 'DOCTOR', khác: 'OTHER' };
 
@@ -41,7 +41,7 @@ const COLUMNS: Column[] = [
   { key: 'managerCode', header: 'Mã NV quản lý trực tiếp' },
   { key: 'employeeType', header: 'Loại nhân viên (Thử việc/Chính thức)', values: EMPLOYEE_TYPES },
   { key: 'officialDate', header: 'Ngày chính thức', kind: 'date' },
-  { key: 'workType', header: 'Phân loại (Full-time/Part-time)', values: WORK_TYPES },
+  { key: 'workType', header: 'Hình thức làm việc (Toàn thời gian/Bán thời gian)', values: WORK_TYPES },
   { key: 'nationalId', header: 'Số CCCD', kind: 'nationalId' },
   { key: 'nationalIdDate', header: 'Ngày cấp CCCD', kind: 'date' },
   { key: 'nationalIdPlace', header: 'Nơi cấp CCCD' },

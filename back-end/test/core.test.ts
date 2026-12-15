@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { approvalProgress, profileGaps, resolveChain, seniority } from '../src/modules/core/models/policy.ts';
+import { approvalProgress, isLevelDone, pendingSlots, profileGaps, resolveLevels, seniority } from '../src/modules/core/models/policy.ts';
+import type { ApproverRef } from '../src/modules/core/models/schema.ts';
+import { FUNCTIONS } from '../src/modules/core/models/catalog.ts';
+import { actsAsHr, seesEverything } from '../src/modules/core/index.ts';
 import { setClock } from '../src/shared/clock.ts';
-import { boot, closeDb, employeeInput, expectCode, actorOf, orgFixture, SYSTEM_HR } from './helpers.ts';
+import { boot, closeDb, employeeInput, expectCode, actorOf, level, orgFixture, SYSTEM_HR } from './helpers.ts';
 
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
@@ -98,7 +101,7 @@ test('BR-CORE-17: sai mật khẩu đủ số lần thì khóa tạm, hết hạ
   setClock('2026-10-30 09:00:00');
 });
 
-test('Phạm vi dữ liệu: Employee chỉ thấy mình, Manager thấy Team, Admin chỉ thấy thông tin cơ bản', async () => {
+test('Phạm vi dữ liệu: Employee chỉ thấy mình, Manager thấy Team, Admin thấy đủ như HR', async () => {
   const staff = await actorOf('staff@test.vn');
   const manager = await actorOf('manager@test.vn');
   const hr = await actorOf('hr@test.vn');
@@ -108,13 +111,12 @@ test('Phạm vi dữ liệu: Employee chỉ thấy mình, Manager thấy Team, A
   assert.deepEqual(team.rows.map((r) => r.id).sort(), [f.manager.id, f.staff.id].sort());
   assert.ok('birthDate' in (await core().employees.detail(hr, f.staff.id)));
   const admin = await actorOf('admin@hrm.local');
-  const basic = await core().employees.detail(admin, f.staff.id);
-  assert.equal('birthDate' in basic, false);
-  assert.equal('phone' in basic, false);
-  assert.equal('emergencyPhone' in basic, false);
-  assert.equal('permanentAddress' in basic, false);
-  assert.equal(basic.seniority, null);
-  assert.equal(basic.profileGaps, null);
+  // System Admin toàn quyền (chủ dự án chốt 13/12/2026): thấy đủ hồ sơ như HR.
+  const full = await core().employees.detail(admin, f.staff.id);
+  assert.ok('birthDate' in full);
+  assert.ok('emergencyPhone' in full);
+  assert.notEqual(full.seniority, null);
+  assert.notEqual(full.profileGaps, null);
 });
 
 test('Hồ sơ bổ sung: ngày chính thức không trước ngày vào làm; thâm niên và trường còn thiếu', async () => {
@@ -130,15 +132,29 @@ test('Hồ sơ bổ sung: ngày chính thức không trước ngày vào làm; t
   assert.equal(detail.profileGaps?.includes('Số CCCD'), false);
 });
 
-test('Quy trình duyệt: thiếu quản lý thì HR, bỏ cấp rơi vào người gửi, gộp cấp trùng người', () => {
-  const who = { employeeId: 5, managerId: 7, headId: 9 };
-  assert.deepEqual(resolveChain([{ kind: 'MANAGER' }, { kind: 'HR' }], who), [{ kind: 'MANAGER', employeeId: 7 }, { kind: 'HR', employeeId: null }]);
-  assert.deepEqual(resolveChain([{ kind: 'MANAGER' }, { kind: 'HR' }], { ...who, managerId: null }), [{ kind: 'HR', employeeId: null }]);
-  assert.deepEqual(resolveChain([{ kind: 'HEAD' }, { kind: 'EMPLOYEE', employeeId: 3 }], { ...who, headId: 5 }), [{ kind: 'EMPLOYEE', employeeId: 3 }]);
-  assert.deepEqual(resolveChain([{ kind: 'MANAGER' }, { kind: 'EMPLOYEE', employeeId: 7 }], who), [{ kind: 'MANAGER', employeeId: 7 }]);
-  assert.deepEqual(resolveChain([{ kind: 'EMPLOYEE', employeeId: 5 }], who), [{ kind: 'HR', employeeId: null }]);
-  assert.deepEqual(approvalProgress(2, [{ action: 'APPROVE' }, { action: 'REQUEST_INFO' }]), { level: 1, isLast: true, needsInfo: true });
-  assert.deepEqual(approvalProgress(2, [{ action: 'REQUEST_INFO' }, { action: 'SUPPLEMENT' }]), { level: 0, isLast: false, needsInfo: false });
+test('Quy trình duyệt: thiếu quản lý thì HR, bỏ người gửi, gộp cấp trùng người; cấp nhiều người duyệt', () => {
+  const HR = 2;
+  const who = { employeeId: 5, managerId: 7, upperManagerId: 11, headId: 9, hrRoleId: HR, roles: new Map([[HR, [20, 21]]]) };
+  const keys = (levels: ReturnType<typeof resolveLevels>) => levels.map((l) => l.slots.map((s) => s.key));
+  const one = (a: ApproverRef) => level('ANY', a);
+  assert.deepEqual(keys(resolveLevels([one({ kind: 'MANAGER' }), one({ kind: 'ROLE', roleId: HR })], who)), [['E:7'], ['R:2']]);
+  assert.deepEqual(keys(resolveLevels([one({ kind: 'MANAGER' }), one({ kind: 'ROLE', roleId: HR })], { ...who, managerId: null })), [['R:2']]);
+  assert.deepEqual(keys(resolveLevels([one({ kind: 'HEAD' }), one({ kind: 'EMPLOYEE', employeeId: 3 })], { ...who, headId: 5 })), [['E:3']]);
+  assert.deepEqual(keys(resolveLevels([one({ kind: 'MANAGER' }), one({ kind: 'EMPLOYEE', employeeId: 7 })], who)), [['E:7']]);
+  assert.deepEqual(keys(resolveLevels([one({ kind: 'EMPLOYEE', employeeId: 5 })], who)), [['R:2']]);
+  // Quản lý cấp trên; người cụ thể đã nghỉ thì HR duyệt thay; một người xuất hiện hai lần trong cấp chỉ tính một.
+  const mixed = level('ALL', { kind: 'UPPER_MANAGER' }, { kind: 'EMPLOYEE', employeeId: 4 }, { kind: 'EMPLOYEE', employeeId: 11 });
+  assert.deepEqual(keys(resolveLevels([mixed], { ...who, inactiveIds: [4] })), [['E:11', 'R:2']]);
+
+  // Cấp 2 "tất cả cùng duyệt": Trưởng phòng duyệt rồi vẫn chờ HR; lượt duyệt cũ không ghi phần nào thì coi như xong cả cấp.
+  const levels = resolveLevels([one({ kind: 'MANAGER' }), level('ALL', { kind: 'HEAD' }, { kind: 'ROLE', roleId: HR })], who);
+  const talk = approvalProgress(levels, [{ action: 'APPROVE', level: 0, slots: ['E:7'] }, { action: 'REQUEST_INFO', level: 1, slots: null }]);
+  assert.deepEqual([talk.level, talk.isLast, talk.needsInfo], [1, true, true]);
+  const half = approvalProgress(levels, [{ action: 'APPROVE', level: 0, slots: ['E:7'] }, { action: 'APPROVE', level: 1, slots: ['E:9'] }]);
+  assert.deepEqual(pendingSlots(levels[1], half.done).map((s) => s.key), ['R:2']);
+  assert.equal(isLevelDone(levels[1], new Set(['E:9', 'R:2'])), true);
+  assert.equal(approvalProgress(levels, [{ action: 'APPROVE', level: 0, slots: null }]).level, 1);
+  assert.deepEqual(approvalProgress(levels, [{ action: 'REQUEST_INFO', level: 0, slots: null }, { action: 'SUPPLEMENT', level: 0, slots: null }]).needsInfo, false);
 });
 
 test('Thâm niên chưa tròn tháng thì không tính; hồ sơ đủ trường thì không còn mục thiếu', () => {
@@ -160,6 +176,18 @@ test('BR-CORE-19, 20, 22: vai trò hệ thống, Admin cuối cùng, quyền Xem
   ]);
   assert.equal(saved.find((p) => p.key === 'att.timesheet')?.view, true);
   await accounts.deleteRole(admin, role.id);
+});
+
+test('System Admin toàn quyền mọi chức năng, toàn công ty, không sửa được quyền', async () => {
+  const admin = await actorOf('admin@hrm.local');
+  for (const fn of FUNCTIONS) {
+    const p = admin.perms[fn.key];
+    assert.equal(p?.scope, 'ALL', fn.key);
+    for (const [letter, action] of [['v', 'view'], ['c', 'create'], ['u', 'update'], ['d', 'delete'], ['a', 'approve']] as const) assert.equal(p[action], fn.actions.includes(letter), `${fn.key} ${action}`);
+  }
+  assert.ok(seesEverything(admin) && actsAsHr(admin));
+  const adminRole = (await core().accounts.listRoles()).find((r) => r.code === 'ADMIN')!;
+  await expectCode('VALIDATION', () => core().accounts.setPermissions({ ...SYSTEM_HR, roles: ['HR'] }, adminRole.id, []));
 });
 
 test('BR-CORE-16: mật khẩu tạm phải đổi; mật khẩu yếu và trùng cũ bị chặn', async () => {

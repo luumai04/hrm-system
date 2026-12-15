@@ -9,6 +9,9 @@ import { loadSettings } from '../src/shared/settings.ts';
 import { createContainer, type Container } from '../src/container.ts';
 import { findUserByEmail, loadActor } from '../src/modules/core/index.ts';
 import type { Actor } from '../src/shared/actor.ts';
+import * as approvalRepo from '../src/modules/core/models/approval.repo.ts';
+import type { ApprovalType, ApproverRef, LevelMode, WorkflowLevel } from '../src/modules/core/models/schema.ts';
+import { defaultWorkflowId } from '../src/modules/core/services/approval.ts';
 
 process.env.BCRYPT_COST = '4';
 process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'hrm-test-'));
@@ -99,4 +102,13 @@ export async function orgFixture(container: Container) {
   const manager = await person('manager@test.vn', 'MANAGER');
   const staff = await person('staff@test.vn', 'EMPLOYEE', { managerId: manager.id });
   return { department, position, hr, manager, staff, person, roleId };
+}
+
+// Quy trình duyệt: đặt các cấp của quy trình mặc định cho một loại gốc.
+export const roleIdOf = async (code: string) => (await approvalRepo.roleList()).find((r) => r.code === code)!.id;
+export const level = (mode: LevelMode, ...approvers: ApproverRef[]): WorkflowLevel => ({ mode, approvers });
+export async function setDefaultLevels(type: ApprovalType, levels: WorkflowLevel[]) {
+  const id = await defaultWorkflowId(type);
+  const row = (await approvalRepo.findWorkflow(id))!;
+  await approvalRepo.updateWorkflow(id, { name: row.name, description: row.description, levels });
 }

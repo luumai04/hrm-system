@@ -4,6 +4,8 @@ import type { ApplicationStage } from '../models/policy.ts';
 import type { CandidateService } from '../services/candidate.service.ts';
 import { educationLevel } from './schemas.ts';
 
+const outcomeSchema = z.enum(['PASS', 'FAIL', 'CONSIDER']);
+
 const bool = z.union([z.boolean(), z.literal('true'), z.literal('false')]).transform((v) => v === true || v === 'true');
 
 const candidateProfileSchema = z.object({
@@ -28,6 +30,7 @@ const candidateSchema = candidateProfileSchema.extend({
   source: z.string().trim().min(1, 'Vui lòng chọn nguồn.'),
   referrerId: optionalId,
   consent: bool.default(false),
+  retainConsent: bool.default(false),
   note: optionalText(1000),
 });
 
@@ -36,7 +39,10 @@ export function createCandidateController({ candidates }: { candidates: Candidat
   return controller({
     async search(req, res) {
       const q = queryOf(req);
-      res.json(await candidates.search(req.user, { q: q.q, jobId: Number(q.jobId) || undefined, stage: q.stage as ApplicationStage | undefined, source: q.source, from: q.from, to: q.to }));
+      res.json(await candidates.search(req.user, { q: q.q, jobId: Number(q.jobId) || undefined, stage: q.stage as ApplicationStage | undefined, source: q.source, outcome: parse(outcomeSchema.optional(), q.outcome || undefined), from: q.from, to: q.to }));
+    },
+    async setOutcome(req, res) {
+      res.json(await candidates.setOutcome(req.user, idParam(req), parse(z.object({ outcome: outcomeSchema.nullable() }), req.body).outcome));
     },
     async create(req, res) {
       const confirmNew = req.body.confirmNew === 'true';
@@ -57,6 +63,10 @@ export function createCandidateController({ candidates }: { candidates: Candidat
     },
     async replaceCv(req, res) {
       res.json(await candidates.replaceCv(req.user, idParam(req), req.file!));
+    },
+    async discard(req, res) {
+      await candidates.discard(req.user, idParam(req));
+      res.status(204).end();
     },
     async confirm(req, res) {
       const body = parse(candidateSchema.extend({ useCandidateId: optionalId }), req.body);

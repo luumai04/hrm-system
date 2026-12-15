@@ -12,14 +12,14 @@ import { REQUEST_STATUSES, STATUS, toOptions, type StatusCode } from '@/lib/labe
 import { cn } from '@/lib/utils';
 import { isRequestItem, type InboxItem } from '@/modules/home/InboxPage';
 import { CreateRequest } from './CreateRequest';
-import { INBOX_TYPE, useRequests, type RequestItem } from './model';
+import { fromInbox, INBOX_TYPE, useRequests, type RequestItem } from './model';
 import { RequestPane, useTrail } from './RequestDetail';
 
 const VIEWS = [
   { value: 'list', label: 'Danh sách', icon: List },
   { value: 'calendar', label: 'Lịch biểu', icon: CalendarDays },
 ];
-const GROUPS = { 'Nghỉ': 'Nghỉ', 'Chấm công': 'Chấm công', OT: 'OT', Onsite: 'Onsite', 'Nghỉ việc': 'Nghỉ việc' };
+const GROUPS = { 'Đơn vắng mặt': 'Đơn vắng mặt', 'Đơn sửa công': 'Đơn sửa công', 'Đơn nhân sự': 'Đơn nhân sự' };
 const keyOf = (i: { kind: string; id: number }) => `${i.kind}-${i.id}`;
 
 // Dòng quỹ phép gọn ở đầu danh sách; chi tiết và lịch sử ở trang Quỹ phép của tôi.
@@ -138,7 +138,7 @@ export function RequestsCenterPage() {
   ];
   const tab = tabs.some((t) => t.value === params.get('xem')) ? params.get('xem')! : todoCount ? 'can-duyet' : 'cua-toi';
   const selectedKey = params.get('don');
-  const canCreate = can('lvo.leave', 'update') || (Boolean(me?.employeeId) && ['lvo.leave', 'att.adjustment', 'att.shift_change', 'core.resignation'].some((fn) => can(fn, 'create')));
+  const canCreate = can('lvo.leave', 'update') || (Boolean(me?.employeeId) && ['lvo.leave', 'att.adjustment', 'att.shift_change', 'att.late_early', 'core.resignation'].some((fn) => can(fn, 'create')));
   const setParam = (patch: Record<string, string | null>) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
@@ -167,7 +167,7 @@ export function RequestsCenterPage() {
     <>
       <PageHeader
         title="Đơn từ"
-        note="Nghỉ phép, điều chỉnh chấm công, đổi ca, OT, Onsite, xin nghỉ việc: gửi, theo dõi và duyệt ở một chỗ."
+        note="Đơn vắng mặt, đơn sửa công, đơn nhân sự: gửi, theo dõi và duyệt ở một chỗ."
         actions={
           <>
             <ViewSwitch value={view} onChange={setView} options={VIEWS} />
@@ -176,7 +176,9 @@ export function RequestsCenterPage() {
         }
       />
       <DataBlock query={query} rows={8}>
-        {(all) => {
+        {(listed) => {
+          const known = new Set(listed.map((i) => `${INBOX_TYPE[i.kind]}-${i.id}`));
+          const all = [...listed, ...(inbox.data ?? []).filter((i) => isRequestItem(i) && !known.has(`${i.type}-${i.id}`)).map(fromInbox)];
           const rows = filter(all);
           const selected = all.find((i) => keyOf(i) === selectedKey) ?? null;
           if (view === 'calendar') {

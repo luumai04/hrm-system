@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { upload } from '../../shared/files.ts';
-import { can, requireLogin } from '../core/index.ts';
-import type { ApprovalController } from './controllers/approval.controller.ts';
+import { can, requireLogin, type ApprovalController } from '../core/index.ts';
 import type { CalendarController } from './controllers/calendar.controller.ts';
 import type { ConfirmationController } from './controllers/confirmation.controller.ts';
 import type { DeviceController } from './controllers/device.controller.ts';
+import type { LateEarlyController } from './controllers/late-early.controller.ts';
 import type { PeriodController } from './controllers/period.controller.ts';
 import type { PeriodReportController } from './controllers/period-report.controller.ts';
 import type { PunchController } from './controllers/punch.controller.ts';
@@ -19,7 +19,8 @@ export interface AttControllers {
   schedule: ScheduleController;
   punch: PunchController;
   request: RequestController;
-  approvals: Record<'shift-changes' | 'adjustments' | 'ot', ApprovalController>;
+  lateEarly: LateEarlyController;
+  approvals: Record<'shift-changes' | 'adjustments' | 'ot' | 'late-early', ApprovalController>;
   timesheet: TimesheetController;
   period: PeriodController;
   confirmation: ConfirmationController;
@@ -85,6 +86,8 @@ export function createAttRoutes(c: AttControllers) {
   router.get('/att/adjustments', can('att.adjustment'), c.request.listAdjustments);
   router.post('/att/adjustments', can('att.adjustment', 'create'), c.request.createAdjustment);
   router.post('/att/adjustments/direct', can('att.adjustment', 'update'), c.request.createDirectAdjustment);
+  router.get('/att/late-early', can('att.late_early'), c.lateEarly.list);
+  router.post('/att/late-early', can('att.late_early', 'create'), c.lateEarly.create);
   router.get('/att/ot', can('att.ot'), c.request.listOt);
   router.post('/att/ot', can('att.ot', 'create'), c.request.createOt);
 

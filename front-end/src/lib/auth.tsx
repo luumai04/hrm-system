@@ -22,6 +22,8 @@ interface AuthValue {
   loading: boolean;
   can: (fn: string, action?: Action) => boolean;
   hasRole: (role: string) => boolean;
+  // Việc dành cho HR; System Admin toàn quyền nên làm được như HR (giống actsAsHr ở back-end).
+  actsAsHr: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -43,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading: isLoading,
     can: (fn, action = 'view') => Boolean(me?.perms[fn]?.[action]),
     hasRole: (role) => Boolean(me?.roles.includes(role)),
+    actsAsHr: Boolean(me?.roles.some((r) => r === 'HR' || r === 'ADMIN')),
     refresh: () => client.invalidateQueries({ queryKey: ['me'] }),
   };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -9,6 +9,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtDateTime, fmtDay, fmtNumber } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
+import { ProfileChanges } from '@/modules/core/ProfileRequests';
 import { REQUEST_ENDPOINTS, type RequestItem } from './model';
 import { StaffingImpact } from './StaffingImpact';
 
@@ -24,13 +25,27 @@ export interface ApprovalTrail {
   needsInfo: boolean;
   canDecide: boolean;
   canSupplement: boolean;
-  steps: { level: number; kindLabel: string; approverName: string; status: 'APPROVED' | 'REJECTED' | 'CURRENT' | 'WAITING'; actorName: string | null; at: string | null; note: string | null }[];
+  canCancel: boolean;
+  steps: {
+    level: number;
+    modeLabel: string;
+    kindLabel: string;
+    approverName: string;
+    status: 'APPROVED' | 'REJECTED' | 'CURRENT' | 'WAITING';
+    actorName: string | null;
+    at: string | null;
+    note: string | null;
+    // Cấp nhiều người duyệt: trạng thái từng người.
+    approvers: { name: string; kindLabel: string; status: 'APPROVED' | 'REJECTED' | 'SKIPPED' | 'CURRENT' | 'WAITING'; actorName: string | null; at: string | null }[];
+  }[];
   actions: { id: number; level: number; action: 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT'; actorName: string; note: string | null; at: string }[];
 }
 
 const SESSION: Record<string, string> = { ALL: '', AM: ' sáng', PM: ' chiều' };
 const STEP_LABEL = { APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CURRENT: 'Đang chờ duyệt', WAITING: 'Chưa tới lượt' };
 const STEP_TONE = { APPROVED: 'tone-good', REJECTED: 'tone-bad', CURRENT: 'tone-info', WAITING: 'tone-none' };
+const APPROVER_STATUS = { APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', SKIPPED: 'Không cần duyệt', CURRENT: 'Đang chờ', WAITING: 'Chưa tới lượt' };
+const APPROVER_TONE = { APPROVED: 'good', REJECTED: 'bad', SKIPPED: 'none', CURRENT: 'info', WAITING: 'none' } as const;
 const ACTION_LABEL = { APPROVE: 'Duyệt', REJECT: 'Từ chối', REQUEST_INFO: 'Yêu cầu bổ sung', SUPPLEMENT: 'Bổ sung thông tin' };
 
 export const useTrail = (item: RequestItem | null) => useFetch<ApprovalTrail>(item ? `${REQUEST_ENDPOINTS[item.kind]}/${item.id}/approval` : null);
@@ -46,13 +61,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 // Nội dung một đơn ở khung giữa: thanh nút theo quyền ở trên, rồi thông tin, quy trình duyệt nhiều cấp, trao đổi.
 export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () => void }) {
-  const { me, hasRole } = useAuth();
+  const { actsAsHr } = useAuth();
   const [mode, setMode] = useState<'reject' | 'info' | 'supplement' | 'cancel' | null>(null);
   const trail = useTrail(item);
   const leave = useFetch<LeaveDetail>(item.kind === 'leave' ? `/lvo/leave/${item.id}` : null);
   const path = `${REQUEST_ENDPOINTS[item.kind]}/${item.id}`;
   const navigate = useNavigate();
-  const refresh = ['/lvo', '/att', '/home', '/resignations', '/employees'];
+  const refresh = ['/lvo', '/att', '/home', '/resignations', '/profile-requests', '/employees'];
   const close = { refresh, onDone: () => setMode(null) };
   const approve = useAction(() => api.post(`${path}/approve`), { refresh, success: 'Đã duyệt đơn.' });
   const reject = useAction((reason: string) => api.post(`${path}/reject`, { reason }), { ...close, success: 'Đã từ chối đơn.' });
@@ -60,13 +75,8 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
   const supplement = useAction((note: string) => api.post(`${path}/supplement`, { note }), { ...close, success: 'Đã gửi thông tin bổ sung.' });
   const cancel = useAction((reason?: string) => api.post(`${path}/cancel`, reason ? { reason } : {}), { ...close, success: 'Đã hủy đơn.' });
   const t = trail.data;
-  const mine = item.employeeId === me?.employeeId;
-  // Đơn đã duyệt vẫn hủy được trừ điều chỉnh công; back-end kiểm tra lại hạn hủy của từng loại.
-  // Đơn xin nghỉ việc đã duyệt thì chỉ HR hủy được (nhân viên đổi ý).
-  const cancellable =
-    item.kind === 'resignation'
-      ? (mine && item.status === 'PENDING') || ((item.status === 'PENDING' || item.status === 'APPROVED') && hasRole('HR'))
-      : (mine && (item.status === 'PENDING' || (item.status === 'APPROVED' && item.kind !== 'adjustment'))) || (item.kind === 'leave' && (item.status === 'PENDING' || item.status === 'APPROVED') && hasRole('HR'));
+  // Chính sách hủy của từng loại gốc nằm ở back-end (người tạo, hạn hủy, HR).
+  const cancellable = Boolean(t?.canCancel);
   const askReason = item.kind === 'leave' || item.kind === 'onsite' || item.kind === 'resignation';
 
   return (
@@ -90,7 +100,7 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
               <Button variant="outline" onClick={() => setMode('info')}><MessageSquareWarning />Yêu cầu bổ sung</Button>
             </>
           ) : null}
-          {item.kind === 'resignation' && item.status === 'APPROVED' && hasRole('HR') ? <Button onClick={() => navigate(`/nhan-vien/${item.employeeId}?nghi-viec=1`)}><UserMinus />Cho nghỉ việc</Button> : null}
+          {item.kind === 'resignation' && item.status === 'APPROVED' && actsAsHr ? <Button onClick={() => navigate(`/nhan-vien/${item.employeeId}?nghi-viec=1`)}><UserMinus />Cho nghỉ việc</Button> : null}
           {t?.canSupplement ? <Button onClick={() => setMode('supplement')}><MessageSquareReply />Bổ sung thông tin</Button> : null}
           {cancellable ? <Button variant="ghost" onClick={() => (askReason ? setMode('cancel') : cancel.mutate(undefined))}>Hủy đơn</Button> : null}
         </div>
@@ -107,12 +117,17 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
           items={[
             { label: 'Người gửi', value: item.employeeName },
             { label: 'Ngày gửi', value: fmtDateTime(item.createdAt) },
-            { label: 'Thời gian đề xuất', value: item.when },
+            { label: item.kind === 'profile' ? 'Nội dung' : 'Thời gian đề xuất', value: item.when },
             { label: 'Nhóm đơn', value: item.group },
           ]}
         />
+        {item.profile ? (
+          <Section title="Thông tin đề nghị thay đổi">
+            <ProfileChanges request={{ ...item.profile, note: null }} />
+          </Section>
+        ) : null}
         {item.reason ? (
-          <Section title="Lý do">
+          <Section title={item.kind === 'profile' ? 'Ghi chú' : 'Lý do'}>
             <p className="whitespace-pre-line">{item.reason}</p>
           </Section>
         ) : null}
@@ -121,7 +136,7 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
             <p>{item.decisionReason}</p>
           </Section>
         ) : null}
-        {item.status === 'PENDING' && (item.kind === 'leave' || item.kind === 'onsite' || item.kind === 'shift-change') && (t?.canDecide || hasRole('HR')) ? (
+        {item.status === 'PENDING' && (item.kind === 'leave' || item.kind === 'onsite' || item.kind === 'shift-change') && (t?.canDecide || actsAsHr) ? (
           <Section title="Người còn làm nếu duyệt">
             <StaffingImpact kind={item.kind} id={item.id} />
           </Section>
@@ -146,11 +161,23 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">Cấp {s.level}: {s.approverName}</span>
-                        <span className="text-muted-foreground text-xs">{s.kindLabel}</span>
+                        <span className="font-medium">Cấp {s.level}{s.approvers.length > 1 ? '' : `: ${s.approverName}`}</span>
+                        {s.approvers.length > 1 || !s.approverName.includes(s.kindLabel) ? <span className="text-muted-foreground text-xs">{s.approvers.length > 1 ? s.modeLabel : s.kindLabel}</span> : null}
                         <StatusBadge label={STEP_LABEL[s.status]} tone={s.status === 'APPROVED' ? 'good' : s.status === 'REJECTED' ? 'bad' : s.status === 'CURRENT' ? 'info' : 'none'} />
                       </div>
-                      {s.actorName ? <p className="text-muted-foreground text-xs">{s.actorName}, {fmtDateTime(s.at)}{s.note ? `. ${s.note}` : ''}</p> : null}
+                      {s.approvers.length > 1 ? (
+                        <ul className="mt-1 space-y-1 text-sm">
+                          {s.approvers.map((a) => (
+                            <li key={a.name} className="flex flex-wrap items-center gap-x-2">
+                              <span>{a.name}</span>
+                              <StatusBadge label={APPROVER_STATUS[a.status]} tone={APPROVER_TONE[a.status]} />
+                              {a.actorName ? <span className="text-muted-foreground text-xs">{a.actorName}, {fmtDateTime(a.at)}</span> : null}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      {s.actorName && s.approvers.length <= 1 ? <p className="text-muted-foreground text-xs">{s.actorName}, {fmtDateTime(s.at)}{s.note ? `. ${s.note}` : ''}</p> : null}
+                      {s.note && s.approvers.length > 1 ? <p className="text-muted-foreground text-xs">{s.note}</p> : null}
                     </div>
                   </li>
                 ))}

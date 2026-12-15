@@ -5,7 +5,7 @@ import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { setting } from '../../../shared/settings.ts';
-import { requestMachine } from '../../core/index.ts';
+import { expirePendingInRange } from '../../core/index.ts';
 import * as repo from '../models/period.repo.ts';
 import { confirmationOpen, NEEDS_ATTENTION, periodRange } from '../models/policy.ts';
 import type { AbsencePort } from '../ports.ts';
@@ -71,11 +71,7 @@ export function createPeriodService({ absence, notifier, activeEmployeeIds }: { 
     return tx(async () => {
       const period = (await repo.findPeriod(id)) ?? notFound('Kỳ công');
       await assertClosable(period);
-      const expire = requestMachine.next('PENDING', 'EXPIRE');
-      for (const r of await requests.pendingShiftChangesInRange(period.startDate, period.endDate)) await requests.setShiftChangeStatus(r.id, expire, {});
-      for (const r of await requests.pendingAdjustmentsInRange(period.startDate, period.endDate)) await requests.setAdjustmentStatus(r.id, expire, {});
-      for (const r of await requests.pendingOtInRange(period.startDate, period.endDate)) await requests.setOtStatus(r.id, expire, {});
-      await absence.expirePendingInRange(period.startDate, period.endDate);
+      await expirePendingInRange(period.startDate, period.endDate);
       await repo.closePeriod(id, actor.name);
       await audit(actor, 'Chốt kỳ công', 'att.closing', id, period.status, 'CLOSED');
       await notifier.toEmployees(await activeEmployeeIds(), { code: 'NTF-ATT-04', title: `Kỳ công ${my(period.startDate)} đã chốt` });

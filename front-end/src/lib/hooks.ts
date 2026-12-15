@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
+import type { Field } from '@/components/data/form';
 import { api, ApiError } from './api';
 
 type Params = Parameters<typeof api.get>[1];
@@ -70,3 +71,11 @@ export const useEmployeeOptions = (status?: string) => {
   const { data } = useFetch<EmployeePick[]>('/employees/pick', { status });
   return (data ?? []).map((e) => ({ value: String(e.id), label: `${e.fullName} (${e.code})` }));
 };
+
+// Ô chọn loại đơn cho form OT, Onsite: chỉ hiện khi HR đã tạo thêm loại đơn cùng loại gốc; mặc định loại hệ thống.
+export function useRequestTypeField(base: string, enabled: boolean) {
+  const { data } = useFetch<{ id: number; name: string; isSystem: boolean }[]>(enabled ? '/request-types/active' : null, { base });
+  const fields: Field[] = data && data.length > 1 ? [{ name: 'requestTypeId', label: 'Loại đơn', type: 'select', required: true, full: true, options: data.map((t) => ({ value: String(t.id), label: t.name })) }] : [];
+  const system = data?.find((t) => t.isSystem);
+  return { fields, initial: system ? String(system.id) : undefined, toId: (v: unknown) => (v ? Number(v) : null) };
+}

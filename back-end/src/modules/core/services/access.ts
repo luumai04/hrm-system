@@ -59,8 +59,10 @@ export async function resumeSession(hash: string, ip: string | null) {
 
 export const has = (actor: Actor, fn: string, action: Action = 'view') => Boolean(actor.perms[fn]?.[action]);
 export const hasRole = (actor: Actor, code: string | null) => code !== null && actor.roles.includes(code);
-// Ai được đọc đủ dữ liệu nhạy cảm. Ban giám đốc chỉ đọc, nên chỗ có thao tác sửa vẫn kiểm tra riêng vai trò HR.
-export const seesEverything = (actor: Actor) => hasRole(actor, 'HR') || hasRole(actor, 'BOARD');
+// Việc dành cho HR; System Admin toàn quyền nên làm được như HR (chủ dự án chốt 13/12/2026).
+export const actsAsHr = (actor: Actor) => hasRole(actor, 'HR') || hasRole(actor, 'ADMIN');
+// Ai được đọc đủ dữ liệu nhạy cảm. Ban giám đốc chỉ đọc, nên chỗ có thao tác sửa kiểm tra riêng actsAsHr.
+export const seesEverything = (actor: Actor) => actsAsHr(actor) || hasRole(actor, 'BOARD');
 
 export function assertCan(actor: Actor, fn: string, action: Action = 'view') {
   if (!has(actor, fn, action)) forbidden();
@@ -106,12 +108,12 @@ export async function assertInScope(actor: Actor, fn: string, employeeId: number
 export async function assertCanApprove(actor: Actor, fn: string, employeeId: number) {
   if (actor.employeeId === employeeId) forbidden('Không ai được tự duyệt yêu cầu của chính mình.');
   const employee = await employees.findLite(employeeId);
-  const allowed = employee?.managerId ? employee.managerId === actor.employeeId && has(actor, fn, 'approve') : hasRole(actor, 'HR');
+  const allowed = employee?.managerId ? employee.managerId === actor.employeeId && has(actor, fn, 'approve') : actsAsHr(actor);
   if (!allowed) forbidden();
 }
 
 export async function isApproverOf(actor: Actor, fn: string, employeeId: number) {
   if (actor.employeeId === employeeId) return false;
   const employee = await employees.findLite(employeeId);
-  return employee?.managerId ? employee.managerId === actor.employeeId && has(actor, fn, 'approve') : hasRole(actor, 'HR');
+  return employee?.managerId ? employee.managerId === actor.employeeId && has(actor, fn, 'approve') : actsAsHr(actor);
 }

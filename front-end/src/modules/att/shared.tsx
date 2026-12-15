@@ -15,6 +15,7 @@ export interface CalendarDay {
   plannedShifts: string[];
   shifts: { code: string; checkIn: string | null; checkOut: string | null; status: string; final: boolean; onsite: boolean; adjusted: boolean; leaveCode: string | null }[];
   workValue: number;
+  unit: 'WORK' | 'SHIFT';
   edited: boolean;
   otHours: number;
   tone: DayTone;
@@ -61,6 +62,8 @@ interface DayDetail {
   date: string;
   type: string;
   shifts: { id: number; shiftId: number; shiftCode: string; shiftName: string; startTime: string; endTime: string; checkInCount: number; checkOutCount: number; checkIn: string | null; checkOut: string | null; lateMinutes: number; earlyMinutes: number; workValue: number; status: string; final: boolean; onsite: boolean; adjusted: boolean }[];
+  // Ca theo lịch của ngày, có cả ngày chưa tới.
+  scheduled: { id: number; code: string; name: string; startTime: string; endTime: string }[];
   punches: { id: number; at: string; source: string; ip: string | null; place: string | null; photoFileId: number | null }[];
   requests: { type: string; code: string; status: string }[];
   edits: { field: string; systemValue: number; value: number; actorName: string; reason: string; needsReview: boolean }[];

@@ -1,5 +1,5 @@
 import { Copy, Download, Send } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Panel, StatusBadge } from '@/components/data/page';
@@ -66,8 +66,9 @@ function ManualSend({ open, onClose, link, ics }: { open: boolean; onClose: () =
   );
 }
 
-export function InviteButton({ interviewId, invitedAt }: { interviewId: number; invitedAt: string | null }) {
-  const [open, setOpen] = useState(false);
+// Thư mời phỏng vấn: mở từ dòng của vòng hoặc ngay sau khi tạo lịch (HR vẫn xem thư trước khi gửi).
+export function InviteDialog({ interviewId, onClose }: { interviewId: number; onClose: () => void }) {
+  const [open, setOpen] = useState(true);
   const [manual, setManual] = useState<{ ics?: string } | null>(null);
   const preview = useFetch<Letter>(open ? `/rec/interviews/${interviewId}/invite/preview` : null);
   const send = useAction((v: FormValues) => api.post<{ mailLive: boolean; ics?: string }>(`/rec/interviews/${interviewId}/invite`, v), {
@@ -75,18 +76,20 @@ export function InviteButton({ interviewId, invitedAt }: { interviewId: number; 
     success: 'Đã gửi thư mời phỏng vấn.',
     onDone: (r: { mailLive: boolean; ics?: string }) => {
       setOpen(false);
-      if (!r.mailLive) setManual({ ics: r.ics });
+      if (r.mailLive) onClose();
+      else setManual({ ics: r.ics });
     },
   });
+  // Lỗi dựng thư (vd. chưa có email ứng viên) báo một lần rồi đóng.
+  useEffect(() => {
+    if (!preview.error) return;
+    toast.error(preview.error.message);
+    onClose();
+  }, [preview.error]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <Button size="sm" variant="ghost" title={invitedAt ? `Đã gửi lúc ${fmtDateTime(invitedAt)}` : undefined} onClick={() => setOpen(true)}>
-        <Send />
-        {invitedAt ? 'Gửi lại thư mời' : 'Gửi thư mời'}
-      </Button>
-      {open && preview.error ? <span className="text-destructive text-xs">{preview.error.message}</span> : null}
-      <LetterDialog open={open} title="Thư mời phỏng vấn" letter={preview.data} busy={send.isPending} onClose={() => setOpen(false)} onSend={(v) => send.mutate(v)} />
-      <ManualSend open={Boolean(manual)} ics={manual?.ics} onClose={() => setManual(null)} />
+      <LetterDialog open={open} title="Thư mời phỏng vấn" letter={preview.data} busy={send.isPending} onClose={onClose} onSend={(v) => send.mutate(v)} />
+      <ManualSend open={Boolean(manual)} ics={manual?.ics} onClose={onClose} />
     </>
   );
 }

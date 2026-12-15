@@ -205,7 +205,36 @@ test('CORE-06: file mẫu có sheet Danh mục với mã phòng ban; route impor
   const template = await fetch(`${base}/api/employees/import/template`, { headers: { Cookie: await login('hr@test.vn') } });
   assert.equal(template.status, 200);
   assert.match(template.headers.get('content-type') ?? '', /spreadsheetml/);
-  // Manager không có quyền duyệt đề nghị cập nhật hồ sơ.
-  const denied = await fetch(`${base}/api/profile-requests/1/approve`, { method: 'POST', headers: { Cookie: await login('manager@test.vn') } });
+  // Quy trình mặc định của cập nhật hồ sơ chỉ có cấp HR: Manager không duyệt được.
+  const pending = (await core().profileRequests.list(await hr(), { status: 'PENDING' }))[0] ?? (await core().profileRequests.create(await staff(), await personalForm(f.staff.id, { school: 'ĐH Vinh' }), null, []));
+  const denied = await fetch(`${base}/api/profile-requests/${pending.id}/approve`, { method: 'POST', headers: { Cookie: await login('manager@test.vn') } });
   assert.equal(denied.status, 403);
+});
+
+test('Nhân viên tự đổi ảnh đại diện của mình, lưu ngay không qua duyệt; không đổi được ảnh của người khác', async () => {
+  const { hashPassword } = await import('../src/modules/core/services/auth.service.ts');
+  const accounts = await import('../src/modules/core/models/account.repo.ts');
+  await accounts.setPassword((await accounts.findUserByEmail('staff@test.vn'))!.id, hashPassword('Test@123'), false);
+  const cookie = (await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'staff@test.vn', password: 'Test@123' }) })).headers.get('set-cookie')!.split(';')[0];
+  const photo = (type = 'image/png') => {
+    const form = new FormData();
+    form.append('file', new Blob([new Uint8Array([137, 80, 78, 71])], { type }), 'anh.png');
+    return form;
+  };
+
+  const pendingBefore = (await core().profileRequests.list(await hr(), { status: 'PENDING', employeeId: f.staff.id })).length;
+  const saved = await fetch(`${base}/api/me/avatar`, { method: 'POST', headers: { Cookie: cookie }, body: photo() });
+  assert.equal(saved.status, 200);
+  const avatarFileId = (await profileOf(f.staff.id)).avatarFileId;
+  assert.ok(avatarFileId);
+  assert.equal(((await saved.json()) as { avatarFileId: number }).avatarFileId, avatarFileId);
+  // Không tạo đề nghị chờ HR duyệt.
+  assert.equal((await core().profileRequests.list(await hr(), { status: 'PENDING', employeeId: f.staff.id })).length, pendingBefore);
+
+  const wrongType = await fetch(`${base}/api/me/avatar`, { method: 'POST', headers: { Cookie: cookie }, body: photo('application/pdf') });
+  assert.equal(wrongType.status, 422);
+  const noFile = await fetch(`${base}/api/me/avatar`, { method: 'POST', headers: { Cookie: cookie }, body: new FormData() });
+  assert.equal(noFile.status, 422);
+  const other = await fetch(`${base}/api/employees/${f.manager.id}/avatar`, { method: 'POST', headers: { Cookie: cookie }, body: photo() });
+  assert.equal(other.status, 403);
 });

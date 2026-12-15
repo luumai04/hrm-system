@@ -10,6 +10,8 @@ interface MatrixCell {
   shifts: { code: string; name: string; startTime: string; endTime: string }[];
   leaveCode: string | null;
   workValue: number;
+  // Bán thời gian: ô là số ca có chấm công thay vì số công.
+  unit: 'WORK' | 'SHIFT';
   edited: boolean;
   tone: DayTone;
 }
@@ -19,6 +21,7 @@ export interface MatrixRow {
   code: string;
   fullName: string;
   departmentName: string;
+  workType: 'FULL_TIME' | 'PART_TIME';
   cells: Record<string, MatrixCell>;
 }
 
@@ -33,7 +36,7 @@ function CellContent({ cell, mode }: { cell: MatrixCell; mode: MatrixMode }) {
   if (mode === 'SHIFT') {
     return cell.shifts.map((s) => <span key={s.code} className="block">{s.startTime}–{s.endTime}</span>);
   }
-  if (mode === 'WORK') return cell.workValue ? <span className="font-medium">{fmtNumber(cell.workValue)}{cell.edited ? '*' : ''}</span> : null;
+  if (mode === 'WORK') return cell.workValue ? <span className="font-medium">{fmtNumber(cell.workValue)}{cell.unit === 'SHIFT' ? ' ca' : ''}{cell.edited ? '*' : ''}</span> : null;
   if (!cell.first) return cell.leaveCode;
   return (
     <>
@@ -79,7 +82,7 @@ export function TimesheetMatrix({ data, mode, onPick }: { data: MatrixData; mode
               <tr key={row.employeeId}>
                 <th scope="row" className="bg-card sticky left-0 z-10 max-w-36 min-w-36 border-r border-b px-3 py-1.5 text-left font-normal md:max-w-56 md:min-w-56">
                   <span className="block truncate font-medium">{row.fullName}</span>
-                  <span className="text-muted-foreground block truncate text-xs"><span className="code">{row.code}</span>, {row.departmentName}</span>
+                  <span className="text-muted-foreground block truncate text-xs"><span className="code">{row.code}</span>, {row.workType === 'PART_TIME' ? 'Bán thời gian, ' : ''}{row.departmentName}</span>
                 </th>
                 {data.days.map(({ date }) => {
                   const cell = row.cells[date];

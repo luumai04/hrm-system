@@ -8,14 +8,18 @@ import { Button } from '@/components/ui/button';
 import { withQuery } from '@/lib/api';
 import { fmtDate, fmtNumber } from '@/lib/format';
 import { useFetch, useOptions } from '@/lib/hooks';
+import { toOptions, WORK_TYPES } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { usePeriodRange } from './PeriodSelect';
 
 type Level = 'OK' | 'NEAR' | 'OVER';
 
 interface Sums {
+  // Công chỉ của toàn thời gian; bán thời gian tính theo ca (chốt 13/12/2026).
   standard: number;
   actual: number;
+  standardShifts: number;
+  workedShifts: number;
   lateCount: number;
   earlyCount: number;
   missing: number;
@@ -30,6 +34,9 @@ interface Person extends Sums {
   code: string;
   fullName: string;
   departmentName: string;
+  workType: 'FULL_TIME' | 'PART_TIME';
+  limitMonth: number;
+  limitYear: number;
   monthHours: number;
   yearHours: number;
   level: Level;
@@ -47,6 +54,7 @@ interface PeriodReport {
   end: string;
   month: string;
   limits: { month: number; year: number; percent: number };
+  partLimits: { month: number; year: number; percent: number };
   leaveTypes: { code: string; name: string }[];
   people: Person[];
   departments: (Totals & { name: string })[];
@@ -143,8 +151,10 @@ const LEVELS: Record<Level, { label: string; tone: 'warn' | 'bad'; cell: string 
   },
 };
 
+// Công của toàn thời gian, kèm số ca của bán thời gian nếu có.
+const workAndShifts = (work: number, shifts: number) => (shifts ? `${fmtNumber(work)} · ${fmtNumber(shifts, 0)} ca` : fmtNumber(work));
+
 function ReportTable({ data }: { data: PeriodReport }) {
-  const { limits } = data;
   const limit = (hours: number, max: number) => (max ? `${fmtNumber(hours, 1)}/${max}` : fmtNumber(hours, 1));
   const head = (text: string, align: 'left' | 'right' = 'right') => (
     <th scope="col" className={cn('border-b p-2 font-medium whitespace-nowrap', align === 'right' ? 'text-right' : 'text-left')}>
@@ -157,8 +167,8 @@ function ReportTable({ data }: { data: PeriodReport }) {
       <th scope="row" colSpan={2} className="bg-muted sticky left-0 z-10 p-2 text-left whitespace-nowrap">
         {label} <span className="text-muted-foreground font-normal">{t.people} người</span>
       </th>
-      <td className={cell}>{fmtNumber(t.standard)}</td>
-      <td className={cell}>{fmtNumber(t.actual)}</td>
+      <td className={cell}>{workAndShifts(t.standard, t.standardShifts)}</td>
+      <td className={cell}>{workAndShifts(t.actual, t.workedShifts)}</td>
       <td className={cell}>{fmtNumber(t.lateCount, 0)}</td>
       <td className={cell}>{fmtNumber(t.earlyCount, 0)}</td>
       <td className={cell}>{fmtNumber(t.missing, 0)}</td>
@@ -209,9 +219,12 @@ function ReportTable({ data }: { data: PeriodReport }) {
                       <th scope="row" className="bg-card border-rule sticky left-0 z-10 border-b p-2 text-left font-normal whitespace-nowrap">
                         {p.code}
                       </th>
-                      <td className="border-rule border-b p-2 whitespace-nowrap">{p.fullName}</td>
-                      <td className={cell}>{count(p.standard)}</td>
-                      <td className={cell}>{count(p.actual)}</td>
+                      <td className="border-rule border-b p-2 whitespace-nowrap">
+                        {p.fullName}
+                        {p.workType === 'PART_TIME' ? <span className="text-muted-foreground ml-1.5 text-xs">Bán thời gian</span> : null}
+                      </td>
+                      <td className={cell}>{p.workType === 'PART_TIME' ? `${p.standardShifts} ca` : count(p.standard)}</td>
+                      <td className={cell}>{p.workType === 'PART_TIME' ? `${p.workedShifts} ca` : count(p.actual)}</td>
                       <td className={cell}>{count(p.lateCount)}</td>
                       <td className={cell}>{count(p.earlyCount)}</td>
                       <td className={cell}>{count(p.missing)}</td>
@@ -223,8 +236,8 @@ function ReportTable({ data }: { data: PeriodReport }) {
                       ))}
                       <td className={cell}>{count(p.otApproved)}</td>
                       <td className={cell}>{count(p.otActual)}</td>
-                      <td className={cn(cell, level?.cell)}>{limit(p.monthHours, limits.month)}</td>
-                      <td className={cn(cell, level?.cell)}>{limit(p.yearHours, limits.year)}</td>
+                      <td className={cn(cell, level?.cell)}>{limit(p.monthHours, p.limitMonth)}</td>
+                      <td className={cn(cell, level?.cell)}>{limit(p.yearHours, p.limitYear)}</td>
                       <td className="border-rule border-b p-2 text-right whitespace-nowrap">{level ? <StatusBadge label={level.label} tone={level.tone} /> : null}</td>
                     </tr>
                   );
@@ -243,8 +256,9 @@ function ReportTable({ data }: { data: PeriodReport }) {
 export function AttendanceReportPage() {
   const { range, running, select } = usePeriodRange();
   const [departmentId, setDepartmentId] = useState('');
+  const [workType, setWorkType] = useState('');
   const departments = useOptions('/departments', { status: 'ACTIVE' });
-  const params = { ...range, departmentId };
+  const params = { ...range, departmentId, workType };
   const query = useFetch<PeriodReport>('/att/report/period', params);
   return (
     <>
@@ -260,6 +274,7 @@ export function AttendanceReportPage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {select}
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" className="w-60" />
+        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi hình thức" />
       </div>
       <DataBlock query={query} rows={6}>
         {(data) =>
@@ -272,7 +287,7 @@ export function AttendanceReportPage() {
                   {
                     label: 'Công thực tế',
                     value: fmtNumber(data.total.actual),
-                    note: `trên ${fmtNumber(data.total.standard)} công định mức`,
+                    note: `trên ${fmtNumber(data.total.standard)} công định mức${data.total.standardShifts ? `; bán thời gian ${data.total.workedShifts}/${data.total.standardShifts} ca` : ''}`,
                     icon: UserCheck,
                     tone: 'good',
                   },
@@ -323,7 +338,7 @@ export function AttendanceReportPage() {
                   <Panel title="Từng người">
                     <ReportTable data={data} />
                     <p className="text-muted-foreground mt-3 text-xs">
-                      Công tính theo ngày. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. OT duyệt và OT thực tế tính theo giờ trong kỳ; OT
+                      Công tính theo ngày cho nhân viên toàn thời gian; bán thời gian tính theo ca có chấm công, ca định mức theo lịch trừ ngày lễ, có giới hạn OT tháng, năm riêng. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. OT duyệt và OT thực tế tính theo giờ trong kỳ; OT
                       tháng {data.month.slice(5)} và OT năm là giờ OT thực tế cộng dồn đến {fmtDate(data.end)} so với giới hạn trong Cấu hình chung, ô tô màu khi đạt {data.limits.percent}% giới hạn trở lên.
                     </p>
                   </Panel>

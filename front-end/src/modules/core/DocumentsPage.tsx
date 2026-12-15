@@ -11,6 +11,7 @@ import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
+import { AGT_DOCUMENT_STATUSES } from '@/lib/labels';
 
 interface Version {
   id: number;
@@ -84,6 +85,11 @@ function DocumentDetail({ id, onClose }: { id: number; onClose: () => void }) {
 
 type Dialog = { kind: 'create' } | { kind: 'edit' | 'version' | 'remove'; doc: CompanyDocument } | null;
 
+function AssistantBadge({ status, error }: { status: string; error: string | null }) {
+  const known = AGT_DOCUMENT_STATUSES[status];
+  return <span title={error ?? undefined}><StatusBadge tone={known?.tone} label={known?.label ?? status} /></span>;
+}
+
 // Nội quy, quy chế, quy định... của công ty. Mọi người xem văn bản đang áp dụng; HR đăng và cập nhật bằng phiên bản mới.
 export function DocumentsPage() {
   const { can } = useAuth();
@@ -96,6 +102,9 @@ export function DocumentsPage() {
   const query = useFetch<CompanyDocument[]>('/documents', { category, q });
   const all = useFetch<CompanyDocument[]>('/documents');
   const settings = useFetch<{ key: string; value: string[] }[]>(manage ? '/settings/document' : null);
+  // AGT-03: HR biết bản đang áp dụng đã được trợ lý AI đọc chưa, để câu trả lời về nội quy đúng bản mới.
+  const assistant = useFetch<{ documentId: number; status: string; error: string | null }[]>(manage ? '/agt/documents' : null);
+  const readByAssistant = new Map((assistant.data ?? []).map((r) => [r.documentId, r]));
   const categories = settings.data?.find((s) => s.key === 'document.categories')?.value ?? [...new Set((all.data ?? []).map((d) => d.category))];
   const categoryOptions = categories.map((value) => ({ value, label: value }));
   const close = () => setDialog(null);
@@ -168,6 +177,7 @@ export function DocumentsPage() {
                         {!d.current && d.upcoming ? <StatusBadge tone="info" label={`Hiệu lực từ ${fmtDate(d.upcoming.effectiveDate)}`} /> : null}
                         {d.current && d.upcoming ? <StatusBadge tone="info" label={`Bản mới từ ${fmtDate(d.upcoming.effectiveDate)}`} /> : null}
                         {d.status === 'ACTIVE' && d.current && !d.upcoming ? <StatusBadge tone="good" label="Đang hiệu lực" /> : null}
+                        {readByAssistant.has(d.id) ? <AssistantBadge {...readByAssistant.get(d.id)!} /> : null}
                       </span>
                     ),
                   },

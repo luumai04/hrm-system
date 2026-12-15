@@ -1,4 +1,5 @@
 import { createStateMachine } from '../../../shared/state-machine.ts';
+import type { CvProfile } from './ai-output.ts';
 
 export type ModelKind = 'LLM' | 'EMBEDDING';
 export type ModelStatus = 'UNTESTED' | 'READY' | 'ERROR';
@@ -38,21 +39,22 @@ export const evaluationMachine = createStateMachine<EvaluationStatus, 'START' | 
   SUPERSEDE: { from: ACTIVE, to: 'SUPERSEDED' },
 }, STATUS_LABELS);
 
-// Mức ≥ "Đáp ứng một phần" phải có bằng chứng (BR-AIE-06).
-const NEEDS_EVIDENCE: MatchLevel[] = ['EXCEEDS', 'MEETS', 'PARTIAL'];
+// Mức ≥ "Đáp ứng một phần" phải có bằng chứng (BR-AIE-06). "Không đáp ứng" cũng vậy: CV không nhắc tới là "Không đủ thông tin" (chốt 13/12/2026).
+const NEEDS_EVIDENCE: MatchLevel[] = ['EXCEEDS', 'MEETS', 'PARTIAL', 'NOT_MET'];
 export const MET_LEVELS: MatchLevel[] = ['EXCEEDS', 'MEETS'];
 const UNMET_LEVELS: MatchLevel[] = ['NOT_MET', 'UNKNOWN'];
 
 export type ScoreMap = Record<MatchLevel, number>;
 
-const normal = (value: string) => value.normalize('NFC').replace(/\s+/g, ' ').trim().toLocaleLowerCase('vi');
-
-// BR-AIE-06.
-export function validEvidence(evidence: string[], source: string) {
-  const body = normal(source);
-  return [...new Set(evidence)].filter((quote) => normal(quote) && body.includes(normal(quote)));
+// BR-AIE-06: CV gửi đi có số dòng, mô hình trả số dòng làm bằng chứng; code lấy đúng dòng đó nên lỗi OCR, dấu hay
+// xuống dòng không làm mất bằng chứng như khi so khớp nguyên văn (chốt 13/12/2026).
+export function numberLines(text: string) {
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  return { lines, text: lines.map((line, i) => `[${i + 1}] ${line}`).join('\n') };
 }
-export const settleLevel = (level: MatchLevel, evidence: string[]): MatchLevel => (NEEDS_EVIDENCE.includes(level) && !evidence.length ? 'UNKNOWN' : level);
+export const evidenceOf = (lineNumbers: number[], lines: string[]) => [...new Set(lineNumbers)].filter((n) => n >= 1 && n <= lines.length).map((n) => lines[n - 1]);
+// Số năm kinh nghiệm do code cộng từ các mục kinh nghiệm (BR-AIE-07, experienceResult) nên không đi qua bước này.
+export const settleLevel = (level: MatchLevel, evidence: string[]): MatchLevel => (!evidence.length && NEEDS_EVIDENCE.includes(level) ? 'UNKNOWN' : level);
 
 // BR-AIE-07.
 export function experienceLevel(months: number, requiredMonths: number): MatchLevel {
@@ -60,6 +62,37 @@ export function experienceLevel(months: number, requiredMonths: number): MatchLe
   if (ratio >= 1.5) return 'EXCEEDS';
   if (ratio >= 1) return 'MEETS';
   return ratio >= 0.5 ? 'PARTIAL' : 'NOT_MET';
+}
+
+// Chốt 15/12/2026 (aie-5): mô hình phân loại mục kinh nghiệm đúng vai trò hay vai trò gần, code cộng tháng và viết lý do.
+// - Chỉ cộng tháng các mục đúng vai trò; mục thiếu năm mà phần cộng được chưa đủ thì "Không đủ thông tin".
+// - Có mục vai trò gần thì tối thiểu "Một phần" (quy tắc ngành gần ở lời nhắc), không bao giờ được nâng lên "Đáp ứng".
+// - Lý do do code viết để không mâu thuẫn với mức: mô hình hay tính sai số tháng.
+export function experienceResult(same: ExperiencePeriod[], adjacent: number, requiredMonths: number, currentMonth: string): { level: MatchLevel; reason: string } {
+  const months = experienceMonths(same, currentMonth);
+  const computed = experienceLevel(months, requiredMonths);
+  const undated = same.some((p) => !p.fromYear || (!p.isCurrent && !p.toYear)) && !MET_LEVELS.includes(computed);
+  const dated: MatchLevel = undated ? 'UNKNOWN' : computed;
+  const raised = adjacent > 0 && (dated === 'NOT_MET' || dated === 'UNKNOWN');
+  const level: MatchLevel = raised ? 'PARTIAL' : dated;
+  const parts = [`Cộng được ${months} tháng làm đúng vai trò; yêu cầu tối thiểu ${requiredMonths} tháng.`];
+  if (undated) parts.push('Có mục kinh nghiệm không ghi đủ năm nên chưa cộng được.');
+  if (adjacent) parts.push(`Có ${adjacent} mục kinh nghiệm ở vai trò gần${raised ? ' nên tính đáp ứng một phần' : ''}.`);
+  return { level, reason: parts.join(' ') };
+}
+
+// Phần chung của chấm thường và chấm nhanh AIE-04: tiêu chí không hỏi số năm thì null, giữ kết luận của mô hình.
+export function experienceDecision(decision: { requiredMonths: number | null; relevantExperience: number[]; adjacentExperience: number[] }, experience: ExperiencePeriod[], currentMonth: string) {
+  if (!decision.requiredMonths) return null;
+  // Mô hình trả số của mục KN, đếm từ 1.
+  const pick = (numbers: number[]) => [...new Set(numbers)].flatMap((n) => (experience[n - 1] ? [experience[n - 1]] : []));
+  const same = pick(decision.relevantExperience);
+  const adjacent = pick(decision.adjacentExperience).filter((p) => !same.includes(p)).length;
+  // Mô hình có chỉ mục nhưng không mục nào tồn tại: không biết mục nào, không được kết luận 0 tháng.
+  if (!same.length && !adjacent && decision.relevantExperience.length + decision.adjacentExperience.length > 0) {
+    return { level: 'UNKNOWN' as MatchLevel, reason: 'Không xác định được mục kinh nghiệm nào trên CV ứng với tiêu chí này.' };
+  }
+  return experienceResult(same, adjacent, decision.requiredMonths, currentMonth);
 }
 
 export interface ExperiencePeriod {
@@ -93,7 +126,10 @@ const HIDDEN = '[ẨN]';
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const PHONE = /(?<!\d)(?:\+?84|0)(?:[\s.-]?\d){8,10}(?!\d)/g;
 const SOCIAL = /(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com|facebook\.com|fb\.com|github\.com|twitter\.com|x\.com|zalo\.me|instagram\.com|tiktok\.com)\/\S*/gi;
-const PERSONAL_LINE = /(?<!\p{L})(họ và tên|họ tên|full name|ngày sinh|năm sinh|date of birth|dob|tuổi|age|giới tính|gender|sex|hôn nhân|tình trạng hôn nhân|marital status|địa chỉ|nơi ở|quê quán|address)(\s*[:：]\s*)[^\n]*/giu;
+const PERSONAL_LINE = /(?<!\p{L})(họ và tên|họ tên|full name|ngày sinh|năm sinh|date of birth|dob|tuổi|age|giới tính|gender|sex|hôn nhân|tình trạng hôn nhân|marital status|địa chỉ|nơi ở|quê quán|address|số cccd|cccd|cmnd|căn cước|chứng minh nhân dân|hộ chiếu|passport|id card|national id)(\s*[:：]\s*)[^\n]*/giu;
+const ID_NUMBER = /(?<!\d)\d{12}(?!\d)/g; // Số CCCD 12 chữ số đứng một mình.
+const NAME_LINE = /(?<!\p{L})(?:họ và tên|họ tên|full name|name)\s*[:：]\s*([^\n]+)/iu;
+const NAME_LIKE = /^(?:\p{Lu}[\p{L}'-]*\s+){1,5}\p{Lu}[\p{L}'-]*$/u;
 const AGE = /(?<!\d)\d{2}\s*tuổi/giu;
 
 export function findContacts(text: string) {
@@ -102,11 +138,19 @@ export function findContacts(text: string) {
 
 export const maskContacts = (text: string) => text.replace(EMAIL, HIDDEN).replace(PHONE, HIDDEN);
 
-// BR-AIE-05. Ảnh không có trong văn bản nên không cần xử lý ở đây.
-export function maskPersonal(text: string, fullName: string | null) {
-  const masked = maskContacts(text).replace(SOCIAL, HIDDEN).replace(PERSONAL_LINE, `$1$2${HIDDEN}`).replace(AGE, HIDDEN);
-  const name = fullName?.trim();
-  return name ? masked.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), HIDDEN) : masked;
+// Họ tên tìm bằng code, không cần mô hình: dòng có nhãn "Họ tên:", không có thì dòng đầu nếu trông như tên người (CV thường mở đầu bằng tên).
+export function findName(text: string) {
+  const labelled = NAME_LINE.exec(text)?.[1]?.trim();
+  if (labelled) return labelled;
+  const first = text.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
+  return NAME_LIKE.test(first) ? first : null;
+}
+
+// BR-AIE-05. Ảnh không có trong văn bản nên không cần xử lý ở đây. names: họ tên đã biết (HR nhập, AI trích); thêm tên code tự tìm.
+export function maskPersonal(text: string, names: (string | null | undefined)[]) {
+  const masked = maskContacts(text.replace(ID_NUMBER, HIDDEN)).replace(SOCIAL, HIDDEN).replace(PERSONAL_LINE, `$1$2${HIDDEN}`).replace(AGE, HIDDEN);
+  const known = [...new Set([...names, findName(text)].map((n) => n?.trim()).filter((n): n is string => Boolean(n) && n !== HIDDEN))];
+  return known.reduce((out, name) => out.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), HIDDEN), masked);
 }
 
 // BR-AIE-02: sai định dạng thì để trống.
@@ -153,6 +197,24 @@ export function normalizeWeights(weights: number[]) {
   return result;
 }
 
+// Chốt 13/12/2026: tiêu chí "Chỉ PV" không chấm từ CV; trọng số các tiêu chí còn lại chia lại cho đủ 100.
+export function cvCriteria<C extends { weight: number; interviewOnly: boolean }>(criteria: C[]): C[] {
+  const kept = criteria.filter((c) => !c.interviewOnly);
+  const weights = normalizeWeights(kept.map((c) => c.weight));
+  return kept.map((c, i) => ({ ...c, weight: weights[i] }));
+}
+
+// Chốt 15/12/2026: tiêu chí bắt buộc hoặc có trọng số từ 15% chấm riêng một lượt để giữ độ chính xác ở chỗ ảnh hưởng nhiều
+// tới điểm và cảnh báo; tiêu chí ưu tiên còn lại gộp theo nhóm, mỗi lượt tối đa 4 tiêu chí, để bớt lượt gọi mô hình.
+export const SOLO_WEIGHT = 15;
+const UNIT_SIZE = 4;
+export function matchUnits<C extends { kind: 'REQUIRED' | 'PREFERRED'; weight: number; groupName: string }>(criteria: C[]): C[][] {
+  const solo = (c: C) => c.kind === 'REQUIRED' || c.weight >= SOLO_WEIGHT;
+  const groups = Map.groupBy(criteria.filter((c) => !solo(c)), (c) => c.groupName);
+  const grouped = [...groups.values()].flatMap((items) => Array.from({ length: Math.ceil(items.length / UNIT_SIZE) }, (_, i) => items.slice(i * UNIT_SIZE, (i + 1) * UNIT_SIZE)));
+  return [...criteria.filter(solo).map((c) => [c]), ...grouped];
+}
+
 export interface ScoredCriterion {
   name: string;
   weight: number;
@@ -168,11 +230,36 @@ export const totalScore = (items: ScoredCriterion[], map: ScoreMap) => round1(it
 export const requiredWarnings = (items: ScoredCriterion[]) => items.filter((i) => i.kind === 'REQUIRED' && UNMET_LEVELS.includes(i.level)).map((i) => i.name);
 export const requiredScore = (items: ScoredCriterion[], map: ScoreMap) => items.filter((i) => i.kind === 'REQUIRED').reduce((sum, i) => sum + map[i.level] * i.weight, 0);
 
+// Chốt 13/12/2026: "Không đủ thông tin" vẫn 0 điểm để CV sơ sài không được lợi; độ phủ và cờ "Cần xác minh" cho HR biết
+// điểm dựa trên bao nhiêu tiêu chí có dữ liệu. Cờ bật khi tiêu chí bắt buộc thiếu dữ liệu hoặc dưới 70% tiêu chí có dữ liệu.
+export const MIN_COVERAGE = 0.7;
+export function coverage(items: { kind: 'REQUIRED' | 'PREFERRED'; level: MatchLevel }[]) {
+  const known = items.filter((i) => i.level !== 'UNKNOWN').length;
+  const needsCheck = items.length > 0 && (items.some((i) => i.kind === 'REQUIRED' && i.level === 'UNKNOWN') || known / items.length < MIN_COVERAGE);
+  return { known, total: items.length, needsCheck };
+}
+
 export interface RankInput {
   score: number | null;
   warningCount: number;
   requiredScore: number;
   appliedAt: string;
+}
+
+const EDUCATION_ORDER = ['VOCATIONAL', 'COLLEGE', 'BACHELOR', 'MASTER', 'DOCTOR'] as const;
+
+// Ô của hồ sơ ứng viên điền được từ CV: công việc hiện tại, số năm kinh nghiệm, bằng cấp cao nhất (chốt 13/12/2026).
+export function profileFacts(profile: CvProfile, months: number | null) {
+  const current = profile.experience.find((e) => e.isCurrent);
+  const top = profile.education.filter((e) => e.level).toSorted((a, b) => EDUCATION_ORDER.indexOf(b.level!) - EDUCATION_ORDER.indexOf(a.level!))[0] ?? profile.education[0];
+  return {
+    currentCompany: current?.company ?? null,
+    currentTitle: current?.title ?? null,
+    yearsExperience: months ? Math.round((months / 12) * 2) / 2 : null,
+    educationLevel: top?.level ?? null,
+    school: top?.school ?? null,
+    major: top?.major ?? null,
+  };
 }
 
 // BR-AIE-11: chưa có kết quả nằm cuối, không có hạng.
@@ -233,11 +320,18 @@ export function questionTargets<T extends { finalLevel: MatchLevel; kind: 'REQUI
 }
 
 // AC-03.3: bỏ câu rỗng, trùng; cắt độ dài.
+// Chốt 13/12/2026: code bỏ câu hỏi về tuổi, hôn nhân, kế hoạch sinh con, tôn giáo, quê quán, sức khỏe, kể cả khi mô hình không theo prompt.
+const PERSONAL_TOPICS = ['tuổi', 'năm sinh', 'hôn nhân', 'kết hôn', 'lập gia đình', 'có gia đình', 'vợ chồng', 'có vợ', 'có chồng', 'người yêu', 'sinh con', 'có con', 'con cái', 'mang thai', 'có bầu', 'tôn giáo', 'theo đạo', 'quê quán', 'quê ở', 'quê bạn', 'sức khỏe', 'sức khoẻ', 'bệnh lý', 'bệnh nền', 'tiền sử bệnh'];
+export const asksPersonal = (text: string) => {
+  const lower = text.normalize('NFC').toLowerCase();
+  return PERSONAL_TOPICS.some((t) => lower.includes(t));
+};
+
 export function cleanQuestions(items: { question: string; expected: string }[], max: number) {
   const seen = new Set<string>();
   return items
     .map((q) => ({ question: q.question.trim().slice(0, 300), expected: q.expected.trim().slice(0, 500) }))
-    .filter((q) => q.question && !seen.has(q.question.toLowerCase()) && seen.add(q.question.toLowerCase()))
+    .filter((q) => q.question && !asksPersonal(q.question) && !seen.has(q.question.toLowerCase()) && seen.add(q.question.toLowerCase()))
     .slice(0, max);
 }
 

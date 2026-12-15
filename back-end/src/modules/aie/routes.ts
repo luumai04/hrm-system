@@ -21,9 +21,9 @@ export function createAieRoutes(c: AieControllers) {
   router.use('/aie', requireLogin);
 
   router.get('/aie/jobs/:id/ranking', can('aie.result'), c.review.ranking);
+  router.get('/aie/jobs/:id/ranking/export', can('aie.result'), c.review.exportRanking);
   router.post('/aie/jobs/:id/run', can('aie.result', 'update'), c.review.runJob);
   router.post('/aie/jobs/:id/suggest-criteria', can('aie.result', 'update'), c.review.suggestCriteria);
-  router.get('/aie/compare', can('aie.result'), c.review.compare);
   router.get('/aie/quality', can('aie.result'), c.review.quality);
   router.get('/aie/applications/:id', can('aie.result'), c.review.detail);
   router.post('/aie/applications/:id/run', can('aie.result', 'update'), c.review.runApplication);

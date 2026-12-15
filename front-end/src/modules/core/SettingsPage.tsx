@@ -88,6 +88,7 @@ const MODULES = [
   { key: 'alerts', label: 'Cảnh báo quá tải' },
   { key: 'aie', label: 'Đánh giá AI' },
   { key: 'aieops', label: 'Giới hạn xử lý AI' },
+  { key: 'agt', label: 'Trợ lý AI' },
 ];
 
 export function SettingsPage() {

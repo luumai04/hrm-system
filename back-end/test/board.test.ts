@@ -4,13 +4,12 @@ import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import { createApp } from '../src/app.ts';
-import { savePolicy } from '../src/modules/core/services/approval.ts';
 import { findUserByEmail } from '../src/modules/core/index.ts';
-import { resolveChain } from '../src/modules/core/models/policy.ts';
+import { resolveLevels } from '../src/modules/core/models/policy.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { notifications } from '../src/shared/schema.ts';
-import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, setDefaultLevels, SYSTEM_HR } from './helpers.ts';
 
 // Vai trò Ban giám đốc: quyết định của chủ dự án, thêm vào 5 vai trò của BR-CORE-19.
 let c: Awaited<ReturnType<typeof boot>>;
@@ -123,22 +122,24 @@ test('Đọc đủ dữ liệu nhạy cảm: hồ sơ, lý do nghỉ, ghi chú h
   assert.equal((await core().contracts.ofEmployee(await board(), f.staff.id))[0].note, 'Ghi chú nội bộ');
 
   const row = { email: 'a@b.vn', phone: '0901', source: 'LinkedIn', note: 'n', aiScore: 80, aiConfirmed: false };
-  assert.deepEqual(rec().candidates.visible(await board(), row), row);
+  assert.deepEqual(rec().candidates.visible(await board(), row), { ...row, aiHidden: false });
 });
 
 test('Chuỗi duyệt: cấp Ban giám đốc là cả nhóm; thành viên duy nhất gửi đơn thì bỏ qua; chưa ai giữ vai trò thì HR duyệt', () => {
-  const who = { employeeId: 1, managerId: 7, headId: null };
-  const steps = [{ kind: 'MANAGER' as const }, { kind: 'BOARD' as const }];
-  assert.deepEqual(resolveChain(steps, { ...who, boardIds: [9, 10] }), [{ kind: 'MANAGER', employeeId: 7 }, { kind: 'BOARD', employeeId: null }]);
-  assert.deepEqual(resolveChain(steps, { ...who, boardIds: [1, 9] }), [{ kind: 'MANAGER', employeeId: 7 }, { kind: 'BOARD', employeeId: null }]);
-  assert.deepEqual(resolveChain(steps, { ...who, boardIds: [1] }), [{ kind: 'MANAGER', employeeId: 7 }]);
-  assert.deepEqual(resolveChain(steps, { ...who, boardIds: [] }), [{ kind: 'MANAGER', employeeId: 7 }, { kind: 'HR', employeeId: null }]);
-  assert.deepEqual(resolveChain([{ kind: 'HR' }, { kind: 'BOARD' }], { ...who, boardIds: [9] }), [{ kind: 'HR', employeeId: null }, { kind: 'BOARD', employeeId: null }]);
-  assert.deepEqual(resolveChain([{ kind: 'BOARD' }], { ...who, boardIds: [1] }), [{ kind: 'HR', employeeId: null }]);
+  const [HR, BOARD] = [2, 3];
+  const facts = (board: number[]) => ({ employeeId: 1, managerId: 7, upperManagerId: null, headId: null, hrRoleId: HR, roles: new Map([[HR, [20]], [BOARD, board]]) });
+  const keys = (levels: ReturnType<typeof resolveLevels>) => levels.map((l) => l.slots.map((s) => s.key));
+  const steps = [level('ANY', { kind: 'MANAGER' }), level('ANY', { kind: 'ROLE', roleId: BOARD })];
+  assert.deepEqual(keys(resolveLevels(steps, facts([9, 10]))), [['E:7'], ['R:3']]);
+  assert.deepEqual(resolveLevels(steps, facts([1, 9]))[1].slots[0].employeeIds, [9]);
+  assert.deepEqual(keys(resolveLevels(steps, facts([1]))), [['E:7']]);
+  assert.deepEqual(keys(resolveLevels(steps, facts([]))), [['E:7'], ['R:2']]);
+  assert.deepEqual(keys(resolveLevels([level('ANY', { kind: 'ROLE', roleId: HR }), level('ANY', { kind: 'ROLE', roleId: BOARD })], facts([9]))), [['R:2'], ['R:3']]);
+  assert.deepEqual(keys(resolveLevels([level('ANY', { kind: 'ROLE', roleId: BOARD })], facts([1]))), [['R:2']]);
 });
 
 test('Cấp duyệt Ban giám đốc: Quản lý duyệt trước, thành viên Ban giám đốc duyệt sau; HR không duyệt thay được cấp này', async () => {
-  await savePolicy(await hr(), 'leave', [{ kind: 'MANAGER' }, { kind: 'BOARD' }]);
+  await setDefaultLevels('leave', [level('ANY', { kind: 'MANAGER' }), level('ANY', { kind: 'ROLE', roleId: await roleIdOf('BOARD') })]);
   const leave = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-05'), []);
   await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await board(), leave.id));
   await lvo().leaves.approve(await manager(), leave.id);
@@ -157,7 +158,7 @@ test('Thành viên duy nhất của Ban giám đốc gửi đơn: bỏ qua cấp
 });
 
 test('Duyệt đơn của người mình quản lý trực tiếp như một Manager', async () => {
-  await savePolicy(await hr(), 'leave', [{ kind: 'MANAGER' }]);
+  await setDefaultLevels('leave', [level('ANY', { kind: 'MANAGER' })]);
   const report = await f.person('report@test.vn', 'EMPLOYEE', { managerId: boardMember.id });
   const leave = await lvo().leaves.create(await actorOf('report@test.vn'), leaveInput(await unpaidId(), '2026-11-10'), []);
   assert.equal(leave.employeeId, report.id);

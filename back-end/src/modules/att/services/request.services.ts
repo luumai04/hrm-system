@@ -1,13 +1,13 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
-import { addDays, diffDays, dm, fromMin, lastDayOfMonth, minutesBetween, nowStr, toMin, today } from '../../../shared/clock.ts';
+import { addDays, diffDays, dm, dmy, fromMin, lastDayOfMonth, minutesBetween, nowStr, toMin, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, forbidden } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { assertInScope, createApprovalFlow, employeeIdOf, scopeWhere, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, requestTypeFor, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import type { CalendarService } from './calendar.service.ts';
 import type { PeriodService } from './period.service.ts';
 import { windowOf, type AdjustmentKind } from '../models/policy.ts';
@@ -18,6 +18,7 @@ import * as repo from '../models/request.repo.ts';
 import * as schedule from '../models/schedule.repo.ts';
 import { attAdjustments, attOtRequests, attShiftChanges, type Adjustment, type OtRequest, type ShiftChange } from '../models/schema.ts';
 import type { ScheduleService } from './schedule.service.ts';
+import { otLimitsFor } from './ot-limits.ts';
 import * as shifts from '../models/shift.repo.ts';
 
 interface Deps {
@@ -52,6 +53,7 @@ export function createShiftChangeService({ core, absence, periods, processing, s
     fn: 'att.shift_change',
     title: 'Yêu cầu đổi ca',
     find: repo.findShiftChange,
+    workflowOf: (r) => workflowOfType('shift-change', r.requestTypeId),
     setStatus: repo.setShiftChangeStatus,
     assertOpen: async (r) => periods.assertOpen((await repo.shiftChangeDays(r.id)).map((d) => d.date)),
     canCancel: async (actor, r) => {
@@ -59,6 +61,8 @@ export function createShiftChangeService({ core, absence, periods, processing, s
       if (r.status === 'PENDING') return true;
       return (await repo.shiftChangeDays(r.id)).every((d) => d.date > today());
     },
+    pending: async (ids) => (await repo.pendingShiftChangesFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: 'Đổi ca', detail: r.dates.map(dm).join(', ') })),
+    pendingInRange: repo.pendingShiftChangesInRange,
     // ATT-F08: lịch gốc giữ nguyên, ghi đè từng ngày được duyệt.
     async afterApprove(r) {
       const days = await repo.shiftChangeDays(r.id);
@@ -78,20 +82,22 @@ export function createShiftChangeService({ core, absence, periods, processing, s
     },
   }, notifier);
 
-  // BR-ATT-06.
-  async function create(actor: Actor, input: { days: { date: string; dayTemplateId: number | null; shiftId: number | null }[]; reason: string }) {
+  // BR-ATT-06, xét từng ngày đổi theo thứ tự, dừng ở vi phạm đầu tiên.
+  const dayRules: Rule<{ employeeId: number; date: string }>[] = [
+    (c) => (c.date < addDays(today(), setting('att.shift_change_deadline')) ? { code: 'VALIDATION', message: `Ngày ${dm(c.date)} đã quá hạn tạo yêu cầu đổi ca.` } : null),
+    async (c) => ((await repo.shiftChangeOnDate(c.employeeId, c.date)) ? { code: 'MSG-ATT-05', message: `Ngày ${dm(c.date)} đã có yêu cầu đổi ca đang chờ hoặc đã duyệt.` } : null),
+    async (c) => (!(await schedule.effectiveShifts(c.employeeId, c.date)).length ? { code: 'VALIDATION', message: `Ngày ${dm(c.date)} chưa có lịch làm việc.` } : null),
+    async (c) => ((await absence.absencesOn(c.employeeId, c.date)).some((a) => a.session === 'ALL') ? { code: 'VALIDATION', message: `Ngày ${dm(c.date)} đã có đơn nghỉ cả ngày được duyệt.` } : null),
+  ];
+
+  async function create(actor: Actor, input: { days: { date: string; dayTemplateId: number | null; shiftId: number | null }[]; reason: string; requestTypeId?: number | null }) {
     const employeeId = employeeIdOf(actor);
     if (!input.days.length || input.days.length > 31) fail('VALIDATION', 'Yêu cầu đổi ca gồm 1 đến 31 ngày.');
-    const earliest = addDays(today(), setting('att.shift_change_deadline'));
-    for (const day of input.days) {
-      if (day.date < earliest) fail('VALIDATION', `Ngày ${dm(day.date)} đã quá hạn tạo yêu cầu đổi ca.`);
-      if (await repo.shiftChangeOnDate(employeeId, day.date)) fail('MSG-ATT-05', `Ngày ${dm(day.date)} đã có yêu cầu đổi ca đang chờ hoặc đã duyệt.`);
-      if (!(await schedule.effectiveShifts(employeeId, day.date)).length) fail('VALIDATION', `Ngày ${dm(day.date)} chưa có lịch làm việc.`);
-      if ((await absence.absencesOn(employeeId, day.date)).some((a) => a.session === 'ALL')) fail('VALIDATION', `Ngày ${dm(day.date)} đã có đơn nghỉ cả ngày được duyệt.`);
-    }
+    for (const day of input.days) await assertRules(dayRules, { employeeId, date: day.date });
     await periods.assertOpen(input.days.map((d) => d.date));
     return tx(async () => {
-      const row = await repo.insertShiftChange({ code: await requestCode('DC'), employeeId, reason: input.reason }, input.days);
+      const requestTypeId = await requestTypeFor('shift-change', input.requestTypeId);
+      const row = await repo.insertShiftChange({ code: await requestCode('DC'), employeeId, reason: input.reason, requestTypeId }, input.days);
       await flow.notifySubmitted(row, await newRequestNotice(core, employeeId, 'Có yêu cầu đổi ca mới'));
       return row;
     });
@@ -123,9 +129,18 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     fn: 'att.adjustment',
     title: 'Yêu cầu điều chỉnh',
     find: repo.findAdjustment,
+    workflowOf: (r) => workflowOfType('adjustment', r.requestTypeId),
     setStatus: repo.setAdjustmentStatus,
     assertOpen: (r) => periods.assertOpen(r.date),
     canCancel: (actor, r) => actor.employeeId === r.employeeId && r.status === 'PENDING',
+    pending: async (ids) =>
+      (await repo.pendingAdjustmentsFor(ids)).map((r) => ({
+        ...pick(r.request),
+        employeeName: r.employeeName,
+        title: `Điều chỉnh chấm công ca ${r.shiftCode}`,
+        detail: `${dmy(r.request.date)}, vào ${r.request.checkIn ?? '–'}, ra ${r.request.checkOut ?? '–'}`,
+      })),
+    pendingInRange: repo.pendingAdjustmentsInRange,
     async afterApprove(r, actor) {
       await applyPunches(r, actor.name);
       await notifier.toEmployees([r.employeeId], resultNotice('Yêu cầu điều chỉnh', true));
@@ -142,6 +157,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     checkIn: string | null;
     checkOut: string | null;
     reason: string;
+    requestTypeId?: number | null;
   }
 
   async function assertTimes(input: AdjustmentInput) {
@@ -168,27 +184,32 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     async (c) => ((await repo.pendingAdjustmentOfShift(c.employeeId, c.date, c.shiftId)) ? { code: 'VALIDATION', message: 'Ca này đã có yêu cầu điều chỉnh đang chờ duyệt.' } : null),
   ];
 
-  async function create(actor: Actor, input: AdjustmentInput) {
+  // Dùng chung cho tạo yêu cầu và thẻ xác nhận của trợ lý (AGT-02).
+  async function check(actor: Actor, input: AdjustmentInput) {
     const employeeId = employeeIdOf(actor);
     await periods.assertOpen(input.date);
     await assertRules(limits, { ...input, employeeId });
     await assertTimes(input);
+    return employeeId;
+  }
+
+  async function create(actor: Actor, input: AdjustmentInput) {
+    const employeeId = await check(actor, input);
     return tx(async () => {
-      const row = await repo.insertAdjustment({ ...input, code: await requestCode('DCC'), employeeId, createdBy: actor.name });
+      const row = await repo.insertAdjustment({ ...input, requestTypeId: await requestTypeFor('adjustment', input.requestTypeId), code: await requestCode('DCC'), employeeId, createdBy: actor.name });
       await flow.notifySubmitted(row, await newRequestNotice(core, employeeId, 'Có yêu cầu điều chỉnh chấm công mới'));
       return row;
     });
   }
 
-  // F13.3: HR điều chỉnh trực tiếp, không bị giới hạn hạn và số lần.
+  // F13.3: HR điều chỉnh trực tiếp, không bị giới hạn hạn và số lần; ghi duyệt thay ở mọi cấp qua quy trình duyệt.
   async function createDirect(actor: Actor, employeeId: number, input: AdjustmentInput) {
     await periods.assertOpen(input.date);
     await assertTimes(input);
     return tx(async () => {
-      const row = await repo.insertAdjustment({ ...input, code: await requestCode('DCC'), employeeId, createdBy: actor.name, status: 'APPROVED', direct: true, deciderId: actor.employeeId, decidedAt: nowStr() });
-      await applyPunches(row, actor.name);
+      const row = await repo.insertAdjustment({ ...input, requestTypeId: await requestTypeFor('adjustment', input.requestTypeId), code: await requestCode('DCC'), employeeId, createdBy: actor.name, direct: true });
       await audit(actor, 'HR điều chỉnh trực tiếp', 'att.adjustment', row.id, null, input);
-      return row;
+      return flow.approveOnBehalf(actor, row.id, 'HR điều chỉnh trực tiếp');
     });
   }
 
@@ -204,7 +225,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     for (const r of await repo.pendingAdjustmentsOf(employeeId)) await flow.cancelForResignation(r);
   }
 
-  return { ...flow, create, createDirect, list, history, cancelAfterResignation };
+  return { ...flow, check, create, createDirect, list, history, cancelAfterResignation };
 }
 
 export function createOtService({ core, calendar, periods, processing, notifier }: Deps) {
@@ -215,12 +236,16 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     fn: 'att.ot',
     title: 'Yêu cầu OT',
     find: repo.findOt,
+    workflowOf: (r) => workflowOfType('ot', r.requestTypeId),
     setStatus: repo.setOtStatus,
     assertOpen: (r) => periods.assertOpen(r.date),
     canCancel(actor, r) {
       if (actor.employeeId !== r.createdById) return false;
       return r.status === 'PENDING' || `${r.date} ${r.startTime}:00` > nowStr();
     },
+    pending: async (ids) =>
+      (await repo.pendingOtFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: 'Làm thêm giờ', detail: `${dmy(r.request.date)}, ${r.request.startTime}–${r.request.endTime}` })),
+    pendingInRange: repo.pendingOtInRange,
     async afterApprove(r) {
       await processing.processDays(r.employeeId, [r.date]);
       await notifier.toEmployees([r.employeeId], resultNotice('Yêu cầu OT', true));
@@ -238,8 +263,11 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     startTime: string;
     endTime: string;
     reason: string;
+    requestTypeId?: number | null;
   }
   type OtContext = OtInput & { employeeId: number };
+
+  const limitsOf = async (employeeId: number) => otLimitsFor((await core.employee(employeeId))?.workType);
 
   const hours = (minutes: number) => Math.round((minutes / 60) * 10) / 10;
 
@@ -274,11 +302,11 @@ export function createOtService({ core, calendar, periods, processing, notifier 
       const month = Number(c.date.slice(5, 7));
       const start = `${c.date.slice(0, 7)}-01`;
       const end = `${c.date.slice(0, 7)}-${String(lastDayOfMonth(year, month)).padStart(2, '0')}`;
-      return limitViolation('tháng', await repo.otMinutesInRange(c.employeeId, start, end), minutesOf(c), setting('att.ot_limit_month'));
+      return limitViolation('tháng', await repo.otMinutesInRange(c.employeeId, start, end), minutesOf(c), (await limitsOf(c.employeeId)).month);
     },
     async (c) => {
       const year = c.date.slice(0, 4);
-      return limitViolation('năm', await repo.otMinutesInRange(c.employeeId, `${year}-01-01`, `${year}-12-31`), minutesOf(c), setting('att.ot_limit_year'));
+      return limitViolation('năm', await repo.otMinutesInRange(c.employeeId, `${year}-01-01`, `${year}-12-31`), minutesOf(c), (await limitsOf(c.employeeId)).year);
     },
   ];
 
@@ -287,6 +315,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     const self = employeeIdOf(actor);
     const targets = input.employeeIds?.length ? input.employeeIds : [self];
     await periods.assertOpen(input.date);
+    const requestTypeId = await requestTypeFor('ot', input.requestTypeId);
     return tx(async () => {
       const rows: OtRequest[] = [];
       for (const employeeId of targets) {
@@ -303,21 +332,24 @@ export function createOtService({ core, calendar, periods, processing, notifier 
           startTime: input.startTime,
           endTime: input.endTime,
           reason: input.reason,
-          status: forTeam ? 'APPROVED' : 'PENDING',
-          deciderId: forTeam ? self : null,
-          decidedAt: forTeam ? nowStr() : null,
+          requestTypeId,
           createdById: self,
         });
-        rows.push(row);
         if (forTeam) {
-          await processing.processDays(employeeId, [input.date]);
-          await notifier.toEmployees([employeeId], { code: NOTICE_RESULT, title: `Quản lý đã tạo OT ngày ${dm(input.date)} cho bạn`, link: '/don-tu' });
+          rows.push(await flow.approveOnBehalf(actor, row.id, 'Quản lý tạo cho nhân viên, duyệt luôn'));
         } else {
+          rows.push(row);
           await flow.notifySubmitted(row, await newRequestNotice(core, employeeId, 'Có yêu cầu OT mới'));
         }
       }
       return rows;
     });
+  }
+
+  // AGT-02: trợ lý chỉ tạo OT cho chính người hỏi; kiểm tra đủ BR-ATT-15 trước khi hiện thẻ xác nhận.
+  async function check(actor: Actor, input: OtInput) {
+    await periods.assertOpen(input.date);
+    await assertRules(rules, { ...input, employeeId: employeeIdOf(actor) });
   }
 
   const list = async (actor: Actor, from: string, to: string, status?: RequestStatus) =>
@@ -327,5 +359,5 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     for (const r of await repo.otToCancel(employeeId, resignDate)) await flow.cancelForResignation(r);
   }
 
-  return { ...flow, create, list, cancelAfterResignation };
+  return { ...flow, check, create, list, cancelAfterResignation, limitsOf };
 }

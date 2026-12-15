@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, shiftDate, todayText } from '@/lib/format';
-import { useAction, useEmployeeOptions, useFetch } from '@/lib/hooks';
+import { useAction, useEmployeeOptions, useFetch, useRequestTypeField } from '@/lib/hooks';
 import { ONSITE_KINDS, toOptions } from '@/lib/labels';
 
 interface OnsiteRow {
@@ -73,7 +73,8 @@ function Requests() {
   const team = useEmployeeOptions();
   const isManager = can('lvo.onsite', 'approve');
   const refresh = ['/lvo', '/home'];
-  const create = useAction((v: FormValues) => api.post('/lvo/onsite', { ...v, memberIds: ((v.memberIds as string[]) ?? []).map(Number) }), { refresh, success: 'Đã gửi yêu cầu Onsite.', onDone: () => setCreating(false) });
+  const kinds = useRequestTypeField('onsite', can('lvo.onsite', 'create'));
+  const create = useAction((v: FormValues) => api.post('/lvo/onsite', { ...v, requestTypeId: kinds.toId(v.requestTypeId), memberIds: ((v.memberIds as string[]) ?? []).map(Number) }), { refresh, success: 'Đã gửi yêu cầu Onsite.', onDone: () => setCreating(false) });
   const cancel = useAction((id: number) => api.post(`/lvo/onsite/${id}/cancel`), { refresh, success: 'Đã hủy yêu cầu.' });
   const update = useAction((v: FormValues) => api.put(`/lvo/onsite/${editing?.onsite.id}`, v), { refresh, success: 'Đã lưu yêu cầu.', onDone: () => setEditing(null) });
   const changeMember = useAction((v: FormValues) => api.post(`/lvo/onsite/${memberOf?.onsite.id}/members`, { employeeId: Number(v.employeeId), add: v.action === 'ADD' }), { refresh, success: 'Đã cập nhật người tham gia.', onDone: () => setMemberOf(null) });
@@ -114,8 +115,9 @@ function Requests() {
         wide
         submitLabel="Gửi"
         busy={create.isPending}
-        initial={{ kind: 'CUSTOMER', fromDate: shiftDate(todayText(), 1), toDate: shiftDate(todayText(), 1), memberIds: [] }}
+        initial={{ kind: 'CUSTOMER', fromDate: shiftDate(todayText(), 1), toDate: shiftDate(todayText(), 1), memberIds: [], requestTypeId: kinds.initial }}
         fields={[
+          ...kinds.fields,
           { name: 'title', label: 'Tiêu đề', required: true, full: true },
           { name: 'kind', label: 'Loại', type: 'select', required: true, options: toOptions(ONSITE_KINDS) },
           { name: 'locationId', label: 'Địa điểm', type: 'select', required: true, options: (locations.data ?? []).filter((l) => l.status === 'ACTIVE').map((l) => ({ value: String(l.id), label: l.name })), help: 'Tạo địa điểm mới ở mục Địa điểm làm việc' },

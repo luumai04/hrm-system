@@ -70,7 +70,7 @@ export const DAY_TYPES: Record<string, string> = {
 };
 
 export const EMPLOYEE_TYPES: Record<string, string> = { PROBATION: 'Thử việc', OFFICIAL: 'Chính thức' };
-export const WORK_TYPES: Record<string, string> = { FULL_TIME: 'Full-time', PART_TIME: 'Part-time' };
+export const WORK_TYPES: Record<string, string> = { FULL_TIME: 'Toàn thời gian', PART_TIME: 'Bán thời gian' };
 export const MARITAL_STATUSES: Record<string, string> = { SINGLE: 'Độc thân', MARRIED: 'Đã kết hôn', OTHER: 'Khác' };
 export const EDUCATION_LEVELS: Record<string, string> = { HIGH_SCHOOL: 'THPT', VOCATIONAL: 'Trung cấp', COLLEGE: 'Cao đẳng', BACHELOR: 'Đại học', MASTER: 'Thạc sĩ', DOCTOR: 'Tiến sĩ', OTHER: 'Khác' };
 export const GENDERS: Record<string, string> = { Nam: 'Nam', Nữ: 'Nữ', Khác: 'Khác' };
@@ -81,6 +81,8 @@ export const SCOPES: Record<string, string> = { SELF: 'Cá nhân', TEAM: 'Team',
 export const REQUEST_REASONS: Record<string, string> = { REPLACE: 'Thay thế', EXPAND: 'Mở rộng', NEW: 'Vị trí mới' };
 export const CRITERION_KINDS: Record<string, string> = { REQUIRED: 'Bắt buộc', PREFERRED: 'Ưu tiên' };
 export const RECOMMENDATIONS: Record<string, string> = { PASS: 'Đạt', FAIL: 'Không đạt', CONSIDER: 'Cân nhắc' };
+// Kết quả vòng phỏng vấn và tag kết quả của hồ sơ (tách khỏi giai đoạn, chốt 13/12/2026).
+export const OUTCOMES: Record<string, { label: string; tone: Tone }> = { PASS: { label: 'Đạt', tone: 'good' }, FAIL: { label: 'Không đạt', tone: 'bad' }, CONSIDER: { label: 'Cân nhắc', tone: 'warn' } };
 export const INTERVIEW_MODES: Record<string, string> = { ONSITE: 'Trực tiếp', ONLINE: 'Online' };
 export const REQUEST_STATUSES: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy', COMPLETED: 'Hoàn thành' };
 export const CONTRACT_TYPES: Record<string, string> = { PROBATION: 'Thử việc', FIXED_TERM: 'Xác định thời hạn', INDEFINITE: 'Không xác định thời hạn' };
@@ -121,3 +123,26 @@ export const MODEL_STATUSES: Record<string, { label: string; tone: Tone }> = {
 };
 
 export const LEDGER_KINDS: Record<string, string> = { GRANT: 'Cấp tháng', CARRY: 'Chuyển năm', EXPIRE: 'Hết hạn', APPROVE: 'Duyệt đơn', CANCEL: 'Hủy đơn', ADJUST: 'HR điều chỉnh' };
+
+// AGT: trạng thái lượt gọi công cụ của trợ lý (bảng 54).
+export const AGT_CALL_STATUSES: Record<string, { label: string; tone: Tone }> = {
+  PROPOSED: pair('Chờ xác nhận', 'warn'),
+  CONFIRMED: pair('Đã xác nhận', 'info'),
+  CANCELLED: pair('Đã hủy', 'none'),
+  DONE: pair('Đã thực hiện', 'good'),
+  FAILED: pair('Lỗi', 'bad'),
+  DENIED: pair('Không có quyền', 'bad'),
+  EXPIRED: pair('Hết hạn', 'off'),
+};
+export const AGT_DOCUMENT_STATUSES: Record<string, { label: string; tone: Tone }> = {
+  READY: pair('Trợ lý đã đọc', 'info'),
+  FAILED: pair('Trợ lý không đọc được', 'bad'),
+  PROCESSING: pair('Trợ lý đang đọc', 'none'),
+  PENDING: pair('Trợ lý chưa đọc', 'none'),
+};
+
+// Danh mục quy trình duyệt và loại đơn (chốt 13/12/2026).
+export const APPROVER_KINDS: Record<string, string> = { MANAGER: 'Quản lý trực tiếp', UPPER_MANAGER: 'Quản lý cấp trên', HEAD: 'Trưởng phòng', ROLE: 'Vai trò', EMPLOYEE: 'Người cụ thể' };
+export const LEVEL_MODES: Record<string, string> = { ANY: 'Một người duyệt là đủ', ALL: 'Tất cả cùng duyệt' };
+export const REQUEST_BASES: Record<string, string> = { leave: 'Nghỉ', onsite: 'Onsite', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', ot: 'Làm thêm giờ', 'late-early': 'Đi muộn, về sớm', resignation: 'Xin nghỉ việc', profile: 'Cập nhật hồ sơ' };
+export const REQUEST_GROUP_OF: Record<string, string> = { leave: 'Đơn vắng mặt', onsite: 'Đơn vắng mặt', adjustment: 'Đơn sửa công', 'shift-change': 'Đơn sửa công', ot: 'Đơn sửa công', 'late-early': 'Đơn sửa công', resignation: 'Đơn nhân sự', profile: 'Đơn nhân sự' };

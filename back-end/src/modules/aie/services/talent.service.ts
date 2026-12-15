@@ -9,7 +9,7 @@ import { seesEverything } from '../../core/index.ts';
 import { criteriaProblem, type RecApi } from '../../rec/index.ts';
 import * as aieRepo from '../models/aie.repo.ts';
 import * as repo from '../models/talent.repo.ts';
-import { cosine, experienceLevel, experienceMonths, maskPersonal, profileText, requiredWarnings, settleLevel, talentMachine, totalScore, validEvidence, type MatchLevel } from '../models/policy.ts';
+import { cosine, cvCriteria, evidenceOf, experienceDecision, maskPersonal, numberLines, profileText, requiredWarnings, settleLevel, talentMachine, totalScore, type MatchLevel } from '../models/policy.ts';
 import type { AieTalentMatch } from '../models/schema.ts';
 import type { ModelService, UsableModel } from './ai-model.service.ts';
 import { askModel, currentScoreMap, usableModels } from './model-call.ts';
@@ -91,26 +91,23 @@ export function createTalentService({ rec, models, pipeline }: { rec: RecApi; mo
 
   // AC-04.5, 04.6: cùng quy tắc với chấm thường (bằng chứng, số năm kinh nghiệm, bảng điểm), chỉ khác là một lần gọi.
   async function score(row: AieTalentMatch, llm: UsableModel, external: boolean) {
-    const criteria = await rec.criteriaOf(row.jobId);
+    const all = await rec.criteriaOf(row.jobId);
+    const criteria = cvCriteria(all);
     const cv = await rec.currentCv(row.sourceApplicationId);
     const doc = cv ? await aieRepo.latestDocument(cv.id) : undefined;
-    if (!doc || criteriaProblem(criteria)) return repo.finishIfPending(row.id, { errorCode: doc ? 'MSG-AIE-03' : 'MSG-AIE-01', attempts: row.attempts + 1 });
-    const masked = setting<boolean>('aie.anonymize') || external ? maskPersonal(doc.text, doc.profile.fullName) : doc.text;
-    const text = masked.slice(0, MAX_TEXT);
-    const reply = await askModel((signal) => chatJson(llm, quickMatchPrompt(criteria, text, doc.profile.experience), quickMatchSchema, signal)).catch(() => null);
+    if (!doc || criteriaProblem(all)) return repo.finishIfPending(row.id, { errorCode: doc ? 'MSG-AIE-03' : 'MSG-AIE-01', attempts: row.attempts + 1 });
+    const masked = setting<boolean>('aie.anonymize') || external ? maskPersonal(doc.text, [doc.profile.fullName]) : doc.text;
+    const cvLines = numberLines(masked.slice(0, MAX_TEXT));
+    const reply = await askModel((signal) => chatJson(llm, quickMatchPrompt(criteria, cvLines.text, doc.profile.experience), quickMatchSchema, signal)).catch(() => null);
     if (!reply) return repo.finishIfPending(row.id, { errorCode: 'MSG-AIE-04', attempts: row.attempts + 1 });
 
     const month = nowStr().slice(0, 7);
     const matched = criteria.map((c) => {
       const decision = reply.criteria.find((d) => d.name.trim() === c.name);
       if (!decision) return { name: c.name, kind: c.kind, weight: c.weight, level: 'UNKNOWN' as MatchLevel, reason: 'Mô hình không trả kết quả cho tiêu chí này.' };
-      const evidence = validEvidence(decision.evidence, text);
-      let level: MatchLevel = decision.level;
-      if (decision.requiredMonths) {
-        const relevant = decision.relevantExperience.flatMap((i) => (doc.profile.experience[i] ? [doc.profile.experience[i]] : []));
-        level = experienceLevel(experienceMonths(relevant, month), decision.requiredMonths);
-      }
-      return { name: c.name, kind: c.kind, weight: c.weight, level: settleLevel(level, evidence), reason: maskPersonal(decision.reason, doc.profile.fullName) };
+      const evidence = evidenceOf(decision.evidenceLines, cvLines.lines);
+      const years = experienceDecision(decision, doc.profile.experience, month);
+      return { name: c.name, kind: c.kind, weight: c.weight, level: years?.level ?? settleLevel(decision.level, evidence), reason: years?.reason ?? maskPersonal(decision.reason, [doc.profile.fullName]) };
     });
     return repo.finishIfPending(row.id, {
       score: totalScore(matched, currentScoreMap()),

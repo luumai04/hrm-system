@@ -126,7 +126,7 @@ export const updateRole = (id: number, name: string, description: string | null)
 export const deleteRole = (id: number) => db().delete(roles).where(eq(roles.id, id));
 export const roleAccountCount = async (id: number) => (await db().select({ n: count() }).from(userRoles).where(eq(userRoles.roleId, id)))[0].n;
 export const upsertSystemRole = (role: { code: string; name: string; description: string }) =>
-  db().insert(roles).values({ ...role, isSystem: true }).onConflictDoNothing();
+  db().insert(roles).values({ ...role, isSystem: true }).onConflictDoUpdate({ target: roles.code, set: { description: role.description } });
 export const systemRoles = () => db().select({ id: roles.id, code: roles.code }).from(roles).where(eq(roles.isSystem, true));
 
 export const permissionRows = (roleId: number) => db().select().from(rolePermissions).where(eq(rolePermissions.roleId, roleId));
@@ -155,6 +155,11 @@ export function insertPermission(roleId: number, functionKey: string, p: Permiss
     scope: p.scope,
   });
   return keepExisting ? insert.onConflictDoNothing() : insert;
+}
+// Đặt lại toàn bộ quyền của một vai trò (System Admin luôn đủ quyền, kể cả chức năng mới thêm).
+export async function replacePermissions(roleId: number, items: { key: string; grant: Permission & { scope: NonNullable<Permission['scope']> } }[]) {
+  await deletePermissions(roleId, []);
+  for (const { key, grant } of items) await insertPermission(roleId, key, grant);
 }
 
 export async function listAudit({ q, limit, offset }: { q?: string; limit: number; offset: number }) {

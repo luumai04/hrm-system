@@ -1,7 +1,7 @@
-import { and, desc, eq, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
-import { departments, employees, profileRequests, type ProfileChange, type ProfileRequestStatus } from './schema.ts';
+import { departments, employees, profileRequests, type Decision, type ProfileChange, type ProfileRequestStatus } from './schema.ts';
 
 const view = () =>
   db()
@@ -28,12 +28,13 @@ export const listRequests = (scope: SQL | undefined, filter: { employeeId?: numb
 export const pendingOf = (employeeId: number) =>
   first(db().select({ id: profileRequests.id }).from(profileRequests).where(and(eq(profileRequests.employeeId, employeeId), eq(profileRequests.status, 'PENDING'))));
 
-export const listPending = () => view().where(eq(profileRequests.status, 'PENDING')).orderBy(profileRequests.id);
+export const pendingFor = (employeeIds: number[]) =>
+  view().where(and(eq(profileRequests.status, 'PENDING'), inArray(profileRequests.employeeId, employeeIds))).orderBy(profileRequests.id);
 
-export async function insertRequest(employeeId: number, changes: ProfileChange[], note: string | null) {
-  const [row] = await db().insert(profileRequests).values({ employeeId, changes, note, createdAt: nowStr() }).returning({ id: profileRequests.id });
-  return row.id;
+export async function insertRequest(values: { code: string; employeeId: number; requestTypeId: number | null; changes: ProfileChange[]; note: string | null }) {
+  const [row] = await db().insert(profileRequests).values({ ...values, createdAt: nowStr() }).returning();
+  return row;
 }
 
-export const decide = (id: number, status: ProfileRequestStatus, decidedBy: string | null, reason: string | null = null) =>
-  db().update(profileRequests).set({ status, decidedBy, decidedAt: nowStr(), decisionReason: reason }).where(eq(profileRequests.id, id));
+export const setStatus = (id: number, status: ProfileRequestStatus, d: Decision & { deciderName?: string | null }) =>
+  db().update(profileRequests).set({ status, decidedBy: d.deciderName ?? null, decidedAt: d.decidedAt ?? nowStr(), decisionReason: d.reason ?? null }).where(eq(profileRequests.id, id));

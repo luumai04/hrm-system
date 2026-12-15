@@ -1,15 +1,70 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
-import { approvalActions, approvalPolicies, type ApprovalAction, type ApprovalStep, type ApprovalType } from './schema.ts';
+import {
+  approvalActions,
+  approvalPolicies,
+  approvalWorkflows,
+  requestTypes,
+  roles,
+  userRoles,
+  users,
+  type ActiveStatus,
+  type ApprovalAction,
+  type ApprovalType,
+  type WorkflowLevel,
+} from './schema.ts';
 
 export const listPolicies = () => db().select().from(approvalPolicies);
-export const findPolicy = (type: ApprovalType) => first(db().select().from(approvalPolicies).where(eq(approvalPolicies.requestType, type)));
-export const savePolicy = (type: ApprovalType, steps: ApprovalStep[]) =>
-  db().insert(approvalPolicies).values({ requestType: type, steps }).onConflictDoUpdate({ target: approvalPolicies.requestType, set: { steps } });
+
+// --- Danh mục quy trình duyệt ---------------------------------------------------
+
+export const listWorkflows = () => db().select().from(approvalWorkflows).orderBy(asc(approvalWorkflows.name));
+export const findWorkflow = (id: number) => first(db().select().from(approvalWorkflows).where(eq(approvalWorkflows.id, id)));
+export const findDefaultWorkflow = (type: ApprovalType) => first(db().select().from(approvalWorkflows).where(eq(approvalWorkflows.defaultFor, type)));
+export const workflowNameTaken = async (name: string, exceptId?: number) =>
+  Boolean(await first(db().select({ id: approvalWorkflows.id }).from(approvalWorkflows).where(and(sql`lower(${approvalWorkflows.name}) = lower(${name})`, exceptId ? ne(approvalWorkflows.id, exceptId) : undefined))));
+export async function insertWorkflow(values: { name: string; description: string | null; levels: WorkflowLevel[]; defaultFor?: ApprovalType }) {
+  const [row] = await db().insert(approvalWorkflows).values(values).returning();
+  return row;
+}
+export const updateWorkflow = (id: number, values: { name: string; description: string | null; levels: WorkflowLevel[] }) => db().update(approvalWorkflows).set(values).where(eq(approvalWorkflows.id, id));
+export const deleteWorkflow = (id: number) => db().delete(approvalWorkflows).where(eq(approvalWorkflows.id, id));
+
+// --- Danh mục loại đơn (ngoài loại nghỉ) -----------------------------------------
+
+export const listRequestTypes = () => db().select().from(requestTypes).orderBy(asc(requestTypes.base), asc(requestTypes.name));
+export const findRequestType = (id: number) => first(db().select().from(requestTypes).where(eq(requestTypes.id, id)));
+export const findSystemType = (base: ApprovalType) => first(db().select().from(requestTypes).where(and(eq(requestTypes.base, base), eq(requestTypes.isSystem, true))));
+export const requestTypesUsing = async (workflowId: number) => (await db().select({ name: requestTypes.name }).from(requestTypes).where(eq(requestTypes.workflowId, workflowId))).map((r) => r.name);
+export const typeTaken = async (field: 'code' | 'name', value: string, exceptId?: number) =>
+  Boolean(await first(db().select({ id: requestTypes.id }).from(requestTypes).where(and(sql`lower(${requestTypes[field]}) = lower(${value})`, exceptId ? ne(requestTypes.id, exceptId) : undefined))));
+export async function insertRequestType(values: { code: string; name: string; base: ApprovalType; workflowId: number; description: string | null; isSystem?: boolean }) {
+  const [row] = await db().insert(requestTypes).values(values).returning();
+  return row;
+}
+export const updateRequestType = (id: number, values: { code: string; name: string; workflowId: number; description: string | null; status: ActiveStatus }) =>
+  db().update(requestTypes).set(values).where(eq(requestTypes.id, id));
+
+// --- Vai trò dùng làm người duyệt -------------------------------------------------
+
+// Nhân viên đang giữ từng vai trò (tài khoản còn hoạt động).
+export async function roleMembers() {
+  const rows = await db()
+    .select({ roleId: userRoles.roleId, employeeId: users.employeeId })
+    .from(userRoles)
+    .innerJoin(users, eq(users.id, userRoles.userId))
+    .where(and(eq(users.status, 'ACTIVE'), isNotNull(users.employeeId)));
+  const map = new Map<number, number[]>();
+  for (const r of rows) map.set(r.roleId, [...(map.get(r.roleId) ?? []), r.employeeId!]);
+  return map;
+}
+export const roleList = () => db().select({ id: roles.id, code: roles.code, name: roles.name }).from(roles);
+
+// --- Nhật ký duyệt ------------------------------------------------------------------
 
 export const actionsOf = (type: ApprovalType, requestId: number) =>
   db().select().from(approvalActions).where(and(eq(approvalActions.requestType, type), eq(approvalActions.requestId, requestId))).orderBy(asc(approvalActions.id));
 
-export const addAction = (values: { requestType: ApprovalType; requestId: number; level: number; action: ApprovalAction; actorEmployeeId: number | null; actorName: string; note: string | null }) =>
+export const addAction = (values: { requestType: ApprovalType; requestId: number; level: number; action: ApprovalAction; actorEmployeeId: number | null; actorName: string; note: string | null; slots?: string[] | null }) =>
   db().insert(approvalActions).values({ ...values, at: nowStr() });

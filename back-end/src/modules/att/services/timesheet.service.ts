@@ -8,9 +8,11 @@ import { assertInScope, departmentTree, scopeIds, type CoreApi } from '../../cor
 import type { CalendarService } from './calendar.service.ts';
 import * as periodRepo from '../models/period.repo.ts';
 import type { PeriodService } from './period.service.ts';
-import { dayToneOf, dedupePunches, NEEDS_ATTENTION, PRESENT, requiredPunches, webPunchOn, type OtType } from '../models/policy.ts';
+import type { WorkType } from '../../core/models/schema.ts';
+import { dayToneOf, dedupePunches, NEEDS_ATTENTION, PRESENT, requiredPunches, shiftCount, webPunchOn, workedShift, type OtType } from '../models/policy.ts';
 import type { AbsencePort } from '../ports.ts';
 import * as punches from '../models/punch.repo.ts';
+import * as lateEarly from '../models/late-early.repo.ts';
 import * as requests from '../models/request.repo.ts';
 import * as schedule from '../models/schedule.repo.ts';
 
@@ -26,6 +28,7 @@ export interface TimesheetFilter {
   to: string;
   departmentId?: number;
   q?: string;
+  workType?: WorkType;
 }
 
 const blankRow = () => ({
@@ -42,6 +45,9 @@ const blankRow = () => ({
   missing: 0,
   absent: 0,
   absentValue: 0,
+  // Bán thời gian tính theo ca (chốt 13/12/2026): ca chuẩn theo lịch trừ ngày lễ, ca thực tế là ca có chấm công.
+  standardShifts: 0,
+  workedShifts: 0,
   leaveByCode: {} as Record<string, number>,
   ot: { WORKDAY: 0, WEEKEND: 0, HOLIDAY: 0 } as Record<OtType, number>,
   needsReview: false,
@@ -49,9 +55,10 @@ const blankRow = () => ({
 
 type DayResult = Awaited<ReturnType<typeof punches.resultsInRange>>[number];
 
-// F17.2: công và màu của một ô ngày, dùng chung cho lịch một người và bảng chấm công.
-const dayOutcome = (date: string, day: DayResult[], edit?: { value: number }) => ({
-  workValue: edit ? edit.value : round2(day.reduce((sum, r) => sum + r.result.workValue, 0)),
+// F17.2: công và màu của một ô ngày, dùng chung cho lịch một người và bảng chấm công. Bán thời gian thì ô là số ca.
+const dayOutcome = (date: string, day: DayResult[], edit: { value: number } | undefined, partTime: boolean) => ({
+  workValue: edit ? edit.value : partTime ? shiftCount(day.map((r) => r.result)) : round2(day.reduce((sum, r) => sum + r.result.workValue, 0)),
+  unit: partTime ? ('SHIFT' as const) : ('WORK' as const),
   edited: Boolean(edit),
   tone: date > today() ? 'none' : dayToneOf(day.filter((d) => d.result.final || d.result.status === 'HOLIDAY').map((d) => d.result.status)),
 });
@@ -70,24 +77,28 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
 
   async function visibleEmployees(actor: Actor, filter: TimesheetFilter, perm?: string) {
     const employees = await core.employeesByIds(await targetIds(actor, filter.departmentId, perm));
-    return employees.filter((e) => !filter.q || `${e.code} ${e.fullName}`.toLowerCase().includes(filter.q.toLowerCase()));
+    return employees.filter((e) => (!filter.q || `${e.code} ${e.fullName}`.toLowerCase().includes(filter.q.toLowerCase())) && (!filter.workType || e.workType === filter.workType));
   }
 
   // BR-ATT-17 và bảng cột F17.1. Số công chuẩn tính theo lịch hiệu lực cả kỳ, kể cả ngày chưa tới.
   async function list(actor: Actor, filter: TimesheetFilter, perm?: string) {
     const employees = await visibleEmployees(actor, filter, perm);
     const ids = employees.map((e) => e.id);
-    const rows = new Map(employees.map((e) => [e.id, { employeeId: e.id, code: e.code, fullName: e.fullName, departmentName: e.departmentName, ...blankRow() }]));
+    const rows = new Map(employees.map((e) => [e.id, { employeeId: e.id, code: e.code, fullName: e.fullName, departmentName: e.departmentName, workType: e.workType, ...blankRow() }]));
+    const typeOf = await calendar.resolver(filter.from, filter.to);
 
     for (const entry of await schedule.effectiveInRange(ids, filter.from, filter.to)) {
       const row = rows.get(entry.employeeId);
-      if (row) row.standard += entry.shift.workValue;
+      if (!row) continue;
+      row.standard += entry.shift.workValue;
+      if (typeOf(entry.date) !== 'HOLIDAY') row.standardShifts += 1;
     }
 
     for (const { result: r } of await punches.resultsInRange(ids, filter.from, filter.to)) {
       const row = rows.get(r.employeeId);
       if (!row) continue;
       if (PRESENT.includes(r.status)) row.worked += r.workValue;
+      if (workedShift(r)) row.workedShifts += 1;
       if (r.status === 'HOLIDAY') row.holiday += r.normValue;
       if (r.status === 'LEAVE') row.paidLeave += r.normValue;
       if (r.status === 'UNPAID') row.unpaidLeave += r.normValue;
@@ -114,11 +125,14 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
     for (const e of edits) {
       const row = rows.get(e.employeeId);
       if (!row) continue;
-      if (e.field === 'WORK') row.worked += e.value - e.systemValue;
+      if (e.field === 'WORK' && row.workType === 'PART_TIME') row.workedShifts += e.value - e.systemValue;
+      else if (e.field === 'WORK') row.worked += e.value - e.systemValue;
       else row.ot.WORKDAY += (e.value - e.systemValue) * 60;
       row.needsReview ||= e.needsReview;
     }
-    return [...rows.values()].map((row) => ({
+    // Công chỉ tính cho toàn thời gian, ca chỉ tính cho bán thời gian, để dòng tổng cộng riêng hai đơn vị.
+    const NO_WORK = { standard: 0, worked: 0, holiday: 0, paidLeave: 0, unpaidLeave: 0, absentValue: 0, leaveByCode: {} as Record<string, number> };
+    return [...rows.values()].map((row) => (row.workType === 'PART_TIME' ? { ...row, ...NO_WORK } : { ...row, standardShifts: 0, workedShifts: 0 })).map((row) => ({
       ...row,
       standard: round2(row.standard),
       worked: round2(row.worked),
@@ -137,6 +151,7 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
     const { from, to } = filter;
     const employees = await visibleEmployees(actor, filter);
     const ids = employees.map((e) => e.id);
+    const partTime = new Set(employees.filter((e) => e.workType === 'PART_TIME').map((e) => e.id));
     const dates = eachDay(from, to);
     const typeOf = await calendar.resolver(from, to);
     const keyOf = (employeeId: number, date: string) => `${employeeId}:${date}`;
@@ -157,19 +172,20 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
         last: day.length > 1 ? day.at(-1)!.at.slice(11, 16) : null,
         shifts: (shifts.get(key) ?? []).map((e) => ({ code: e.shift.code, name: e.shift.name, startTime: e.shift.startTime, endTime: e.shift.endTime })).sort((a, b) => a.startTime.localeCompare(b.startTime)),
         leaveCode: dayResults.find((r) => r.result.leaveCode)?.result.leaveCode ?? null,
-        ...dayOutcome(date, dayResults, edits.get(key)),
+        ...dayOutcome(date, dayResults, edits.get(key), partTime.has(employeeId)),
       };
     };
 
     return {
       days: dates.map((date) => ({ date, type: typeOf(date) })),
-      rows: employees.map((e) => ({ employeeId: e.id, code: e.code, fullName: e.fullName, departmentName: e.departmentName, cells: Object.fromEntries(dates.map((date) => [date, cellOf(e.id, date)])) })),
+      rows: employees.map((e) => ({ employeeId: e.id, code: e.code, fullName: e.fullName, departmentName: e.departmentName, workType: e.workType, cells: Object.fromEntries(dates.map((date) => [date, cellOf(e.id, date)])) })),
     };
   }
 
   // F17.2: mỗi ô ngày của một nhân viên.
   async function calendarView(actor: Actor, employeeId: number, from: string, to: string) {
     await assertInScope(actor, 'att.timesheet', employeeId);
+    const partTime = (await core.employee(employeeId))?.workType === 'PART_TIME';
     const typeOf = await calendar.resolver(from, to);
     const results = await punches.resultsInRange([employeeId], from, to);
     const ot = await punches.otActualsInRange([employeeId], from, to);
@@ -185,7 +201,7 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
         plannedShifts: planned.filter((p) => p.date === date && p.status === 'PUBLISHED').map((p) => p.shift.code),
         shifts: day.map(({ result: r, shift }) => ({ code: shift.code, checkIn: r.checkIn, checkOut: r.checkOut, status: r.status, final: r.final, onsite: r.onsite, adjusted: r.adjusted, leaveCode: r.leaveCode })),
         otHours: round2(ot.filter((o) => o.date === date).reduce((sum, o) => sum + o.minutes, 0) / 60),
-        ...dayOutcome(date, day, edit),
+        ...dayOutcome(date, day, edit, partTime),
       };
     });
   }
@@ -201,7 +217,7 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
       shifts: results.map(({ result, shift }) => ({ ...result, shiftCode: shift.code, shiftName: shift.name, startTime: shift.startTime, endTime: shift.endTime, checkInCount: shift.checkInCount, checkOutCount: shift.checkOutCount })),
       scheduled: await schedule.effectiveShifts(employeeId, date),
       punches: dedupePunches(raw, setting('att.dedupe_minutes')),
-      requests: [...(await requests.relatedOfDay(employeeId, date)), ...(await absence.relatedRequests(employeeId, date))],
+      requests: [...(await requests.relatedOfDay(employeeId, date)), ...(await lateEarly.relatedOfDay(employeeId, date)), ...(await absence.relatedRequests(employeeId, date))],
       adjustments: await requests.adjustmentsOfDay(employeeId, date),
       edits: await periodRepo.editsOfDay(employeeId, date),
     };
@@ -212,7 +228,9 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
     await periods.assertOpen(input.date);
     const results = await punches.resultsOfDay(input.employeeId, input.date);
     const ot = await punches.otActualsInRange([input.employeeId], input.date, input.date);
-    const systemValue = input.field === 'WORK' ? round2(results.reduce((s, r) => s + r.result.workValue, 0)) : round2(ot.reduce((s, o) => s + o.minutes, 0) / 60);
+    const partTime = (await core.employee(input.employeeId))?.workType === 'PART_TIME';
+    const work = partTime ? shiftCount(results.map((r) => r.result)) : round2(results.reduce((s, r) => s + r.result.workValue, 0));
+    const systemValue = input.field === 'WORK' ? work : round2(ot.reduce((s, o) => s + o.minutes, 0) / 60);
     if (input.value < 0) fail('VALIDATION', 'Giá trị không hợp lệ.');
     await periodRepo.upsertEdit({ ...input, systemValue, actorName: actor.name });
     await audit(actor, 'Sửa ô bảng công', 'att.timesheet', input.employeeId, systemValue, input);
@@ -220,11 +238,11 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
 
   async function exportExcel(actor: Actor, filter: TimesheetFilter) {
     const rows = await list(actor, filter);
-    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Công chuẩn', 'Công làm việc', 'Công lễ', 'Nghỉ có lương', 'Nghỉ không lương', 'Công thực tế', 'Đi muộn (lần)', 'Đi muộn (phút)', 'Về sớm (lần)', 'Về sớm (phút)', 'Thiếu chấm công', 'Vắng mặt', 'OT ngày làm việc (giờ)', 'OT nghỉ tuần (giờ)', 'OT lễ (giờ)'];
+    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Hình thức', 'Ca chuẩn', 'Ca thực tế', 'Công chuẩn', 'Công làm việc', 'Công lễ', 'Nghỉ có lương', 'Nghỉ không lương', 'Công thực tế', 'Đi muộn (lần)', 'Đi muộn (phút)', 'Về sớm (lần)', 'Về sớm (phút)', 'Thiếu chấm công', 'Vắng mặt', 'OT ngày làm việc (giờ)', 'OT nghỉ tuần (giờ)', 'OT lễ (giờ)'];
     return buildWorkbook(
       'Bảng công',
       header,
-      rows.map((r) => [r.code, r.fullName, r.departmentName, r.standard, r.worked, r.holiday, r.paidLeave, r.unpaidLeave, r.actual, r.lateCount, r.lateMinutes, r.earlyCount, r.earlyMinutes, r.missing, r.absent, r.ot.WORKDAY, r.ot.WEEKEND, r.ot.HOLIDAY]),
+      rows.map((r) => [r.code, r.fullName, r.departmentName, r.workType === 'PART_TIME' ? 'Bán thời gian' : 'Toàn thời gian', r.standardShifts, r.workedShifts, r.standard, r.worked, r.holiday, r.paidLeave, r.unpaidLeave, r.actual, r.lateCount, r.lateMinutes, r.earlyCount, r.earlyMinutes, r.missing, r.absent, r.ot.WORKDAY, r.ot.WEEKEND, r.ot.HOLIDAY]),
     );
   }
 

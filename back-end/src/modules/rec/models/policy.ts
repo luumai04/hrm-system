@@ -7,7 +7,12 @@ export type ApplicationStage = 'CONFIRMING' | 'NEW' | 'SCREENING' | 'INTERVIEW' 
 export type CriterionKind = 'REQUIRED' | 'PREFERRED';
 export type InterviewMode = 'ONSITE' | 'ONLINE';
 export type InterviewStatus = 'SCHEDULED' | 'DONE' | 'NO_SHOW' | 'CANCELLED';
-export type InterviewResult = 'PASS' | 'FAIL';
+// Kết quả vòng và tag kết quả của hồ sơ dùng chung 3 giá trị (chốt 13/12/2026).
+export type InterviewResult = 'PASS' | 'FAIL' | 'CONSIDER';
+export type Outcome = InterviewResult;
+export const OUTCOME_LABELS: Record<Outcome, string> = { PASS: 'Đạt', FAIL: 'Không đạt', CONSIDER: 'Cân nhắc' };
+export type QuestionSection = 'GENERAL' | 'SPECIFIC';
+export type QuestionSource = 'JOB' | 'AI' | 'HR' | 'INTERVIEWER';
 export type ScorecardStatus = 'DRAFT' | 'SUBMITTED';
 export type Recommendation = 'PASS' | 'FAIL' | 'CONSIDER';
 
@@ -30,19 +35,24 @@ export const jobMachine = createStateMachine<JobStatus, 'OPEN' | 'PAUSE' | 'CLOS
   CLOSE: { from: ['DRAFT', 'OPEN', 'PAUSED'], to: 'CLOSED' },
 }, { DRAFT: 'Nháp', OPEN: 'Đang tuyển', PAUSED: 'Tạm dừng', CLOSED: 'Đã đóng' });
 
-export const interviewMachine = createStateMachine<InterviewStatus, 'COMPLETE' | 'NO_SHOW' | 'CANCEL' | 'RESCHEDULE'>('Vòng phỏng vấn', {
+export const interviewMachine = createStateMachine<InterviewStatus, 'COMPLETE' | 'NO_SHOW' | 'CANCEL' | 'RESCHEDULE' | 'REOPEN'>('Vòng phỏng vấn', {
   COMPLETE: { from: ['SCHEDULED'], to: 'DONE' },
   NO_SHOW: { from: ['SCHEDULED'], to: 'NO_SHOW' },
   CANCEL: { from: ['SCHEDULED'], to: 'CANCELLED' },
   RESCHEDULE: { from: ['SCHEDULED'], to: 'SCHEDULED' },
+  // HR mở lại phiếu sau khi đã chốt vòng: kết quả vòng quay về chờ chốt lại (chốt 13/12/2026).
+  REOPEN: { from: ['DONE'], to: 'SCHEDULED' },
 }, { SCHEDULED: 'Đã lên lịch', DONE: 'Hoàn thành', NO_SHOW: 'Ứng viên vắng', CANCELLED: 'Đã hủy' });
 
 export const scorecardMachine = createStateMachine<ScorecardStatus, 'SUBMIT' | 'REOPEN'>('Phiếu đánh giá', {
   SUBMIT: { from: ['DRAFT'], to: 'SUBMITTED' },
   REOPEN: { from: ['SUBMITTED'], to: 'DRAFT' },
-}, { DRAFT: 'Nháp', SUBMITTED: 'Đã nộp' });
+}, { DRAFT: 'Chưa nộp', SUBMITTED: 'Đã nộp' });
 
 // BR-REC-11: pipeline tiến hoặc lùi đúng 1 bước.
+// Tải nhiều CV: chốt tối đa 10 file mỗi lần (15/12/2026), vì HR xác nhận lần lượt từng hồ sơ và AI đọc từng CV một.
+export const MAX_BULK_CV = 10;
+
 export const PIPELINE: ApplicationStage[] = ['NEW', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED'];
 export const ENDED: ApplicationStage[] = ['REJECTED', 'WITHDRAWN'];
 export const isOpenStage = (stage: ApplicationStage) => PIPELINE.includes(stage) && stage !== 'HIRED';
@@ -56,22 +66,48 @@ export function moveDirection(from: ApplicationStage, to: ApplicationStage): 'FO
 }
 
 // BR-REC-03: 1 đến 20 tiêu chí, tên duy nhất, tổng trọng số 100.
-export function criteriaProblem(items: { name: string; weight: number }[]) {
+export function criteriaProblem(items: { name: string; weight: number; interviewOnly?: boolean }[]) {
   if (!items.length || items.length > 20) return 'Bộ tiêu chí gồm 1 đến 20 tiêu chí.';
   if (new Set(items.map((i) => i.name.trim().toLowerCase())).size !== items.length) return 'Tên tiêu chí phải khác nhau.';
   const total = items.reduce((sum, i) => sum + i.weight, 0);
-  return total === 100 ? null : `Tổng trọng số hiện là ${total}%, phải bằng 100%.`;
+  if (total !== 100) return `Tổng trọng số hiện là ${total}%, phải bằng 100%.`;
+  // Chốt 13/12/2026: AI chấm CV trên các tiêu chí không có cờ "Chỉ PV", nên phải còn ít nhất một tiêu chí như vậy.
+  return items.every((i) => i.interviewOnly) ? 'Cần ít nhất 1 tiêu chí đánh giá được từ CV (không đánh dấu "Chỉ PV").' : null;
 }
 
 // BR-REC-10.
-export const scorecardScore = (items: { score: number; weight: number }[]) => round2(items.reduce((sum, i) => sum + (i.score / 5) * i.weight, 0));
+// Chốt 13/12/2026: "Chưa đánh giá được" bỏ khỏi mẫu số; điểm phiếu chia lại theo trọng số các tiêu chí đã đánh giá.
+export interface ScoreItem {
+  score: number | null;
+  unrated: boolean;
+  weight: number;
+  kind: CriterionKind;
+}
+const rated = <T extends ScoreItem>(items: T[]) => items.filter((i): i is T & { score: number } => i.score !== null && !i.unrated);
+export function scorecardScore(items: ScoreItem[]) {
+  const done = rated(items);
+  const weight = done.reduce((sum, i) => sum + i.weight, 0);
+  return weight ? round2((done.reduce((sum, i) => sum + (i.score / 5) * i.weight, 0) * 100) / weight) : null;
+}
+// "Đã đánh giá x/y"; tiêu chí bắt buộc chưa đánh giá được thì cần xác minh.
+export const scorecardCoverage = (items: ScoreItem[]) => ({ rated: rated(items).length, total: items.length, needsCheck: items.some((i) => i.kind === 'REQUIRED' && i.unrated) });
+// Chốt 13/12/2026: mỗi điểm phải có ghi chú bằng chứng; phiếu nộp phải đủ kết luận.
+export function scorecardProblem(items: (ScoreItem & { criterionName: string; note: string | null })[], comment: string | null, recommendation: string | null) {
+  const missing = items.find((i) => i.score === null && !i.unrated);
+  if (missing) return `Chưa chấm tiêu chí "${missing.criterionName}". Chọn điểm 1–5 hoặc "Chưa đánh giá được".`;
+  const noNote = rated(items).find((i) => !i.note?.trim());
+  if (noNote) return `Tiêu chí "${noNote.criterionName}" cần ghi chú bằng chứng cho điểm đã chấm.`;
+  if (!comment?.trim()) return 'Vui lòng nhập nhận xét chung.';
+  if (!recommendation) return 'Vui lòng chọn đề xuất.';
+  return null;
+}
 const averageScore = (scores: number[]) => (scores.length ? round2(scores.reduce((sum, s) => sum + s, 0) / scores.length) : null);
 // BR-REC-10: mỗi dòng là một vòng Hoàn thành ghép phiếu đã nộp (score null khi vòng không có phiếu nào).
 export function interviewScore(rows: { round: number; score: number | null }[]) {
   const latest = Math.max(...rows.map((r) => r.round));
   return averageScore(rows.flatMap((r) => (r.round === latest && r.score !== null ? [r.score] : [])));
 }
-export const failsRequired = (items: { score: number; kind: CriterionKind }[]) => items.some((i) => i.kind === 'REQUIRED' && i.score <= 2);
+export const failsRequired = (items: ScoreItem[]) => rated(items).some((i) => i.kind === 'REQUIRED' && i.score <= 2);
 
 // --- REC-04: gợi ý khung giờ phỏng vấn ------------------------------------------
 

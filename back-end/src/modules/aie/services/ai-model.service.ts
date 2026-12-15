@@ -48,7 +48,7 @@ export function createModelService() {
     if (!embedding) return { problem: 'Chưa chọn mô hình embedding.' } as const;
     if (!vectorReady) return { problem: 'PostgreSQL chưa cài pgvector.' } as const;
     const external = !isLocalUrl(llm.baseUrl) || !isLocalUrl(embedding.baseUrl);
-    if (external && !setting<boolean>('aie.allow_external')) return { problem: 'Mô hình đang chọn là dịch vụ bên ngoài nhưng chưa bật "Cho phép gửi CV ra ngoài".' } as const;
+    if (external && !setting<boolean>('aie.allow_external')) return { problem: 'Mô hình đang chọn là dịch vụ bên ngoài nhưng chưa bật "Cho phép gửi dữ liệu ra dịch vụ AI bên ngoài".' } as const;
     return { problem: null, llm: toUsable(llm), embedding: toUsable(embedding) };
   }
 
@@ -83,7 +83,7 @@ export function createModelService() {
   async function activate(actor: Actor, id: number) {
     const model = (await repo.findModel(id)) ?? notFound('Mô hình');
     if (model.status !== 'READY') fail('VALIDATION', 'Hãy kiểm tra kết nối thành công trước khi chọn mô hình này.');
-    if (!isLocalUrl(model.baseUrl) && !setting<boolean>('aie.allow_external')) fail('VALIDATION', 'Đây là dịch vụ bên ngoài. Hãy bật "Cho phép gửi CV ra ngoài" trong Giới hạn xử lý AI trước.');
+    if (!isLocalUrl(model.baseUrl) && !setting<boolean>('aie.allow_external')) fail('VALIDATION', 'Đây là dịch vụ bên ngoài. Hãy bật "Cho phép gửi dữ liệu ra dịch vụ AI bên ngoài" trong Giới hạn xử lý AI trước.');
     await tx(async () => {
       await repo.clearActive(model.kind);
       await repo.updateModel(id, { active: true });

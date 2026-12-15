@@ -51,7 +51,7 @@ export function InterviewWeek({ onScore }: { onScore?: (id: number) => void }) {
                           <div className="truncate">{r.name}, {INTERVIEW_MODES[r.mode]}</div>
                           <div className="truncate opacity-80">{r.jobTitle}</div>
                           {onScore && r.status === 'SCHEDULED' ? (
-                            <button type="button" className="mt-1 underline" onClick={(e) => { e.stopPropagation(); onScore(r.id); }}>Phiếu đánh giá</button>
+                            <button type="button" className="mt-1 underline" onClick={(e) => { e.stopPropagation(); onScore(r.id); }}>Phiếu phỏng vấn</button>
                           ) : null}
                         </li>
                       ))}

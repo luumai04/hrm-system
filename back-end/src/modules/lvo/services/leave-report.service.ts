@@ -3,6 +3,7 @@ import { addDays, eachDay, round2, today } from '../../../shared/clock.ts';
 import { setting } from '../../../shared/settings.ts';
 import { departmentTree, scopeIds, type CoreApi } from '../../core/index.ts';
 import type { AttApi } from '../../att/index.ts';
+import type { WorkType } from '../../core/models/schema.ts';
 import * as leaveRepo from '../models/leave.repo.ts';
 import * as onsiteRepo from '../models/onsite.repo.ts';
 import type { BalanceService } from './balance.service.ts';
@@ -13,9 +14,10 @@ const ONSITE = { code: 'ONSITE', name: 'Onsite' };
 
 // Báo cáo Phép và vắng mặt: số dư từng người và số ngày nghỉ theo tháng, loại đơn. Phạm vi theo quyền lvo.report.
 export function createLeaveReportService({ core, att, balance }: { core: CoreApi; att: AttApi; balance: BalanceService }) {
-  async function report(actor: Actor, year: number, departmentId?: number) {
+  async function report(actor: Actor, year: number, departmentId?: number, workType?: WorkType) {
     const inDepartment = departmentId ? new Set(await core.activeIdsInDepartments(await departmentTree(departmentId))) : null;
-    const rows = (await balance.listAll(actor, year, 'lvo.report')).filter((r) => !inDepartment || inDepartment.has(r.balance.employeeId));
+    const ofType = workType ? new Set((await core.activeEmployees()).filter((e) => e.workType === workType).map((e) => e.id)) : null;
+    const rows = (await balance.listAll(actor, year, 'lvo.report')).filter((r) => (!inDepartment || inDepartment.has(r.balance.employeeId)) && (!ofType || ofType.has(r.balance.employeeId)));
     const now = today();
     const warnUntil = addDays(now, setting<number>('alerts.carry_days'));
 
@@ -40,7 +42,8 @@ export function createLeaveReportService({ core, att, balance }: { core: CoreApi
 
     // Biểu đồ: người trong phạm vi quyền (và phòng ban nếu lọc), kể cả người chưa có dòng số dư.
     const scope = await scopeIds(actor, 'lvo.report');
-    const ids = inDepartment ? (scope ?? [...inDepartment]).filter((id) => inDepartment.has(id)) : scope;
+    const inDepartmentIds = inDepartment ? (scope ?? [...inDepartment]).filter((id) => inDepartment.has(id)) : scope;
+    const ids = ofType ? (inDepartmentIds ?? [...ofType]).filter((id) => ofType.has(id)) : inDepartmentIds;
     const months = Array.from({ length: 12 }, (_, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, total: 0, byType: {} as Record<string, number> }));
     const types = new Map<string, string>();
     // Dữ liệu chi tiết cho pivot và biểu đồ: một người, một tháng, một loại đơn.

@@ -8,6 +8,7 @@ import type { DaySession, LedgerKind } from './policy.ts';
 export type LeaveTypeInput = Omit<typeof leaveTypes.$inferInsert, 'id' | 'status' | 'isSystem'>;
 
 export const listTypes = (status?: ActiveStatus) => db().select().from(leaveTypes).where(status ? eq(leaveTypes.status, status) : undefined).orderBy(asc(leaveTypes.code));
+export const typesUsingWorkflow = async (workflowId: number) => (await db().select({ name: leaveTypes.name }).from(leaveTypes).where(eq(leaveTypes.workflowId, workflowId))).map((r) => r.name);
 export const findType = (id: number) => first(db().select().from(leaveTypes).where(eq(leaveTypes.id, id)));
 export const findTypeByCode = (code: string) => first(db().select().from(leaveTypes).where(eq(leaveTypes.code, code)));
 export const typeTaken = async (code: string, name: string, exceptId?: number) =>

@@ -125,7 +125,7 @@ export function TalentPool({ jobId }: { jobId: number }) {
                   : undefined
               }
             />
-            <p className="text-muted-foreground text-xs">{data.note}. Điểm sơ bộ chấm nhanh một lần theo bộ tiêu chí hiện tại, chưa phải kết quả đánh giá đầy đủ. Di chuột lên tiêu chí để xem lý do.</p>
+            <p className="text-muted-foreground text-xs">{data.note}. Kho chỉ gồm ứng viên đã đồng ý lưu hồ sơ cho cơ hội sau. Điểm sơ bộ chấm nhanh một lần theo bộ tiêu chí hiện tại, chưa phải kết quả đánh giá đầy đủ. Di chuột lên tiêu chí để xem lý do.</p>
           </div>
         )}
       </DataBlock>

@@ -16,6 +16,8 @@ import { AccountsPage } from '@/modules/core/AccountsPage';
 import { AiModelsPage } from '@/modules/aie/AiModelsPage';
 import { AiQualityPage } from '@/modules/aie/AiQualityPage';
 import { DocumentsPage } from '@/modules/core/DocumentsPage';
+import { AssistantLogPage } from '@/modules/agt/AssistantLogPage';
+import { AssistantPage } from '@/modules/agt/AssistantPage';
 import { AuditPage } from '@/modules/core/AuditPage';
 import { ChangePasswordPage, ForgotPasswordPage, LoginPage, ResetPasswordPage } from '@/modules/core/auth-pages';
 import { ContractsPage } from '@/modules/core/ContractsPage';
@@ -28,7 +30,7 @@ import { SettingsPage } from '@/modules/core/SettingsPage';
 import { AnnouncementsPage } from '@/modules/home/AnnouncementsPage';
 import { HomePage } from '@/modules/home/HomePage';
 import { AbsenceCalendarPage } from '@/modules/lvo/AbsenceCalendarPage';
-import { BalancesPage, LeaveTypesPage } from '@/modules/lvo/BalancesPage';
+import { BalancesPage } from '@/modules/lvo/BalancesPage';
 import { MyBalancePage } from '@/modules/lvo/MyBalancePage';
 import { OnsitePage } from '@/modules/lvo/OnsitePage';
 import { StaffingRulesPage } from '@/modules/lvo/StaffingRulesPage';
@@ -42,8 +44,8 @@ import { RecruitmentReportPage } from '@/modules/rec/RecruitmentReportPage';
 import { AttendanceReportPage } from '@/modules/reports/AttendanceReportPage';
 import { LeaveReportPage } from '@/modules/reports/LeaveReportPage';
 import { WorkforceReportPage } from '@/modules/reports/WorkforceReportPage';
-import { RequestsPage } from '@/modules/rec/RequestsPage';
-import { ApprovalSettingsPage } from '@/modules/requests/ApprovalSettingsPage';
+import { RequestTypesPage } from '@/modules/requests/RequestTypesPage';
+import { WorkflowsPage } from '@/modules/requests/WorkflowsPage';
 import { RequestsCenterPage } from '@/modules/requests/RequestsCenterPage';
 
 // Hai màn có bản đồ tải riêng để điện thoại không phải tải Leaflet ở mọi trang.
@@ -78,13 +80,15 @@ export function App() {
         <Route index element={<HomePage />} />
         <Route path="bang-tin" element={<AnnouncementsPage />} />
         <Route path="tai-lieu" element={<DocumentsPage />} />
+        <Route path="tro-ly" element={<AssistantPage />} />
+        <Route path="he-thong/nhat-ky-tro-ly" element={<AssistantLogPage />} />
         <Route path="he-thong/thiet-bi" element={<DevicesPage />} />
         <Route path="duyet-yeu-cau" element={<Navigate to="/don-tu?xem=can-duyet" replace />} />
         <Route path="don-tu" element={<RequestsCenterPage />} />
         <Route path="don-tu/ot" element={<OtPage />} />
         <Route path="don-tu/quy-phep" element={<BalancesPage />} />
-        <Route path="don-tu/loai-don" element={<LeaveTypesPage />} />
-        <Route path="don-tu/thiet-lap-duyet" element={<ApprovalSettingsPage />} />
+        <Route path="don-tu/loai-don" element={<RequestTypesPage />} />
+        <Route path="don-tu/quy-trinh-duyet" element={<WorkflowsPage />} />
         <Route path="don-tu/nguong-nhan-su" element={<StaffingRulesPage />} />
         <Route path="don-tu/lich-vang" element={<AbsenceCalendarPage />} />
         <Route path="yeu-cau" element={<Moved to="/don-tu" />} />
@@ -107,17 +111,19 @@ export function App() {
         <Route path="onsite" element={<OnsitePage />} />
         <Route path="onsite/cham-cong" element={<Suspense fallback={<LoadingRows />}><GpsPage /></Suspense>} />
         <Route path="onsite/dia-diem" element={<Suspense fallback={<LoadingRows />}><LocationsPage /></Suspense>} />
-        <Route path="tuyen-dung/nhu-cau" element={<RequestsPage />} />
+        <Route path="tuyen-dung/nhu-cau" element={<Moved to="/tuyen-dung/vi-tri" />} />
         <Route path="tuyen-dung/vi-tri" element={<JobsPage />} />
         <Route path="tuyen-dung/vi-tri/:id" element={<JobDetailPage />} />
         <Route path="tuyen-dung/ung-vien" element={<CandidatesPage />} />
         <Route path="tuyen-dung/ho-so/:id" element={<ApplicationPage />} />
         <Route path="tuyen-dung/phong-van" element={<InterviewsPage />} />
-        <Route path="tuyen-dung/bao-cao" element={<RecruitmentReportPage />} />
+        <Route path="tuyen-dung/bao-cao" element={<Moved to="/bao-cao/tuyen-dung" />} />
         <Route path="bao-cao/nhan-su" element={<WorkforceReportPage />} />
         <Route path="bao-cao/cham-cong" element={<AttendanceReportPage />} />
         <Route path="bao-cao/phep" element={<LeaveReportPage />} />
-        <Route path="tuyen-dung/chat-luong-ai" element={<AiQualityPage />} />
+        <Route path="bao-cao/tuyen-dung" element={<RecruitmentReportPage />} />
+        <Route path="bao-cao/chat-luong-ai" element={<AiQualityPage />} />
+        <Route path="tuyen-dung/chat-luong-ai" element={<Moved to="/bao-cao/chat-luong-ai" />} />
         <Route path="he-thong/tai-khoan" element={<AccountsPage />} />
         <Route path="he-thong/vai-tro" element={<RolesPage />} />
         <Route path="he-thong/mo-hinh-ai" element={<AiModelsPage />} />

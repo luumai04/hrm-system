@@ -9,7 +9,7 @@ import { fmtDateTime } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 
 export interface InboxItem {
-  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'resignation' | 'recruit' | 'profile';
+  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'recruit' | 'profile';
   id: number;
   code: string;
   employeeName: string;
@@ -17,6 +17,7 @@ export interface InboxItem {
   detail: string;
   reason: string | null;
   createdAt: string;
+  employeeId?: number;
   // Duyệt nhiều cấp: cấp hiện tại / tổng số cấp, đơn có đang chờ người gửi bổ sung không.
   level?: number;
   levels?: number;
@@ -34,13 +35,14 @@ const ENDPOINTS: Record<InboxItem['type'], string> = {
   ot: '/att/ot',
   adjustment: '/att/adjustments',
   'shift-change': '/att/shift-changes',
+  'late-early': '/att/late-early',
   resignation: '/resignations',
   recruit: '/rec/requests',
   profile: '/profile-requests',
 };
 
 // Đơn từ (số trên menu Đơn từ) khác việc duyệt khác như nhu cầu tuyển dụng, đề nghị cập nhật hồ sơ.
-export const isRequestItem = (item: { type: string }) => item.type !== 'recruit' && item.type !== 'profile';
+export const isRequestItem = (item: { type: string }) => item.type !== 'recruit';
 
 export function InboxList({ items }: { items: InboxItem[] }) {
   const [rejecting, setRejecting] = useState<InboxItem | null>(null);

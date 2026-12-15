@@ -27,7 +27,10 @@ interface CriterionInput {
   level: string;
   weight: number;
   kind: 'REQUIRED' | 'PREFERRED';
+  interviewOnly?: boolean;
 }
+
+const MAX_JOB_QUESTIONS = 20;
 
 export type HiringService = ReturnType<typeof createHiringService>;
 
@@ -53,7 +56,7 @@ export function createHiringService({ core, events, notifier, closeOpenApplicati
       const row = await repo.insertRequest({ ...data, code: await requestCode('NC'), status: byHr ? 'APPROVED' : 'PENDING', createdById: actor.employeeId });
       // HR và Ban giám đốc cùng được duyệt, ai duyệt trước cũng được (quyết định của chủ dự án).
       if (!byHr) {
-        const notice = { code: 'NTF-REC-01', title: 'Có nhu cầu tuyển dụng chờ duyệt', body: row.summary, link: '/tuyen-dung/nhu-cau', email: true };
+        const notice = { code: 'NTF-REC-01', title: 'Có nhu cầu tuyển dụng chờ duyệt', body: row.summary, link: '/tuyen-dung/vi-tri', email: true };
         await notifier.toRole('HR', notice);
         await notifier.toRole('BOARD', notice);
       }
@@ -76,7 +79,7 @@ export function createHiringService({ core, events, notifier, closeOpenApplicati
     const status = requestMachine.next(row.status, action);
     await repo.updateRequest(id, { status, decisionReason: reason ?? null, decidedAt: nowStr() });
     await audit(actor, action === 'APPROVE' ? 'Duyệt nhu cầu' : 'Từ chối nhu cầu', 'rec.request', id, row.status, { status, reason });
-    await notifier.toEmployees([row.createdById], { code: 'NTF-REC-02', title: `Nhu cầu ${row.code} ${action === 'APPROVE' ? 'đã được duyệt' : 'bị từ chối'}`, body: reason, link: '/tuyen-dung/nhu-cau' });
+    await notifier.toEmployees([row.createdById], { code: 'NTF-REC-02', title: `Nhu cầu ${row.code} ${action === 'APPROVE' ? 'đã được duyệt' : 'bị từ chối'}`, body: reason, link: '/tuyen-dung/vi-tri' });
     return repo.findRequest(id);
   }
 
@@ -172,7 +175,7 @@ export function createHiringService({ core, events, notifier, closeOpenApplicati
     const job = (await repo.findJob(jobId)) ?? notFound('Vị trí');
     if ((await repo.criteriaOf(jobId)).length) fail('VALIDATION', 'Vị trí đã có bộ tiêu chí.');
     const source = await repo.criteriaOf(fromJobId);
-    await replaceCriteria(job, source.map(({ name, groupName, level, weight, kind }) => ({ name, groupName, level, weight, kind })));
+    await replaceCriteria(job, source.map(({ name, groupName, level, weight, kind, interviewOnly }) => ({ name, groupName, level, weight, kind, interviewOnly })));
     await audit(actor, 'Sao chép bộ tiêu chí', 'rec.criteria', jobId, null, { fromJobId });
     return repo.criteriaOf(jobId);
   }
@@ -189,7 +192,16 @@ export function createHiringService({ core, events, notifier, closeOpenApplicati
     if (!job) notFound('Vị trí');
     const allowed = await repo.listJobs(await jobScope(actor));
     if (!allowed.some((j) => j.id === id)) forbidden();
-    return { ...job, criteria: await repo.criteriaOf(id) };
+    return { ...job, criteria: await repo.criteriaOf(id), questions: await repo.jobQuestions(id) };
+  }
+
+  // Câu hỏi chung: chép vào mọi phiếu phỏng vấn của vị trí khi HR giao phiếu (chốt 13/12/2026).
+  async function saveQuestions(actor: Actor, jobId: number, items: { question: string; expected: string | null }[]) {
+    (await repo.findJob(jobId)) ?? notFound('Vị trí');
+    if (items.length > MAX_JOB_QUESTIONS) fail('VALIDATION', `Tối đa ${MAX_JOB_QUESTIONS} câu hỏi chung.`);
+    await tx(() => repo.replaceJobQuestions(jobId, items));
+    await audit(actor, 'Sửa câu hỏi chung', 'rec.criteria', jobId, null, items);
+    return repo.jobQuestions(jobId);
   }
 
   return {
@@ -205,5 +217,6 @@ export function createHiringService({ core, events, notifier, closeOpenApplicati
     changeJobStatus,
     saveCriteria,
     copyCriteria,
+    saveQuestions,
   };
 }

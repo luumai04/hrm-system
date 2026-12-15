@@ -38,7 +38,7 @@ Ký hiệu: ✅ đã có code và test · ❌ chưa có, cần làm · 🔶 ch�
 | Thay đổi | Cho |
 |---|---|
 | Thêm cột `profile_summary text` (nullable) vào `aie_documents` | AC-01.11 |
-| Đổi mặc định `aie.auto_run` từ `true` sang `false` (lệch AIE mục 4, ghi vào `README.md`); seed và test hiện có đặt tường minh giá trị cần dùng | AC-02.18 |
+| ~~Đổi mặc định `aie.auto_run` sang `false`~~. Chủ dự án chốt lại 13/12/2026: giữ mặc định `true` như AIE mục 4, tắt được | AC-02.18 |
 | REC api thêm `fillContact(applicationId, { email, phone })` chỉ điền khi trường trống | AC-01.12 |
 | Thêm cột `embedding real[]` (nullable) vào `aie_documents` và `aie_job_analyses` | AIE-04 |
 | Bảng mới `aie_questions`, `aie_talent_matches`, `aie_interview_summaries` đúng cột bảng 47–49; `aie_talent_matches` thêm `error_code text`, `attempts int` 🔶 | AIE-03/04/05 |
@@ -77,10 +77,10 @@ AC-02.1 đến 02.17 đã có test (`aie.test.ts`, `aie-policy.test.ts`), dùng 
 
 | AC | Nội dung |
 |---|---|
-| **AC-02.18** ❌ | **Kích hoạt bằng nút: `aie.auto_run` mặc định `false`. Thêm CV chỉ lưu CV; hồ sơ chưa có lượt thì bảng xếp hạng ghi "Chưa phân tích". Bấm Phân tích một hồ sơ (`POST /aie/applications/:id/run`) hoặc cả vị trí (`POST /aie/jobs/:id/run`) mới tạo lượt. Bật `aie.auto_run` thì hành vi cũ (CV mới tự chạy) vẫn hoạt động. Hồ sơ upload hàng loạt vẫn trích xuất ngay để điền họ tên, email, SĐT, nhưng chỉ chấm sau khi HR xác nhận và bấm Phân tích (REC mục 6.2)** |
+| **AC-02.18** ✅ | **[Sửa 13/12/2026] `aie.auto_run` mặc định `true`: lưu hồ sơ hoặc xác nhận hồ sơ tạm thì tự chấm (test "Mặc định tự chấm khi lưu hồ sơ…"). Khi tắt:** **Kích hoạt bằng nút. Thêm CV chỉ lưu CV; hồ sơ chưa có lượt thì bảng xếp hạng ghi "Chưa phân tích". Bấm Phân tích một hồ sơ (`POST /aie/applications/:id/run`) hoặc cả vị trí (`POST /aie/jobs/:id/run`) mới tạo lượt. Bật `aie.auto_run` thì hành vi cũ (CV mới tự chạy) vẫn hoạt động. Hồ sơ upload hàng loạt vẫn trích xuất ngay để điền họ tên, email, SĐT, nhưng chỉ chấm sau khi HR xác nhận và bấm Phân tích (REC mục 6.2)** |
 | **AC-02.19** ❌ | **Vị trí chưa có bộ tiêu chí hợp lệ khi HR bấm Phân tích: API vẫn trả `MSG-AIE-03`. Giao diện bắt lỗi này và mở hộp thoại "Tạo bộ tiêu chí từ JD": gọi `POST /aie/jobs/:id/suggest-criteria`, hiện tối đa 10 dòng (tên, nhóm, mức yêu cầu, Bắt buộc/Ưu tiên, trọng số, tổng 100%) cho HR sửa hoặc bỏ dòng, nút "Lưu và phân tích" lưu qua API bộ tiêu chí của REC (BR-REC-03) rồi tự gọi Phân tích. Chưa có JD thì thông báo "Vị trí chưa có JD để gợi ý. Hãy nhập JD trước." Không lưu tiêu chí nào khi HR chưa bấm lưu (BR-AIE-04)** |
 | **AC-02.20** ❌ | **Bảng xếp hạng có nút "Phân tích tất cả hồ sơ chưa phân tích" (HR), gọi `POST /aie/jobs/:id/run`; kết quả `{ queued }`, bỏ qua hồ sơ đã có lượt đang xếp hàng hoặc xử lý** |
-| AC-02.1 | Mỗi tiêu chí lấy tối đa 5 đoạn CV gần nhất (cosine); bằng chứng phải là đoạn nguyên văn sau chuẩn hóa khoảng trắng, hoa thường; mức ≥ Một phần mà không có bằng chứng thì hạ `UNKNOWN` (BR-AIE-06) |
+| AC-02.1 | **[Sửa 13/12/2026]** Mỗi tiêu chí nhận cả CV đã che, có số dòng; CV trên 6.000 từ mới lấy 8 đoạn gần nhất (cosine). Mô hình trả `evidenceLines`, code lấy đúng dòng làm câu trích (`numberLines`, `evidenceOf`); mức ≥ Một phần hoặc Không đáp ứng mà không có dòng bằng chứng thì hạ `UNKNOWN` (BR-AIE-06), trừ số năm kinh nghiệm do code tính |
 | AC-02.2 | Tiêu chí số năm: LLM chỉ trả `requiredMonths` và các mục liên quan; code cộng tháng; ≥150% Vượt, ≥100% Đáp ứng, ≥50% Một phần, còn lại Không đáp ứng (BR-AIE-07) |
 | AC-02.3 | `aiScore = Σ(điểm mức × trọng số) ÷ 100`, làm tròn 1 chữ số, theo `aie.score_*` tại thời điểm chấm (BR-AIE-08) |
 | AC-02.4 | Tiêu chí Bắt buộc ở mức Không đáp ứng hoặc Không đủ thông tin → `warnings` có tên tiêu chí; không loại, không trừ điểm (BR-AIE-09) |
@@ -166,7 +166,7 @@ AC-02.1 đến 02.17 đã có test (`aie.test.ts`, `aie-policy.test.ts`), dùng 
 | AC-04.3 | Ứng viên chưa có `aie_documents` thì bỏ qua và đếm vào `skipped.noDocument`. Hồ sơ có document chưa có `embedding` thì tính embedding ngay lúc tìm rồi lưu |
 | AC-04.4 | Lọc: xếp theo cosine giữa vector JD (`aie_job_analyses.embedding`) và vector hồ sơ, giữ **5** hồ sơ đầu (bạn chốt 18/11/2026). Tạo dòng `aie_talent_matches` `status = SUGGESTED`, `score = null`, `similarity`, `criteriaVersion = job.criteriaVersion`. Kết quả trả ngay, không chờ chấm |
 | AC-04.5 | Chấm nhanh chạy nền trong worker hiện có (`pipeline.tick`), dùng chung giới hạn `aie.concurrency`. Mỗi dòng 1 lần gọi LLM với văn bản CV đã `maskPersonal` (luôn ẩn nếu `aie.anonymize` hoặc dịch vụ ngoài), cắt tối đa 12.000 ký tự 🔶, trả `{ criteria: [{ name, level, evidence, reason, requiredMonths, relevantExperience }] }` |
-| AC-04.6 | Hậu xử lý bằng code, dùng lại hàm của `policy.ts`: tên tiêu chí lạ bị bỏ; tiêu chí thiếu → `UNKNOWN`; `validEvidence` + `settleLevel` (BR-AIE-06); tiêu chí số năm tính bằng `experienceLevel` (BR-AIE-07); `score = totalScore` theo `aie.score_*`; `warnings = requiredWarnings`. `matched` lưu `[{ name, kind, level }]` |
+| AC-04.6 | Hậu xử lý bằng code, dùng lại hàm của `policy.ts`: tên tiêu chí lạ bị bỏ; tiêu chí thiếu → `UNKNOWN`; `evidenceOf` + `settleLevel` (BR-AIE-06); tiêu chí số năm tính bằng `experienceLevel` (BR-AIE-07); `score = totalScore` theo `aie.score_*`; `warnings = requiredWarnings`. `matched` lưu `[{ name, kind, level }]` |
 | AC-04.7 | Lỗi mô hình sau `aie.retries` → dòng có `error = "MSG-AIE-04"`, `score = null`, không chặn các dòng khác; chạy lại tìm thì thử lại dòng lỗi |
 | AC-04.8 | Danh sách sắp xếp `score` giảm dần (null cuối), rồi `similarity` giảm dần. `state = running` khi còn dòng `score = null` chưa lỗi |
 | AC-04.9 | Tìm lại: dòng `SUGGESTED` có `criteriaVersion` cũ hơn thì chấm lại; dòng `ADDED`, `DISMISSED` giữ nguyên, ứng viên đó không bị gợi ý lại. `(job_id, candidate_id)` duy nhất. Bộ tiêu chí đổi mà chưa tìm lại thì dòng hiện `stale = true` |
@@ -315,7 +315,7 @@ Gửi tự động không qua bước xem trước **không** làm: bạn chọn
 
 | AC | Nội dung | TT |
 |---|---|---|
-| AC-M.07 | Đủ tham số, đúng miền giá trị, đúng người sửa: Tự động đánh giá (HR, mặc định **Không** theo luồng chuẩn), Bảng quy đổi 5 mức 0–100 (HR; mặc định 100/100/50/0/0), Ẩn thông tin cá nhân (HR, mặc định Có), Số trang tối đa 1–20 (Admin, 10), Thời gian tối đa 30–600 giây (Admin, 180), Số lần thử lại 0–5 (Admin, 2), Số lượt song song 1–10 (Admin, 2), Cho phép gửi CV ra ngoài (Admin, mặc định Không), chọn mô hình LLM, embedding | ✅ (trừ mặc định Tự động, xem AC-02.18) |
+| AC-M.07 | Đủ tham số, đúng miền giá trị, đúng người sửa: Tự động đánh giá (HR, mặc định **Có**, chốt lại 13/12/2026), Bảng quy đổi 5 mức 0–100 (HR; mặc định 100/100/50/0/0), Ẩn thông tin cá nhân (HR, mặc định Có), Số trang tối đa 1–20 (Admin, 10), Thời gian tối đa 30–600 giây (Admin, 180), Số lần thử lại 0–5 (Admin, 2), Số lượt song song 1–10 (Admin, 2), Cho phép gửi CV ra ngoài (Admin, mặc định Không), chọn mô hình LLM, embedding | ✅ |
 | AC-M.08 | Giá trị ngoài miền bị từ chối; mọi lần sửa ghi audit "Sửa cấu hình" với giá trị trước và sau | ✅ |
 | AC-M.09 | Hiệu lực: bảng điểm và ẩn danh áp cho lượt chấm sau; số trang, thời gian, thử lại, song song áp ngay; lượt đã chấm giữ `scoreMap` và `anonymized` của lúc chấm | ✅ |
 | AC-M.10 | Số lượt `PROCESSING` cùng lúc không vượt `aie.concurrency`; các lượt còn lại giữ `QUEUED` theo thứ tự `id` | ✅ code · ❌ test |

@@ -100,7 +100,7 @@ test('REC-06: mẫu thư điền biến, lịch .ics theo giờ UTC; thư mời 
 
   setClock('2026-11-03 11:00:00');
   await assert.rejects(async () => rec().offers.previewInvite(actor, interviewId), /đã qua giờ bắt đầu/);
-  await rec().interviews.recordResult(actor, interviewId, { result: 'PASS', note: null, force: true });
+  await rec().interviews.recordResult(actor, interviewId, { result: 'PASS', note: null, force: true, forceReason: 'Phỏng vấn nhanh' });
 });
 
 test('REC-06: offer chỉ ở giai đoạn Đề nghị; từ chối thì vẫn ở Đề nghị và báo HR; hết hạn tự đóng', async () => {

@@ -19,7 +19,7 @@ interface Deps {
 }
 
 export interface InboxItem {
-  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'resignation' | 'recruit' | 'profile';
+  type: ApprovalType | 'recruit' | 'profile';
   id: number;
   code: string;
   employeeName: string;
@@ -44,84 +44,8 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     return (await core.activeEmployees()).filter((e) => e.id !== actor.employeeId).map((e) => e.id);
   }
 
-  const collect = async (ids: number[]): Promise<InboxItem[]> => {
-    const [leave, onsite, ot, adjustments, changes, resignations] = await Promise.all([
-      lvo.pendingFor.leave(ids),
-      lvo.pendingFor.onsite(ids),
-      att.pendingFor.ot(ids),
-      att.pendingFor.adjustments(ids),
-      att.pendingFor.shiftChanges(ids),
-      core.pendingResignations(ids),
-    ]);
-    return [
-      ...leave.map((r) => ({
-        type: 'leave' as const,
-        id: r.request.id,
-        employeeId: r.request.employeeId,
-        code: r.request.code,
-        employeeName: r.employeeName,
-        title: r.typeName,
-        detail: `${dmy(r.request.fromDate)} đến ${dmy(r.request.toDate)}, ${r.request.days} ngày`,
-        reason: r.request.reason,
-        createdAt: r.request.createdAt,
-      })),
-      ...onsite.map((r) => ({
-        type: 'onsite' as const,
-        id: r.onsite.id,
-        employeeId: r.onsite.employeeId,
-        code: r.onsite.code,
-        employeeName: r.employeeName,
-        title: `Onsite: ${r.onsite.title}`,
-        detail: `${dmy(r.onsite.fromDate)} đến ${dmy(r.onsite.toDate)}, ${r.locationName}`,
-        reason: r.onsite.purpose,
-        createdAt: r.onsite.createdAt,
-      })),
-      ...ot.map((r) => ({
-        type: 'ot' as const,
-        id: r.request.id,
-        employeeId: r.request.employeeId,
-        code: r.request.code,
-        employeeName: r.employeeName,
-        title: 'Làm thêm giờ',
-        detail: `${dmy(r.request.date)}, ${r.request.startTime}–${r.request.endTime}`,
-        reason: r.request.reason,
-        createdAt: r.request.createdAt,
-      })),
-      ...adjustments.map((r) => ({
-        type: 'adjustment' as const,
-        id: r.request.id,
-        employeeId: r.request.employeeId,
-        code: r.request.code,
-        employeeName: r.employeeName,
-        title: `Điều chỉnh chấm công ca ${r.shiftCode}`,
-        detail: `${dmy(r.request.date)}, vào ${r.request.checkIn ?? '–'}, ra ${r.request.checkOut ?? '–'}`,
-        reason: r.request.reason,
-        createdAt: r.request.createdAt,
-      })),
-      ...resignations.map((r) => ({
-        type: 'resignation' as const,
-        id: r.request.id,
-        employeeId: r.request.employeeId,
-        code: r.request.code,
-        employeeName: r.employeeName,
-        title: 'Xin nghỉ việc',
-        detail: `Nghỉ việc từ ${dmy(r.request.lastDate)}`,
-        reason: r.request.reason,
-        createdAt: r.request.createdAt,
-      })),
-      ...changes.map((r) => ({
-        type: 'shift-change' as const,
-        id: r.request.id,
-        employeeId: r.request.employeeId,
-        code: r.request.code,
-        employeeName: r.employeeName,
-        title: 'Đổi ca',
-        detail: r.dates.map(dm).join(', '),
-        reason: r.request.reason,
-        createdAt: r.request.createdAt,
-      })),
-    ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  };
+  // Mỗi loại gốc tự dựng dòng hộp duyệt của mình (core/approval.ts).
+  const collect = (ids: number[]): Promise<InboxItem[]> => core.pendingRequests(ids);
 
   // Hộp thư duyệt: đơn đang chờ mà người dùng là người duyệt ở cấp hiện tại (core/approval.ts).
   async function inbox(actor: Actor): Promise<InboxItem[]> {
@@ -132,22 +56,6 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
       const warning = item.type === 'leave' || item.type === 'onsite' || item.type === 'shift-change' ? await lvo.staffingWarning(item.type, item.id) : null;
       items.push({ ...item, ...(await core.approvalSummary(item.type as ApprovalType, request)), warning });
     }
-    // CORE-05: HR duyệt đề nghị cập nhật hồ sơ, không ai duyệt của chính mình.
-    const profiles = has(actor, 'core.profile_request', 'approve') ? (await core.pendingProfileRequests()).filter((r) => r.employeeId !== actor.employeeId) : [];
-    items.push(
-      ...profiles.map((r) => ({
-        type: 'profile' as const,
-        id: r.id,
-        employeeId: r.employeeId,
-        code: r.employeeCode,
-        employeeName: r.employeeName,
-        title: 'Cập nhật hồ sơ',
-        detail: `Thay đổi: ${r.fields}`,
-        reason: r.note,
-        createdAt: r.createdAt,
-        link: `/nhan-vien/${r.employeeId}`,
-      })),
-    );
     if (!has(actor, 'rec.request', 'approve')) return items;
     const recruit = await rec.pendingRequests();
     return [
@@ -244,16 +152,12 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
   // NTF-ATT-06, NTF-LVO-08: yêu cầu chờ quá 2 ngày làm việc thì nhắc người duyệt.
   async function remindOverdue() {
     const overdue = await overdueItems();
-    const byApprover = new Map<number | string, number>();
+    const byApprover = new Map<number, number>();
     for (const item of overdue) {
-      const approver = await core.currentApprover(item.type as ApprovalType, { id: item.id, employeeId: item.employeeId!, status: 'PENDING' });
-      const key = approver.employeeId ?? approver.kind;
-      byApprover.set(key, (byApprover.get(key) ?? 0) + 1);
+      for (const id of await core.currentApprovers(item.type as ApprovalType, { id: item.id, employeeId: item.employeeId!, status: 'PENDING' })) byApprover.set(id, (byApprover.get(id) ?? 0) + 1);
     }
-    for (const [key, count] of byApprover) {
-      const notice = { code: 'NTF-ATT-06', title: `${count} yêu cầu chờ duyệt quá 2 ngày làm việc`, link: '/don-tu', email: true };
-      if (typeof key === 'number') await notifier.toEmployees([key], notice);
-      else await notifier.toRole(key, notice);
+    for (const [id, count] of byApprover) {
+      await notifier.toEmployees([id], { code: 'NTF-ATT-06', title: `${count} yêu cầu chờ duyệt quá 2 ngày làm việc`, link: '/don-tu', email: true });
     }
   }
 
@@ -300,7 +204,9 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
       today: now,
       otMonth: await att.otMinutes(`${now.slice(0, 8)}01`, now),
       otYear: await att.otMinutes(`${now.slice(0, 4)}-01-01`, now),
-      limits: { month: setting<number>('att.ot_limit_month'), year: setting<number>('att.ot_limit_year'), percent: setting<number>('alerts.ot_percent') },
+      limits: { ...att.otLimitsFor('FULL_TIME'), percent: setting<number>('alerts.ot_percent') },
+      partTime: new Set((await core.activeEmployees()).filter((e) => e.workType === 'PART_TIME').map((e) => e.id)),
+      partLimits: { ...att.otLimitsFor('PART_TIME'), percent: setting<number>('alerts.ot_percent') },
       workedDates: await att.workedDates(addDays(now, -40), now),
       streakDays: setting<number>('alerts.streak_days'),
       carry: await lvo.expiringCarry(Number(now.slice(0, 4)), now, addDays(now, setting<number>('alerts.carry_days'))),
@@ -345,7 +251,7 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
       resignationsWaiting: await core.resignationsWaiting(),
       contractsExpiring: contracts.filter((c) => c.status === 'EXPIRING').length,
       contractsExpired: contracts.filter((c) => c.status === 'EXPIRED').length,
-      profileRequests: (await core.pendingProfileRequests()).filter((r) => r.employeeId !== actor.employeeId).length,
+      profileRequests: (await inbox(actor)).filter((i) => i.type === 'profile').length,
       confirmations: has(actor, 'att.closing') ? await att.openConfirmations(actor) : [],
       offersWaiting: has(actor, 'rec.pipeline') ? await rec.sentOffersCount() : 0,
     };

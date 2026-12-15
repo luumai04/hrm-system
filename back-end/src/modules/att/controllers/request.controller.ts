@@ -7,6 +7,7 @@ import { rangeFrom } from './range.ts';
 const shiftChangeSchema = z.object({
   days: z.array(z.object({ date: dateStr, dayTemplateId: optionalId, shiftId: optionalId })).min(1, 'Chọn ít nhất 1 ngày.'),
   reason,
+  requestTypeId: optionalId,
 });
 
 const adjustmentSchema = z.object({
@@ -16,9 +17,10 @@ const adjustmentSchema = z.object({
   checkIn: timeStr.nullish().or(z.literal('')).transform((v) => v || null),
   checkOut: timeStr.nullish().or(z.literal('')).transform((v) => v || null),
   reason,
+  requestTypeId: optionalId,
 });
 
-const otSchema = z.object({ date: dateStr, startTime: timeStr, endTime: timeStr, reason, employeeIds: z.array(id).optional() });
+const otSchema = z.object({ date: dateStr, startTime: timeStr, endTime: timeStr, reason, employeeIds: z.array(id).optional(), requestTypeId: optionalId });
 
 interface Deps {
   shiftChanges: ReturnType<typeof createShiftChangeService>;
