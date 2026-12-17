@@ -20,8 +20,8 @@ import { employeeFields } from '@/modules/core/EmployeesPage';
 import { CANDIDATE_PROFILE_KEYS, CONSENT_FIELD, candidateProfileFields, RETAIN_FIELD } from './candidateFields';
 import { InterviewSlots } from './InterviewSlots';
 import { ScorecardDialog, type CardQuestion, type ScoreItem } from './ScorecardDialog';
-import { InviteDialog, OfferPanel } from './Letters';
-import { AiScore, OutcomeTag as OutcomeBadge } from './PipelineBoard';
+import { InviteDialog, OfferPanel, RejectionDialog } from './Letters';
+import { AiScore, ConsiderDialog, needsConsiderWarning, OutcomeTag as OutcomeBadge } from './PipelineBoard';
 
 interface Interview {
   id: number;
@@ -68,6 +68,8 @@ interface ApplicationDetail {
   aiStale: boolean;
   employeeId: number | null;
   endReason: string | null;
+  rejectionEmailedAt: string | null;
+  canRecordResult: boolean;
   cvs: { id: number; fileId: number; version: number; createdAt: string }[];
   history: { id: number; fromStage: string | null; toStage: string; actorName: string; reason: string | null; at: string }[];
   interviews: Interview[];
@@ -212,12 +214,14 @@ export function ApplicationPage() {
   const applicationId = Number(id);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [back, setBack] = useState(false);
+  const [considering, setConsidering] = useState(false);
   const [resulting, setResulting] = useState<Interview | null>(null);
   const [rescheduling, setRescheduling] = useState<Interview | null>(null);
   const [cancelling, setCancelling] = useState<Interview | null>(null);
   const [scoring, setScoring] = useState<number | null>(null);
   const [force, setForce] = useState<FormValues | null>(null);
   const [tagging, setTagging] = useState(false);
+  const [rejectionMail, setRejectionMail] = useState(false);
   const [inviting, setInviting] = useState<number | null>(null);
   // Tạo lịch xong mở luôn thư mời để HR xem và gửi, khỏi quay lại dòng của vòng.
   const inviteAfter = useRef(false);
@@ -238,7 +242,7 @@ export function ApplicationPage() {
   const refresh = '/rec';
   const close = () => setDialog(null);
   const post = (path: string) => (v: FormValues = {}) => api.post(`/rec/applications/${applicationId}/${path}`, v);
-  const move = useAction(post('move'), { refresh, success: 'Đã chuyển giai đoạn.', onDone: () => setBack(false) });
+  const move = useAction(post('move'), { refresh, success: 'Đã chuyển giai đoạn.', onDone: () => { setBack(false); setConsidering(false); } });
   const conclude = useAction(post('conclude'), { refresh, success: 'Đã kết luận hồ sơ.', onDone: close });
   const reopen = useAction(post('reopen'), { refresh, success: 'Đã mở lại hồ sơ.', onDone: close });
   const confirm = useAction(post('confirm'), { refresh, success: 'Đã xác nhận hồ sơ.', onDone: close });
@@ -268,9 +272,12 @@ export function ApplicationPage() {
   const updateCandidate = useAction((v: FormValues) => api.put(`/rec/candidates/${query.data?.candidateId}`, v), { refresh, success: 'Đã lưu thông tin ứng viên.', onDone: close });
   const uploadCv = useAction((file: File) => api.post(`/rec/applications/${applicationId}/cv`, toFormData({ cv: file })), { refresh, success: 'Đã thay CV.' });
 
+  // Đã tuyển mà chưa chuyển thành nhân viên vẫn đóng được: ứng viên không đến hoặc công ty thu hồi.
+  const canEnd = (app: ApplicationDetail) => OPEN_STAGES.includes(app.stage) || (app.stage === 'HIRED' && !app.employeeId);
+
   // Đầu trang chỉ có một nút chính theo giai đoạn (và nút Loại); việc ít dùng vào menu ⋯ (chốt 15/12/2026).
   function stageActions(app: ApplicationDetail): { primary: StageAction | null; more: StageAction[] } {
-    const moveTo = (to: string): StageAction => ({ label: `Chuyển sang ${statusLabel(to)}`, run: () => move.mutate({ to }) });
+    const moveTo = (to: string): StageAction => ({ label: `Chuyển sang ${statusLabel(to)}`, run: () => (needsConsiderWarning(app.outcome, to) ? setConsidering(true) : move.mutate({ to })) });
     const scheduleStep: StageAction = { label: 'Tạo lịch phỏng vấn', run: () => setDialog('interview') };
     const next = NEXT[app.stage];
     const more: StageAction[] = [];
@@ -283,11 +290,23 @@ export function ApplicationPage() {
       more.push(passed ? scheduleStep : moveTo('OFFER'));
     } else if (next) primary = moveTo(next);
     else if (app.stage === 'HIRED' && !app.employeeId) primary = { label: 'Chuyển thành nhân viên', run: () => setDialog('convert') };
-    else if (app.stage === 'REJECTED' || app.stage === 'WITHDRAWN') primary = { label: 'Mở lại hồ sơ', run: () => setDialog('reopen') };
+    else if (app.stage === 'REJECTED' || app.stage === 'WITHDRAWN') {
+      const reopenStep: StageAction = { label: 'Mở lại hồ sơ', run: () => setDialog('reopen') };
+      primary = reopenStep;
+      // Chốt 17/12/2026: HR gửi email từ chối; chưa gửi thì đó là việc còn thiếu nên làm nút chính.
+      if (app.stage === 'REJECTED' && app.email && can('rec.candidate', 'update')) {
+        const mailStep: StageAction = { label: app.rejectionEmailedAt ? 'Gửi lại email từ chối' : 'Gửi email từ chối', run: () => setRejectionMail(true) };
+        if (app.rejectionEmailedAt) more.push(mailStep);
+        else {
+          primary = mailStep;
+          more.push(reopenStep);
+        }
+      }
+    }
     if (app.stage === 'SCREENING') more.push({ label: 'Tag kết quả', run: () => setTagging(true) });
     if (app.stage !== 'ANONYMIZED' && app.stage !== 'CONFIRMING') more.push({ label: 'Sửa thông tin', run: () => setDialog('edit') });
     if (['SCREENING', 'INTERVIEW', 'OFFER'].includes(app.stage)) more.push({ label: 'Lùi giai đoạn', run: () => setBack(true) });
-    if (OPEN_STAGES.includes(app.stage)) more.push({ label: 'Ứng viên rút', run: () => setDialog('withdraw') });
+    if (canEnd(app)) more.push({ label: 'Ứng viên rút', run: () => setDialog('withdraw') });
     return { primary, more };
   }
 
@@ -343,6 +362,7 @@ export function ApplicationPage() {
                   : []),
                 ...(seesAll || hasRole('MANAGER') ? [{ label: 'Điểm AI', value: app.aiHidden ? <span className="text-muted-foreground">Hiện sau khi bạn nộp phiếu phỏng vấn</span> : <AiScore score={app.aiScore} stale={app.aiStale} empty="Chưa có" /> }] : []),
                 { label: 'Lý do kết thúc', value: app.endReason },
+              { label: 'Đã gửi email từ chối', value: fmtDateTime(app.rejectionEmailedAt) },
               ])}
             />
           </Panel>
@@ -385,7 +405,14 @@ export function ApplicationPage() {
                 actions={(i) => {
                   if (i.status !== 'SCHEDULED') return null;
                   const mine = can('rec.evaluation', 'create') && (!roundCards(i.id) || roundCards(i.id)!.some((c) => c.employeeId === me?.employeeId && c.status));
-                  if (!isHr) return mine ? <Button size="sm" variant="ghost" onClick={() => setScoring(i.id)}>Phiếu của tôi</Button> : null;
+                  if (!isHr) {
+                    return mine || app.canRecordResult ? (
+                      <>
+                        {mine ? <Button size="sm" variant="ghost" onClick={() => setScoring(i.id)}>Phiếu của tôi</Button> : null}
+                        {app.canRecordResult ? <Button size="sm" variant="ghost" onClick={() => setResulting(i)}>Chốt kết quả</Button> : null}
+                      </>
+                    ) : null;
+                  }
                   // Mỗi vòng một nút theo việc còn thiếu: giao phiếu, gửi thư mời, rồi chốt kết quả; việc khác vào menu.
                   const unassigned = (roundCards(i.id) ?? []).some((c) => !c.status);
                   const assignStep = { label: 'Giao phiếu', run: () => assign.mutate(i.id) };
@@ -429,7 +456,7 @@ export function ApplicationPage() {
               actions={
                 isHr ? (
                   <>
-                    {open ? <Button variant="outline" size="sm" onClick={() => setDialog('reject')}>Loại</Button> : null}
+                    {canEnd(app) ? <Button variant="outline" size="sm" onClick={() => setDialog('reject')}>Loại</Button> : null}
                     {primary ? <Button size="sm" disabled={move.isPending} onClick={primary.run}>{primary.label}</Button> : null}
                     {more.length ? (
                       <DropdownMenu>
@@ -451,7 +478,7 @@ export function ApplicationPage() {
               </div>
               <div className="space-y-4">
                 {/* Thư mời nhận việc chỉ có từ giai đoạn Đề nghị; hồ sơ đã kết thúc vẫn xem lại thư đã gửi. */}
-                {!['CONFIRMING', 'NEW', 'SCREENING', 'INTERVIEW'].includes(app.stage) ? <OfferPanel applicationId={app.id} stage={app.stage} canEdit={isHr} defaultWorkplace={null} /> : null}
+                {can('rec.pipeline') && !['CONFIRMING', 'NEW', 'SCREENING'].includes(app.stage) ? <OfferPanel applicationId={app.id} stage={app.stage} canEdit={isHr} defaultWorkplace={null} /> : null}
                 <Panel title="CV">
                   <ul className="space-y-1">
                     {app.cvs.map((cv, index) => (
@@ -462,7 +489,7 @@ export function ApplicationPage() {
                     ))}
                   </ul>
                   {can('rec.candidate', 'update') ? (
-                    <label className="text-primary mt-2 block cursor-pointer text-xs font-medium hover:underline">
+                    <label className="text-primary relative mt-2 block cursor-pointer text-xs font-medium hover:underline">
                       Thay CV mới
                       <input type="file" accept=".pdf,.docx" className="sr-only" onChange={(e) => e.target.files?.[0] && uploadCv.mutate(e.target.files[0])} />
                     </label>
@@ -514,6 +541,7 @@ export function ApplicationPage() {
               {rescheduling ? slots : null}
             </FormDialog>
             <ReasonDialog open={Boolean(cancelling)} onOpenChange={() => setCancelling(null)} title="Hủy vòng phỏng vấn" submitLabel="Hủy vòng" busy={cancelRound.isPending} onSubmit={(reason) => cancelRound.mutate(reason)} />
+            <ConsiderDialog open={considering} onClose={() => setConsidering(false)} busy={move.isPending} onConfirm={() => move.mutate({ to: 'OFFER' })} />
             <ReasonDialog open={back} onOpenChange={setBack} title="Lùi giai đoạn" busy={move.isPending} onSubmit={(reason) => move.mutate({ to: Object.keys(NEXT).find((k) => NEXT[k] === app.stage), reason })} />
             <FormDialog open={dialog === 'reject'} onOpenChange={close} title="Loại hồ sơ" busy={conclude.isPending} fields={[{ name: 'reason', label: 'Lý do', type: 'select', required: true, options: rejectReasons }, { name: 'note', label: 'Ghi chú', type: 'textarea' }]} onSubmit={(v) => conclude.mutate({ ...v, stage: 'REJECTED' })} />
             <ReasonDialog open={dialog === 'withdraw'} onOpenChange={close} title="Ứng viên rút" busy={conclude.isPending} onSubmit={(reason) => conclude.mutate({ stage: 'WITHDRAWN', reason })} />
@@ -582,6 +610,7 @@ export function ApplicationPage() {
               onSubmit={(v) => convert.mutate(v)}
             />
             {inviting ? <InviteDialog interviewId={inviting} onClose={() => setInviting(null)} /> : null}
+            {rejectionMail ? <RejectionDialog applicationId={app.id} onClose={() => setRejectionMail(false)} /> : null}
             {scoring ? <ScorecardDialog interviewId={scoring} onClose={() => setScoring(null)} /> : null}
             <FormDialog
               open={tagging}

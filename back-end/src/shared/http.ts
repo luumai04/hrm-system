@@ -28,6 +28,18 @@ export const optionalId = id.nullish().transform((v) => v ?? null);
 export const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
 export const blankToNull = <T extends z.ZodType>(schema: T) => schema.nullish().or(z.literal('')).transform((v) => v || null);
 
+// Giá trị các trường HR thêm cho loại đơn; form multipart gửi dạng chuỗi JSON.
+export const extraFields = z
+  .preprocess((v) => {
+    if (typeof v !== 'string') return v;
+    try {
+      return JSON.parse(v);
+    } catch {
+      return v;
+    }
+  }, z.record(z.string(), z.unknown(), 'Trường của đơn không hợp lệ.').optional())
+  .optional();
+
 export const idParam = (req: Request) => parse(id, req.params.id);
 
 // MVC: controller là nhóm hàm xử lý request của một chủ đề; routes.ts nối URL và quyền vào từng hàm.

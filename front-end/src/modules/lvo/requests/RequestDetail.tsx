@@ -1,25 +1,21 @@
-import { ArrowLeft, Check, CircleDot, MessageSquareReply, MessageSquareWarning, UserMinus, X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, Check, CircleDot, MessageSquareReply, MessageSquareWarning, X } from 'lucide-react';
+import { useState } from 'react';
 import { ReasonDialog } from '@/components/data/form';
 import { DataBlock, KeyValues, StatusBadge } from '@/components/data/page';
+import { RequestValues } from '@/components/data/request-values';
 import { Button } from '@/components/ui/button';
-import { api, fileUrl } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDateTime, fmtDay, fmtNumber } from '@/lib/format';
+import { fmtDateTime } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
+import type { FieldValue } from '@/lib/request-fields';
 import { cn } from '@/lib/utils';
-import { ProfileChanges } from '@/modules/core/ProfileRequests';
-import { REQUEST_ENDPOINTS, type RequestItem } from './model';
-import { StaffingImpact } from './StaffingImpact';
-
-interface LeaveDetail {
-  days: { date: string; session: string; value: number }[];
-  history: { id: number; at: string; actorName: string; action: string; reason: string | null }[];
-  files: { id: number; name: string }[];
-}
+import { groupOf } from './groups';
+import { Section } from './groups/section';
+import type { RequestItem } from './model';
 
 export interface ApprovalTrail {
+  fields: FieldValue[];
   level: number;
   levels: number;
   needsInfo: boolean;
@@ -41,33 +37,22 @@ export interface ApprovalTrail {
   actions: { id: number; level: number; action: 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT'; actorName: string; note: string | null; at: string }[];
 }
 
-const SESSION: Record<string, string> = { ALL: '', AM: ' sáng', PM: ' chiều' };
 const STEP_LABEL = { APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CURRENT: 'Đang chờ duyệt', WAITING: 'Chưa tới lượt' };
 const STEP_TONE = { APPROVED: 'tone-good', REJECTED: 'tone-bad', CURRENT: 'tone-info', WAITING: 'tone-none' };
 const APPROVER_STATUS = { APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', SKIPPED: 'Không cần duyệt', CURRENT: 'Đang chờ', WAITING: 'Chưa tới lượt' };
 const APPROVER_TONE = { APPROVED: 'good', REJECTED: 'bad', SKIPPED: 'none', CURRENT: 'info', WAITING: 'none' } as const;
 const ACTION_LABEL = { APPROVE: 'Duyệt', REJECT: 'Từ chối', REQUEST_INFO: 'Yêu cầu bổ sung', SUPPLEMENT: 'Bổ sung thông tin' };
 
-export const useTrail = (item: RequestItem | null) => useFetch<ApprovalTrail>(item ? `${REQUEST_ENDPOINTS[item.kind]}/${item.id}/approval` : null);
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="border-t pt-4">
-      <h3 className="mb-2 font-semibold">{title}</h3>
-      {children}
-    </section>
-  );
-}
+export const useTrail = (item: RequestItem | null) => useFetch<ApprovalTrail>(item ? `${item.path}/approval` : null);
 
 // Nội dung một đơn ở khung giữa: thanh nút theo quyền ở trên, rồi thông tin, quy trình duyệt nhiều cấp, trao đổi.
 export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () => void }) {
   const { actsAsHr } = useAuth();
   const [mode, setMode] = useState<'reject' | 'info' | 'supplement' | 'cancel' | null>(null);
   const trail = useTrail(item);
-  const leave = useFetch<LeaveDetail>(item.kind === 'leave' ? `/lvo/leave/${item.id}` : null);
-  const path = `${REQUEST_ENDPOINTS[item.kind]}/${item.id}`;
-  const navigate = useNavigate();
-  const refresh = ['/lvo', '/att', '/home', '/resignations', '/profile-requests', '/employees'];
+  const { path } = item;
+  const { Detail } = groupOf(item.kind);
+  const refresh = ['/lvo', '/att', '/home', '/resignations', '/proposals', '/profile-requests', '/employees'];
   const close = { refresh, onDone: () => setMode(null) };
   const approve = useAction(() => api.post(`${path}/approve`), { refresh, success: 'Đã duyệt đơn.' });
   const reject = useAction((reason: string) => api.post(`${path}/reject`, { reason }), { ...close, success: 'Đã từ chối đơn.' });
@@ -77,9 +62,11 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
   const t = trail.data;
   // Chính sách hủy của từng loại gốc nằm ở back-end (người tạo, hạn hủy, HR).
   const cancellable = Boolean(t?.canCancel);
-  const askReason = item.kind === 'leave' || item.kind === 'onsite' || item.kind === 'resignation';
+  const showImpact = item.status === 'PENDING' && Boolean(t?.canDecide || actsAsHr);
 
   return (
+    <Detail item={item} showImpact={showImpact} actsAsHr={actsAsHr}>
+      {(parts) => (
     <article className="bg-card flex min-h-0 flex-col rounded-xl border shadow-xs">
       <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-t-xl border-b bg-[var(--card)] px-4 py-3">
         <Button variant="ghost" size="icon" aria-label="Quay lại danh sách" className="lg:hidden" onClick={onBack}><ArrowLeft /></Button>
@@ -100,9 +87,9 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
               <Button variant="outline" onClick={() => setMode('info')}><MessageSquareWarning />Yêu cầu bổ sung</Button>
             </>
           ) : null}
-          {item.kind === 'resignation' && item.status === 'APPROVED' && actsAsHr ? <Button onClick={() => navigate(`/nhan-vien/${item.employeeId}?nghi-viec=1`)}><UserMinus />Cho nghỉ việc</Button> : null}
+          {parts.actions}
           {t?.canSupplement ? <Button onClick={() => setMode('supplement')}><MessageSquareReply />Bổ sung thông tin</Button> : null}
-          {cancellable ? <Button variant="ghost" onClick={() => (askReason ? setMode('cancel') : cancel.mutate(undefined))}>Hủy đơn</Button> : null}
+          {cancellable ? <Button variant="ghost" onClick={() => (parts.cancelNeedsReason ? setMode('cancel') : cancel.mutate(undefined))}>Hủy đơn</Button> : null}
         </div>
       </header>
 
@@ -117,18 +104,19 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
           items={[
             { label: 'Người gửi', value: item.employeeName },
             { label: 'Ngày gửi', value: fmtDateTime(item.createdAt) },
-            { label: item.kind === 'profile' ? 'Nội dung' : 'Thời gian đề xuất', value: item.when },
+            { label: parts.whenLabel ?? 'Thời gian đề xuất', value: item.when },
             { label: 'Nhóm đơn', value: item.group },
           ]}
         />
-        {item.profile ? (
-          <Section title="Thông tin đề nghị thay đổi">
-            <ProfileChanges request={{ ...item.profile, note: null }} />
+        {parts.before}
+        {item.reason ? (
+          <Section title={parts.reasonLabel ?? 'Lý do'}>
+            <p className="whitespace-pre-line">{item.reason}</p>
           </Section>
         ) : null}
-        {item.reason ? (
-          <Section title={item.kind === 'profile' ? 'Ghi chú' : 'Lý do'}>
-            <p className="whitespace-pre-line">{item.reason}</p>
+        {t?.fields.length ? (
+          <Section title="Thông tin trong đơn">
+            <RequestValues values={t.fields} />
           </Section>
         ) : null}
         {item.decisionReason ? (
@@ -136,19 +124,7 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
             <p>{item.decisionReason}</p>
           </Section>
         ) : null}
-        {item.status === 'PENDING' && (item.kind === 'leave' || item.kind === 'onsite' || item.kind === 'shift-change') && (t?.canDecide || actsAsHr) ? (
-          <Section title="Người còn làm nếu duyệt">
-            <StaffingImpact kind={item.kind} id={item.id} />
-          </Section>
-        ) : null}
-        {leave.data ? (
-          <Section title={`Ngày tính phép (${fmtNumber(leave.data.days.reduce((s, d) => s + d.value, 0), 1)})`}>
-            <p className="num">{leave.data.days.map((d) => `${fmtDay(d.date)}${SESSION[d.session] ?? ''}`).join(', ') || 'Không có ngày làm việc nào bị trừ'}</p>
-            {leave.data.files.map((f) => (
-              <a key={f.id} className="text-primary mt-1 block font-medium hover:underline" href={fileUrl(f.id)} target="_blank" rel="noreferrer">{f.name}</a>
-            ))}
-          </Section>
-        ) : null}
+        {parts.after}
 
         <Section title="Quy trình duyệt">
           <DataBlock query={trail} rows={2}>
@@ -186,12 +162,12 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
           </DataBlock>
         </Section>
 
-        {t?.actions.length || leave.data?.history.length ? (
+        {t?.actions.length || parts.history?.length ? (
           <Section title="Lịch sử xử lý">
             <ol className="border-border space-y-2 border-l pl-3">
               {[
-                ...(leave.data?.history.map((h) => ({ key: `h${h.id}`, at: h.at, text: `${h.action}, ${h.actorName}`, note: h.reason })) ?? []),
-                ...(t?.actions.filter((a) => item.kind !== 'leave' || a.action === 'REQUEST_INFO' || a.action === 'SUPPLEMENT' || (t.levels > 1 && a.action === 'APPROVE')).map((a) => ({ key: `a${a.id}`, at: a.at, text: `${ACTION_LABEL[a.action]}${a.action === 'APPROVE' && t.levels > 1 ? ` cấp ${a.level + 1}` : ''}, ${a.actorName}`, note: a.note })) ?? []),
+                ...(parts.history ?? []),
+                ...(t?.actions.filter((a) => !parts.history || a.action === 'REQUEST_INFO' || a.action === 'SUPPLEMENT' || (t.levels > 1 && a.action === 'APPROVE')).map((a) => ({ key: `a${a.id}`, at: a.at, text: `${ACTION_LABEL[a.action]}${a.action === 'APPROVE' && t.levels > 1 ? ` cấp ${a.level + 1}` : ''}, ${a.actorName}`, note: a.note })) ?? []),
               ]
                 .sort((a, b) => a.at.localeCompare(b.at))
                 .map((h) => (
@@ -211,5 +187,7 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
       <ReasonDialog open={mode === 'supplement'} onOpenChange={() => setMode(null)} title="Bổ sung thông tin" label="Nội dung bổ sung" submitLabel="Gửi" busy={supplement.isPending} onSubmit={(v) => supplement.mutate(v)} />
       <ReasonDialog open={mode === 'cancel'} onOpenChange={() => setMode(null)} title="Hủy đơn" submitLabel="Hủy đơn" busy={cancel.isPending} onSubmit={(v) => cancel.mutate(v)} />
     </article>
+      )}
+    </Detail>
   );
 }

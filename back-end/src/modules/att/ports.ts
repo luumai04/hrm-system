@@ -19,4 +19,5 @@ export interface GeoPosition {
 // LVO giữ địa điểm và quy tắc GPS (LVO-F13), ATT chỉ cần biết lượt chấm nằm ở đâu.
 export interface LocationPort {
   matchSite(position: GeoPosition): Promise<{ name: string; distance: number }>;
+  placeOf(position: GeoPosition): Promise<{ name: string; distance: number | null }>;
 }

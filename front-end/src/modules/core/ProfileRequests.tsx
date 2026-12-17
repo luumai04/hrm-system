@@ -155,7 +155,7 @@ function RequestCard({ request, canCancel }: { request: ProfileRequest; canCance
   );
 }
 
-// Người gửi thấy mọi đề nghị của mình; HR mở hồ sơ người khác chỉ thấy đề nghị đang chờ.
+// Người gửi thấy mọi đề nghị của mình; mở hồ sơ người khác thì chỉ thấy đề nghị đang chờ, và chỉ khi mình được xem hoặc đến lượt duyệt.
 export function ProfileRequestPanel({ employeeId, own }: { employeeId: number; own: boolean }) {
   const query = useFetch<ProfileRequest[]>('/profile-requests', { employeeId, status: own ? undefined : 'PENDING' });
   // Khối phụ của trang hồ sơ: chưa có đề nghị nào thì không chiếm chỗ, lỗi thì vẫn hiện để biết mà tải lại.

@@ -9,8 +9,10 @@ import { inScope } from './access.ts';
 import * as repo from '../models/approval.repo.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as org from '../models/org.repo.ts';
+import * as fieldValues from '../models/request-value.repo.ts';
+import type { FieldValue } from '../models/request-fields.ts';
 import { approvalProgress, approvedSlots, isLevelDone, pendingSlots, resolveLevels, type ApprovalLevel, type ApproverSlot } from '../models/policy.ts';
-import type { ApprovalType, ApproverKind, Decision, LevelMode, RequestGroup, RequestStatus } from '../models/schema.ts';
+import type { ApprovalType, ApproverKind, Decision, LevelMode, RequestGroup, RequestStatus, RequestValues } from '../models/schema.ts';
 
 export type { Decision, RequestStatus };
 
@@ -25,10 +27,10 @@ export const REQUEST_LABELS: Record<RequestStatus, string> = {
 
 const RESIGNED_REASON = 'Nhân viên đã nghỉ việc';
 
-export const APPROVAL_TYPES: Record<ApprovalType, string> = { leave: 'Đơn nghỉ', ot: 'Yêu cầu OT', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', 'late-early': 'Đi muộn, về sớm', onsite: 'Onsite', resignation: 'Xin nghỉ việc', profile: 'Cập nhật hồ sơ' };
+export const APPROVAL_TYPES: Record<ApprovalType, string> = { leave: 'Đơn nghỉ', ot: 'Yêu cầu OT', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', 'late-early': 'Đi muộn, về sớm', onsite: 'Onsite', resignation: 'Xin nghỉ việc', profile: 'Cập nhật hồ sơ', offer: 'Thư mời nhận việc', proposal: 'Đơn đề xuất' };
 // Nhóm của từng loại gốc (chủ dự án chốt 13/12/2026).
-export const GROUP_OF: Record<ApprovalType, RequestGroup> = { leave: 'ABSENCE', onsite: 'ABSENCE', ot: 'ATTENDANCE', adjustment: 'ATTENDANCE', 'shift-change': 'ATTENDANCE', 'late-early': 'ATTENDANCE', resignation: 'HR', profile: 'HR' };
-export const GROUP_LABELS: Record<RequestGroup, string> = { ABSENCE: 'Đơn vắng mặt', ATTENDANCE: 'Đơn sửa công', HR: 'Đơn nhân sự' };
+export const GROUP_OF: Record<ApprovalType, RequestGroup> = { leave: 'ABSENCE', onsite: 'ABSENCE', ot: 'ATTENDANCE', adjustment: 'ATTENDANCE', 'shift-change': 'ATTENDANCE', 'late-early': 'ATTENDANCE', resignation: 'HR', profile: 'HR', offer: 'HR', proposal: 'PROPOSAL' };
+export const GROUP_LABELS: Record<RequestGroup, string> = { ABSENCE: 'Đơn vắng mặt', ATTENDANCE: 'Đơn sửa công', HR: 'Đơn nhân sự', PROPOSAL: 'Đơn đề xuất' };
 export const APPROVER_KINDS: Record<ApproverKind, string> = { MANAGER: 'Quản lý trực tiếp', UPPER_MANAGER: 'Quản lý cấp trên', HEAD: 'Trưởng phòng', ROLE: 'Vai trò', EMPLOYEE: 'Người cụ thể' };
 export const LEVEL_MODES: Record<LevelMode, string> = { ANY: 'Một người duyệt là đủ', ALL: 'Tất cả cùng duyệt' };
 
@@ -63,6 +65,9 @@ export interface PendingRow {
   createdAt: string;
   // Mở trang cần xem thêm trước khi duyệt, vd. hồ sơ có đề nghị cập nhật.
   link?: string;
+  requestTypeId?: number | null;
+  // Số liệu nằm ở tiêu đề mặc định; khi tên loại HR tạo thay tiêu đề thì đưa xuống dòng chi tiết.
+  summary?: string;
 }
 
 // Phần khác nhau giữa các loại gốc (Strategy theo loại gốc); khung xử lý nằm ở createApprovalFlow.
@@ -73,6 +78,14 @@ export interface ApprovalSpec<R extends ApprovalRequest> {
   find(id: number): Promise<R | undefined>;
   // Quy trình duyệt của đơn: theo loại đơn trong danh mục.
   workflowOf(request: R): Promise<number>;
+  // Offer tính "Trưởng phòng" theo phòng đang tuyển, không theo phòng của người soạn (chốt 17/12/2026).
+  departmentOf?(request: R): Promise<number>;
+  // Số liệu để rẽ nhánh cấp duyệt; loại đơn không có số ngày, số tiền thì bỏ trống.
+  values?(request: R): RequestValues;
+  // Loại đơn giấu nội dung riêng với một số người xem được đơn (lý do nghỉ); bỏ trống là ai xem được đơn thì xem được trường.
+  canSeeFields?(actor: Actor, request: R): boolean | Promise<boolean>;
+  // Trang người duyệt cấp kế mở ra; bỏ trống là màn Đơn từ.
+  link?: string;
   setStatus(id: number, status: RequestStatus, decision: Decision): Promise<unknown>;
   assertOpen(request: R): Promise<void>;
   canCancel(actor: Actor, request: R): boolean | Promise<boolean>;
@@ -90,12 +103,29 @@ export interface ApprovalSpec<R extends ApprovalRequest> {
 const specs = new Map<ApprovalType, ApprovalSpec<ApprovalRequest>>();
 
 // Các trường chung của dòng hộp duyệt lấy thẳng từ bản ghi đơn.
-export const pendingPick = (r: { id: number; employeeId: number; code: string; reason: string | null; createdAt: string }) => ({ id: r.id, employeeId: r.employeeId, code: r.code, reason: r.reason, createdAt: r.createdAt });
+export const pendingPick = (r: { id: number; employeeId: number; code: string; reason: string | null; createdAt: string; requestTypeId?: number | null }) => ({ id: r.id, employeeId: r.employeeId, code: r.code, reason: r.reason, createdAt: r.createdAt, requestTypeId: r.requestTypeId });
+
+// Đơn thuộc loại HR tự tạo hiện tên loại đó thay cho tên đơn gốc; đơn Onsite giữ tiêu đề người gửi đặt.
+export async function customTypeNames() {
+  // Đơn đề xuất chỉ phân biệt nhau bằng tên loại, kể cả loại hệ thống.
+  return new Map((await repo.listRequestTypes()).filter((t) => t.base === 'proposal' || (!t.isSystem && t.base !== 'onsite')).map((t) => [t.id, t.name]));
+}
 
 // Hộp duyệt đọc qua bảng đăng ký nên thêm loại gốc mới không phải sửa nơi đọc.
 export async function pendingRequests(employeeIds: number[]) {
-  const rows: (PendingRow & { type: ApprovalType })[] = [];
-  for (const [type, spec] of specs) rows.push(...(await spec.pending(employeeIds)).map((r) => ({ ...r, type })));
+  const rows: (PendingRow & { type: ApprovalType; fields: FieldValue[] })[] = [];
+  const names = await customTypeNames();
+  for (const [type, spec] of specs) {
+    const pending = await spec.pending(employeeIds);
+    const fields = await fieldValues.valuesOfMany(type, pending.map((r) => r.id));
+    rows.push(
+      ...pending.map((r) => {
+        const name = names.get(r.requestTypeId ?? 0);
+        const detail = name && r.summary ? `${r.summary}, ${r.detail}` : r.detail;
+        return { ...r, title: name ?? r.title, detail, type, fields: fields.get(r.id) ?? [] };
+      }),
+    );
+  }
   return rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -141,29 +171,36 @@ export async function assertWorkflow(workflowId: number | null | undefined) {
 
 // --- Người duyệt từng cấp ---------------------------------------------------------
 
-async function chainOf(workflowId: number, employeeId: number): Promise<ApprovalLevel[]> {
+async function chainOf(workflowId: number, employeeId: number, departmentId?: number, values?: RequestValues): Promise<ApprovalLevel[]> {
   const workflow = (await repo.findWorkflow(workflowId)) ?? notFound('Quy trình duyệt');
   const employee = await employees.findLite(employeeId);
   const manager = employee?.managerId ? await employees.findLite(employee.managerId) : undefined;
-  const department = employee ? await org.findDepartment(employee.departmentId) : undefined;
+  const departmentOfChain = departmentId ?? employee?.departmentId;
+  const department = departmentOfChain ? await org.findDepartment(departmentOfChain) : undefined;
   const fixed = workflow.levels.flatMap((l) => l.approvers.flatMap((a) => (a.kind === 'EMPLOYEE' && a.employeeId ? [a.employeeId] : [])));
   const inactiveIds: number[] = [];
   for (const id of fixed) if ((await employees.findLite(id))?.status !== 'ACTIVE') inactiveIds.push(id);
-  const hrRole = (await repo.roleList()).find((r) => r.code === 'HR')!;
+  const roleList = await repo.roleList();
+  const roleIdOf = (code: string) => roleList.find((r) => r.code === code)!.id;
   return resolveLevels(workflow.levels, {
+    values,
     employeeId,
     managerId: employee?.managerId ?? null,
     upperManagerId: manager?.managerId ?? null,
     headId: department?.headEmployeeId ?? null,
     inactiveIds,
     roles: await repo.roleMembers(),
-    hrRoleId: hrRole.id,
+    hrRoleId: roleIdOf('HR'),
+    boardRoleId: roleIdOf('BOARD'),
   });
 }
 
 // Chuỗi tra lại mỗi lần, nên HR đổi quy trình thì áp dụng cho cấp kế tiếp của đơn đang chờ.
 async function stateOf<R extends ApprovalRequest>(spec: ApprovalSpec<R>, request: R) {
-  const levels = await chainOf(await spec.workflowOf(request), request.employeeId);
+  // Trường số tiền của đơn (nếu loại đơn có) dùng để chọn cấp duyệt.
+  const money = (await fieldValues.valuesOf(spec.type, request.id)).find((f) => f.type === 'money');
+  const values = { ...spec.values?.(request), ...(money ? { amount: money.value as number } : {}) };
+  const levels = await chainOf(await spec.workflowOf(request), request.employeeId, await spec.departmentOf?.(request), values);
   const actions = await repo.actionsOf(spec.type, request.id);
   return { levels, actions, ...approvalProgress(levels, actions) };
 }
@@ -198,8 +235,8 @@ async function labeller(levels: ApprovalLevel[]) {
 const joinOf = (mode: LevelMode) => (mode === 'ANY' ? ' hoặc ' : ' và ');
 
 // Người duyệt từng cấp để hiện trước khi gửi đơn.
-export async function approverNames(workflowId: number, employeeId: number) {
-  const levels = await chainOf(workflowId, employeeId);
+export async function approverNames(workflowId: number, employeeId: number, departmentId?: number, values?: RequestValues) {
+  const levels = await chainOf(workflowId, employeeId, departmentId, values);
   const label = await labeller(levels);
   return levels.map((l) => l.slots.map(label.short).join(joinOf(l.mode)));
 }
@@ -218,6 +255,21 @@ export async function approvalSummary(type: ApprovalType, request: ApprovalReque
 
 async function notifyLevel(notifier: Notifier, slots: ApproverSlot[], notice: Notice) {
   await notifier.toEmployees([...new Set(slots.flatMap((s) => s.employeeIds))], notice);
+}
+
+// Xem được đơn: trong phạm vi dữ liệu của chức năng, hoặc là một người duyệt trong quy trình của đơn.
+async function canViewRequest<R extends ApprovalRequest>(spec: ApprovalSpec<R>, actor: Actor, request: R) {
+  if (await inScope(actor, spec.fn, request.employeeId)) return true;
+  const state = await stateOf(spec, request);
+  return state.levels.some((l) => l.slots.some((s) => actor.employeeId !== null && s.employeeIds.includes(actor.employeeId)));
+}
+
+const seesFields = async <R extends ApprovalRequest>(spec: ApprovalSpec<R>, actor: Actor, request: R) => !spec.canSeeFields || (await spec.canSeeFields(actor, request));
+
+export async function canSeeRequestFields(actor: Actor, type: ApprovalType, requestId: number) {
+  const spec = specs.get(type);
+  const request = await spec?.find(requestId);
+  return Boolean(spec && request && (await canViewRequest(spec, actor, request)) && (await seesFields(spec, actor, request)));
 }
 
 // --- Khung duyệt --------------------------------------------------------------
@@ -258,7 +310,7 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
           code: 'NTF-APPROVAL-01',
           title: `${spec.title} chờ bạn duyệt (cấp ${next + 1}/${state.levels.length})`,
           body: `${actor.name} đã duyệt cấp ${next}.`,
-          link: '/don-tu',
+          link: spec.link ?? '/don-tu',
           email: true,
         });
         await audit(actor, `Duyệt cấp ${next} ${title}`, spec.fn, id, request.status, { level: next });
@@ -330,12 +382,7 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
     });
   }
 
-  // Xem được đơn: trong phạm vi dữ liệu của chức năng, hoặc là một người duyệt trong quy trình của đơn.
-  async function canView(actor: Actor, request: R) {
-    if (await inScope(actor, spec.fn, request.employeeId)) return true;
-    const state = await stateOf(spec, request);
-    return state.levels.some((l) => l.slots.some((s) => actor.employeeId !== null && s.employeeIds.includes(actor.employeeId)));
-  }
+  const canView = (actor: Actor, request: R) => canViewRequest(spec, actor, request);
 
   // Quy trình duyệt cho màn chi tiết: từng cấp, từng người duyệt trong cấp, trạng thái, nhật ký trao đổi.
   async function trail(actor: Actor, id: number) {
@@ -343,9 +390,11 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
     if (!(await canView(actor, request))) forbidden();
     const state = await stateOf(spec, request);
     const label = await labeller(state.levels);
+    const fields = (await seesFields(spec, actor, request)) ? await fieldValues.valuesOf(spec.type, id) : [];
     const legacyApproved = request.status === 'APPROVED' && !state.actions.some((a) => a.action === 'APPROVE');
     const canDecide = request.status === 'PENDING' && slotsFor(actor, state, request.employeeId).length > 0;
     return {
+      fields,
       level: state.level + 1,
       levels: state.levels.length,
       needsInfo: request.status === 'PENDING' && state.needsInfo,

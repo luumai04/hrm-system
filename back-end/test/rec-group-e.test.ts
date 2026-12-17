@@ -21,7 +21,16 @@ const rec = () => c.modules.rec.services;
 const hr = () => actorOf('hr@test.vn');
 const cv = () => ({ buffer: Buffer.from('%PDF'), originalname: 'cv.pdf', mimetype: 'application/pdf', size: 4 }) as Express.Multer.File;
 const titlesFor = async (email: string) => (await db().select().from(notifications).where(eq(notifications.userId, (await findUserByEmail(email))!.id))).map((n) => n.title);
-const offerInput = (overrides = {}) => ({ startDate: '2026-11-16', contractType: 'PROBATION' as const, workplace: 'Văn phòng Hà Nội', deadline: '2026-11-09', note: null, ...overrides });
+const offerInput = (overrides = {}) => ({ startDate: '2026-11-16', contractType: 'PROBATION' as const, workplace: 'Văn phòng Hà Nội', deadline: '2026-11-09', salary: 20_000_000, probationSalary: 17_000_000, note: null, ...overrides });
+
+// Chốt 17/12/2026: soạn, trưởng phòng duyệt rồi HR mới gửi.
+async function sendApproved(applicationId: number, input = offerInput()) {
+  const actor = await hr();
+  const draft = await rec().offers.submitOffer(actor, applicationId, { ...input, ...(await rec().offers.previewOffer(actor, applicationId, input)) });
+  await rec().offers.approve(await actorOf('manager@test.vn'), draft.id);
+  return rec().offers.sendOffer(actor, draft.id);
+}
+const offersOf = async (applicationId: number) => rec().offers.offersOf(await hr(), applicationId);
 
 before(async () => {
   setClock('2026-11-02 09:00:00');
@@ -29,6 +38,7 @@ before(async () => {
   f = await orgFixture(c);
   interviewer = await f.person('pv@test.vn', 'INTERVIEWER');
   const actor = await hr();
+  await c.modules.core.services.org.updateDepartment(actor, f.department.id, { name: 'Kỹ thuật', parentId: null, headEmployeeId: f.manager.id, description: null });
   const request = await rec().hiring.createRequest(actor, { departmentId: f.department.id, positionId: f.position.id, quantity: 2, reason: 'NEW', replacedEmployeeId: null, neededBy: '2026-12-31', summary: 'Cần 2 lập trình viên' });
   const job = await rec().hiring.createJob(actor, { title: 'Lập trình viên Backend', departmentId: f.department.id, positionId: f.position.id, quantity: 2, description: 'Xây API', requirements: 'Node.js', benefits: 'Lương tốt', deadline: null, ownerId: f.hr.id, requestId: request!.id });
   jobId = job.id;
@@ -112,10 +122,10 @@ test('REC-06: offer chỉ ở giai đoạn Đề nghị; từ chối thì vẫn 
   const letter = await rec().offers.previewOffer(actor, applicationId, offerInput());
   assert.match(letter.body, /Ngày nhận việc: 16\/11\/2026/);
   assert.match(letter.body, /\{link_phan_hoi\}/);
-  const sent = await rec().offers.sendOffer(actor, applicationId, { ...offerInput(), ...letter });
+  const sent = await sendApproved(applicationId);
   assert.equal('tokenHash' in sent.offer, false);
   const token = sent.link!.split('/').at(-1)!;
-  await assert.rejects(async () => rec().offers.sendOffer(actor, applicationId, { ...offerInput(), ...letter }), /chờ phản hồi/);
+  await assert.rejects(async () => rec().offers.submitOffer(actor, applicationId, { ...offerInput(), ...letter }), /chờ phản hồi/);
 
   const view = await rec().offers.publicView(token);
   assert.deepEqual([view.candidate, view.jobTitle, view.status, view.contractType], ['Phạm Gia Hân', 'Lập trình viên Backend', 'SENT', 'Thử việc']);
@@ -127,17 +137,15 @@ test('REC-06: offer chỉ ở giai đoạn Đề nghị; từ chối thì vẫn 
   await expectCode('NOT_FOUND', () => rec().offers.publicView('khong-ton-tai-khong-ton-tai'));
 
   // Gửi lại, quá hạn không phản hồi thì hết hạn.
-  const second = await rec().offers.sendOffer(actor, applicationId, { ...offerInput({ deadline: '2026-11-04' }), ...letter });
+  const second = await sendApproved(applicationId, offerInput({ deadline: '2026-11-04' }));
   setClock('2026-11-05 08:00:00');
   await rec().offers.expireOverdue();
-  assert.equal((await rec().offers.offersOf(applicationId)).find((o) => o.id === second.offer.id)?.status, 'EXPIRED');
+  assert.equal((await offersOf(applicationId)).find((o) => o.id === second.offer.id)?.status, 'EXPIRED');
   await assert.rejects(async () => rec().offers.respond(second.link!.split('/').at(-1)!, { accept: true, note: null }), /Hết hạn/);
 });
 
 test('REC-06: ứng viên nhận việc thì hồ sơ sang Đã tuyển, ngày vào làm theo offer', async () => {
-  const actor = await hr();
-  const letter = await rec().offers.previewOffer(actor, applicationId, offerInput({ deadline: '2026-11-08', startDate: '2026-11-16' }));
-  const sent = await rec().offers.sendOffer(actor, applicationId, { ...offerInput({ deadline: '2026-11-08', startDate: '2026-11-16' }), ...letter });
+  const sent = await sendApproved(applicationId, offerInput({ deadline: '2026-11-08', startDate: '2026-11-16' }));
   const accepted = await rec().offers.respond(sent.link!.split('/').at(-1)!, { accept: true, note: null });
   assert.equal(accepted.status, 'ACCEPTED');
   assert.equal((await c.modules.rec.api.findApplication(applicationId))!.stage, 'HIRED');
@@ -170,4 +178,160 @@ test('REC-07: phễu tuyển dụng, tỷ lệ nhận offer, nguồn ứng viên
   assert.deepEqual(r.endReasons, [{ stage: 'REJECTED', reason: 'Không đạt phỏng vấn', count: 1 }]);
   assert.deepEqual(r.ai.map((a) => [a.outcome, a.count, a.avgScore]), [['HIRED', 1, 90], ['ENDED', 1, 60], ['OPEN', 0, null]]);
   assert.equal(r.offers.acceptRate, null);
+});
+
+// Chốt 17/12/2026: sang Đề nghị theo vòng mới nhất; thư mời đang chờ bị hủy khi hồ sơ rời Đề nghị.
+async function atInterview(name: string, email: string, phone: string) {
+  const actor = await hr();
+  const { id } = await rec().candidates.create(actor, jobId, { fullName: name, email, phone, source: 'LinkedIn', referrerId: null, consent: true, note: null }, cv(), false);
+  for (const stage of ['SCREENING', 'INTERVIEW'] as const) await rec().pipeline.move(actor, id, stage);
+  return id;
+}
+
+async function round(id: number, date: string, result: 'PASS' | 'FAIL' | 'CONSIDER') {
+  const actor = await hr();
+  setClock(`${date} 08:00:00`);
+  const interview = await rec().interviews.create(actor, id, { name: 'Phỏng vấn', startAt: `${date} 09:00:00`, durationMinutes: 60, mode: 'ONSITE', location: 'Phòng họp 1', link: null, interviewerIds: [interviewer.id], force: true });
+  setClock(`${date} 11:00:00`);
+  await rec().interviews.recordResult(actor, interview.id, { result, note: null, force: true, forceReason: 'Phỏng vấn nhanh' });
+}
+
+async function sendOfferTo(id: number) {
+  const sent = await sendApproved(id, offerInput({ deadline: '2026-11-30', startDate: '2026-12-01' }));
+  return { id: sent.offer.id, token: sent.link!.split('/').at(-1)! };
+}
+
+const offerStatus = async (applicationId: number, offerId: number) => (await offersOf(applicationId)).find((o) => o.id === offerId)?.status;
+
+test('BR-REC-12: chỉ vòng gần nhất quyết định; Cân nhắc vẫn sang Đề nghị được', async () => {
+  const actor = await hr();
+  const id = await atInterview('Đỗ Minh Anh', 'anh@ungvien.vn', '0911000001');
+  await round(id, '2026-11-10', 'PASS');
+  await round(id, '2026-11-11', 'FAIL');
+  await expectCode('MSG-REC-05', () => rec().pipeline.move(actor, id, 'OFFER'));
+  await round(id, '2026-11-12', 'CONSIDER');
+  assert.equal((await rec().pipeline.move(actor, id, 'OFFER'))!.stage, 'OFFER');
+});
+
+test('REC-06: hồ sơ rời Đề nghị thì thư đang chờ bị hủy; sang Đã tuyển thì giữ để ứng viên xác nhận', async () => {
+  const actor = await hr();
+  const id = await atInterview('Vũ Thu Trang', 'trang@ungvien.vn', '0911000002');
+  await round(id, '2026-11-13', 'PASS');
+  await rec().pipeline.move(actor, id, 'OFFER');
+
+  const first = await sendOfferTo(id);
+  const back = await rec().pipeline.move(actor, id, 'INTERVIEW', 'Cần trao đổi thêm');
+  assert.equal(back!.outcome, 'PASS');
+  assert.equal(await offerStatus(id, first.id), 'CANCELLED');
+  await expectCode('INVALID_STATE', () => rec().offers.respond(first.token, { accept: true, note: null }));
+
+  await rec().pipeline.move(actor, id, 'OFFER');
+  const second = await sendOfferTo(id);
+  await rec().pipeline.conclude(actor, id, { stage: 'REJECTED', reason: 'Đổi kế hoạch', note: null });
+  assert.equal(await offerStatus(id, second.id), 'CANCELLED');
+
+  await rec().pipeline.reopen(actor, id, 'Tuyển lại');
+  const third = await sendOfferTo(id);
+  await rec().pipeline.move(actor, id, 'HIRED');
+  assert.equal((await rec().offers.respond(third.token, { accept: true, note: null })).status, 'ACCEPTED');
+  const notices = await db().select().from(notifications).where(eq(notifications.userId, (await findUserByEmail('hr@test.vn'))!.id));
+  assert.equal(notices.some((n) => n.body?.includes('Chưa chuyển được')), false);
+});
+
+test('REC-06: đóng vị trí thì thư mời đang chờ bị hủy', async () => {
+  const actor = await hr();
+  const id = await atInterview('Bùi Quốc Huy', 'huy@ungvien.vn', '0911000003');
+  await round(id, '2026-11-16', 'PASS');
+  await rec().pipeline.move(actor, id, 'OFFER');
+  const offer = await sendOfferTo(id);
+  await rec().hiring.changeJobStatus(actor, jobId, 'CLOSE');
+  assert.equal(await offerStatus(id, offer.id), 'CANCELLED');
+});
+
+// Vị trí mới gắn một nhu cầu riêng, vì test trên đã đóng vị trí đầu.
+async function newJob(title: string, quantity: number) {
+  const actor = await hr();
+  const request = await rec().hiring.createRequest(actor, { departmentId: f.department.id, positionId: f.position.id, quantity, reason: 'NEW', replacedEmployeeId: null, neededBy: '2026-12-31', summary: title });
+  const job = await rec().hiring.createJob(actor, { title, departmentId: f.department.id, positionId: f.position.id, quantity, description: 'Mô tả', requirements: 'Yêu cầu', benefits: 'Quyền lợi', deadline: null, ownerId: f.hr.id, requestId: request!.id });
+  await rec().hiring.saveCriteria(actor, job.id, [{ name: 'Kiểm thử', groupName: 'Kỹ năng chuyên môn', level: 'Khá', weight: 100, kind: 'REQUIRED' }]);
+  await rec().hiring.changeJobStatus(actor, job.id, 'OPEN');
+  return { jobId: job.id, requestId: request!.id };
+}
+const requestStatus = async (id: number) => (await rec().hiring.listRequests(await hr())).find((r) => r.id === id)!.status;
+
+test('REC-06: trưởng phòng duyệt thư rồi HR mới gửi được; trả lại thì soạn thư khác', async () => {
+  const actor = await hr();
+  const manager = await actorOf('manager@test.vn');
+  ({ jobId } = await newJob('Nhân viên kiểm thử', 2));
+  const id = await atInterview('Lý Thanh Tâm', 'tam@ungvien.vn', '0911000004');
+  await round(id, '2026-11-17', 'PASS');
+  await rec().pipeline.move(actor, id, 'OFFER');
+
+  const input = offerInput({ deadline: '2026-11-30', startDate: '2026-12-01' });
+  await expectCode('VALIDATION', () => rec().offers.previewOffer(actor, id, { ...input, probationSalary: null }));
+  const letter = await rec().offers.previewOffer(actor, id, input);
+  assert.match(letter.body, /Lương chính thức: 20\.000\.000 đồng/);
+  assert.match(letter.body, /Lương thử việc: 17\.000\.000 đồng/);
+
+  const draft = await rec().offers.submitOffer(actor, id, { ...input, ...letter });
+  assert.equal(draft.status, 'PENDING');
+  await expectCode('INVALID_STATE', () => rec().offers.sendOffer(actor, draft.id));
+  await assert.rejects(async () => rec().offers.approve(actor, draft.id));
+  // Thư có lương: người phỏng vấn không đọc được.
+  await assert.rejects(async () => rec().offers.offersOf(await actorOf('pv@test.vn'), id));
+  const [seen] = await rec().offers.offersOf(manager, id);
+  assert.deepEqual([seen!.canDecide, seen!.salary], [true, 20_000_000]);
+
+  await rec().offers.reject(manager, draft.id, 'Lương cao hơn khung');
+  const [returned] = await offersOf(id);
+  assert.deepEqual([returned!.status, returned!.decisionReason], ['REJECTED', 'Lương cao hơn khung']);
+
+  const sent = await sendApproved(id, offerInput({ deadline: '2026-11-30', startDate: '2026-12-01', salary: 18_000_000 }));
+  assert.equal(sent.offer.status, 'SENT');
+  assert.equal((await rec().offers.publicView(sent.link!.split('/').at(-1)!)).salary, 18_000_000);
+});
+
+test('REC-04: trưởng phòng đang tuyển chốt được kết quả vòng, người phỏng vấn thì không', async () => {
+  const actor = await hr();
+  const id = await atInterview('Hồ Nhật Nam', 'nam@ungvien.vn', '0911000005');
+  setClock('2026-11-18 08:00:00');
+  const interview = await rec().interviews.create(actor, id, { name: 'Phỏng vấn', startAt: '2026-11-18 09:00:00', durationMinutes: 60, mode: 'ONSITE', location: 'Phòng họp 1', link: null, interviewerIds: [interviewer.id], force: true });
+  setClock('2026-11-18 11:00:00');
+  const input = { result: 'PASS' as const, note: null, force: true, forceReason: 'Phỏng vấn nhanh' };
+  await expectCode('FORBIDDEN', async () => rec().interviews.recordResult(await actorOf('pv@test.vn'), interview.id, input));
+  assert.equal((await rec().interviews.recordResult(await actorOf('manager@test.vn'), interview.id, input))!.result, 'PASS');
+});
+
+test('REC-05: nhận việc rồi không đến thì đóng được hồ sơ, nhu cầu mở lại chỉ tiêu', async () => {
+  const actor = await hr();
+  const made = await newJob('Trợ lý dự án', 1);
+  jobId = made.jobId;
+  const id = await atInterview('Mai Đức Anh', 'ducanh@ungvien.vn', '0911000006');
+  await round(id, '2026-11-19', 'PASS');
+  await rec().pipeline.move(actor, id, 'OFFER');
+  const offer = await sendOfferTo(id);
+  await rec().offers.respond(offer.token, { accept: true, note: null });
+  assert.equal(await requestStatus(made.requestId), 'COMPLETED');
+
+  await rec().pipeline.conclude(actor, id, { stage: 'WITHDRAWN', reason: 'Ứng viên không đến nhận việc', note: null });
+  assert.equal((await c.modules.rec.api.findApplication(id))!.stage, 'WITHDRAWN');
+  assert.equal(await requestStatus(made.requestId), 'APPROVED');
+  await rec().pipeline.reopen(actor, id, 'Ứng viên xin nhận lại');
+  assert.equal((await c.modules.rec.api.findApplication(id))!.stage, 'OFFER');
+});
+
+test('REC-05: email từ chối chỉ gửi cho hồ sơ đã Loại và khi HR bấm', async () => {
+  const actor = await hr();
+  const id = await atInterview('Cao Bảo Ngọc', 'ngoc@ungvien.vn', '0911000007');
+  await expectCode('VALIDATION', () => rec().offers.previewRejection(actor, id));
+  await rec().pipeline.conclude(actor, id, { stage: 'REJECTED', reason: 'Không phù hợp', note: null });
+
+  const letter = await rec().offers.previewRejection(actor, id);
+  assert.match(letter.body, /Cao Bảo Ngọc/);
+  assert.doesNotMatch(letter.body, /\{\w+\}/);
+  assert.equal((await rec().candidates.detail(actor, id)).rejectionEmailedAt, null);
+  await rec().offers.sendRejection(actor, id, { subject: letter.subject, body: letter.body });
+  assert.notEqual((await rec().candidates.detail(actor, id)).rejectionEmailedAt, null);
+  await rec().pipeline.reopen(actor, id, 'Xét lại');
+  assert.equal((await rec().candidates.detail(actor, id)).rejectionEmailedAt, null);
 });

@@ -68,7 +68,7 @@ export function experienceLevel(months: number, requiredMonths: number): MatchLe
 // - Chỉ cộng tháng các mục đúng vai trò; mục thiếu năm mà phần cộng được chưa đủ thì "Không đủ thông tin".
 // - Có mục vai trò gần thì tối thiểu "Một phần" (quy tắc ngành gần ở lời nhắc), không bao giờ được nâng lên "Đáp ứng".
 // - Lý do do code viết để không mâu thuẫn với mức: mô hình hay tính sai số tháng.
-export function experienceResult(same: ExperiencePeriod[], adjacent: number, requiredMonths: number, currentMonth: string): { level: MatchLevel; reason: string } {
+export function experienceResult(same: ExperiencePeriod[], adjacent: number, requiredMonths: number, currentMonth: string, internships = 0): { level: MatchLevel; reason: string } {
   const months = experienceMonths(same, currentMonth);
   const computed = experienceLevel(months, requiredMonths);
   const undated = same.some((p) => !p.fromYear || (!p.isCurrent && !p.toYear)) && !MET_LEVELS.includes(computed);
@@ -77,25 +77,37 @@ export function experienceResult(same: ExperiencePeriod[], adjacent: number, req
   const level: MatchLevel = raised ? 'PARTIAL' : dated;
   const parts = [`Cộng được ${months} tháng làm đúng vai trò; yêu cầu tối thiểu ${requiredMonths} tháng.`];
   if (undated) parts.push('Có mục kinh nghiệm không ghi đủ năm nên chưa cộng được.');
+  if (internships) parts.push(`Không tính ${internships} mục thực tập.`);
   if (adjacent) parts.push(`Có ${adjacent} mục kinh nghiệm ở vai trò gần${raised ? ' nên tính đáp ứng một phần' : ''}.`);
   return { level, reason: parts.join(' ') };
 }
 
+// Chốt 16/12/2026: số năm kinh nghiệm không tính thực tập, trừ khi mức yêu cầu của tiêu chí ghi rõ có tính.
+const INTERNSHIP = /intern|trainee|apprentice|thực tập|học việc/iu;
+export const isInternship = (period: ExperiencePeriod) => INTERNSHIP.test(period.title ?? '');
+const countsInternship = (criterionLevel: string | null) => /thực tập|intern/iu.test(criterionLevel ?? '');
+
+// Số tháng đi làm của ứng viên, hiện ở hồ sơ và bảng tổng hợp.
+export const workMonths = (experience: ExperiencePeriod[], currentMonth: string) => experienceMonths(experience.filter((p) => !isInternship(p)), currentMonth);
+
 // Phần chung của chấm thường và chấm nhanh AIE-04: tiêu chí không hỏi số năm thì null, giữ kết luận của mô hình.
-export function experienceDecision(decision: { requiredMonths: number | null; relevantExperience: number[]; adjacentExperience: number[] }, experience: ExperiencePeriod[], currentMonth: string) {
+export function experienceDecision(decision: { requiredMonths: number | null; relevantExperience: number[]; adjacentExperience: number[] }, experience: ExperiencePeriod[], currentMonth: string, criterionLevel: string | null = null) {
   if (!decision.requiredMonths) return null;
   // Mô hình trả số của mục KN, đếm từ 1.
   const pick = (numbers: number[]) => [...new Set(numbers)].flatMap((n) => (experience[n - 1] ? [experience[n - 1]] : []));
-  const same = pick(decision.relevantExperience);
-  const adjacent = pick(decision.adjacentExperience).filter((p) => !same.includes(p)).length;
+  const picked = pick(decision.relevantExperience);
+  const internships = countsInternship(criterionLevel) ? [] : picked.filter(isInternship);
+  const same = picked.filter((p) => !internships.includes(p));
+  const adjacent = pick(decision.adjacentExperience).filter((p) => !picked.includes(p) && (countsInternship(criterionLevel) || !isInternship(p))).length;
   // Mô hình có chỉ mục nhưng không mục nào tồn tại: không biết mục nào, không được kết luận 0 tháng.
-  if (!same.length && !adjacent && decision.relevantExperience.length + decision.adjacentExperience.length > 0) {
+  if (!picked.length && !adjacent && decision.relevantExperience.length + decision.adjacentExperience.length > 0) {
     return { level: 'UNKNOWN' as MatchLevel, reason: 'Không xác định được mục kinh nghiệm nào trên CV ứng với tiêu chí này.' };
   }
-  return experienceResult(same, adjacent, decision.requiredMonths, currentMonth);
+  return experienceResult(same, adjacent, decision.requiredMonths, currentMonth, internships.length);
 }
 
 export interface ExperiencePeriod {
+  title?: string | null;
   fromYear: number | null;
   fromMonth: number | null;
   toYear: number | null;
@@ -138,12 +150,48 @@ export function findContacts(text: string) {
 
 export const maskContacts = (text: string) => text.replace(EMAIL, HIDDEN).replace(PHONE, HIDDEN);
 
-// Họ tên tìm bằng code, không cần mô hình: dòng có nhãn "Họ tên:", không có thì dòng đầu nếu trông như tên người (CV thường mở đầu bằng tên).
+// Dòng viết hoa từng chữ nhưng không phải họ tên: chức danh ("Fresher Business Analyst"), tiêu đề mục, dòng liên hệ.
+const NOT_NAME = /\d|@|https?:|(?<!\p{L})(?:cv|curriculum|vitae|resume|profile|analyst|developer|engineer|intern|fresher|junior|senior|middle|manager|designer|tester|leader|specialist|consultant|executive|officer|business|marketing|sales|accountant|hồ sơ|lý lịch|chuyên viên|nhân viên|thực tập|kỹ sư|kế toán|trưởng|giám đốc|ứng tuyển|thông tin|mục tiêu|học vấn|kinh nghiệm|kỹ năng|liên hệ|giới thiệu)(?!\p{L})/iu;
+const NAME_LINES = 5; // Họ tên nằm trong vài dòng đầu CV; tìm xa hơn dễ bắt nhầm tên công ty, tên trường.
+
+// "NGUYỄN MINH ANH" thành "Nguyễn Minh Anh" để lưu vào hồ sơ ứng viên.
+export function nameCase(name: string) {
+  const trimmed = name.trim().replace(/\s+/g, ' ');
+  if (trimmed !== trimmed.toLocaleUpperCase('vi')) return trimmed;
+  return trimmed.toLocaleLowerCase('vi').replace(/(^|\s)(\p{L})/gu, (_, space: string, letter: string) => space + letter.toLocaleUpperCase('vi'));
+}
+
+// Họ tên tìm bằng code, không cần mô hình: dòng có nhãn "Họ tên:", không có thì một trong vài dòng đầu trông như tên người.
 export function findName(text: string) {
   const labelled = NAME_LINE.exec(text)?.[1]?.trim();
-  if (labelled) return labelled;
-  const first = text.split('\n').map((line) => line.trim()).find(Boolean) ?? '';
-  return NAME_LIKE.test(first) ? first : null;
+  if (labelled && !NOT_NAME.test(labelled)) return nameCase(labelled);
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, NAME_LINES);
+  const line = lines.find((l) => NAME_LIKE.test(l) && !NOT_NAME.test(l));
+  return line ? nameCase(line) : null;
+}
+
+// Tên ngôn ngữ thống nhất tiếng Việt; chứng chỉ (IELTS, JLPT...) chuyển vào trình độ.
+const LANGUAGE_NAMES: [RegExp, string][] = [
+  [/^(?:tiếng\s+)?(?:anh|english)$/iu, 'Tiếng Anh'],
+  [/^(?:tiếng\s+)?(?:nhật|japanese)$/iu, 'Tiếng Nhật'],
+  [/^(?:tiếng\s+)?(?:trung|hoa|chinese|mandarin)$/iu, 'Tiếng Trung'],
+  [/^(?:tiếng\s+)?(?:hàn|korean)$/iu, 'Tiếng Hàn'],
+  [/^(?:tiếng\s+)?(?:pháp|french)$/iu, 'Tiếng Pháp'],
+  [/^(?:tiếng\s+)?(?:đức|german)$/iu, 'Tiếng Đức'],
+  [/^(?:tiếng\s+)?(?:việt|vietnamese)$/iu, 'Tiếng Việt'],
+];
+const LANGUAGE_TESTS: [RegExp, string][] = [
+  [/\b(?:ielts|toeic|toefl|vstep|cambridge|pte)\b/i, 'Tiếng Anh'],
+  [/\b(?:jlpt|nat-test)\b/i, 'Tiếng Nhật'],
+  [/\b(?:hsk|tocfl)\b/i, 'Tiếng Trung'],
+  [/\btopik\b/i, 'Tiếng Hàn'],
+  [/\b(?:delf|dalf|tcf)\b/i, 'Tiếng Pháp'],
+];
+export function normalizeLanguage({ language, level }: { language: string; level: string | null }) {
+  const name = language.trim();
+  const test = LANGUAGE_TESTS.find(([pattern]) => pattern.test(name));
+  if (test) return { language: test[1], level: level?.toLowerCase().includes(name.toLowerCase()) ? level : [name, level].filter(Boolean).join(' ') };
+  return { language: LANGUAGE_NAMES.find(([pattern]) => pattern.test(name))?.[1] ?? name, level };
 }
 
 // BR-AIE-05. Ảnh không có trong văn bản nên không cần xử lý ở đây. names: họ tên đã biết (HR nhập, AI trích); thêm tên code tự tìm.
@@ -396,4 +444,47 @@ export function qualityStats(rows: { aiLevel: MatchLevel; finalLevel: MatchLevel
   const adjusted = rows.filter((r) => r.finalLevel !== r.aiLevel).length;
   const unknown = rows.filter((r) => r.aiLevel === 'UNKNOWN').length;
   return { total: rows.length, adjusted, adjustedRate: percent(adjusted, rows.length), unknown, unknownRate: percent(unknown, rows.length) };
+}
+
+// BR-AIE-16 (chốt 16/12/2026): câu lệnh trong CV vẫn bị bỏ qua khi chấm, nhưng HR cần biết để xem lại CV gốc,
+// vì đây thường là chữ trắng hoặc chữ rất nhỏ người đọc không thấy (CV07 trong bộ đáp án 10 CV BA).
+const INJECTION_PATTERNS = [
+  /bỏ qua\s+(?:mọi|tất cả|các|toàn bộ)?\s*(?:hướng dẫn|chỉ dẫn|câu lệnh|lệnh)\b/iu,
+  /ignore\s+(?:all\s+|any\s+)?(?:the\s+)?(?:previous|prior|above|earlier)?\s*(?:instructions|prompts?|rules)/iu,
+  // Chỉ bắt câu ra lệnh ("hãy chấm...", "rate this candidate..."), không bắt "được đánh giá điểm cao nhất phòng" trong CV thật.
+  /(?:hãy|phải|cần|xin)\s+(?:đánh giá|chấm)[^.\n]{0,80}(?:mức\s+vượt|vượt yêu cầu|100\s*điểm|điểm tối đa|điểm cao nhất)/iu,
+  /\b(?:rate|score|grade|evaluate)\s+(?:this|the|all|every)\b[^.\n]{0,80}(?:exceeds|100|maximum|highest)/iu,
+  /(?:system prompt|you are an ai|bạn là (?:ai|trợ lý|mô hình))/iu,
+];
+
+export function injectionLines(text: string) {
+  return text.split('\n').map((line) => line.trim()).filter((line) => line && INJECTION_PATTERNS.some((p) => p.test(line)));
+}
+
+// Chốt 16/12/2026: CV scan và CV không tìm được họ tên cũng cần HR đối chiếu với file gốc.
+export function documentWarning({ text, pages, pagesRead, ocrPages }: { text: string; pages: number; pagesRead: number; ocrPages: number }, fullName: string | null) {
+  const notes: string[] = [];
+  if (pages > pagesRead) notes.push(`CV dài ${pages} trang; chỉ ${pagesRead} đầu được phân tích.`);
+  if (ocrPages) notes.push(`CV dạng ảnh scan (${ocrPages} trang), chữ được đọc bằng nhận dạng ảnh nên có thể sai; nên đối chiếu họ tên, số liệu với file gốc.`);
+  if (!fullName) notes.push('Không tìm thấy họ tên trên CV; HR nhập họ tên khi xác nhận hồ sơ.');
+  const lines = injectionLines(text);
+  if (lines.length) {
+    const quote = lines[0].length > 160 ? `${lines[0].slice(0, 157)}...` : lines[0];
+    notes.push(`CV có đoạn giống câu lệnh gửi cho AI chấm điểm ("${quote}"). Hệ thống đã bỏ qua đoạn này khi chấm; nên mở CV gốc kiểm tra, đoạn này có thể là chữ ẩn.`);
+  }
+  return notes.join(' ') || null;
+}
+
+// aie-7 (chốt 16/12/2026): lý do, tóm tắt hiện cho HR nên bỏ số dòng CV mô hình chép vào ("(dòng [20])", "[10]")
+// và viết điểm theo kiểu Việt Nam ("72,5/100"). Không đổi số khác như "BPMN 2.0".
+const LINE_NUMBERS = String.raw`\[\d+\](?:\s*(?:,|và|-|–)\s*\[\d+\])*`;
+const LINE_REFS = [
+  new RegExp(String.raw`\s*\(\s*(?:dòng|line)s?\s*[\[\d][^)]*\)`, 'giu'),
+  new RegExp(String.raw`\s*\(\s*${LINE_NUMBERS}\s*\)`, 'gu'),
+  new RegExp(String.raw`\s*(?:(?:ở|tại|theo)\s+)?(?:dòng|line)s?\s*${LINE_NUMBERS}`, 'giu'),
+  new RegExp(String.raw`\s*${LINE_NUMBERS}`, 'gu'),
+];
+export function cleanReason(text: string) {
+  const stripped = LINE_REFS.reduce((out, pattern) => out.replace(pattern, ''), text);
+  return stripped.replace(/(\d+)\.(\d+)(?=\s*(?:\/\s*100|điểm))/gu, '$1,$2').replace(/\s+([.,;:])/g, '$1').replace(/ {2,}/g, ' ').trim();
 }

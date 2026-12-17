@@ -11,8 +11,11 @@ const offerSchema = z.object({
   contractType: z.enum(['PROBATION', 'FIXED_TERM', 'INDEFINITE'], { error: 'Vui lòng chọn loại hợp đồng đầu tiên.' }),
   workplace: optionalText(255),
   deadline: dateStr,
+  salary: z.coerce.number({ error: 'Vui lòng nhập lương chính thức.' }).int().positive('Lương phải lớn hơn 0.').max(2_000_000_000, 'Mức lương quá lớn.'),
+  probationSalary: z.coerce.number().int().positive().max(2_000_000_000).nullish().transform((v) => v ?? null),
   note: optionalText(1000),
 });
+const decisionSchema = z.object({ reason: z.string().trim().max(500).optional() });
 const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{20,100}$/, 'Đường link không hợp lệ.');
 const respondSchema = z.object({ accept: z.boolean(), note: optionalText(1000) });
 
@@ -26,13 +29,30 @@ export function createOfferController({ offers }: { offers: OfferService }) {
       res.json(await offers.sendInvite(req.user, idParam(req), parse(letterSchema, req.body)));
     },
     async list(req, res) {
-      res.json(await offers.offersOf(idParam(req)));
+      res.json(await offers.offersOf(req.user, idParam(req)));
     },
     async preview(req, res) {
       res.json(await offers.previewOffer(req.user, idParam(req), parse(offerSchema, req.body)));
     },
+    async submit(req, res) {
+      res.status(201).json(await offers.submitOffer(req.user, idParam(req), parse(offerSchema.extend(letterSchema.shape), req.body)));
+    },
     async send(req, res) {
-      res.status(201).json(await offers.sendOffer(req.user, idParam(req), parse(offerSchema.extend(letterSchema.shape), req.body)));
+      res.json(await offers.sendOffer(req.user, idParam(req)));
+    },
+    async approve(req, res) {
+      await offers.approve(req.user, idParam(req));
+      res.json({ ok: true });
+    },
+    async reject(req, res) {
+      await offers.reject(req.user, idParam(req), parse(decisionSchema, req.body).reason ?? '');
+      res.json({ ok: true });
+    },
+    async previewRejection(req, res) {
+      res.json(await offers.previewRejection(req.user, idParam(req)));
+    },
+    async sendRejection(req, res) {
+      res.json(await offers.sendRejection(req.user, idParam(req), parse(letterSchema, req.body)));
     },
     async cancel(req, res) {
       res.json(await offers.cancelOffer(req.user, idParam(req)));

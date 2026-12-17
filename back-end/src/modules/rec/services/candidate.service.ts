@@ -7,9 +7,9 @@ import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import type { EventBus } from '../../../shared/events.ts';
 import { checkFiles, deleteFile, readStoredFile, saveFile, type UploadedFile } from '../../../shared/files.ts';
 import { setting } from '../../../shared/settings.ts';
-import { actorDepartmentIds, hasRole, seesEverything } from '../../core/index.ts';
+import { actorDepartmentIds, has, hasRole, seesEverything } from '../../core/index.ts';
 import type { EducationLevel } from '../../core/models/schema.ts';
-import { interviewScore, isOpenStage, MAX_BULK_CV, STAGE_LABELS, type ApplicationStage, type Outcome } from '../models/policy.ts';
+import { interviewScore, isOpenStage, MAX_BULK_CV, offerMachine, STAGE_LABELS, type ApplicationStage, type Outcome } from '../models/policy.ts';
 import * as repo from '../models/rec.repo.ts';
 import { recJobs, type RecApplication } from '../models/schema.ts';
 
@@ -68,9 +68,20 @@ export function createCandidateService({ events }: { events: EventBus }) {
   const cvMessage = () => `CV phải là PDF hoặc DOCX, tối đa ${setting('rec.cv_max_mb')} MB.`;
 
   async function moveStage(actor: Actor, application: RecApplication, to: ApplicationStage, reason?: string | null) {
-    // Tag kết quả gắn với giai đoạn hiện tại, chuyển giai đoạn thì xóa (chốt 13/12/2026).
-    await repo.updateApplication(application.id, { stage: to, stageAt: nowStr(), outcome: null });
+    // Tag kết quả gắn với giai đoạn hiện tại, chuyển giai đoạn thì xóa (chốt 13/12/2026); về Phỏng vấn thì lấy lại theo vòng mới nhất.
+    const outcome = to === 'INTERVIEW' ? await repo.latestRoundResult(application.id) : null;
+    await repo.updateApplication(application.id, { stage: to, stageAt: nowStr(), outcome });
     await repo.addStageHistory({ applicationId: application.id, fromStage: application.stage, toStage: to, actorName: actor.name, reason });
+    // Rời Đề nghị hoặc Đã tuyển thì thư mất hiệu lực; riêng sang Đã tuyển thì giữ thư đã gửi để ứng viên xác nhận.
+    if (application.stage === 'OFFER' || application.stage === 'HIRED') await cancelActiveOffer(actor, application.id, to === 'HIRED');
+  }
+
+  // Chốt 17/12/2026.
+  async function cancelActiveOffer(actor: Actor, applicationId: number, keepSent: boolean) {
+    const offer = await repo.activeOfferOf(applicationId);
+    if (!offer || (keepSent && offer.status === 'SENT')) return;
+    await repo.updateOffer(offer.id, { status: offerMachine.next(offer.status, 'CANCEL') });
+    await audit(actor, 'Hủy thư mời nhận việc', 'rec.pipeline', applicationId, offer.status, { offerId: offer.id });
   }
 
   async function assertOpenJob(jobId: number) {
@@ -79,8 +90,8 @@ export function createCandidateService({ events }: { events: EventBus }) {
   }
 
   // BR-REC-04: trùng ứng viên thì cảnh báo để HR chọn dùng hồ sơ có sẵn hoặc tạo mới.
-  async function assertNoDuplicate(input: CandidateInput, confirmNew: boolean) {
-    const duplicate = await repo.duplicateCandidate(input.email, input.phone);
+  async function assertNoDuplicate(input: CandidateInput, confirmNew: boolean, exceptId?: number) {
+    const duplicate = await repo.duplicateCandidate(input.email, input.phone, exceptId);
     if (duplicate && !confirmNew) {
       const via = duplicate.email === input.email ? 'email' : 'SĐT';
       fail('MSG-REC-02', `Đã có ứng viên ${duplicate.fullName} với ${via} này. Dùng hồ sơ có sẵn?`, 409, { candidateId: duplicate.id });
@@ -169,7 +180,8 @@ export function createCandidateService({ events }: { events: EventBus }) {
     if (application.stage !== 'CONFIRMING') fail('VALIDATION', 'Hồ sơ không ở trạng thái chờ xác nhận.');
     if (!input.email && !input.phone) fail('VALIDATION', 'Cần có email hoặc số điện thoại.');
     if (!input.consent) fail('VALIDATION', 'Phải ghi nhận đồng ý xử lý dữ liệu cá nhân trước khi lưu.');
-    if (!useCandidateId) await assertNoDuplicate(input, false);
+    // Ứng viên tạm của chính hồ sơ này đã được AI điền email, SĐT (fillExtracted) nên không tính là trùng.
+    if (!useCandidateId) await assertNoDuplicate(input, false, application.candidateId);
     const existing = useCandidateId ? await repo.applicationOf(useCandidateId, application.jobId) : null;
     if (existing) fail('MSG-REC-03', `Ứng viên đã có hồ sơ ở vị trí này (giai đoạn ${STAGE_LABELS[existing.stage]}).`);
     return tx(async () => {
@@ -289,11 +301,19 @@ export function createCandidateService({ events }: { events: EventBus }) {
     return (await repo.searchApplications(await applicationScope(actor), { id: applicationId })).length > 0;
   }
 
+  // Chốt 17/12/2026: HR hoặc trưởng bộ phận của vị trí đang tuyển được chốt kết quả vòng.
+  async function canRecordResult(actor: Actor, jobId: number) {
+    if (has(actor, 'rec.interview', 'update')) return true;
+    if (!hasRole(actor, 'MANAGER')) return false;
+    return (await actorDepartmentIds(actor)).includes((await repo.findJob(jobId))!.departmentId);
+  }
+
   async function detail(actor: Actor, applicationId: number) {
     const row = (await repo.findApplicationView(applicationId)) ?? notFound('Hồ sơ');
     if (!(await canSee(actor, applicationId))) forbidden();
     return {
       ...visible(actor, row, await isBlind(actor, applicationId)),
+      canRecordResult: await canRecordResult(actor, row.jobId),
       cvs: await repo.cvsOf(applicationId),
       history: await repo.stageHistory(applicationId),
       interviews: await repo.interviewsOf(applicationId),
@@ -317,5 +337,5 @@ export function createCandidateService({ events }: { events: EventBus }) {
     }
   }
 
-  return { moveStage, create, attach, update, replaceCv, bulkUpload, confirm, discard, fillExtracted, talentPool, addFromTalent, search, canSee, detail, visible, withScores, blindIds, isBlind, setOutcome, anonymizeExpired, applicationScope };
+  return { moveStage, create, attach, update, replaceCv, bulkUpload, confirm, discard, fillExtracted, talentPool, addFromTalent, search, canSee, detail, visible, withScores, blindIds, isBlind, setOutcome, canRecordResult, anonymizeExpired, applicationScope };
 }

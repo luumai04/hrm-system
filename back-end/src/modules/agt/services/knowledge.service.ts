@@ -6,11 +6,12 @@ import { readStoredFile } from '../../../shared/files.ts';
 import { setting } from '../../../shared/settings.ts';
 import type { CoreApi } from '../../core/index.ts';
 import * as repo from '../models/agt.repo.ts';
-import { splitSections, type Citation } from '../models/policy.ts';
+import { keywordScores, rankChunks, splitSections, type Citation } from '../models/policy.ts';
 
 const MAX_PAGES = 200;
 const EMBED_BATCH = 32;
-const TOP_K = 5;
+// Số đoạn gần nhất theo vector đưa vào bước xếp hạng lai.
+const CANDIDATES = 20;
 
 type CurrentDocument = Awaited<ReturnType<CoreApi['currentDocuments']>>[number];
 
@@ -64,17 +65,28 @@ export function createKnowledgeService({ core }: { core: Pick<CoreApi, 'currentD
     }
   }
 
-  // Trả các đoạn gần câu hỏi nhất, đánh số tiếp theo những đoạn đã trích trong lượt trả lời này.
+  // Trả các đoạn liên quan nhất, đánh số tiếp theo những đoạn đã trích trong lượt trả lời này.
+  // Không chờ tách đoạn ở đây: văn bản dài có thể mất vài phút, người hỏi sẽ bị quá thời gian. Văn bản chưa tách xong
+  // được tách ở nền và dùng từ lần hỏi sau; việc định kỳ 15 phút cũng làm việc này.
   async function search(query: string, embedding: ModelEndpoint, startAt: number): Promise<Citation[]> {
-    const current = await sync(embedding);
-    const ready = new Set((await repo.indexRows()).filter((r) => r.status === 'READY').map((r) => r.versionId));
+    const current = await core.currentDocuments();
+    const indexed = (await repo.indexRows()).filter((r) => r.embeddingModel === embedding.name);
+    if (current.some((d) => !indexed.some((r) => r.versionId === d.versionId))) {
+      void sync(embedding).catch((error: Error) => console.error('Tách đoạn tài liệu lỗi:', error.message));
+    }
+    const ready = new Set(indexed.filter((r) => r.status === 'READY').map((r) => r.versionId));
     const usable = current.filter((d) => ready.has(d.versionId));
     if (!usable.length) return [];
+    const versionIds = usable.map((d) => d.versionId);
+    const chunks = await repo.chunksOf(versionIds);
     const [vector] = await embed(embedding, [query], signal());
-    const rows = await repo.nearestChunks(usable.map((d) => d.versionId), vector, TOP_K);
-    return rows.map((row, i) => {
-      const doc = usable.find((d) => d.versionId === row.versionId)!;
-      return { n: startAt + i + 1, documentId: doc.documentId, title: doc.title, version: doc.version, section: row.section, text: row.text };
+    const byVector = await repo.nearestChunks(versionIds, vector, CANDIDATES);
+    const scores = keywordScores(query, chunks.map((c) => `${c.section}\n${c.text}`));
+    const byKeyword = chunks.map((c, i) => ({ id: c.id, score: scores[i] }));
+    return rankChunks(byVector.map((v) => ({ id: v.id, similarity: Number(v.similarity) })), byKeyword).map((id, i) => {
+      const chunk = chunks.find((c) => c.id === id)!;
+      const doc = usable.find((d) => d.versionId === chunk.versionId)!;
+      return { n: startAt + i + 1, documentId: doc.documentId, title: doc.title, version: doc.version, section: chunk.section, text: chunk.text };
     });
   }
 

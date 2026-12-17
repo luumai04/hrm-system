@@ -142,6 +142,8 @@ export function createInterviewService({ core, notifier, candidates, availabilit
   // F06.4, BR-REC-08. Chốt 13/12/2026: còn phiếu chưa nộp thì HR chỉ chốt được khi ghi rõ lý do.
   async function recordResult(actor: Actor, id: number, input: { result: InterviewResult; note: string | null; force: boolean; forceReason?: string | null }) {
     const row = (await repo.findInterview(id)) ?? notFound('Vòng phỏng vấn');
+    const application = (await repo.findApplication(row.applicationId))!;
+    if (!(await candidates.canRecordResult(actor, application.jobId))) forbidden('Chỉ HR hoặc trưởng bộ phận đang tuyển được chốt kết quả vòng.');
     if (!hasHappened(row)) fail('VALIDATION', 'Chỉ ghi kết quả sau giờ phỏng vấn.');
     const status = interviewMachine.next(row.status, 'COMPLETE');
     const missing = await missingCards(id);
@@ -266,9 +268,17 @@ export function createInterviewService({ core, notifier, candidates, availabilit
         await audit(actor, 'Nộp phiếu đánh giá', 'rec.evaluation', card.id);
         await events.emit('rec.scorecard.changed', { applicationId: interview.applicationId });
         await notifyOwner(interview.applicationId);
+        if (!(await missingCards(interviewId)).length) await askHeadToConclude(interview);
       }
     });
     return myScorecard(actor, interviewId);
+  }
+
+  // Chốt 17/12/2026: đủ phiếu thì nhắc trưởng phòng đang tuyển chốt kết quả vòng.
+  async function askHeadToConclude(interview: RecInterview) {
+    const application = (await repo.findApplication(interview.applicationId))!;
+    const head = await core.departmentHead((await repo.findJob(application.jobId))!.departmentId);
+    if (head) await notifier.toEmployees([head], { code: 'NTF-REC-12', title: `Đã đủ phiếu, chờ chốt kết quả: ${interview.name}`, link: `/tuyen-dung/ho-so/${application.id}` });
   }
 
   async function notifyOwner(applicationId: number) {

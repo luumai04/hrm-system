@@ -1,6 +1,7 @@
-import { boolean, doublePrecision, index, integer, pgTable, primaryKey, serial, text, unique } from 'drizzle-orm/pg-core';
+import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, serial, text, unique } from 'drizzle-orm/pg-core';
 import { at, day } from '../../../shared/schema.ts';
 import { approvalWorkflows, departments, employees, requestTypes, type ActiveStatus, type RequestStatus } from '../../core/models/schema.ts';
+import type { LayoutItem } from '../../core/models/request-fields.ts';
 import { attShifts } from '../../att/models/schema.ts';
 import type { DaySession, LedgerKind, OnsiteKind } from './policy.ts';
 
@@ -11,6 +12,10 @@ export const leaveTypes = pgTable('leave_types', {
   paid: boolean('paid').notNull(),
   deductAnnual: boolean('deduct_annual').notNull(),
   countsAsWork: boolean('counts_as_work').notNull().default(false),
+  // Đơn làm việc từ xa: ngày được duyệt thì chấm Online được; người đã chấm Online không cần đơn này.
+  remoteWork: boolean('remote_work').notNull().default(false),
+  // Đơn tính là đi làm nhưng duyệt xong vẫn phải chấm công mới có công.
+  requirePunch: boolean('require_punch').notNull().default(false),
   allowHalfDay: boolean('allow_half_day').notNull().default(true),
   noticeDays: integer('notice_days').notNull().default(1),
   backdateDays: integer('backdate_days').notNull().default(0),
@@ -21,6 +26,7 @@ export const leaveTypes = pgTable('leave_types', {
   description: text('description'),
   status: text('status').$type<ActiveStatus>().notNull().default('ACTIVE'),
   isSystem: boolean('is_system').notNull().default(false),
+  fields: jsonb('fields').$type<LayoutItem[]>().notNull().default([]),
 });
 
 export const leaveBalances = pgTable(
@@ -75,6 +81,8 @@ export const leaveRequests = pgTable(
     days: doublePrecision('days').notNull(),
     carryDays: doublePrecision('carry_days').notNull().default(0),
     reason: text('reason').notNull(),
+    // Chép từ loại đơn lúc gửi, để HR đổi loại đơn không làm ngày đã qua bị tính lại.
+    requirePunch: boolean('require_punch').notNull().default(false),
     status: text('status').$type<RequestStatus>().notNull().default('PENDING'),
     deciderId: integer('decider_id'),
     decidedAt: at('decided_at'),

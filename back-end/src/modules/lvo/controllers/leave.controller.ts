@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { blankToNull, controller, dateStr, id, idParam, optionalId, parse, queryOf } from '../../../shared/http.ts';
+import { blankToNull, controller, dateStr, extraFields, id, idParam, optionalId, parse, queryOf } from '../../../shared/http.ts';
 import type { RequestStatus } from '../../core/index.ts';
 import type { LeaveService } from '../services/leave.service.ts';
 
@@ -11,6 +11,7 @@ const leaveSchema = z.object({
   firstSession: session,
   lastSession: session,
   reason: z.string().trim().min(1, 'Vui lòng nhập lý do.').max(500),
+  extra: extraFields,
 });
 const newLeaveSchema = leaveSchema.extend({ employeeId: blankToNull(id), autoApprove: z.stringbool().default(false) });
 const previewSchema = leaveSchema.extend({ reason: z.string().default(''), employeeId: optionalId });
@@ -27,6 +28,7 @@ export function createLeaveController({ leaves }: { leaves: LeaveService }) {
       res.json(
         await leaves.list(req.user, {
           year: Number(q.year) || undefined,
+          from: q.from ? parse(dateStr, q.from) : undefined,
           status: q.status as RequestStatus | undefined,
           typeId: Number(q.typeId) || undefined,
           departmentId: Number(q.departmentId) || undefined,

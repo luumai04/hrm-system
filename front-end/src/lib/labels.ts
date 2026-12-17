@@ -71,6 +71,7 @@ export const DAY_TYPES: Record<string, string> = {
 
 export const EMPLOYEE_TYPES: Record<string, string> = { PROBATION: 'Thử việc', OFFICIAL: 'Chính thức' };
 export const WORK_TYPES: Record<string, string> = { FULL_TIME: 'Toàn thời gian', PART_TIME: 'Bán thời gian' };
+export const WORK_PLACES: Record<string, string> = { OFFICE: 'Tại văn phòng', REMOTE: 'Từ xa', HYBRID: 'Hybrid' };
 export const MARITAL_STATUSES: Record<string, string> = { SINGLE: 'Độc thân', MARRIED: 'Đã kết hôn', OTHER: 'Khác' };
 export const EDUCATION_LEVELS: Record<string, string> = { HIGH_SCHOOL: 'THPT', VOCATIONAL: 'Trung cấp', COLLEGE: 'Cao đẳng', BACHELOR: 'Đại học', MASTER: 'Thạc sĩ', DOCTOR: 'Tiến sĩ', OTHER: 'Khác' };
 export const GENDERS: Record<string, string> = { Nam: 'Nam', Nữ: 'Nữ', Khác: 'Khác' };
@@ -144,5 +145,4 @@ export const AGT_DOCUMENT_STATUSES: Record<string, { label: string; tone: Tone }
 // Danh mục quy trình duyệt và loại đơn (chốt 13/12/2026).
 export const APPROVER_KINDS: Record<string, string> = { MANAGER: 'Quản lý trực tiếp', UPPER_MANAGER: 'Quản lý cấp trên', HEAD: 'Trưởng phòng', ROLE: 'Vai trò', EMPLOYEE: 'Người cụ thể' };
 export const LEVEL_MODES: Record<string, string> = { ANY: 'Một người duyệt là đủ', ALL: 'Tất cả cùng duyệt' };
-export const REQUEST_BASES: Record<string, string> = { leave: 'Nghỉ', onsite: 'Onsite', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', ot: 'Làm thêm giờ', 'late-early': 'Đi muộn, về sớm', resignation: 'Xin nghỉ việc', profile: 'Cập nhật hồ sơ' };
-export const REQUEST_GROUP_OF: Record<string, string> = { leave: 'Đơn vắng mặt', onsite: 'Đơn vắng mặt', adjustment: 'Đơn sửa công', 'shift-change': 'Đơn sửa công', ot: 'Đơn sửa công', 'late-early': 'Đơn sửa công', resignation: 'Đơn nhân sự', profile: 'Đơn nhân sự' };
+export const REQUEST_BASES: Record<string, string> = { leave: 'Nghỉ', onsite: 'Onsite', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', ot: 'Làm thêm giờ', 'late-early': 'Đi muộn, về sớm', resignation: 'Xin nghỉ việc', profile: 'Cập nhật hồ sơ', proposal: 'Đề xuất' };

@@ -107,7 +107,7 @@ export const readStoredFile = async (id: number) => {
   return row ? { ...row, read: () => contentOf(row) } : undefined;
 };
 
-type FileGuard = (actor: Actor, ownerId: number) => boolean | Promise<boolean>;
+type FileGuard = (actor: Actor, ownerId: number, fileId: number) => boolean | Promise<boolean>;
 
 // Module đăng ký ai được đọc file của mình; loại không đăng ký thì ai đăng nhập cũng đọc được.
 const guards: Record<string, FileGuard> = {};
@@ -118,7 +118,7 @@ export const guardFiles = (ownerType: string, guard: FileGuard) => {
 export async function sendFile(actor: Actor, id: number, res: Response) {
   const row = (await readStoredFile(id)) ?? notFound('File');
   const guard = guards[row.ownerType];
-  if (guard && row.ownerId !== null && !(await guard(actor, row.ownerId))) forbidden();
+  if (guard && row.ownerId !== null && !(await guard(actor, row.ownerId, row.id))) forbidden();
   const content = await row.read();
   res.setHeader('Content-Type', row.mime);
   res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(row.name)}`);

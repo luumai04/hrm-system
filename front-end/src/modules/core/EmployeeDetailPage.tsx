@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, fmtSeniority, monthRange, todayText } from '@/lib/format';
 import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
-import { EDUCATION_LEVELS, EMPLOYEE_TYPES, MARITAL_STATUSES, WORK_TYPES } from '@/lib/labels';
+import { EDUCATION_LEVELS, EMPLOYEE_TYPES, MARITAL_STATUSES, WORK_PLACES, WORK_TYPES } from '@/lib/labels';
 import { AttendanceStrip, type CalendarDay } from '@/modules/att/shared';
 import { EmployeeContracts } from './ContractsPage';
 import { employeeFields } from './EmployeesPage';
@@ -31,6 +31,7 @@ interface EmployeeDetail {
   employeeType?: string;
   officialDate?: string | null;
   workType?: string;
+  workMode?: string;
   birthPlace?: string | null;
   hometown?: string | null;
   nationality?: string | null;
@@ -212,8 +213,8 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               {can('core.history') ? <TabsTrigger value="history">Lịch sử</TabsTrigger> : null}
             </TabsList>
             <TabsContent value="profile" className="space-y-4">
-              {/* Manager mở hồ sơ nhân viên Team thì không thấy đề nghị: chỉ người gửi và HR. */}
-              {(mine && can('core.profile_request')) || can('core.profile_request', 'approve') ? <ProfileRequestPanel employeeId={e.id} own={mine} /> : null}
+              {/* Người gửi, HR và người đang đến lượt duyệt thấy đề nghị; người khác nhận danh sách rỗng nên khối này tự ẩn. */}
+              {can('core.profile_request') ? <ProfileRequestPanel employeeId={e.id} own={mine} /> : null}
               {e.profileGaps?.length ? (
                 <p className="tone-warn rounded-lg px-4 py-3">
                   Hồ sơ còn thiếu: {e.profileGaps.join(', ')}. Bấm Sửa hồ sơ để bổ sung.
@@ -245,6 +246,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
                               { label: 'Ngày chính thức', value: fmtDate(e.officialDate) },
                               { label: 'Thâm niên', value: fmtSeniority(e.seniority) },
                               { label: 'Hình thức làm việc', value: e.workType ? WORK_TYPES[e.workType] : null },
+                              { label: 'Chế độ làm việc', value: e.workMode ? WORK_PLACES[e.workMode] : null },
                               { label: 'Ngày nghỉ việc', value: fmtDate(e.resignDate) },
                             ]
                           : []),

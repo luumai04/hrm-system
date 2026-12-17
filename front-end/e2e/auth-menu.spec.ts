@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test';
+import { ACCOUNTS, PASSWORD, login } from './helpers';
+
+test.describe('Đăng nhập', () => {
+  test('sai mật khẩu thì báo lỗi và ở lại trang đăng nhập', async ({ page }) => {
+    await page.goto('/dang-nhap');
+    await page.getByLabel('Email công ty').fill(ACCOUNTS.employee);
+    await page.getByLabel('Mật khẩu').fill(`${PASSWORD}-sai`);
+    await page.getByRole('button', { name: 'Đăng nhập' }).click();
+    await expect(page).toHaveURL(/dang-nhap/);
+    await expect(page.getByRole('alert').or(page.locator('[data-sonner-toast]')).first()).toBeVisible();
+  });
+
+  test('chưa đăng nhập mà vào trang trong thì bị đưa về đăng nhập', async ({ page }) => {
+    await page.goto('/don-tu');
+    await expect(page).toHaveURL(/dang-nhap/);
+  });
+
+  test('đúng mật khẩu thì vào được Tổng quan', async ({ page }) => {
+    await login(page, ACCOUNTS.employee);
+    await expect(page).toHaveURL('/');
+  });
+});
+
+// Mục menu nào không có quyền thì không xuất hiện, không hiện rồi mới báo lỗi.
+test.describe('Menu theo vai trò', () => {
+  const sidebar = (page: import('@playwright/test').Page) => page.getByRole('navigation').first();
+
+  test('Nhân viên không thấy mục quản lý', async ({ page }) => {
+    await login(page, ACCOUNTS.employee);
+    await expect(sidebar(page).getByText('Của tôi')).toBeVisible();
+    await expect(sidebar(page).getByText('Tuyển dụng')).toHaveCount(0);
+    await expect(sidebar(page).getByText('Hệ thống')).toHaveCount(0);
+    await expect(sidebar(page).getByText('Báo cáo')).toHaveCount(0);
+  });
+
+  test('HR thấy Tuyển dụng và Báo cáo nhưng không thấy Hệ thống', async ({ page }) => {
+    await login(page, ACCOUNTS.hr);
+    await expect(sidebar(page).getByText('Tuyển dụng')).toBeVisible();
+    await expect(sidebar(page).getByText('Báo cáo')).toBeVisible();
+  });
+
+  test('Nhân viên vào thẳng đường dẫn của HR thì không có dữ liệu', async ({ page }) => {
+    await login(page, ACCOUNTS.employee);
+    await page.goto('/he-thong/tai-khoan');
+    await expect(page.getByText('Bạn không có quyền thực hiện thao tác này.')).toBeVisible();
+  });
+});

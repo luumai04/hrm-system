@@ -47,6 +47,12 @@ export function nearestSite<S extends { lat: number; lng: number; radius: number
   return measured.find((m) => m.distance <= m.site.radius) ?? measured[0];
 }
 
+// Khoảng cách trong thông báo: dưới 1.000 m ghi bằng mét, từ 1.000 m ghi km một chữ số thập phân ("1,1 km").
+export function formatDistance(meters: number) {
+  const rounded = Math.round(meters);
+  return rounded < 1000 ? `${rounded} m` : `${(rounded / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
 export const sessionsClash = (a: DaySession, b: DaySession) => a === 'ALL' || b === 'ALL' || a === b;
 
 export interface BalanceFigures {

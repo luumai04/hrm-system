@@ -152,12 +152,16 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
   // NTF-ATT-06, NTF-LVO-08: yêu cầu chờ quá 2 ngày làm việc thì nhắc người duyệt.
   async function remindOverdue() {
     const overdue = await overdueItems();
-    const byApprover = new Map<number, number>();
+    const byApprover = new Map<number, { count: number; offer: boolean }>();
     for (const item of overdue) {
-      for (const id of await core.currentApprovers(item.type as ApprovalType, { id: item.id, employeeId: item.employeeId!, status: 'PENDING' })) byApprover.set(id, (byApprover.get(id) ?? 0) + 1);
+      for (const id of await core.currentApprovers(item.type as ApprovalType, { id: item.id, employeeId: item.employeeId!, status: 'PENDING' })) {
+        const due = byApprover.get(id) ?? { count: 0, offer: false };
+        byApprover.set(id, { count: due.count + 1, offer: due.offer || item.type === 'offer' });
+      }
     }
-    for (const [id, count] of byApprover) {
-      await notifier.toEmployees([id], { code: 'NTF-ATT-06', title: `${count} yêu cầu chờ duyệt quá 2 ngày làm việc`, link: '/don-tu', email: true });
+    for (const [id, { count, offer }] of byApprover) {
+      // Thư mời nhận việc không nằm ở trang Đơn từ nên mở Trang đầu.
+      await notifier.toEmployees([id], { code: 'NTF-ATT-06', title: `${count} yêu cầu chờ duyệt quá 2 ngày làm việc`, link: offer ? '/' : '/don-tu', email: true });
     }
   }
 

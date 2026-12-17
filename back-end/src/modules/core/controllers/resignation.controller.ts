@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { controller, dateStr, id, optionalId, parse, queryOf, reason } from '../../../shared/http.ts';
+import { controller, extraFields, dateStr, id, optionalId, parse, queryOf, reason } from '../../../shared/http.ts';
 import type { ResignationService } from '../services/resignation.service.ts';
 
-const createSchema = z.object({ lastDate: dateStr, reason, requestTypeId: optionalId });
+const createSchema = z.object({ lastDate: dateStr, reason, requestTypeId: optionalId, extra: extraFields });
 const listSchema = z.object({ employeeId: id.optional(), status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'COMPLETED']).optional() });
 
 // Đơn xin nghỉ việc: nhân viên gửi; duyệt, từ chối, hủy ở approval.controller.ts như các đơn khác.

@@ -108,7 +108,7 @@ export const activeDaysInRange = (employeeId: number, from: string, to: string, 
 
 export const approvedDayOf = (employeeId: number, date: string) =>
   db()
-    .select({ session: leaveRequestDays.session, paid: leaveTypes.paid, work: leaveTypes.countsAsWork, code: leaveTypes.code })
+    .select({ session: leaveRequestDays.session, paid: leaveTypes.paid, work: leaveTypes.countsAsWork, remote: leaveTypes.remoteWork, requirePunch: leaveRequests.requirePunch, code: leaveTypes.code })
     .from(leaveRequestDays)
     .innerJoin(leaveRequests, eq(leaveRequests.id, leaveRequestDays.requestId))
     .innerJoin(leaveTypes, eq(leaveTypes.id, leaveRequests.typeId))
@@ -126,6 +126,8 @@ const requestView = () =>
 
 export interface RequestFilter {
   year?: number;
+  // Đơn có ngày nghỉ cuối từ ngày này trở đi, không chặn phía sau nên đơn nghỉ xin trước vẫn hiện.
+  from?: string;
   status?: RequestStatus;
   typeId?: number;
   departmentId?: number;
@@ -137,6 +139,7 @@ export const listRequests = (scope: SQL | undefined, f: RequestFilter) =>
       and(
         scope,
         f.year ? sql`extract(year from ${leaveRequests.fromDate}) = ${f.year}` : undefined,
+        f.from ? gte(leaveRequests.toDate, f.from) : undefined,
         f.status ? eq(leaveRequests.status, f.status) : undefined,
         f.typeId ? eq(leaveRequests.typeId, f.typeId) : undefined,
         f.departmentId ? eq(employees.departmentId, f.departmentId) : undefined,

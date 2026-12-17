@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
+import type { FieldValue } from '@/lib/request-fields';
 
 export interface InboxItem {
-  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'recruit' | 'profile';
+  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'recruit' | 'profile' | 'offer' | 'proposal';
   id: number;
   code: string;
   employeeName: string;
@@ -18,6 +19,8 @@ export interface InboxItem {
   reason: string | null;
   createdAt: string;
   employeeId?: number;
+  // Trường HR thêm cho loại đơn.
+  fields?: FieldValue[];
   // Duyệt nhiều cấp: cấp hiện tại / tổng số cấp, đơn có đang chờ người gửi bổ sung không.
   level?: number;
   levels?: number;
@@ -29,7 +32,7 @@ export interface InboxItem {
 }
 
 // Mỗi loại yêu cầu chỉ khác đường dẫn API, nên thêm loại mới là thêm một dòng.
-const ENDPOINTS: Record<InboxItem['type'], string> = {
+export const INBOX_ENDPOINTS: Record<InboxItem['type'], string> = {
   leave: '/lvo/leave',
   onsite: '/lvo/onsite',
   ot: '/att/ot',
@@ -37,18 +40,20 @@ const ENDPOINTS: Record<InboxItem['type'], string> = {
   'shift-change': '/att/shift-changes',
   'late-early': '/att/late-early',
   resignation: '/resignations',
+  proposal: '/proposals',
   recruit: '/rec/requests',
   profile: '/profile-requests',
+  offer: '/rec/offers',
 };
 
-// Đơn từ (số trên menu Đơn từ) khác việc duyệt khác như nhu cầu tuyển dụng, đề nghị cập nhật hồ sơ.
-export const isRequestItem = (item: { type: string }) => item.type !== 'recruit';
+// Việc duyệt của Tuyển dụng không thuộc trang Đơn từ (và số trên menu Đơn từ).
+export const isRequestItem = (item: { type: string }) => item.type !== 'recruit' && item.type !== 'offer';
 
 export function InboxList({ items }: { items: InboxItem[] }) {
   const [rejecting, setRejecting] = useState<InboxItem | null>(null);
-  const refresh = ['/home', '/lvo', '/att', '/rec', '/profile-requests', '/resignations', '/employees'];
-  const approve = useAction((item: InboxItem) => api.post(`${ENDPOINTS[item.type]}/${item.id}/approve`), { refresh, success: 'Đã duyệt.' });
-  const reject = useAction(({ item, reason }: { item: InboxItem; reason: string }) => api.post(`${ENDPOINTS[item.type]}/${item.id}/reject`, { reason }), {
+  const refresh = ['/home', '/lvo', '/att', '/rec', '/profile-requests', '/resignations', '/proposals', '/employees'];
+  const approve = useAction((item: InboxItem) => api.post(`${INBOX_ENDPOINTS[item.type]}/${item.id}/approve`), { refresh, success: 'Đã duyệt.' });
+  const reject = useAction(({ item, reason }: { item: InboxItem; reason: string }) => api.post(`${INBOX_ENDPOINTS[item.type]}/${item.id}/reject`, { reason }), {
     refresh,
     success: 'Đã từ chối.',
     onDone: () => setRejecting(null),
@@ -64,6 +69,7 @@ export function InboxList({ items }: { items: InboxItem[] }) {
               </div>
               <div className="text-muted-foreground text-xs">{item.detail}</div>
               {item.reason ? <div className="mt-0.5 text-xs">{item.reason}</div> : null}
+              {item.fields?.length ? <div className="mt-0.5 text-xs break-words">{item.fields.map((f) => `${f.label}: ${f.text}`).join(' · ')}</div> : null}
               {item.warning ? (
                 <div className="tone-warn mt-1 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium">
                   <AlertTriangle aria-hidden className="size-3.5" />

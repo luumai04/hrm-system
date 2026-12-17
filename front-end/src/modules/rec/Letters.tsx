@@ -1,13 +1,13 @@
 import { Copy, Download, Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { FormDialog, type FormValues } from '@/components/data/form';
+import { FormDialog, ReasonDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Panel, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
-import { fmtDate, fmtDateTime, shiftDate, todayText } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtNumber, shiftDate, todayText } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { CONTRACT_TYPES, toOptions, type Tone } from '@/lib/labels';
 
@@ -18,15 +18,15 @@ interface Letter {
   body: string;
 }
 
-function LetterDialog({ open, title, letter, busy, onClose, onSend }: { open: boolean; title: string; letter: Letter | undefined; busy: boolean; onClose: () => void; onSend: (v: FormValues) => void }) {
+function LetterDialog({ open, title, letter, busy, onClose, onSend, submitLabel = 'Gửi thư', note = 'Sửa trực tiếp nội dung nếu cần.' }: { open: boolean; title: string; letter: Letter | undefined; busy: boolean; onClose: () => void; onSend: (v: FormValues) => void; submitLabel?: string; note?: string }) {
   return (
     <FormDialog
       open={open && Boolean(letter)}
       onOpenChange={(next) => !next && onClose()}
       title={title}
-      description={letter ? `Gửi tới ${letter.to}. Sửa trực tiếp nội dung nếu cần.` : undefined}
+      description={letter ? `Gửi tới ${letter.to}. ${note}` : undefined}
       wide
-      submitLabel="Gửi thư"
+      submitLabel={submitLabel}
       busy={busy}
       initial={letter ? { subject: letter.subject, body: letter.body } : undefined}
       fields={[
@@ -94,34 +94,70 @@ export function InviteDialog({ interviewId, onClose }: { interviewId: number; on
   );
 }
 
+// Chốt 17/12/2026: HR xem thư dựng từ mẫu rồi mới gửi; thư không kèm điểm AI.
+export function RejectionDialog({ applicationId, onClose }: { applicationId: number; onClose: () => void }) {
+  const preview = useFetch<Letter>(`/rec/applications/${applicationId}/rejection/preview`);
+  const [manual, setManual] = useState(false);
+  const send = useAction((v: FormValues) => api.post<{ mailLive: boolean }>(`/rec/applications/${applicationId}/rejection`, v), {
+    refresh: '/rec',
+    success: 'Đã ghi nhận email từ chối.',
+    onDone: (r: { mailLive: boolean }) => (r.mailLive ? onClose() : setManual(true)),
+  });
+  useEffect(() => {
+    if (!preview.error) return;
+    toast.error(preview.error.message);
+    onClose();
+  }, [preview.error]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <LetterDialog open={!manual} title="Email từ chối" letter={preview.data} busy={send.isPending} onClose={onClose} onSend={(v) => send.mutate(v)} />
+      <ManualSend open={manual} onClose={onClose} />
+    </>
+  );
+}
+
 interface Offer {
   id: number;
   startDate: string;
   contractType: string;
   workplace: string | null;
   deadline: string;
-  status: 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'CANCELLED';
+  salary: number | null;
+  probationSalary: number | null;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'CANCELLED';
+  decisionReason: string | null;
   responseNote: string | null;
   respondedAt: string | null;
-  sentBy: string;
+  draftedBy: string | null;
+  sentBy: string | null;
+  sentAt: string | null;
   createdAt: string;
+  canDecide: boolean;
+  approvers: string[];
 }
 
 const OFFER_STATUS: Record<Offer['status'], { label: string; tone: Tone }> = {
+  PENDING: { label: 'Chờ duyệt', tone: 'warn' },
+  APPROVED: { label: 'Đã duyệt, chờ gửi', tone: 'info' },
+  REJECTED: { label: 'Bị trả lại', tone: 'bad' },
   SENT: { label: 'Chờ ứng viên phản hồi', tone: 'warn' },
   ACCEPTED: { label: 'Đã nhận việc', tone: 'good' },
   DECLINED: { label: 'Đã từ chối', tone: 'bad' },
   EXPIRED: { label: 'Hết hạn', tone: 'none' },
   CANCELLED: { label: 'Đã hủy', tone: 'none' },
 };
+const ACTIVE: Offer['status'][] = ['PENDING', 'APPROVED', 'SENT'];
 
-// Thư mời nhận việc của một hồ sơ: lịch sử các lần gửi, gửi mới khi ở Đề nghị, hủy thư đang chờ.
+const money = (value: number) => `${fmtNumber(value, 0)} đ/tháng`;
+
+// Thư mời nhận việc của một hồ sơ: soạn khi ở Đề nghị, người duyệt duyệt ngay tại đây, HR gửi thư đã duyệt.
 export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: { applicationId: number; stage: string; canEdit: boolean; defaultWorkplace: string | null }) {
   const query = useFetch<Offer[]>(`/rec/applications/${applicationId}/offers`);
   const [step, setStep] = useState<'form' | 'letter' | null>(null);
   const [input, setInput] = useState<FormValues>({});
   const [letter, setLetter] = useState<Letter>();
   const [link, setLink] = useState<string>();
+  const [returning, setReturning] = useState<number | null>(null);
   const refresh = ['/rec', '/home'];
   const preview = useAction((v: FormValues) => api.post<Letter>(`/rec/applications/${applicationId}/offers/preview`, v), {
     onDone: (r: Letter) => {
@@ -129,21 +165,25 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
       setStep('letter');
     },
   });
-  const send = useAction((v: FormValues) => api.post<{ link?: string }>(`/rec/applications/${applicationId}/offers`, { ...input, ...v }), {
+  const submit = useAction((v: FormValues) => api.post(`/rec/applications/${applicationId}/offers`, { ...input, ...v }), {
+    refresh,
+    success: 'Đã gửi duyệt thư mời.',
+    onDone: () => setStep(null),
+  });
+  const approve = useAction((id: number) => api.post(`/rec/offers/${id}/approve`), { refresh, success: 'Đã duyệt thư mời.' });
+  const reject = useAction(({ id, reason }: { id: number; reason: string }) => api.post(`/rec/offers/${id}/reject`, { reason }), { refresh, success: 'Đã trả lại thư mời.', onDone: () => setReturning(null) });
+  const send = useAction((id: number) => api.post<{ link?: string }>(`/rec/offers/${id}/send`), {
     refresh,
     success: 'Đã gửi thư mời nhận việc.',
-    onDone: (r: { link?: string }) => {
-      setStep(null);
-      setLink(r.link);
-    },
+    onDone: (r: { link?: string }) => setLink(r.link),
   });
   const cancel = useAction((id: number) => api.post(`/rec/offers/${id}/cancel`), { refresh, success: 'Đã hủy thư mời.' });
   const offers = query.data ?? [];
   if (stage !== 'OFFER' && !offers.length) return null;
-  const waiting = offers.some((o) => o.status === 'SENT');
+  const active = offers.some((o) => ACTIVE.includes(o.status));
 
   return (
-    <Panel title="Thư mời nhận việc" actions={canEdit && stage === 'OFFER' && !waiting ? <Button size="sm" onClick={() => setStep('form')}><Send />Gửi offer</Button> : null}>
+    <Panel title="Thư mời nhận việc" actions={canEdit && stage === 'OFFER' && !active ? <Button size="sm" onClick={() => setStep('form')}><Send />Soạn offer</Button> : null}>
       <DataBlock query={query} rows={2}>
         {(rows) =>
           rows.length ? (
@@ -154,14 +194,33 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
                   <p>
                     Nhận việc <span className="num font-medium">{fmtDate(o.startDate)}</span>, {CONTRACT_TYPES[o.contractType]}
                   </p>
-                  <p className="text-muted-foreground text-xs">Gửi {fmtDateTime(o.createdAt)} bởi {o.sentBy}. Hạn phản hồi {fmtDate(o.deadline)}.</p>
+                  {o.salary ? (
+                    <p>
+                      Lương <span className="num font-medium">{money(o.salary)}</span>
+                      {o.probationSalary ? <>, thử việc <span className="num">{money(o.probationSalary)}</span></> : null}
+                    </p>
+                  ) : null}
+                  <p className="text-muted-foreground text-xs">
+                    {o.sentAt ? `Gửi ${fmtDateTime(o.sentAt)} bởi ${o.sentBy}` : `Soạn ${fmtDateTime(o.createdAt)}${o.draftedBy ? ` bởi ${o.draftedBy}` : ''}`}. Hạn phản hồi {fmtDate(o.deadline)}.
+                  </p>
+                  {o.status === 'PENDING' && o.approvers.length ? <p className="text-muted-foreground text-xs">Người duyệt: {o.approvers.join(', rồi ')}</p> : null}
+                  {o.status === 'REJECTED' && o.decisionReason ? <p className="text-xs">Lý do trả lại: {o.decisionReason}</p> : null}
                   {o.respondedAt ? <p className="text-xs">Ứng viên phản hồi {fmtDateTime(o.respondedAt)}{o.responseNote ? `: ${o.responseNote}` : ''}</p> : null}
-                  {canEdit && o.status === 'SENT' ? <Button size="sm" variant="ghost" className="-ml-2" onClick={() => cancel.mutate(o.id)}>Hủy thư mời</Button> : null}
+                  <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                    {o.canDecide ? (
+                      <>
+                        <Button size="sm" disabled={approve.isPending} onClick={() => approve.mutate(o.id)}>Duyệt</Button>
+                        <Button size="sm" variant="outline" onClick={() => setReturning(o.id)}>Trả lại</Button>
+                      </>
+                    ) : null}
+                    {canEdit && stage === 'OFFER' && o.status === 'APPROVED' ? <Button size="sm" disabled={send.isPending} onClick={() => send.mutate(o.id)}><Send />Gửi cho ứng viên</Button> : null}
+                    {canEdit && ACTIVE.includes(o.status) ? <Button size="sm" variant="ghost" onClick={() => cancel.mutate(o.id)}>Hủy thư mời</Button> : null}
+                  </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">Chưa gửi thư mời nhận việc. Ứng viên sẽ nhận link để bấm Nhận việc hoặc Từ chối; nhận việc thì hồ sơ tự sang Đã tuyển.</p>
+            <p className="text-muted-foreground text-sm">Chưa có thư mời. Thư được duyệt rồi mới gửi; ứng viên nhận link để bấm Nhận việc hoặc Từ chối.</p>
           )
         }
       </DataBlock>
@@ -169,23 +228,28 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
         open={step === 'form'}
         onOpenChange={(next) => !next && setStep(null)}
         title="Thư mời nhận việc"
-        description="Không ghi lương trong thư; hệ thống không quản lý lương."
+        description="Lương là số gộp (gross) theo tháng, được ghi trong thư."
         submitLabel="Xem thư"
         busy={preview.isPending}
         initial={{ contractType: 'PROBATION', workplace: defaultWorkplace, deadline: shiftDate(todayText(), 3), startDate: shiftDate(todayText(), 10) }}
         fields={[
           { name: 'startDate', label: 'Ngày nhận việc', type: 'date', required: true },
           { name: 'contractType', label: 'Hợp đồng đầu tiên', type: 'select', required: true, options: toOptions(CONTRACT_TYPES) },
+          { name: 'salary', label: 'Lương chính thức (đồng/tháng)', type: 'number', required: true },
+          { name: 'probationSalary', label: 'Lương thử việc (đồng/tháng)', type: 'number', required: true, when: (v) => v.contractType === 'PROBATION' },
           { name: 'workplace', label: 'Nơi làm việc' },
           { name: 'deadline', label: 'Hạn phản hồi', type: 'date', required: true, help: 'Quá hạn chưa phản hồi thì thư tự hết hạn' },
           { name: 'note', label: 'Ghi chú thêm trong thư', type: 'textarea', placeholder: 'Ví dụ: mang theo CCCD và sổ BHXH ngày đầu đi làm' },
         ]}
         onSubmit={(v) => {
-          setInput(v);
-          preview.mutate(v);
+          // Đổi loại hợp đồng thì bỏ lương thử việc đã nhập ở ô đang ẩn.
+          const next = { ...v, probationSalary: v.contractType === 'PROBATION' ? v.probationSalary : null };
+          setInput(next);
+          preview.mutate(next);
         }}
       />
-      <LetterDialog open={step === 'letter'} title="Xem và gửi thư mời nhận việc" letter={letter} busy={send.isPending} onClose={() => setStep(null)} onSend={(v) => send.mutate(v)} />
+      <LetterDialog open={step === 'letter'} title="Xem thư và gửi duyệt" note="Thư chỉ gửi đi sau khi được duyệt." submitLabel="Gửi duyệt" letter={letter} busy={submit.isPending} onClose={() => setStep(null)} onSend={(v) => submit.mutate(v)} />
+      <ReasonDialog open={returning !== null} onOpenChange={(next) => !next && setReturning(null)} title="Trả lại thư mời" submitLabel="Trả lại" busy={reject.isPending} onSubmit={(reason) => returning !== null && reject.mutate({ id: returning, reason })} />
       <ManualSend open={Boolean(link)} link={link} onClose={() => setLink(undefined)} />
     </Panel>
   );

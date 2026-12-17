@@ -88,9 +88,13 @@ export interface ToolCallRequest {
   arguments: string;
 }
 
+// extra_content: dữ liệu riêng của dịch vụ đi kèm lượt gọi công cụ, phải gửi trả nguyên vẹn ở vòng sau.
+// Gemini 3 để thought_signature ở đây và trả lỗi 400 nếu thiếu.
+type AssistantToolCall = { id: string; type: 'function'; function: { name: string; arguments: string }; extra_content?: unknown };
+
 export type ChatMessage =
   | { role: 'system' | 'user'; content: string }
-  | { role: 'assistant'; content: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] }
+  | { role: 'assistant'; content: string | null; tool_calls?: AssistantToolCall[] }
   | { role: 'tool'; tool_call_id: string; content: string };
 
 export interface ToolSpec {
@@ -106,7 +110,13 @@ const toolReply = z.object({
         message: z.object({
           content: z.string().nullish(),
           tool_calls: z
-            .array(z.object({ id: z.string().optional(), function: z.object({ name: z.string(), arguments: z.union([z.string(), z.record(z.string(), z.unknown())]).nullish() }) }))
+            .array(
+              z.object({
+                id: z.string().optional(),
+                function: z.object({ name: z.string(), arguments: z.union([z.string(), z.record(z.string(), z.unknown())]).nullish() }),
+                extra_content: z.unknown().optional(),
+              }),
+            )
             .nullish(),
         }),
       }),
@@ -131,9 +141,20 @@ export async function chatWithTools(model: ModelEndpoint, messages: ChatMessage[
     name: call.function.name,
     arguments: typeof call.function.arguments === 'string' ? call.function.arguments : JSON.stringify(call.function.arguments ?? {}),
   }));
+  const content = message.content?.trim() || null;
+  const assistant: ChatMessage = {
+    role: 'assistant',
+    content,
+    tool_calls: toolCalls.map((c, i) => {
+      const extra = message.tool_calls![i].extra_content;
+      return { id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments }, ...(extra === undefined ? {} : { extra_content: extra }) };
+    }),
+  };
   return {
-    content: message.content?.trim() || null,
+    content,
     toolCalls,
+    // Tin của mô hình để thêm vào hội thoại trước các kết quả công cụ.
+    assistant,
     usage: { input: reply.data.usage?.prompt_tokens ?? 0, output: reply.data.usage?.completion_tokens ?? 0 },
   };
 }

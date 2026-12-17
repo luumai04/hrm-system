@@ -136,6 +136,9 @@ test('Chuỗi duyệt: cấp Ban giám đốc là cả nhóm; thành viên duy n
   assert.deepEqual(keys(resolveLevels(steps, facts([]))), [['E:7'], ['R:2']]);
   assert.deepEqual(keys(resolveLevels([level('ANY', { kind: 'ROLE', roleId: HR }), level('ANY', { kind: 'ROLE', roleId: BOARD })], facts([9]))), [['R:2'], ['R:3']]);
   assert.deepEqual(keys(resolveLevels([level('ANY', { kind: 'ROLE', roleId: BOARD })], facts([1]))), [['R:2']]);
+  // Người gửi là HR duy nhất nên không còn ai để duyệt: chuyển Ban giám đốc.
+  const soleHr = { ...facts([9]), employeeId: 20, boardRoleId: BOARD };
+  assert.deepEqual(keys(resolveLevels([level('ANY', { kind: 'ROLE', roleId: HR })], soleHr)), [['R:3']]);
 });
 
 test('Cấp duyệt Ban giám đốc: Quản lý duyệt trước, thành viên Ban giám đốc duyệt sau; HR không duyệt thay được cấp này', async () => {

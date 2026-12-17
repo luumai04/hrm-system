@@ -1,9 +1,11 @@
-import { LocateFixed } from 'lucide-react';
+import { LocateFixed, MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { DataBlock, EmptyBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
+import { DataBlock, EmptyBlock, Panel, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { fmtTime } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { readPosition, type GeoPosition } from '@/lib/position';
@@ -20,7 +22,9 @@ interface CheckResult {
   message: string;
 }
 
-export default function GpsPage() {
+// Chế độ Onsite của màn Chấm công: chỉ chấm được khi có đơn Onsite đã duyệt, địa điểm lấy theo đơn.
+export default function OnsitePunch() {
+  const { can } = useAuth();
   const query = useFetch<Today>('/lvo/gps/today');
   const [position, setPosition] = useState<GeoPosition | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -54,7 +58,7 @@ export default function GpsPage() {
 
   return (
     <>
-      <PageHeader title="Chấm công Onsite" note={query.data?.shifts.length ? `Ca hôm nay: ${query.data.shifts.map((s) => `${s.startTime}–${s.endTime}`).join(', ')}` : undefined} />
+      {query.data?.shifts.length ? <p className="text-muted-foreground mb-3">Ca hôm nay: {query.data.shifts.map((s) => `${s.startTime}–${s.endTime}`).join(', ')}</p> : null}
       <DataBlock query={query} rows={4}>
         {(data) =>
           data.trips.length ? (
@@ -97,7 +101,10 @@ export default function GpsPage() {
               ) : null}
             </div>
           ) : (
-            <EmptyBlock>Hôm nay bạn không có Onsite được duyệt. Chấm công ở trang Tổng quan.</EmptyBlock>
+            <EmptyBlock icon={MapPin}>
+              <p>Bạn chưa có đơn Onsite được duyệt hôm nay.</p>
+              {can('lvo.onsite', 'create') ? <Button asChild className="mt-3"><Link to="/onsite?tao=moi">Tạo đơn Onsite</Link></Button> : null}
+            </EmptyBlock>
           )
         }
       </DataBlock>

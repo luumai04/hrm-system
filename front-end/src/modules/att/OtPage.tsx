@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, shiftDate, todayText } from '@/lib/format';
-import { useAction, useEmployeeOptions, useFetch, useRequestTypeField } from '@/lib/hooks';
+import { useAction, useCreateDialog, useEmployeeOptions, useFetch } from '@/lib/hooks';
+import { useRequestTypeField } from '@/lib/request-fields';
 import { REQUEST_STATUSES, toOptions } from '@/lib/labels';
 
 interface OtRow {
@@ -22,7 +23,7 @@ const RANGE = { from: shiftDate(todayText(), -90), to: shiftDate(todayText(), 60
 export function OtPage() {
   const { me, can } = useAuth();
   const canTeam = can('att.ot', 'approve');
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating, preset] = useCreateDialog();
   const [owner, setOwner] = useState(canTeam ? '' : 'mine');
   const [status, setStatus] = useState('');
   const query = useFetch<OtRow[]>('/att/ot', RANGE);
@@ -30,7 +31,11 @@ export function OtPage() {
   const refresh = ['/att', '/home'];
   const cancel = useAction((id: number) => api.post(`/att/ot/${id}/cancel`), { refresh, success: 'Đã hủy yêu cầu.' });
   const kinds = useRequestTypeField('ot', can('att.ot', 'create'));
-  const create = useAction((v: FormValues) => api.post('/att/ot', { ...v, requestTypeId: kinds.toId(v.requestTypeId), employeeIds: (v.employeeIds as string[] | undefined)?.map(Number) }), { refresh, success: 'Đã gửi yêu cầu OT.', onDone: () => setCreating(false) });
+  const send = async (v: FormValues) => {
+    const { values, extra } = await kinds.split(v);
+    return api.post('/att/ot', { ...values, extra, requestTypeId: kinds.toId(values.requestTypeId), employeeIds: (values.employeeIds as string[] | undefined)?.map(Number) });
+  };
+  const create = useAction(send, { refresh, success: 'Đã gửi yêu cầu OT.', onDone: () => setCreating(false) });
   const visible = (rows: OtRow[]) =>
     rows.filter((r) => (owner === 'mine' ? r.request.employeeId === me?.employeeId : owner === 'team' ? r.request.employeeId !== me?.employeeId : true) && (!status || r.request.status === status));
   return (
@@ -67,15 +72,15 @@ export function OtPage() {
         title="Tạo yêu cầu OT"
         submitLabel="Gửi"
         busy={create.isPending}
-        initial={{ date: todayText(), requestTypeId: kinds.initial }}
-        fields={[
-          ...kinds.fields,
+        initial={{ date: todayText(), requestTypeId: preset ?? kinds.initial }}
+        onChange={kinds.onChange}
+        fields={kinds.arrange([
           { name: 'date', label: 'Ngày', type: 'date', required: true },
           { name: 'startTime', label: 'Giờ bắt đầu', type: 'time', required: true },
           { name: 'endTime', label: 'Giờ kết thúc', type: 'time', required: true },
           { name: 'reason', label: 'Lý do', type: 'textarea', required: true },
           ...(canTeam ? [{ name: 'employeeIds', label: 'Tạo cho nhân viên trong Team', type: 'multi' as const, options: team, help: 'Bỏ trống là tạo cho bạn. Tạo cho Team thì được duyệt ngay.' }] : []),
-        ]}
+        ])}
         onSubmit={(v) => create.mutate(v)}
       />
     </>

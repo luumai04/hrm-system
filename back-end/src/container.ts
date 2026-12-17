@@ -7,7 +7,7 @@ import { createNotifier } from './shared/notifier.ts';
 import { createAgtModule } from './modules/agt/index.ts';
 import { createAieModule } from './modules/aie/index.ts';
 import { createAttModule, type AbsencePort, type LocationPort } from './modules/att/index.ts';
-import { createCoreModule, directory, type AttendancePort, type WorkflowUsagePort } from './modules/core/index.ts';
+import { createCoreModule, directory, type AttendancePort, type PunchProfilePort, type WorkflowUsagePort } from './modules/core/index.ts';
 import { createHomeModule } from './modules/home/index.ts';
 import { createLvoModule } from './modules/lvo/index.ts';
 import { createRecModule, type AvailabilityPort, type InterviewQuestionPort } from './modules/rec/index.ts';
@@ -26,12 +26,13 @@ export function createContainer() {
   // Port được cấp trước, cài đặt thật gán vào sau khi module tầng trên đã dựng xong.
   const attendance = {} as AttendancePort;
   const workflowUsage = {} as WorkflowUsagePort;
+  const punching = {} as PunchProfilePort;
   const absence = {} as AbsencePort;
   const location = {} as LocationPort;
   const availability = {} as AvailabilityPort;
   const questions = {} as InterviewQuestionPort;
 
-  const core = createCoreModule({ attendance, workflowUsage, events, notifier });
+  const core = createCoreModule({ attendance, workflowUsage, punching, events, notifier });
   const att = createAttModule({ core: core.api, absence, location, events, notifier });
   const lvo = createLvoModule({ core: core.api, att: att.api, events, notifier, geocoder: createNominatimGeocoder() });
 
@@ -42,6 +43,7 @@ export function createContainer() {
   const agt = createAgtModule({ core: core.api, usableModels: aie.api.usableModels, tools: [...core.tools, ...att.tools, ...lvo.tools, ...rec.tools, ...aie.tools] });
 
   Object.assign(attendance, att.attendance);
+  Object.assign(punching, att.punching);
   Object.assign(workflowUsage, lvo.workflowUsage);
   Object.assign(absence, lvo.absence);
   Object.assign(location, lvo.location);

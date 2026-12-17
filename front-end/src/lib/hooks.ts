@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import type { Field } from '@/components/data/form';
 import { api, ApiError } from './api';
 
 type Params = Parameters<typeof api.get>[1];
@@ -72,10 +72,16 @@ export const useEmployeeOptions = (status?: string) => {
   return (data ?? []).map((e) => ({ value: String(e.id), label: `${e.fullName} (${e.code})` }));
 };
 
-// Ô chọn loại đơn cho form OT, Onsite: chỉ hiện khi HR đã tạo thêm loại đơn cùng loại gốc; mặc định loại hệ thống.
-export function useRequestTypeField(base: string, enabled: boolean) {
-  const { data } = useFetch<{ id: number; name: string; isSystem: boolean }[]>(enabled ? '/request-types/active' : null, { base });
-  const fields: Field[] = data && data.length > 1 ? [{ name: 'requestTypeId', label: 'Loại đơn', type: 'select', required: true, full: true, options: data.map((t) => ({ value: String(t.id), label: t.name })) }] : [];
-  const system = data?.find((t) => t.isSystem);
-  return { fields, initial: system ? String(system.id) : undefined, toId: (v: unknown) => (v ? Number(v) : null) };
+// Hộp thoại tạo đơn của trang OT, Onsite: màn Đơn từ mở sẵn kèm loại đơn đã chọn bằng `?tao=<id>`.
+export function useCreateDialog() {
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tao');
+  // `?tao=moi` chỉ mở hộp thoại; số là loại đơn đã chọn sẵn.
+  const preset = asked && /^\d+$/.test(asked) ? asked : undefined;
+  const [open, setOpen] = useState(Boolean(asked));
+  const change = (next: boolean) => {
+    setOpen(next);
+    if (!next && asked) setParams((current) => { const rest = new URLSearchParams(current); rest.delete('tao'); return rest; }, { replace: true });
+  };
+  return [open, change, preset] as const;
 }

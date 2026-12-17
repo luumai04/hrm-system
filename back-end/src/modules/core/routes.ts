@@ -8,6 +8,7 @@ import type { ContractController } from './controllers/contract.controller.ts';
 import type { WorkforceReportController } from './controllers/workforce-report.controller.ts';
 import type { EmployeeController } from './controllers/employee.controller.ts';
 import type { OrgController } from './controllers/org.controller.ts';
+import type { ProposalController } from './controllers/proposal.controller.ts';
 import type { ProfileRequestController } from './controllers/profile-request.controller.ts';
 import type { ResignationController } from './controllers/resignation.controller.ts';
 import type { RoleController } from './controllers/role.controller.ts';
@@ -21,6 +22,7 @@ export interface CoreControllers {
   employee: EmployeeController;
   profileRequest: ProfileRequestController;
   resignation: ResignationController;
+  proposal: ProposalController;
   announcement: AnnouncementController;
   document: DocumentController;
   contract: ContractController;
@@ -29,7 +31,7 @@ export interface CoreControllers {
   role: RoleController;
   system: SystemController;
   workflow: WorkflowController;
-  approvals: Record<'resignations' | 'profile-requests', ApprovalController>;
+  approvals: Record<'resignations' | 'profile-requests' | 'proposals', ApprovalController>;
 }
 
 // /api/auth: đăng nhập, phiên, mật khẩu; chưa đăng nhập vẫn gọi được.
@@ -89,6 +91,8 @@ export function createCoreRoutes(c: CoreControllers) {
   // Đơn xin nghỉ việc; duyệt kiểm tra trong service theo chuỗi duyệt, như các đơn của ATT, LVO.
   router.get('/resignations', can('core.resignation'), c.resignation.list);
   router.post('/resignations', can('core.resignation', 'create'), c.resignation.create);
+  router.get('/proposals', can('core.proposal'), c.proposal.list);
+  router.post('/proposals', can('core.proposal', 'create'), c.proposal.create);
   // Quyền duyệt kiểm tra trong service theo quy trình duyệt của từng đơn.
   for (const [path, approval] of Object.entries(c.approvals)) {
     router.post(`/${path}/:id/approve`, approval.approve);
@@ -151,6 +155,8 @@ export function createCoreRoutes(c: CoreControllers) {
   router.get('/approval-workflows/roles', can('core.approval'), c.workflow.roles);
   router.get('/request-types', can('core.approval'), c.workflow.types);
   router.get('/request-types/active', c.workflow.activeTypes);
+  router.get('/request-people', c.workflow.people);
+  router.post('/request-files', upload.array('files'), c.workflow.uploadFiles);
   router.post('/request-types', can('core.approval', 'update'), c.workflow.createType);
   router.put('/request-types/:id', can('core.approval', 'update'), c.workflow.updateType);
 

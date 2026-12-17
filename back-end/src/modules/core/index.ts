@@ -19,6 +19,7 @@ import { createWorkforceReportController } from './controllers/workforce-report.
 import { createEmployeeController } from './controllers/employee.controller.ts';
 import { createOrgController } from './controllers/org.controller.ts';
 import { createProfileRequestController } from './controllers/profile-request.controller.ts';
+import { createProposalController } from './controllers/proposal.controller.ts';
 import { createResignationController } from './controllers/resignation.controller.ts';
 import { createRoleController } from './controllers/role.controller.ts';
 import { createSystemController } from './controllers/system.controller.ts';
@@ -28,13 +29,14 @@ import * as employeesRepo from './models/employee.repo.ts';
 import { newEmployeeSchema } from './models/employee.validation.ts';
 import * as orgRepo from './models/org.repo.ts';
 import { celebrations } from './models/policy.ts';
-import type { AttendancePort, WorkflowUsagePort } from './ports.ts';
+import type { AttendancePort, PunchProfilePort, WorkflowUsagePort } from './ports.ts';
 import { createAuthRoutes, createCoreRoutes } from './routes.ts';
 import { createAccountService, createUser } from './services/account.service.ts';
 import { createAnnouncementService } from './services/announcement.service.ts';
 import { createDocumentService } from './services/document.service.ts';
-import { approvalSummary, approverNames, currentApprovers, isCurrentApprover, pendingRequests, requestTypeFor, workflowOfType } from './services/approval.ts';
+import { approvalSummary, approverNames, customTypeNames, currentApprovers, isCurrentApprover, pendingRequests, requestTypeFor, workflowOfType } from './services/approval.ts';
 import { createWorkflowService } from './services/workflow.service.ts';
+import { canReadRequestFile, requestPeople, uploadRequestFiles } from './services/request-form.ts';
 import { createAuthService } from './services/auth.service.ts';
 import { createContractService } from './services/contract.service.ts';
 import { createWorkforceReportService } from './services/workforce-report.service.ts';
@@ -42,6 +44,7 @@ import { createEmployeeImportService } from './services/employee-import.service.
 import { createEmployeeService } from './services/employee.service.ts';
 import { createOrgService } from './services/org.service.ts';
 import { createProfileRequestService } from './services/profile-request.service.ts';
+import { createProposalService } from './services/proposal.service.ts';
 import { createResignationService } from './services/resignation.service.ts';
 
 // Phần ổn định dùng cho mọi module: middleware HTTP, phân quyền và khung duyệt yêu cầu.
@@ -64,10 +67,14 @@ export {
   seesEverything,
 } from './services/access.ts';
 export { APPROVAL_TYPES, assertWorkflow, createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, GROUP_LABELS, GROUP_OF, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
+export { assertNoRequiredFields, saveRequestFields, typeLayout } from './services/request-form.ts';
+export { checkLayout, type LayoutItem } from './models/request-fields.ts';
+export { layoutSchema } from './controllers/workflow.controller.ts';
+export type { RequestGroup } from './models/schema.ts';
 export type { ApprovalRequest, RequestStatus } from './services/approval.ts';
 export { createApprovalController, type ApprovalController } from './controllers/approval.controller.ts';
 export { directory, findUserByEmail } from './models/account.repo.ts';
-export type { AttendancePort, WorkflowUsagePort } from './ports.ts';
+export type { AttendancePort, PunchProfilePort, WorkflowUsagePort } from './ports.ts';
 export type { ApprovalType } from './models/schema.ts';
 export { expiringContracts, headcountOf, turnoverRate } from './models/workforce.ts';
 export type { StaffRow } from './models/workforce.ts';
@@ -135,6 +142,7 @@ async function seedDefaults() {
 interface Deps {
   attendance: AttendancePort;
   workflowUsage: WorkflowUsagePort;
+  punching: PunchProfilePort;
   events: EventBus;
   notifier: Notifier;
 }
@@ -142,7 +150,7 @@ interface Deps {
 export type CoreApi = ReturnType<typeof createCoreModule>['api'];
 
 // Facade của module: bên ngoài chỉ thấy routers, jobs và api.
-export function createCoreModule({ attendance, workflowUsage, events, notifier }: Deps) {
+export function createCoreModule({ attendance, workflowUsage, punching, events, notifier }: Deps) {
   const auth = createAuthService({ notifier });
   const workflows = createWorkflowService({ usage: workflowUsage });
   const org = createOrgService();
@@ -152,11 +160,14 @@ export function createCoreModule({ attendance, workflowUsage, events, notifier }
   const workforceReport = createWorkforceReportService({ contracts });
   const profileRequests = createProfileRequestService({ employeeService: employees, notifier });
   const resignations = createResignationService({ notifier });
+  const proposals = createProposalService({ notifier });
+  events.on('employee.resigned', ({ employeeId }) => proposals.cancelAfterResignation(employeeId));
   const imports = createEmployeeImportService({ employeeService: employees, accounts });
   const announcements = createAnnouncementService({ notifier });
   const documents = createDocumentService({ announcements });
 
   guardFiles('avatar', employees.canReadFile);
+  guardFiles('request-field', canReadRequestFile);
   guardFiles('contract', contracts.canReadFile);
   guardFiles('profile-request', profileRequests.canReadFile);
   guardFiles('announcement', announcements.canReadFile);
@@ -168,6 +179,7 @@ export function createCoreModule({ attendance, workflowUsage, events, notifier }
     employee: createEmployeeController({ employees, imports }),
     profileRequest: createProfileRequestController({ requests: profileRequests }),
     resignation: createResignationController({ resignations }),
+    proposal: createProposalController({ proposals }),
     announcement: createAnnouncementController({ announcements }),
     document: createDocumentController({ documents }),
     contract: createContractController({ contracts }),
@@ -176,7 +188,7 @@ export function createCoreModule({ attendance, workflowUsage, events, notifier }
     role: createRoleController({ accounts }),
     system: createSystemController({ accounts }),
     workflow: createWorkflowController({ workflows }),
-    approvals: { resignations: createApprovalController(resignations), 'profile-requests': createApprovalController(profileRequests) },
+    approvals: { resignations: createApprovalController(resignations), proposals: createApprovalController(proposals), 'profile-requests': createApprovalController(profileRequests) },
   });
 
   const jobs: Job[] = [
@@ -189,13 +201,15 @@ export function createCoreModule({ attendance, workflowUsage, events, notifier }
       await seedDefaults();
       await workflows.seed();
     },
-    authRouter: createAuthRoutes(createAuthController({ auth, org })),
+    authRouter: createAuthRoutes(createAuthController({ auth, org, punching })),
     router,
     jobs,
     // CORE mục 9.1: tool cho AI HR Agent.
     tools: createCoreTools({ employees, org }),
-    services: { auth, org, workflows, employees, accounts, contracts, profileRequests, resignations, imports, announcements, documents, workforceReport },
+    services: { requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, employees, accounts, contracts, profileRequests, resignations, proposals, imports, announcements, documents, workforceReport },
     api: {
+      // LVO gom đơn nhân sự cho màn Đơn từ.
+      requestLists: { resignations: resignations.list, profiles: profileRequests.list, proposals: proposals.list },
       // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.
       currentDocuments: documents.currentDocuments,
       setupGaps: employees.setupGaps,
@@ -219,6 +233,7 @@ export function createCoreModule({ attendance, workflowUsage, events, notifier }
       activeIdsInDepartments: employeesRepo.activeIdsInDepartments,
       companyName: async () => (await orgRepo.getCompany()).name,
       departmentName: async (id: number) => (await orgRepo.findDepartment(id))?.name ?? null,
+      departmentHead: async (id: number) => (await orgRepo.findDepartment(id))?.headEmployeeId ?? null,
       positionName: async (id: number) => (await orgRepo.findPosition(id))?.name ?? null,
       isActiveDepartment: async (id: number) => (await orgRepo.findDepartment(id))?.status === 'ACTIVE',
       isActivePosition: async (id: number) => (await orgRepo.findPosition(id))?.status === 'ACTIVE',
@@ -231,6 +246,7 @@ export function createCoreModule({ attendance, workflowUsage, events, notifier }
       currentApprovers,
       workflowOfType,
       requestTypeFor,
+      customTypeNames,
       activeRequestTypes: workflows.activeTypes,
     },
   };

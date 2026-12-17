@@ -38,8 +38,10 @@ export interface PunchLike {
 export interface Absence {
   session: 'ALL' | 'AM' | 'PM';
   paid: boolean;
-  // Loại đơn "Tính là đi làm" (WFH, đào tạo, hội nghị): đủ công như ngày đi làm, không cần chấm.
+  // Loại đơn "Tính là đi làm" (WFH, đào tạo, hội nghị): đủ công như ngày đi làm, không cần chấm, trừ khi requirePunch.
   work: boolean;
+  remote?: boolean;
+  requirePunch?: boolean;
   code: string;
 }
 
@@ -134,12 +136,16 @@ const timeStatus = (late: number, early: number): ResultStatus => (late && early
 // BR-ATT-12, BR-ATT-13.
 export function evaluateShift(shift: ShiftTimes, punches: PunchLike[], ctx: ShiftContext): ShiftEvaluation {
   const norm = shift.workValue;
-  const base = { checkIn: null, checkOut: null, lateMinutes: 0, earlyMinutes: 0, normValue: norm, leaveCode: null, onsite: ctx.onsite, adjusted: false };
-  if (ctx.holiday && !ctx.partTime) return { ...base, workValue: norm, status: 'HOLIDAY' };
-
   const absence = ctx.absences.find((a) => covers(a, shift));
-  if (absence?.work) return { ...base, workValue: norm, status: 'FULL', leaveCode: absence.code };
-  if (absence) return { ...base, workValue: absence.paid ? norm : 0, status: absence.paid ? 'LEAVE' : 'UNPAID', leaveCode: absence.code };
+  // Đơn làm từ xa phải chấm công: xét lượt chấm như ngày thường, chỉ ghi kèm mã đơn.
+  const punchedCode = absence?.work && absence.requirePunch ? absence.code : null;
+  const base = { checkIn: null, checkOut: null, lateMinutes: 0, earlyMinutes: 0, normValue: norm, leaveCode: punchedCode, onsite: ctx.onsite, adjusted: false };
+  if (ctx.holiday && !ctx.partTime) return { ...base, leaveCode: null, workValue: norm, status: 'HOLIDAY' };
+
+  if (absence && !punchedCode) {
+    if (absence.work) return { ...base, workValue: norm, status: 'FULL', leaveCode: absence.code };
+    return { ...base, workValue: absence.paid ? norm : 0, status: absence.paid ? 'LEAVE' : 'UNPAID', leaveCode: absence.code };
+  }
 
   const { checkIn, checkOut, adjusted, missing } = resolveInOut(shift, punches, ctx.onsite);
   const shown = { checkIn: checkIn === null ? null : fromMin(checkIn), checkOut: checkOut === null ? null : fromMin(checkOut), adjusted };
@@ -157,14 +163,15 @@ export function evaluateShift(shift: ShiftTimes, punches: PunchLike[], ctx: Shif
 
 // Số lượt nhân viên cần chấm trong ngày: ca ngày Lễ và ca đã có đơn nghỉ không yêu cầu chấm công (BR-ATT-13).
 export const requiredPunches = (shifts: ShiftTimes[], holiday: boolean, absences: Absence[]) =>
-  holiday ? 0 : shifts.filter((s) => !absences.some((a) => covers(a, s))).reduce((sum, s) => sum + s.checkInCount + s.checkOutCount, 0);
+  holiday ? 0 : shifts.filter((s) => !absences.some((a) => covers(a, s) && !(a.work && a.requirePunch))).reduce((sum, s) => sum + s.checkInCount + s.checkOutCount, 0);
 
 export const NEEDS_ATTENTION: ResultStatus[] = ['MISSING_IN', 'MISSING_OUT', 'ABSENT'];
 export const PRESENT: ResultStatus[] = ['FULL', 'LATE', 'EARLY', 'LATE_EARLY'];
 
 // Bán thời gian tính theo ca: chỉ ca thực sự đi làm (chấm đủ hoặc được điều chỉnh) mới là 1 ca; mọi loại nghỉ, kể cả có lương, là 0 ca.
-export const workedShift = (r: { status: ResultStatus; leaveCode: string | null }) => PRESENT.includes(r.status) && !r.leaveCode;
-export const shiftCount = (results: { status: ResultStatus; leaveCode: string | null }[]) => results.filter(workedShift).length;
+type ShiftDone = { status: ResultStatus; leaveCode: string | null; checkIn: string | null; checkOut: string | null };
+export const workedShift = (r: ShiftDone) => PRESENT.includes(r.status) && (!r.leaveCode || Boolean(r.checkIn || r.checkOut));
+export const shiftCount = (results: ShiftDone[]) => results.filter(workedShift).length;
 
 // Màu ngày trên Calendar View (F17.2): good xanh, warn vàng, bad đỏ, off tím, none xám.
 export type DayTone = 'good' | 'warn' | 'bad' | 'off' | 'none';

@@ -157,6 +157,17 @@ test('Quy trình duyệt: thiếu quản lý thì HR, bỏ người gửi, gộp
   assert.deepEqual(approvalProgress(levels, [{ action: 'REQUEST_INFO', level: 0, slots: null }, { action: 'SUPPLEMENT', level: 0, slots: null }]).needsInfo, false);
 });
 
+test('Rẽ nhánh duyệt: cấp có điều kiện chỉ áp dụng khi đạt ngưỡng; đơn không có số liệu đó thì vẫn qua cấp', () => {
+  const HR = 2;
+  const who = { employeeId: 5, managerId: 7, upperManagerId: null, headId: null, hrRoleId: HR, roles: new Map([[HR, [20]]]) };
+  const keys = (levels: ReturnType<typeof resolveLevels>) => levels.map((l) => l.slots.map((s) => s.key));
+  const steps = [level('ANY', { kind: 'MANAGER' }), { ...level('ANY', { kind: 'ROLE', roleId: HR }), when: { field: 'days' as const, min: 3 } }];
+  assert.deepEqual(keys(resolveLevels(steps, { ...who, values: { days: 2.5 } })), [['E:7']]);
+  assert.deepEqual(keys(resolveLevels(steps, { ...who, values: { days: 3 } })), [['E:7'], ['R:2']]);
+  assert.deepEqual(keys(resolveLevels(steps, { ...who, values: { amount: 1 } })), [['E:7'], ['R:2']]);
+  assert.deepEqual(keys(resolveLevels(steps, who)), [['E:7'], ['R:2']]);
+});
+
 test('Thâm niên chưa tròn tháng thì không tính; hồ sơ đủ trường thì không còn mục thiếu', () => {
   assert.deepEqual(seniority('2024-01-15', '2024-02-14'), { years: 0, months: 0 });
   assert.deepEqual(seniority('2020-05-10', '2026-10-30'), { years: 6, months: 5 });

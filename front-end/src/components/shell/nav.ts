@@ -3,6 +3,7 @@ import {
   BookOpen,
   BotMessageSquare,
   BriefcaseBusiness,
+  CalendarCheck,
   FileText,
   Fingerprint,
   Home,
@@ -26,7 +27,7 @@ export interface NavItem {
   access?: [string, NavAction?][];
   needsEmployee?: boolean;
   // Chỉ có khi Admin chọn chấm công trên hệ thống (core.attendance_mode = SYSTEM).
-  needsWebPunch?: boolean;
+  needsAppPunch?: boolean;
   badge?: 'inbox';
   // Trang chi tiết thuộc mục này, để menu vẫn sáng khi mở hồ sơ, vị trí...
   prefix?: string;
@@ -42,7 +43,7 @@ export const NAV: NavItem[] = [
     label: 'Của tôi',
     icon: UserRound,
     children: [
-      { label: 'Chấm công', to: '/cham-cong', access: [['att.punch', 'create']], needsEmployee: true, needsWebPunch: true },
+      { label: 'Chấm công', to: '/cham-cong', access: [['att.punch', 'create']], needsEmployee: true, needsAppPunch: true },
       { label: 'Công của tôi', to: '/cham-cong/cua-toi', access: [['att.punch', 'create']], needsEmployee: true },
       { label: 'Quỹ phép của tôi', to: '/phep-cua-toi', access: [['lvo.balance']], needsEmployee: true },
       { label: 'Hồ sơ của tôi', to: '/ho-so', needsEmployee: true },
@@ -162,7 +163,7 @@ export const NAV: NavItem[] = [
 // Thanh đáy trên điện thoại: 4 việc thường làm nhất của nhân viên.
 export const MOBILE_NAV: NavItem[] = [
   { label: 'Tổng quan', to: '/', icon: Home },
-  { label: 'Công', to: '/cham-cong/cua-toi', icon: Fingerprint, access: [['att.punch', 'create']], needsEmployee: true },
+  { label: 'Chấm công', to: '/cham-cong', icon: Fingerprint, access: [['att.punch', 'create']], needsEmployee: true, needsAppPunch: true },
+  { label: 'Công', to: '/cham-cong/cua-toi', icon: CalendarCheck, access: [['att.punch', 'create']], needsEmployee: true },
   { label: 'Đơn từ', to: '/don-tu', icon: FileText, access: [['lvo.leave', 'create']], needsEmployee: true },
-  { label: 'Onsite', to: '/onsite/cham-cong', icon: MapPin, access: [['lvo.gps', 'create']], needsEmployee: true },
 ];

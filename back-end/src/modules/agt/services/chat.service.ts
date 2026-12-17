@@ -11,7 +11,7 @@ import * as repo from '../models/agt.repo.ts';
 import { CARD_MINUTES, citedOnly, HISTORY_MESSAGES, MAX_TOOL_ROUNDS, SUMMARIZE_AFTER, titleOf, toolCallMachine, toolResultText, type Citation, type Proposal, type ToolCallStatus } from '../models/policy.ts';
 import type { AgtConversation, AgtToolCall } from '../models/schema.ts';
 import type { KnowledgeService } from './knowledge.service.ts';
-import { SEARCH_TOOL, SUMMARY_PROMPT, systemPrompt } from './prompts.ts';
+import { PROMPT_VERSION, SEARCH_TOOL, SUMMARY_PROMPT, summaryData, systemPrompt, toolData } from './prompts.ts';
 
 type Usable = { problem: string; llm?: undefined; embedding?: undefined } | { problem: null; llm: Endpoint; embedding: Endpoint };
 type Endpoint = { baseUrl: string; name: string; apiKey: string | null };
@@ -71,7 +71,7 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
   async function history(conversation: AgtConversation, beforeId: number): Promise<ChatMessage[]> {
     const rows = (await repo.unsummarized(conversation.id, conversation.summarizedUntil)).filter((m) => m.id < beforeId && !m.data?.error).slice(-HISTORY_MESSAGES);
     const recent: ChatMessage[] = rows.map((m) => (m.role === 'USER' ? { role: 'user', content: m.content } : { role: 'assistant', content: m.content }));
-    return conversation.summary ? [{ role: 'system', content: `Tóm tắt phần trước của hội thoại: ${conversation.summary}` }, ...recent] : recent;
+    return conversation.summary ? [{ role: 'user', content: summaryData(conversation.summary) }, ...recent] : recent;
   }
 
   async function record(turn: Turn, call: Pick<AgtToolCall, 'tool' | 'kind' | 'functionKey' | 'action' | 'status'> & Partial<AgtToolCall>, input: unknown) {
@@ -159,7 +159,8 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
       ...(await history(conversation, question.id)),
       { role: 'user', content: input.text },
     ];
-    const specs = [SEARCH_SPEC, ...tools.filter((t) => has(actor, t.fn, t.action)).map(toolSpec)];
+    // Thứ tự cố định theo tên: người cùng quyền gửi cùng một danh sách công cụ, dịch vụ AI cache được.
+    const specs = [SEARCH_SPEC, ...tools.filter((t) => has(actor, t.fn, t.action)).map(toolSpec)].sort((a, b) => a.name.localeCompare(b.name));
     const turn: Turn = { actor, conversationId: conversation.id, embedding, citations: [], callIds: [], proposals: [] };
     const usage = { input: 0, output: 0 };
     let answer: string | null = null;
@@ -175,10 +176,10 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
           answer = reply.content ?? NO_ANSWER;
           break;
         }
-        messages.push({ role: 'assistant', content: reply.content, tool_calls: reply.toolCalls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: c.arguments } })) });
+        messages.push(reply.assistant);
         for (const call of reply.toolCalls) {
           const result = await runTool(turn, call);
-          messages.push({ role: 'tool', tool_call_id: call.id, content: result });
+          messages.push({ role: 'tool', tool_call_id: call.id, content: toolData(call.name, result) });
           await repo.insertMessage({ conversationId: conversation.id, role: 'TOOL', content: `${call.name}: ${result}`.slice(0, 4000) });
         }
         // Có thẻ xác nhận thì dừng ở đây, câu trả lời cố định để mô hình không thể nói nhầm là đã gửi.
@@ -186,6 +187,8 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
       }
     } catch (error) {
       if (!(error instanceof ModelError)) throw error;
+      // Người dùng chỉ thấy câu báo thử lại; lý do thật in ra để Admin xem log server.
+      console.error(`Trợ lý AI lỗi gọi mô hình (${error.type}):`, error.message);
       modelDown = true;
       answer = MODEL_DOWN;
     }
@@ -197,6 +200,7 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
       content,
       data: { citations: citedOnly(content, turn.citations), proposals: turn.proposals, ...(modelDown ? { error: true } : {}) },
       llmModel: llm.name,
+      promptVersion: PROMPT_VERSION,
       inputTokens: usage.input,
       outputTokens: usage.output,
     });
@@ -210,10 +214,16 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
     const call = (await repo.findToolCall(toolCallId)) ?? notFound('Thẻ xác nhận');
     if (call.userId !== actor.id || call.kind !== 'WRITE') forbidden();
     if (call.status === 'PROPOSED' && call.expiresAt! < nowStr()) {
-      await repo.updateToolCall(call.id, { status: toolCallMachine.next(call.status, 'expire'), decidedAt: nowStr() });
+      await repo.decideProposed(call.id, { status: toolCallMachine.next(call.status, 'expire'), decidedAt: nowStr() });
       fail('VALIDATION', `Thẻ xác nhận đã hết hạn sau ${CARD_MINUTES} phút. Hãy nhờ trợ lý tạo lại.`);
     }
     return call;
+  }
+
+  async function decide(call: AgtToolCall, action: 'confirm' | 'cancel') {
+    const [claimed] = await repo.decideProposed(call.id, { status: toolCallMachine.next(call.status, action), decidedAt: nowStr() });
+    // Lần bấm khác đã xử lý trước: đọc trạng thái mới để báo đúng lỗi chuyển trạng thái.
+    if (!claimed) toolCallMachine.next((await repo.findToolCall(call.id))!.status, action);
   }
 
   async function reply(conversationId: number, content: string) {
@@ -225,7 +235,7 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
   // AGT-02: chỉ gửi khi người dùng bấm Xác nhận; mọi BR của chức năng gốc được kiểm tra lại lúc này.
   async function confirm(actor: Actor, toolCallId: number) {
     const call = await proposalOf(actor, toolCallId);
-    await repo.updateToolCall(call.id, { status: toolCallMachine.next(call.status, 'confirm'), decidedAt: nowStr() });
+    await decide(call, 'confirm');
     const tool = byName.get(call.tool)!;
     const source = call.messageId ? await repo.findMessage(call.messageId) : undefined;
     const title = source?.data?.proposals?.find((p) => p.toolCallId === call.id)?.card.title ?? 'Yêu cầu';
@@ -249,7 +259,7 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
 
   async function cancel(actor: Actor, toolCallId: number) {
     const call = await proposalOf(actor, toolCallId);
-    await repo.updateToolCall(call.id, { status: toolCallMachine.next(call.status, 'cancel'), decidedAt: nowStr() });
+    await decide(call, 'cancel');
     return repo.findToolCall(call.id);
   }
 

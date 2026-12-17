@@ -11,11 +11,11 @@ import { claimOnce } from '../../../shared/scheduler.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { windowOf, type AttApi } from '../../att/index.ts';
-import { createApprovalFlow, employeeIdOf, actsAsHr, requestTypeFor, scopeIds, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { createApprovalFlow, employeeIdOf, actsAsHr, requestTypeFor, saveRequestFields, typeLayout, scopeIds, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import * as leaves from '../models/leave.repo.ts';
 import * as repo from '../models/onsite.repo.ts';
-import { haversine, type OnsiteKind } from '../models/policy.ts';
+import { formatDistance, haversine, type OnsiteKind } from '../models/policy.ts';
 import type { OnsiteRequest, WorkLocation } from '../models/schema.ts';
 
 export interface OnsiteInput {
@@ -27,6 +27,7 @@ export interface OnsiteInput {
   purpose: string;
   memberIds: number[];
   requestTypeId?: number | null;
+  extra?: Record<string, unknown>;
 }
 
 interface GpsInput {
@@ -126,19 +127,22 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     const team = memberIds.filter((id) => id !== self);
     for (const id of team) if ((await core.employee(id))?.managerId !== self) forbidden('Chỉ chọn nhân viên trong Team của bạn.');
     for (const id of memberIds) await assertMember(id, input.fromDate, input.toDate);
-    const { memberIds: _ignored, requestTypeId: wanted, ...rest } = input;
+    const { memberIds: _ignored, requestTypeId: wanted, extra, ...rest } = input;
     const fields = { ...rest, requestTypeId: await requestTypeFor('onsite', wanted) };
+    const layout = await typeLayout(fields.requestTypeId);
     return tx(async () => {
       const created: OnsiteRequest[] = [];
       if (team.length) {
         const row = await repo.insertOnsite({ ...fields, code: await requestCode('OS'), employeeId: self, status: 'APPROVED', deciderId: self, decidedAt: nowStr() }, team);
         created.push(row);
+        await saveRequestFields(actor, 'onsite', row.id, layout, extra);
         await events.emit('onsite.changed', { employeeIds: team, dates: eachDay(input.fromDate, input.toDate) });
         await notifier.toEmployees(team, { code: 'NTF-LVO-06', title: `Bạn được phân công Onsite: ${input.title}`, link: '/onsite', email: true });
       }
       if (memberIds.includes(self)) {
         const row = await repo.insertOnsite({ ...fields, code: await requestCode('OS'), employeeId: self, status: 'PENDING' }, [self]);
         created.push(row);
+        await saveRequestFields(actor, 'onsite', row.id, layout, extra);
         await flow.notifySubmitted(row, { code: 'NTF-LVO-05', title: 'Có yêu cầu Onsite chờ duyệt', body: `${actor.name}: ${row.code}`, link: '/don-tu', email: true });
       }
       await audit(actor, 'Tạo yêu cầu Onsite', 'lvo.onsite', created[0].id, null, input);
@@ -193,7 +197,7 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     (c) =>
       c.distance !== null && c.location && c.distance <= c.location.radius
         ? null
-        : violation('MSG-LVO-05', `Bạn cách địa điểm ${c.location?.name} ${Math.round(c.distance ?? 0)} m, vượt bán kính cho phép ${c.location?.radius} m.`),
+        : violation('MSG-LVO-05', `Bạn cách địa điểm ${c.location?.name} ${formatDistance(c.distance ?? 0)}, vượt bán kính cho phép ${c.location?.radius} m.`),
   ];
 
   // F12.2: bằng chứng lưu mỗi lần bấm, kể cả không hợp lệ (BR-LVO-15).
@@ -230,6 +234,8 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     const allowed = await scopeIds(actor, 'lvo.gps');
     const members = await repo.memberIds(onsiteId);
     const visible = allowed ? members.filter((m) => allowed.includes(m)) : members;
+    // Thông tin đơn (mục đích, địa điểm) cũng phải giữ kín: không có người tham gia nào trong phạm vi thì chỉ người tạo đơn và người duyệt mở được.
+    if (allowed && !visible.length && !(await flow.canView(actor, onsite))) forbidden();
     const names = await core.employeeNames(visible);
     const evidence = await repo.validEvidence(onsiteId);
     const rows = visible.flatMap((employeeId) =>
@@ -282,7 +288,7 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
       if (minute < start - 15 || minute >= start) continue;
       if ((await repo.evidenceToday(trip.employeeId, today())).some((e) => e.valid && e.type === 'IN')) continue;
       if (!(await claimOnce('lvo.checkin-reminder', `${trip.onsiteId}:${trip.employeeId}:${today()}`))) continue;
-      await notifier.toEmployees([trip.employeeId], { code: 'NTF-LVO-07', title: `Nhắc Check-in Onsite ${trip.code}`, link: '/onsite/cham-cong' });
+      await notifier.toEmployees([trip.employeeId], { code: 'NTF-LVO-07', title: `Nhắc Check-in Onsite ${trip.code}`, link: '/cham-cong?che-do=onsite' });
     }
   }
 

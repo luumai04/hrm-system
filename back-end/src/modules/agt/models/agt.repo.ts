@@ -47,6 +47,13 @@ export const insertToolCall = async (values: Omit<typeof agtToolCalls.$inferInse
   (await db().insert(agtToolCalls).values({ ...values, createdAt: nowStr() }).returning())[0];
 export const findToolCall = (id: number) => first(db().select().from(agtToolCalls).where(eq(agtToolCalls.id, id)));
 export const updateToolCall = (id: number, data: Partial<typeof agtToolCalls.$inferInsert>) => db().update(agtToolCalls).set(data).where(eq(agtToolCalls.id, id));
+// Chỉ đổi khi thẻ còn chờ: hai lần bấm cùng lúc thì chỉ một lần được xử lý (không trả dòng nào cho lần sau).
+export const decideProposed = (id: number, data: Pick<typeof agtToolCalls.$inferInsert, 'status' | 'decidedAt'>) =>
+  db()
+    .update(agtToolCalls)
+    .set(data)
+    .where(and(eq(agtToolCalls.id, id), eq(agtToolCalls.status, 'PROPOSED')))
+    .returning({ id: agtToolCalls.id });
 export const attachToolCalls = (ids: number[], messageId: number) => (ids.length ? db().update(agtToolCalls).set({ messageId }).where(inArray(agtToolCalls.id, ids)) : Promise.resolve());
 export const proposalsOf = (conversationId: number) =>
   db()
@@ -125,12 +132,21 @@ export async function dropIndexExcept(versionIds: number[]) {
   await db().delete(agtDocumentChunks).where(sql`${agtDocumentChunks.versionId} NOT IN (${sql.join(keep.map((id) => sql`${id}`), sql`, `)})`);
   await db().delete(agtDocumentIndex).where(sql`${agtDocumentIndex.versionId} NOT IN (${sql.join(keep.map((id) => sql`${id}`), sql`, `)})`);
 }
-export async function nearestChunks(versionIds: number[], vector: number[], limit: number) {
-  if (!versionIds.length) return [];
+export function chunksOf(versionIds: number[]) {
+  if (!versionIds.length) return Promise.resolve([]);
   return db()
-    .select({ versionId: agtDocumentChunks.versionId, section: agtDocumentChunks.section, text: agtDocumentChunks.text })
+    .select({ id: agtDocumentChunks.id, versionId: agtDocumentChunks.versionId, section: agtDocumentChunks.section, text: agtDocumentChunks.text })
+    .from(agtDocumentChunks)
+    .where(inArray(agtDocumentChunks.versionId, versionIds));
+}
+// Độ tương đồng cosine = 1 - khoảng cách cosine của pgvector.
+export function nearestChunks(versionIds: number[], vector: number[], limit: number) {
+  if (!versionIds.length) return Promise.resolve([]);
+  const distance = sql<number>`${agtDocumentChunks.embedding}::vector <=> ${JSON.stringify(vector)}::vector`;
+  return db()
+    .select({ id: agtDocumentChunks.id, similarity: sql<number>`(1 - (${distance}))::float8` })
     .from(agtDocumentChunks)
     .where(and(inArray(agtDocumentChunks.versionId, versionIds), sql`array_length(${agtDocumentChunks.embedding}, 1) = ${vector.length}`))
-    .orderBy(sql`${agtDocumentChunks.embedding}::vector <=> ${JSON.stringify(vector)}::vector`)
+    .orderBy(distance)
     .limit(limit);
 }

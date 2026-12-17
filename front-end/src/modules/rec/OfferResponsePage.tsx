@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
-import { fmtDate, fmtDateTime } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 
 interface PublicOffer {
@@ -16,6 +16,8 @@ interface PublicOffer {
   startDate: string;
   contractType: string;
   workplace: string | null;
+  salary: number | null;
+  probationSalary: number | null;
   deadline: string;
   note: string | null;
   status: 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'CANCELLED';
@@ -28,6 +30,8 @@ const DONE: Record<Exclude<PublicOffer['status'], 'SENT'>, string> = {
   EXPIRED: 'Thư mời đã hết hạn phản hồi. Vui lòng liên hệ bộ phận nhân sự nếu bạn vẫn quan tâm.',
   CANCELLED: 'Thư mời này đã được công ty hủy.',
 };
+
+const money = (value: number | null) => (value ? `${fmtNumber(value, 0)} đ/tháng (gross)` : null);
 
 // REC-06: ứng viên mở link trong thư mời nhận việc trên điện thoại, không cần tài khoản.
 export function OfferResponsePage() {
@@ -53,6 +57,8 @@ export function OfferResponsePage() {
               items={[
                 { label: 'Ngày nhận việc', value: fmtDate(offer.startDate) },
                 { label: 'Hợp đồng đầu tiên', value: offer.contractType },
+                { label: 'Lương chính thức', value: money(offer.salary) },
+                ...(offer.probationSalary ? [{ label: 'Lương thử việc', value: money(offer.probationSalary) }] : []),
                 { label: 'Nơi làm việc', value: offer.workplace },
                 { label: 'Hạn phản hồi', value: fmtDate(offer.deadline) },
               ]}

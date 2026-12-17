@@ -44,12 +44,11 @@ import { RecruitmentReportPage } from '@/modules/rec/RecruitmentReportPage';
 import { AttendanceReportPage } from '@/modules/reports/AttendanceReportPage';
 import { LeaveReportPage } from '@/modules/reports/LeaveReportPage';
 import { WorkforceReportPage } from '@/modules/reports/WorkforceReportPage';
-import { RequestTypesPage } from '@/modules/requests/RequestTypesPage';
-import { WorkflowsPage } from '@/modules/requests/WorkflowsPage';
-import { RequestsCenterPage } from '@/modules/requests/RequestsCenterPage';
+import { RequestTypesPage } from '@/modules/lvo/requests/RequestTypesPage';
+import { WorkflowsPage } from '@/modules/lvo/requests/WorkflowsPage';
+import { RequestsCenterPage } from '@/modules/lvo/requests/RequestsCenterPage';
 
 // Hai màn có bản đồ tải riêng để điện thoại không phải tải Leaflet ở mọi trang.
-const GpsPage = lazy(() => import('@/modules/lvo/GpsPage'));
 const LocationsPage = lazy(() => import('@/modules/lvo/LocationsPage'));
 
 // Đường dẫn cũ trước khi gộp module Đơn từ; giữ để link trong thông báo không gãy.
@@ -109,7 +108,7 @@ export function App() {
         <Route path="nghi-phep" element={<Moved to="/don-tu" />} />
         <Route path="nghi-phep/so-du" element={<Moved to="/don-tu/quy-phep" />} />
         <Route path="onsite" element={<OnsitePage />} />
-        <Route path="onsite/cham-cong" element={<Suspense fallback={<LoadingRows />}><GpsPage /></Suspense>} />
+        <Route path="onsite/cham-cong" element={<Navigate to="/cham-cong?che-do=onsite" replace />} />
         <Route path="onsite/dia-diem" element={<Suspense fallback={<LoadingRows />}><LocationsPage /></Suspense>} />
         <Route path="tuyen-dung/nhu-cau" element={<Moved to="/tuyen-dung/vi-tri" />} />
         <Route path="tuyen-dung/vi-tri" element={<JobsPage />} />

@@ -194,7 +194,7 @@ test('CORE-06: file mẫu có sheet Danh mục với mã phòng ban; route impor
     workbook.worksheets.map((s) => s.name),
     ['Nhân viên', 'Danh mục'],
   );
-  assert.equal(workbook.worksheets[0].getRow(1).cellCount, 29);
+  assert.equal(workbook.worksheets[0].getRow(1).cellCount, 30);
   assert.equal(workbook.worksheets[1].getCell('A2').value, 'KT');
 
   const { hashPassword } = await import('../src/modules/core/services/auth.service.ts');

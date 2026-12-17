@@ -1,0 +1,1 @@
+ALTER TABLE "agt_messages" ADD COLUMN "prompt_version" text;

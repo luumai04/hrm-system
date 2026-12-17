@@ -1,0 +1,143 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ACCOUNTS, login, workday } from './helpers';
+
+// employee2 để không giẫm lên đơn của leave-approval.spec.
+const toast = (page: Page, text: string) => expect(page.locator('[data-sonner-toast]').getByText(text)).toBeVisible();
+const list = (page: Page) => page.getByLabel('Danh sách đơn');
+const panel = (page: Page, title: string) => page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+
+async function openCreate(page: Page, type: string) {
+  await page.goto('/don-tu');
+  await page.getByRole('button', { name: 'Tạo đơn từ' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Loại đơn').click();
+  await page.getByRole('option', { name: type, exact: true }).click();
+  return dialog;
+}
+
+async function openMine(page: Page, title: string) {
+  await page.goto('/don-tu?xem=cua-toi');
+  await list(page).getByRole('button').filter({ hasText: title }).first().click();
+}
+
+test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
+  test('đơn vắng mặt: gửi đơn nghỉ, xem quy trình duyệt, hủy có lý do', async ({ page }) => {
+    await login(page, ACCOUNTS.employee2);
+    const dialog = await openCreate(page, 'Nghỉ không lương');
+    await dialog.getByLabel('Từ ngày').fill(workday(40));
+    await dialog.getByLabel('Đến ngày').fill(workday(40));
+    await dialog.getByLabel('Lý do').fill('Kiểm thử đơn vắng mặt');
+    await dialog.getByRole('button', { name: 'Gửi đơn' }).click();
+    await toast(page, 'Đã gửi đơn, người duyệt sẽ nhận thông báo.');
+
+    await openMine(page, 'Nghỉ không lương');
+    await expect(page.getByRole('heading', { name: 'Quy trình duyệt' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Ngày tính phép/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Hủy đơn' }).click();
+    await page.getByRole('dialog').getByLabel('Lý do').fill('Đổi kế hoạch');
+    await page.getByRole('dialog').getByRole('button', { name: 'Hủy đơn' }).click();
+    await toast(page, 'Đã hủy đơn.');
+  });
+
+  test('đơn sửa công: OT gửi ở trang OT hiện trong Đơn từ và hủy không hỏi lý do', async ({ page }) => {
+    await login(page, ACCOUNTS.employee2);
+    await page.goto('/don-tu/ot');
+    await page.getByRole('button', { name: 'Tạo yêu cầu OT' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Ngày').fill(workday(5));
+    await dialog.getByLabel('Giờ bắt đầu').fill('18:00');
+    await dialog.getByLabel('Giờ kết thúc').fill('19:00');
+    await dialog.getByLabel('Lý do').fill('Kiểm thử đơn sửa công');
+    await dialog.getByRole('button', { name: 'Gửi' }).click();
+    await toast(page, 'Đã gửi yêu cầu OT.');
+
+    await openMine(page, 'Làm thêm giờ');
+    await expect(page.getByText('18:00–19:00').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Hủy đơn' }).click();
+    await toast(page, 'Đã hủy đơn.');
+  });
+
+  test('đơn nhân sự: xin nghỉ việc gửi từ Đơn từ rồi hủy', async ({ page }) => {
+    await login(page, ACCOUNTS.employee2);
+    const dialog = await openCreate(page, 'Xin nghỉ việc');
+    await dialog.getByLabel('Ngày nghỉ việc dự kiến').fill(workday(60));
+    await dialog.getByLabel('Lý do').fill('Kiểm thử đơn nhân sự');
+    await dialog.getByRole('button', { name: 'Gửi đơn' }).click();
+    await toast(page, 'Đã gửi đơn, người duyệt sẽ nhận thông báo.');
+
+    await openMine(page, 'Xin nghỉ việc');
+    await expect(page.getByText(/Ngày nghỉ việc dự kiến \d/).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Hủy đơn' }).click();
+    await page.getByRole('dialog').getByLabel('Lý do').fill('Ở lại');
+    await page.getByRole('dialog').getByRole('button', { name: 'Hủy đơn' }).click();
+    await toast(page, 'Đã hủy đơn.');
+  });
+});
+
+test.describe('Đơn từ: màn hình', () => {
+  test('Tạo đơn từ có OT và Onsite, chọn thì mở form riêng', async ({ page }) => {
+    await login(page, ACCOUNTS.employee2);
+    await openCreate(page, 'Làm thêm giờ');
+    await expect(page).toHaveURL(/\/don-tu\/ot/);
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Tạo yêu cầu OT' })).toBeVisible();
+
+    await openCreate(page, 'Onsite');
+    await expect(page).toHaveURL(/\/onsite/);
+    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Tạo yêu cầu Onsite' })).toBeVisible();
+  });
+
+  test('danh sách chọn loại đơn nằm trọn trong màn hình và ô lọc ghi đúng là lọc theo nhóm', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await login(page, ACCOUNTS.employee2);
+    await page.goto('/don-tu');
+    await expect(page.getByText('Mọi nhóm đơn')).toBeVisible();
+    await page.getByRole('button', { name: 'Tạo đơn từ' }).click();
+    await page.getByRole('dialog').getByLabel('Loại đơn').click();
+    const box = (await page.getByRole('listbox').boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(720);
+  });
+
+  test('HR mở Loại đơn ngay từ trang Đơn từ; trang chia theo 4 nhóm, mỗi nhóm một nút thêm', async ({ page }) => {
+    await login(page, ACCOUNTS.hr);
+    await page.goto('/don-tu');
+    await page.getByRole('link', { name: 'Loại đơn' }).click();
+    await expect(page).toHaveURL(/\/don-tu\/loai-don/);
+
+    const absence = panel(page, 'Đơn vắng mặt');
+    await expect(absence.getByRole('cell', { name: 'Nghỉ phép năm' })).toBeVisible();
+    await expect(absence.getByRole('cell', { name: 'Onsite', exact: true }).first()).toBeVisible();
+
+    // Tạo loại đơn qua 4 bước; nhóm chỉ có một đơn gốc (Đơn đề xuất) thì đã chọn sẵn.
+    const add = async (group: string, base: string | null, code: string, name: string) => {
+      await panel(page, group).getByRole('button', { name: 'Thêm loại đơn' }).click();
+      const dialog = page.getByRole('dialog');
+      if (base) {
+        await dialog.getByLabel('Đơn gốc').click();
+        await page.getByRole('option', { name: base, exact: true }).click();
+      }
+      await dialog.getByLabel(/^Mã/).fill(code);
+      await dialog.getByLabel(/^Tên/).fill(name);
+      const next = dialog.getByRole('button', { name: 'Tiếp tục' });
+      await next.click();
+      await next.click();
+      if (base !== 'Nghỉ') {
+        await dialog.getByRole('combobox', { name: 'Quy trình duyệt' }).click();
+        await page.getByRole('option').first().click();
+      }
+      await next.click();
+      await dialog.getByRole('button', { name: 'Lưu' }).click();
+      await expect(panel(page, group).getByRole('cell', { name })).toBeVisible();
+    };
+    await add('Đơn vắng mặt', 'Nghỉ', 'NB', 'Nghỉ bù');
+    await add('Đơn sửa công', 'Làm thêm giờ', 'OTL', 'OT ngày lễ');
+    await add('Đơn đề xuất', null, 'DXCT', 'Đề xuất cải tiến');
+  });
+
+  test('nhân viên không thấy lối vào Loại đơn', async ({ page }) => {
+    await login(page, ACCOUNTS.employee2);
+    await page.goto('/don-tu');
+    await expect(page.getByRole('button', { name: 'Tạo đơn từ' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Loại đơn' })).toHaveCount(0);
+  });
+});

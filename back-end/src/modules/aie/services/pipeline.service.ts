@@ -19,15 +19,19 @@ import {
   detectLanguage,
   EVALUATION_ERRORS,
   evaluationMachine,
-  experienceMonths,
+  workMonths,
   experienceDecision,
   evidenceOf,
+  documentWarning,
   findContacts,
   findName,
+  nameCase,
+  normalizeLanguage,
   maskPersonal,
   matchUnits,
   normalizeWeights,
   cvCriteria,
+  cleanReason,
   numberLines,
   profileFacts,
   profileText,
@@ -158,9 +162,10 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     const contacts = findContacts(read.text);
     const known = (await rec.findApplication(evaluation.applicationId))?.fullName;
     const { summary, ...profile } = await chatJson(llm, extractPrompt(llm.external ? maskPersonal(read.text, [known]) : read.text), extractionSchema, signal);
+    const languages = profile.languages.map(normalizeLanguage);
     const clean: CvProfile = llm.external
-      ? { ...profile, fullName: findName(read.text), email: validEmail(contacts.email), phone: validPhone(contacts.phone) }
-      : { ...profile, email: validEmail(profile.email), phone: validPhone(profile.phone) };
+      ? { ...profile, languages, fullName: findName(read.text), email: validEmail(contacts.email), phone: validPhone(contacts.phone) }
+      : { ...profile, languages, fullName: profile.fullName && nameCase(profile.fullName), email: validEmail(profile.email), phone: validPhone(profile.phone) };
     return repo.insertDocument({
       applicationId: evaluation.applicationId,
       cvId: evaluation.cvId,
@@ -171,8 +176,8 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
       ocrPages: read.ocrPages,
       language: detectLanguage(read.text),
       profile: clean,
-      experienceMonths: experienceMonths(profile.experience, nowStr().slice(0, 7)),
-      warning: read.pages > read.pagesRead ? `CV dài ${read.pages} trang; chỉ ${read.pagesRead} đầu được phân tích.` : null,
+      experienceMonths: workMonths(profile.experience, nowStr().slice(0, 7)),
+      warning: documentWarning(read, clean.fullName),
       // AC-01.11: đầu ra luôn che thông tin cá nhân, dù mô hình có chép họ tên vào.
       profileSummary: (summary && maskPersonal(summary.trim(), [clean.fullName, known])) || null,
       embedding: await profileVector(clean, embedding, signal),
@@ -200,9 +205,9 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
       // Mô hình bỏ sót tiêu chí thì coi như trả sai schema để thử lại, không lặng lẽ cho 0 điểm.
       const decision = reply.criteria.find((d) => d.number === i + 1) ?? missingCriterion();
       const evidence = evidenceOf(decision.evidenceLines, context.cv.lines);
-      const years = experienceDecision(decision, experience, nowStr().slice(0, 7));
+      const years = experienceDecision(decision, experience, nowStr().slice(0, 7), criterion.level);
       // AC-M.13: lý do không được lộ thông tin cá nhân dù mô hình có chép vào.
-      return { criterion, level: years?.level ?? settleLevel(decision.level, evidence), evidence, reason: years?.reason ?? maskPersonal(decision.reason, [doc.profile.fullName]) };
+      return { criterion, level: years?.level ?? settleLevel(decision.level, evidence), evidence, reason: years?.reason ?? cleanReason(maskPersonal(decision.reason, [doc.profile.fullName])) };
     });
   }
 
@@ -257,7 +262,7 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     const scored = matches.map((m) => ({ name: m.criterion.name, weight: m.criterion.weight, kind: m.criterion.kind, level: m.level }));
     const score = totalScore(scored, map);
     const reply = await chatJson(llm, summaryPrompt(matches.map((m) => ({ name: m.criterion.name, level: m.level, reason: m.reason })), score), summarySchema, signal);
-    const summary = maskPersonal(reply.summary, [doc.profile.fullName]);
+    const summary = cleanReason(maskPersonal(reply.summary, [doc.profile.fullName]));
 
     await tx(async () => {
       const finished = await repo.updateIfStatus(evaluation.id, 'PROCESSING', {

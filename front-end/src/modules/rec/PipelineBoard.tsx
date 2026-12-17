@@ -1,7 +1,7 @@
 import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { FormDialog, ReasonDialog } from '@/components/data/form';
+import { ConfirmDialog, FormDialog, ReasonDialog } from '@/components/data/form';
 import { Dash, EmptyBlock, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
@@ -30,13 +30,20 @@ export function OutcomeTag({ outcome }: { outcome: string | null }) {
   return outcome ? <StatusBadge tone={OUTCOMES[outcome]?.tone} label={OUTCOMES[outcome]?.label ?? outcome} /> : null;
 }
 
+// Chốt 17/12/2026: vòng gần nhất là Cân nhắc vẫn sang Đề nghị được, nhưng HR phải thấy cảnh báo trước.
+export const needsConsiderWarning = (outcome: string | null, to: string) => to === 'OFFER' && outcome === 'CONSIDER';
+
+export function ConsiderDialog({ open, onClose, busy, onConfirm }: { open: boolean; onClose: () => void; busy: boolean; onConfirm: () => void }) {
+  return <ConfirmDialog open={open} onOpenChange={onClose} title="Ứng viên đang ở mức Cân nhắc" description="Vòng phỏng vấn gần nhất có kết quả Cân nhắc, chưa phải Đạt. Bạn vẫn muốn chuyển sang Đề nghị?" confirmLabel="Vẫn chuyển" busy={busy} onConfirm={onConfirm} />;
+}
+
 // BR-REC-11: chỉ tiến hoặc lùi 1 bước trong Mới → Đã tuyển; Chờ xác nhận phải xác nhận ở hồ sơ, Đã tuyển không lùi.
 const PIPELINE = BOARD_STAGES.slice(1);
 const nextOf = (stage: string) => (PIPELINE.includes(stage) ? PIPELINE[PIPELINE.indexOf(stage) + 1] : undefined);
 const prevOf = (stage: string) => (PIPELINE.includes(stage) && stage !== 'HIRED' ? PIPELINE[PIPELINE.indexOf(stage) - 1] : undefined);
 const daysIn = (card: BoardCard) => daysBetween(card.stageAt.slice(0, 10), todayText());
 
-type Pending = { kind: 'back'; id: number; to: string } | { kind: 'REJECTED' | 'WITHDRAWN'; id: number } | null;
+type Pending = { kind: 'back'; id: number; to: string } | { kind: 'consider' | 'REJECTED' | 'WITHDRAWN'; id: number } | null;
 
 export function sortByAi<T extends { aiScore: number | null }>(rows: T[]) {
   return [...rows].sort((a, b) => (b.aiScore ?? -1) - (a.aiScore ?? -1));
@@ -115,6 +122,11 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
     const { id, from } = JSON.parse(event.dataTransfer.getData('application/json')) as { id: number; from: string };
     if (from === to) return;
     if (prevOf(from) === to) setPending({ kind: 'back', id, to });
+    else advance(id, to);
+  }
+
+  function advance(id: number, to: string) {
+    if (needsConsiderWarning(applications.find((a) => a.id === id)?.outcome ?? null, to)) setPending({ kind: 'consider', id });
     else move.mutate({ id, to });
   }
 
@@ -123,7 +135,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
   const ended = sorted.filter((a) => ENDED_STAGES.includes(a.stage));
   // Chờ xác nhận chỉ có sau khi tải CV; không có hồ sơ nào thì bỏ cột cho bảng gọn.
   const stages = BOARD_STAGES.filter((stage) => stage !== 'CONFIRMING' || sorted.some((a) => a.stage === stage));
-  const menu = (card: BoardCard) => (canMove ? <CardMenu card={card} onMove={(to) => move.mutate({ id: card.id, to })} onPending={setPending} /> : null);
+  const menu = (card: BoardCard) => (canMove ? <CardMenu card={card} onMove={(to) => advance(card.id, to)} onPending={setPending} /> : null);
 
   return (
     <>
@@ -235,6 +247,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
         </>
       ) : null}
       {confirming ? <ConfirmQueue ids={confirming} onClose={() => setConfirming(null)} /> : null}
+      <ConsiderDialog open={pending?.kind === 'consider'} onClose={close} busy={move.isPending} onConfirm={() => pending?.kind === 'consider' && move.mutate({ id: pending.id, to: 'OFFER' })} />
       <ReasonDialog open={pending?.kind === 'back'} onOpenChange={close} title="Lùi giai đoạn" submitLabel="Lùi" busy={move.isPending} onSubmit={(reason) => pending?.kind === 'back' && move.mutate({ id: pending.id, to: pending.to, reason })} />
       <FormDialog
         open={pending?.kind === 'REJECTED'}

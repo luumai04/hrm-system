@@ -30,6 +30,8 @@ export const agtMessages = pgTable(
     content: text('content').notNull(),
     data: jsonb('data').$type<MessageData>(),
     llmModel: text('llm_model'),
+    // Bản lời nhắc sinh ra câu trả lời (chủ dự án chốt 18/12/2026, giống BR-AIE-14).
+    promptVersion: text('prompt_version'),
     inputTokens: integer('input_tokens'),
     outputTokens: integer('output_tokens'),
     createdAt: at('created_at').notNull(),

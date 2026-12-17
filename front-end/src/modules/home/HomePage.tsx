@@ -10,7 +10,7 @@ import { TodaySummary, usePunch, type TodayPunch } from '@/modules/att/punch';
 import { AttendanceStrip, ToneLegend, type CalendarDay } from '@/modules/att/shared';
 import { AbsentTodayBlock, AdminBlock, AlertsBlock, AnnouncementsBlock, CelebrationsBlock, HrTasksBlock, MoreLink, TodosBlock } from './blocks';
 import { BoardFigures } from './BoardPage';
-import { InboxList, type InboxItem } from './InboxPage';
+import { InboxList, isRequestItem, type InboxItem } from './InboxPage';
 
 interface HomeData {
   today: string;
@@ -30,7 +30,7 @@ function PunchAction({ data }: { data: TodayPunch }) {
   if (data.onsite) {
     return (
       <Button asChild size="lg" className={PUNCH_BUTTON}>
-        <Link to="/onsite/cham-cong">
+        <Link to="/cham-cong?che-do=onsite">
           <MapPin />
           Chấm công Onsite
         </Link>
@@ -130,9 +130,12 @@ function Shortcuts() {
 
 function InboxPanel({ items }: { items: InboxItem[] }) {
   if (!items.length) return null;
+  // Việc tuyển dụng không có ở trang Đơn từ nên luôn hiện ở đây; đơn từ chỉ lấp cho đủ 4 dòng.
+  const elsewhere = items.filter((i) => !isRequestItem(i));
+  const requests = items.filter(isRequestItem).slice(0, Math.max(0, 4 - elsewhere.length));
   return (
     <Panel title={`Cần bạn duyệt (${items.length})`} actions={<MoreLink to="/don-tu?xem=can-duyet" />}>
-      <InboxList items={items.slice(0, 4)} />
+      <InboxList items={[...elsewhere, ...requests]} />
     </Panel>
   );
 }

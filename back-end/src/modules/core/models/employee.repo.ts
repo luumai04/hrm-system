@@ -2,7 +2,7 @@ import { and, asc, between, count, desc, eq, getTableColumns, ilike, inArray, is
 import { alias } from 'drizzle-orm/pg-core';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
-import { departments, employeeHistory, employees, positions, roles, transfers, userRoles, users, type EducationLevel, type EmployeeStatus, type EmployeeType, type MaritalStatus, type TransferStatus, type WorkType } from './schema.ts';
+import { departments, employeeHistory, employees, positions, roles, transfers, userRoles, users, type EducationLevel, type EmployeeStatus, type EmployeeType, type MaritalStatus, type TransferStatus, type WorkMode, type WorkType } from './schema.ts';
 
 const manager = alias(employees, 'manager');
 
@@ -45,6 +45,9 @@ export async function listEmployees(scope: SQL | undefined, { q, departmentId, p
   const [{ total }] = await db().select({ total: count() }).from(employees).where(where);
   return { total, rows: await employeeView().where(where).orderBy(asc(employees.code)).limit(limit).offset(offset) };
 }
+
+// Người đang làm việc trong danh sách; null là tất cả.
+export const activeAmong = (ids: number[] | null) => pickEmployees(ids ? inArray(employees.id, ids) : undefined, undefined, 'ACTIVE');
 
 export const pickEmployees = (scope: SQL | undefined, q: string | undefined, status: EmployeeStatus) =>
   db()
@@ -100,6 +103,7 @@ export interface ProfileInput {
   employeeType: EmployeeType;
   officialDate?: string | null;
   workType?: WorkType;
+  workMode?: WorkMode;
   birthPlace?: string | null;
   hometown?: string | null;
   nationality?: string | null;
@@ -189,6 +193,7 @@ const LITE = {
   resignDate: employees.resignDate,
   employeeType: employees.employeeType,
   workType: employees.workType,
+  workMode: employees.workMode,
 };
 
 export const findLite = (id: number) => first(db().select(LITE).from(employees).where(eq(employees.id, id)));

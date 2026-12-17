@@ -3,6 +3,7 @@ import type { Actor } from '../../../shared/actor.ts';
 import { fail } from '../../../shared/errors.ts';
 import { controller, parse } from '../../../shared/http.ts';
 import { setting } from '../../../shared/settings.ts';
+import type { PunchProfilePort } from '../ports.ts';
 import type { AuthService } from '../services/auth.service.ts';
 import type { createOrgService } from '../services/org.service.ts';
 
@@ -20,10 +21,11 @@ const resetSchema = z.object({ token: z.string(), newPassword: z.string() });
 interface Deps {
   auth: AuthService;
   org: ReturnType<typeof createOrgService>;
+  punching: PunchProfilePort;
 }
 
 // Đăng nhập, phiên, mật khẩu. /api/auth không đòi đăng nhập trước.
-export function createAuthController({ auth, org }: Deps) {
+export function createAuthController({ auth, org, punching }: Deps) {
   async function meView(user: Actor) {
     const company = await org.company();
     return {
@@ -37,6 +39,8 @@ export function createAuthController({ auth, org }: Deps) {
       company: { name: company.name, logoFileId: company.logoFileId },
       // Menu Chấm công, tab Import file ẩn hiện theo cách thu thập chấm công Admin đã chọn.
       attendanceMode: setting<'SYSTEM' | 'DEVICE'>('core.attendance_mode'),
+      // Mục Chấm công hiện theo từng người; người luôn chấm Online không cần đơn Làm việc từ xa.
+      punch: user.employeeId ? await punching.profile(user.employeeId) : { app: false, alwaysOnline: false },
     };
   }
 

@@ -183,6 +183,48 @@
       "when": 1797153508009,
       "tag": "0025_calm_nightshade",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797444008171,
+      "tag": "0026_fixed_naoko",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797474658412,
+      "tag": "0027_wakeful_ultragirl",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797474668424,
+      "tag": "0028_wfh_punch",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797530236945,
+      "tag": "0029_nappy_warlock",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797530610543,
+      "tag": "0030_small_the_hand",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797531608070,
+      "tag": "0031_fair_warpath",
+      "breakpoints": true
     }
   ]
 }

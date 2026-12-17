@@ -321,7 +321,17 @@ export async function insertOffer(values: Omit<typeof recOffers.$inferInsert, 'i
 export const findOffer = (id: number) => first(db().select().from(recOffers).where(eq(recOffers.id, id)));
 export const findOfferByToken = (tokenHash: string) => first(db().select().from(recOffers).where(eq(recOffers.tokenHash, tokenHash)));
 export const offersOf = (applicationId: number) => db().select().from(recOffers).where(eq(recOffers.applicationId, applicationId)).orderBy(desc(recOffers.id));
-export const sentOfferOf = (applicationId: number) => first(db().select().from(recOffers).where(and(eq(recOffers.applicationId, applicationId), eq(recOffers.status, 'SENT'))));
+// Thư còn hiệu lực: đang soạn duyệt, đã duyệt chờ gửi hoặc đang chờ ứng viên trả lời.
+export const activeOfferOf = (applicationId: number) => first(db().select().from(recOffers).where(and(eq(recOffers.applicationId, applicationId), inArray(recOffers.status, ['PENDING', 'APPROVED', 'SENT']))));
+export const pendingOffers = () =>
+  db()
+    .select({ offer: recOffers, candidateName: recCandidates.fullName, jobTitle: recJobs.title })
+    .from(recOffers)
+    .innerJoin(recApplications, eq(recApplications.id, recOffers.applicationId))
+    .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
+    .innerJoin(recJobs, eq(recJobs.id, recApplications.jobId))
+    .where(eq(recOffers.status, 'PENDING'))
+    .orderBy(asc(recOffers.createdAt));
 export const acceptedOfferOf = (applicationId: number) =>
   first(db().select().from(recOffers).where(and(eq(recOffers.applicationId, applicationId), eq(recOffers.status, 'ACCEPTED'))).orderBy(desc(recOffers.id)));
 export const updateOffer = (id: number, data: Partial<typeof recOffers.$inferInsert>) => db().update(recOffers).set(data).where(eq(recOffers.id, id));
@@ -350,7 +360,7 @@ export const reportApplications = (from: string, to: string, jobId?: number) =>
 export const historyOfApplications = (ids: number[]) =>
   ids.length ? db().select({ applicationId: recStageHistory.applicationId, toStage: recStageHistory.toStage, at: recStageHistory.at }).from(recStageHistory).where(inArray(recStageHistory.applicationId, ids)) : Promise.resolve([]);
 export const offersOfApplications = (ids: number[]) =>
-  ids.length ? db().select({ applicationId: recOffers.applicationId, status: recOffers.status }).from(recOffers).where(inArray(recOffers.applicationId, ids)) : Promise.resolve([]);
+  ids.length ? db().select({ applicationId: recOffers.applicationId, status: recOffers.status }).from(recOffers).where(and(inArray(recOffers.applicationId, ids), isNotNull(recOffers.tokenHash))) : Promise.resolve([]);
 
 // HOME-02: vòng đã tới giờ mà interviewer chưa nộp phiếu đánh giá.
 export const pendingScorecardsOf = (employeeId: number, now: string) =>

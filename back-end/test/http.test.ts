@@ -186,3 +186,56 @@ test('Đăng xuất làm phiên hết hiệu lực; API không có thì trả 40
   await call('/auth/logout', { method: 'POST', cookie });
   assert.equal((await call('/home', { cookie })).status, 401);
 });
+
+test('Trường thêm của loại đơn đi qua được cả JSON lẫn multipart; tải file cho trường cần đăng nhập', async () => {
+  const hrCookie = await loginAs('hr@test.vn', 'Test@123');
+  const staffCookie = await loginAs('staff@test.vn', 'Test@123');
+  const created = await call('/lvo/types', {
+    cookie: hrCookie,
+    body: { code: 'NR', name: 'Nghỉ có bàn giao', paid: false, deductAnnual: false, fields: [{ key: 'note', label: 'Công việc bàn giao', type: 'text', required: true }] },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const typeId = (created.body as unknown as { id: number }).id;
+
+  const form = new FormData();
+  for (const [key, value] of Object.entries({ typeId, fromDate: '2026-11-16', toDate: '2026-11-16', reason: 'Việc nhà', extra: JSON.stringify({ note: 'Giao cho Bình' }) })) form.set(key, String(value));
+  const leave = await fetch(`${base}/api/lvo/leave`, { method: 'POST', headers: { Cookie: staffCookie }, body: form });
+  assert.equal(leave.status, 201, await leave.clone().text());
+
+  const resignation = await call('/resignations', { cookie: staffCookie, body: { lastDate: '2027-02-01', reason: 'Chuyển nhà', extra: {} } });
+  assert.equal(resignation.status, 201, JSON.stringify(resignation.body));
+  const trail = await call(`/resignations/${(resignation.body as unknown as { id: number }).id}/approval`, { cookie: staffCookie });
+  assert.deepEqual((trail.body as unknown as { fields: unknown[] }).fields, []);
+
+  const file = new FormData();
+  file.set('files', new Blob(['pdf'], { type: 'application/pdf' }), 'ke-hoach.pdf');
+  assert.equal((await fetch(`${base}/api/request-files`, { method: 'POST', body: file })).status, 401);
+  const uploaded = await fetch(`${base}/api/request-files`, { method: 'POST', headers: { Cookie: staffCookie }, body: file });
+  assert.equal(uploaded.status, 201);
+});
+
+// Test gọi qua API vì controller lọc bỏ khóa không khai báo, gọi thẳng service thì không thấy.
+test('Đơn OT, điều chỉnh công nhận trường HR thêm khi gửi qua API', async () => {
+  const hrCookie = await loginAs('hr@test.vn', 'Test@123');
+  const staffCookie = await loginAs('staff@test.vn', 'Test@123');
+  const workflows = (await call('/approval-workflows', { cookie: hrCookie })).body as unknown as { id: number; defaultFor: string | null }[];
+  const shift = await c.modules.att.services.scheduleService.shiftsFromInput({ dayTemplateId: null, shiftIds: [1] });
+  assert.equal(shift.length, 1);
+
+  const cases = [
+    { base: 'ot', path: '/att/ot', body: { date: '2026-11-03', startTime: '18:00', endTime: '19:00', reason: 'Kịp tiến độ' } },
+    { base: 'adjustment', path: '/att/adjustments', body: { date: '2026-11-02', shiftId: 1, kind: 'IN', checkIn: '08:00', reason: 'Quên chấm' } },
+  ];
+  for (const { base: root, path, body } of cases) {
+    const type = await call('/request-types', {
+      cookie: hrCookie,
+      body: { code: `HT-${root}`, name: `Có mã dự án ${root}`, base: root, workflowId: workflows.find((w) => w.defaultFor === root)!.id, fields: [{ key: 'project', label: 'Mã dự án', type: 'text', required: true }] },
+    });
+    assert.equal(type.status, 201, JSON.stringify(type.body));
+    const sent = await call(path, { cookie: staffCookie, body: { ...body, requestTypeId: (type.body as unknown as { id: number }).id, extra: { project: 'DA01' } } });
+    assert.equal(sent.status, 201, `${root}: ${JSON.stringify(sent.body)}`);
+    const row = ([sent.body].flat() as unknown as { id: number }[])[0]!;
+    const trail = await call(`${path}/${row.id}/approval`, { cookie: staffCookie });
+    assert.equal((trail.body as unknown as { fields: { text: string }[] }).fields[0]?.text, 'DA01', root);
+  }
+});

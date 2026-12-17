@@ -19,7 +19,7 @@ type Visible = Omit<NavItem, 'to' | 'tabs' | 'children'> & { to: string; tabs?: 
 function useVisibleNav() {
   const { me, can } = useAuth();
   const allowed = (item: NavItem) =>
-    (!item.access || item.access.some(([fn, action]) => can(fn, action))) && (!item.needsEmployee || Boolean(me?.employeeId)) && (!item.needsWebPunch || me?.attendanceMode === 'SYSTEM');
+    (!item.access || item.access.some(([fn, action]) => can(fn, action))) && (!item.needsEmployee || Boolean(me?.employeeId)) && (!item.needsAppPunch || Boolean(me?.punch.app));
   const visible = (items: NavItem[]): Visible[] =>
     items.flatMap((item): Visible[] => {
       if (!allowed(item)) return [];

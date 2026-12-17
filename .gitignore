@@ -17,3 +17,7 @@ back-end/storage/
 # Repo công khai: không đưa tài liệu của công ty khác và ảnh chụp sản phẩm khác (chỉ giữ trên máy)
 docs/Tài liệu nghiệp vụ HRM.docx
 docs/uithamkhao/
+
+# Kết quả chạy Playwright và dữ liệu tạm của E2E
+front-end/playwright-report/
+front-end/e2e/results/

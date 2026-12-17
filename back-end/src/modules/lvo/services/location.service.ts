@@ -7,7 +7,7 @@ import type { GeoPosition } from '../../att/index.ts';
 import { has, actsAsHr } from '../../core/index.ts';
 import type { ActiveStatus } from '../../core/models/schema.ts';
 import * as repo from '../models/onsite.repo.ts';
-import { nearestSite } from '../models/policy.ts';
+import { formatDistance, nearestSite } from '../models/policy.ts';
 
 export function createLocationService() {
   // BR-LVO-12: bán kính 50 đến 1000 m, tên duy nhất. Tọa độ do người dùng xác nhận trên bản đồ (BR-LVO-13).
@@ -59,9 +59,16 @@ export function createLocationService() {
     if (!sites.length) fail('VALIDATION', 'Công ty chưa khai báo địa điểm chấm công. Hãy báo HR.');
     if (accuracy > setting<number>('lvo.gps_accuracy')) fail('MSG-LVO-06', `Tín hiệu GPS chưa đủ chính xác (±${Math.round(accuracy)} m). Hãy ra khu vực thoáng và thử lại.`);
     const { site, distance } = nearestSite(sites, lat, lng);
-    if (distance > site.radius) fail('MSG-LVO-05', `Bạn cách địa điểm ${site.name} ${Math.round(distance)} m, vượt bán kính cho phép ${site.radius} m.`);
+    if (distance > site.radius) fail('MSG-LVO-05', `Bạn cách địa điểm ${site.name} ${formatDistance(distance)}, vượt bán kính cho phép ${site.radius} m.`);
     return { name: site.name, distance: Math.round(distance) };
   }
 
-  return { list, create, update, setStatus, matchSite };
+  // Chấm Online không chặn theo bán kính: đang ở địa điểm công ty thì ghi tên địa điểm, không thì ghi "Online".
+  async function placeOf({ lat, lng }: GeoPosition) {
+    const sites = await repo.attendanceLocations();
+    const nearest = sites.length ? nearestSite(sites, lat, lng) : null;
+    return nearest && nearest.distance <= nearest.site.radius ? { name: nearest.site.name, distance: Math.round(nearest.distance) } : { name: 'Online', distance: null };
+  }
+
+  return { list, create, update, setStatus, matchSite, placeOf };
 }

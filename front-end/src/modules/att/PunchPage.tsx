@@ -1,13 +1,19 @@
 import { Camera, CameraOff, Fingerprint, MapPin } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { DataBlock, EmptyBlock, PageHeader, Panel } from '@/components/data/page';
+import { lazy, Suspense } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { DataBlock, EmptyBlock, LoadingRows, PageHeader, Panel } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/lib/auth';
 import { useCamera } from '@/lib/camera';
 import { fmtDateTime, fmtLongDate, fmtTime, todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { PUNCH_SOURCES } from '@/lib/labels';
 import { TodaySummary, usePunch, type TodayPunch } from './punch';
 import { PunchPhoto } from './shared';
+
+// Bản đồ nặng nên chỉ tải khi mở chế độ Onsite.
+const OnsitePunch = lazy(() => import('@/modules/lvo/OnsitePunch'));
 
 function Viewfinder({ camera }: { camera: ReturnType<typeof useCamera> }) {
   const Icon = camera.error ? CameraOff : Camera;
@@ -39,6 +45,7 @@ function PunchCard({ data }: { data: TodayPunch }) {
           {punch.isPending ? 'Đang lấy vị trí' : 'Chấm công'}
         </Button>
         <p className="text-muted-foreground text-xs">
+          {data.online ? 'Chấm Online: không cần đứng tại công ty. ' : ''}
           {data.camera ? 'Ảnh và vị trí lúc bấm nút chỉ dùng để đối chiếu chấm công.' : 'Vị trí lúc bấm nút chỉ dùng để đối chiếu chấm công.'}
         </p>
       </div>
@@ -68,28 +75,50 @@ function TodayPunches({ punches }: { punches: TodayPunch['punches'] }) {
   );
 }
 
-// Trang của công ty không có máy chấm công (att.source_web); công ty có máy thì nhập dữ liệu bằng File Import.
+function Regular({ data, onOnsite }: { data: TodayPunch; onOnsite: () => void }) {
+  if (data.onsite) {
+    return (
+      <EmptyBlock icon={MapPin}>
+        <p>Hôm nay bạn có Onsite, hãy chấm công ở chế độ Onsite.</p>
+        <Button className="mt-3" onClick={onOnsite}>Chuyển sang Onsite</Button>
+      </EmptyBlock>
+    );
+  }
+  if (!data.webPunch) return <EmptyBlock icon={Fingerprint}>Công ty chấm công bằng máy hoặc thiết bị nên không chấm trên hệ thống.</EmptyBlock>;
+  return (
+    <div className="grid max-w-4xl grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
+      <PunchCard data={data} />
+      <TodayPunches punches={data.punches} />
+    </div>
+  );
+}
+
+// Một màn, 2 chế độ (chốt 17/12/2026): chế độ thường (Văn phòng, hoặc Online với người làm từ xa) và Onsite theo đơn.
 export function PunchPage() {
+  const { can } = useAuth();
+  const [params, setParams] = useSearchParams();
   const query = useFetch<TodayPunch>('/att/today');
   return (
     <>
       <PageHeader title="Chấm công" note={fmtLongDate(todayText())} />
       <DataBlock query={query} rows={4}>
         {(data) => {
-          if (data.onsite) {
-            return (
-              <EmptyBlock icon={MapPin}>
-                <p>Hôm nay bạn có Onsite, hãy chấm công tại địa điểm.</p>
-                <Button asChild className="mt-3"><Link to="/onsite/cham-cong">Chấm công Onsite</Link></Button>
-              </EmptyBlock>
-            );
-          }
-          if (!data.webPunch) return <EmptyBlock icon={Fingerprint}>Công ty chấm công bằng máy hoặc thiết bị nên không chấm trên hệ thống.</EmptyBlock>;
+          // Mặc định chế độ thường; ngày có Onsite được duyệt thì mở sẵn Onsite.
+          const mode = params.get('che-do') ?? (data.onsite ? 'onsite' : 'thuong');
+          const choose = (value: string) => setParams({ 'che-do': value }, { replace: true });
           return (
-            <div className="grid max-w-4xl grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
-              <PunchCard data={data} />
-              <TodayPunches punches={data.punches} />
-            </div>
+            <Tabs value={mode} onValueChange={choose}>
+              <TabsList>
+                <TabsTrigger value="thuong">{data.online ? 'Online' : 'Văn phòng'}</TabsTrigger>
+                {can('lvo.gps', 'create') ? <TabsTrigger value="onsite">Onsite</TabsTrigger> : null}
+              </TabsList>
+              <TabsContent value="thuong" className="mt-4">
+                <Regular data={data} onOnsite={() => choose('onsite')} />
+              </TabsContent>
+              <TabsContent value="onsite" className="mt-4">
+                <Suspense fallback={<LoadingRows />}><OnsitePunch /></Suspense>
+              </TabsContent>
+            </Tabs>
           );
         }}
       </DataBlock>

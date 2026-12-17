@@ -1,6 +1,7 @@
 import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
+import type { LayoutItem } from './request-fields.ts';
 import {
   approvalActions,
   approvalPolicies,
@@ -39,11 +40,11 @@ export const findSystemType = (base: ApprovalType) => first(db().select().from(r
 export const requestTypesUsing = async (workflowId: number) => (await db().select({ name: requestTypes.name }).from(requestTypes).where(eq(requestTypes.workflowId, workflowId))).map((r) => r.name);
 export const typeTaken = async (field: 'code' | 'name', value: string, exceptId?: number) =>
   Boolean(await first(db().select({ id: requestTypes.id }).from(requestTypes).where(and(sql`lower(${requestTypes[field]}) = lower(${value})`, exceptId ? ne(requestTypes.id, exceptId) : undefined))));
-export async function insertRequestType(values: { code: string; name: string; base: ApprovalType; workflowId: number; description: string | null; isSystem?: boolean }) {
+export async function insertRequestType(values: { code: string; name: string; base: ApprovalType; workflowId: number; description: string | null; fields?: LayoutItem[]; isSystem?: boolean }) {
   const [row] = await db().insert(requestTypes).values(values).returning();
   return row;
 }
-export const updateRequestType = (id: number, values: { code: string; name: string; workflowId: number; description: string | null; status: ActiveStatus }) =>
+export const updateRequestType = (id: number, values: { code: string; name: string; workflowId: number; description: string | null; status: ActiveStatus; fields?: LayoutItem[] }) =>
   db().update(requestTypes).set(values).where(eq(requestTypes.id, id));
 
 // --- Vai trò dùng làm người duyệt -------------------------------------------------

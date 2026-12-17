@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, FileText, List, Plus, Search } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, FileText, List, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { FilterSelect } from '@/components/data/form';
@@ -10,17 +10,23 @@ import { fmtDateTime, fmtMonth, fmtNumber, fold, monthRange, shiftDate, shiftMon
 import { useFetch } from '@/lib/hooks';
 import { REQUEST_STATUSES, STATUS, toOptions, type StatusCode } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-import { isRequestItem, type InboxItem } from '@/modules/home/InboxPage';
+import { INBOX_ENDPOINTS, isRequestItem, type InboxItem } from '@/modules/home/InboxPage';
 import { CreateRequest } from './CreateRequest';
-import { fromInbox, INBOX_TYPE, useRequests, type RequestItem } from './model';
+import { GROUPS, groupOf } from './groups';
+import { keyOf, useRequests, type RequestItem, type RequestKind } from './model';
 import { RequestPane, useTrail } from './RequestDetail';
 
 const VIEWS = [
   { value: 'list', label: 'Danh sách', icon: List },
   { value: 'calendar', label: 'Lịch biểu', icon: CalendarDays },
 ];
-const GROUPS = { 'Đơn vắng mặt': 'Đơn vắng mặt', 'Đơn sửa công': 'Đơn sửa công', 'Đơn nhân sự': 'Đơn nhân sự' };
-const keyOf = (i: { kind: string; id: number }) => `${i.kind}-${i.id}`;
+const GROUP_FILTER = GROUPS.map((g) => ({ value: g.label, label: g.label }));
+
+// Người duyệt ngoài phạm vi xem dữ liệu (quản lý cấp trên, người cụ thể, vai trò trong quy trình) vẫn thấy đơn chờ mình duyệt: dựng từ hàng đợi.
+function fromInbox(i: InboxItem): RequestItem {
+  const kind = i.type as RequestKind;
+  return { kind, id: i.id, code: i.code, title: i.title, group: groupOf(kind).label, employeeId: i.employeeId ?? 0, employeeName: i.employeeName, dates: [], when: i.detail, status: 'PENDING', reason: i.reason, decisionReason: null, createdAt: i.createdAt, path: `${INBOX_ENDPOINTS[i.type]}/${i.id}` };
+}
 
 // Dòng quỹ phép gọn ở đầu danh sách; chi tiết và lịch sử ở trang Quỹ phép của tôi.
 function QuotaLine() {
@@ -125,10 +131,10 @@ export function RequestsCenterPage() {
   const [status, setStatus] = useState('');
   const [group, setGroup] = useState('');
   const [view, setView] = useState('list');
-  const query = useRequests((fn) => can(fn));
+  const query = useRequests();
   const inbox = useFetch<InboxItem[]>('/home/inbox');
   const inboxOf = new Map((inbox.data ?? []).map((i) => [`${i.type}-${i.id}`, i]));
-  const findInbox = (i: RequestItem) => inboxOf.get(`${INBOX_TYPE[i.kind]}-${i.id}`);
+  const findInbox = (i: RequestItem) => inboxOf.get(keyOf(i));
   const seesOthers = ['lvo.leave', 'att.adjustment', 'att.ot', 'lvo.onsite', 'core.resignation'].some((fn) => me?.perms[fn]?.scope && me.perms[fn].scope !== 'SELF');
   const todoCount = inbox.data?.filter(isRequestItem).length ?? 0;
   const tabs = [
@@ -138,7 +144,7 @@ export function RequestsCenterPage() {
   ];
   const tab = tabs.some((t) => t.value === params.get('xem')) ? params.get('xem')! : todoCount ? 'can-duyet' : 'cua-toi';
   const selectedKey = params.get('don');
-  const canCreate = can('lvo.leave', 'update') || (Boolean(me?.employeeId) && ['lvo.leave', 'att.adjustment', 'att.shift_change', 'att.late_early', 'core.resignation'].some((fn) => can(fn, 'create')));
+  const canCreate = can('lvo.leave', 'update') || (Boolean(me?.employeeId) && ['lvo.leave', 'lvo.onsite', 'att.adjustment', 'att.shift_change', 'att.ot', 'att.late_early', 'core.resignation'].some((fn) => can(fn, 'create')));
   const setParam = (patch: Record<string, string | null>) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
@@ -167,17 +173,18 @@ export function RequestsCenterPage() {
     <>
       <PageHeader
         title="Đơn từ"
-        note="Đơn vắng mặt, đơn sửa công, đơn nhân sự: gửi, theo dõi và duyệt ở một chỗ."
+        note="Đơn vắng mặt, đơn sửa công, đơn nhân sự, đơn đề xuất: gửi, theo dõi và duyệt ở một chỗ."
         actions={
           <>
             <ViewSwitch value={view} onChange={setView} options={VIEWS} />
+            {can('lvo.leave_type', 'update') || can('core.approval', 'update') ? <Button variant="outline" asChild><Link to="/don-tu/loai-don"><SlidersHorizontal />Loại đơn</Link></Button> : null}
             {canCreate ? <Button onClick={() => openCreate(true)}><Plus />Tạo đơn từ</Button> : null}
           </>
         }
       />
       <DataBlock query={query} rows={8}>
         {(listed) => {
-          const known = new Set(listed.map((i) => `${INBOX_TYPE[i.kind]}-${i.id}`));
+          const known = new Set(listed.map(keyOf));
           const all = [...listed, ...(inbox.data ?? []).filter((i) => isRequestItem(i) && !known.has(`${i.type}-${i.id}`)).map(fromInbox)];
           const rows = filter(all);
           const selected = all.find((i) => keyOf(i) === selectedKey) ?? null;
@@ -218,7 +225,7 @@ export function RequestsCenterPage() {
                   </div>
                   <div className="flex gap-2">
                     <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder="Mọi trạng thái" className="w-full flex-1" />
-                    <FilterSelect value={group} onChange={setGroup} options={toOptions(GROUPS)} placeholder="Mọi loại đơn" className="w-full flex-1" />
+                    <FilterSelect value={group} onChange={setGroup} options={GROUP_FILTER} placeholder="Mọi nhóm đơn" className="w-full flex-1" />
                   </div>
                 </div>
                 <div className="min-h-40 flex-1 overflow-y-auto">

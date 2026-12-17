@@ -2,17 +2,20 @@ import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, uniq
 import type { Scope } from '../../../shared/actor.ts';
 import { at, day } from '../../../shared/schema.ts';
 
+import type { FieldValue, LayoutItem } from './request-fields.ts';
 export type ActiveStatus = 'ACTIVE' | 'INACTIVE';
 export type EmployeeStatus = 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED';
 export type EmployeeType = 'PROBATION' | 'OFFICIAL';
 export type WorkType = 'FULL_TIME' | 'PART_TIME';
+// Chế độ làm việc (chốt 17/12/2026): quyết định được chấm công ở đâu, không đổi cách tính công.
+export type WorkMode = 'OFFICE' | 'REMOTE' | 'HYBRID';
 export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'OTHER';
 export type EducationLevel = 'HIGH_SCHOOL' | 'VOCATIONAL' | 'COLLEGE' | 'BACHELOR' | 'MASTER' | 'DOCTOR' | 'OTHER';
 export type AccountStatus = 'ACTIVE' | 'TEMP_LOCKED' | 'LOCKED';
 // Loại gốc của đơn: mỗi loại gốc có cách xử lý riêng viết trong code; HR tạo loại đơn dựa trên một loại gốc.
-export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'profile';
+export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'profile' | 'offer' | 'proposal';
 // Ba nhóm đơn (chủ dự án chốt 13/12/2026).
-export type RequestGroup = 'ABSENCE' | 'ATTENDANCE' | 'HR';
+export type RequestGroup = 'ABSENCE' | 'ATTENDANCE' | 'HR' | 'PROPOSAL';
 // Trạng thái chung của mọi yêu cầu cần duyệt; bảng của ATT, LVO, REC dùng chung.
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'EXPIRED' | 'COMPLETED';
 // Ghi vào yêu cầu khi duyệt, từ chối, hủy.
@@ -30,9 +33,18 @@ export interface ApproverRef {
 }
 // ANY: một người duyệt là đủ; ALL: mọi người trong cấp cùng duyệt.
 export type LevelMode = 'ANY' | 'ALL';
+// Rẽ nhánh (chốt 18/12/2026): cấp từ 2 trở đi có thể chỉ áp dụng khi số ngày nghỉ hoặc số tiền của đơn đạt ngưỡng.
+export type ConditionField = 'days' | 'amount';
+export interface LevelCondition {
+  field: ConditionField;
+  min: number;
+}
+// Số liệu của một đơn dùng để xét điều kiện; loại đơn không có số nào thì để trống.
+export type RequestValues = Partial<Record<ConditionField, number>>;
 export interface WorkflowLevel {
   mode: LevelMode;
   approvers: ApproverRef[];
+  when?: LevelCondition;
 }
 // Chuỗi duyệt cũ (một người hoặc một nhóm mỗi cấp), chỉ còn dùng để chuyển sang danh mục quy trình.
 export interface ApprovalStep {
@@ -43,6 +55,7 @@ export type ApprovalAction = 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT
 export type TransferStatus = 'PENDING' | 'APPLIED' | 'CANCELLED' | 'FAILED';
 export type ContractType = 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE';
 export type ResignationRequest = typeof resignationRequests.$inferSelect;
+export type ProposalRequest = typeof proposalRequests.$inferSelect;
 export type ProfileRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 export interface ProfileChange {
   field: string;
@@ -94,6 +107,7 @@ export const employees = pgTable(
     employeeType: text('employee_type').$type<EmployeeType>().notNull().default('PROBATION'),
     officialDate: day('official_date'),
     workType: text('work_type').$type<WorkType>().notNull().default('FULL_TIME'),
+    workMode: text('work_mode').$type<WorkMode>().notNull().default('OFFICE'),
     birthPlace: text('birth_place'),
     hometown: text('hometown'),
     nationality: text('nationality'),
@@ -294,7 +308,20 @@ export const requestTypes = pgTable('request_types', {
   description: text('description'),
   status: text('status').$type<ActiveStatus>().notNull().default('ACTIVE'),
   isSystem: boolean('is_system').notNull().default(false),
+  // Trường HR thêm và thứ tự hiển thị trên form của loại đơn.
+  fields: jsonb('fields').$type<LayoutItem[]>().notNull().default([]),
 });
+
+// Nội dung các trường thêm của từng đơn, chụp lại lúc gửi; dùng chung cho mọi loại đơn như nhật ký duyệt.
+export const requestValues = pgTable(
+  'request_values',
+  {
+    requestType: text('request_type').$type<ApprovalType>().notNull(),
+    requestId: integer('request_id').notNull(),
+    fields: jsonb('fields').$type<FieldValue[]>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.requestType, t.requestId] })],
+);
 
 // Nhật ký duyệt từng cấp và yêu cầu bổ sung, dùng chung cho mọi loại đơn của ATT, LVO.
 export const approvalActions = pgTable(
@@ -314,6 +341,21 @@ export const approvalActions = pgTable(
   },
   (t) => [index('idx_approval_actions_request').on(t.requestType, t.requestId)],
 );
+
+// Đơn đề xuất (chủ dự án chốt 18/12/2026): chỉ duyệt, không tác động gì sau đó. Số tiền, file là trường của loại đơn.
+export const proposalRequests = pgTable('proposal_requests', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  employeeId: integer('employee_id').notNull().references(() => employees.id),
+  requestTypeId: integer('request_type_id').references(() => requestTypes.id),
+  title: text('title').notNull(),
+  reason: text('reason').notNull(),
+  status: text('status').$type<RequestStatus>().notNull().default('PENDING'),
+  deciderId: integer('decider_id'),
+  decidedAt: at('decided_at'),
+  decisionReason: text('decision_reason'),
+  createdAt: at('created_at').notNull(),
+});
 
 // Đơn xin nghỉ việc (chủ dự án chốt 19/11/2026): nhân viên gửi, duyệt nhiều cấp như các đơn khác; duyệt xong HR cho nghỉ việc ở hồ sơ thì đơn Hoàn thành.
 export const resignationRequests = pgTable('resignation_requests', {

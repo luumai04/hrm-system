@@ -5,6 +5,7 @@ import { fail, notFound } from '../../../shared/errors.ts';
 import * as repo from '../models/approval.repo.ts';
 import * as employees from '../models/employee.repo.ts';
 import { defaultLevels, levelsFromSteps } from '../models/policy.ts';
+import { checkLayout, type LayoutItem } from '../models/request-fields.ts';
 import type { ActiveStatus, ApprovalType, WorkflowLevel } from '../models/schema.ts';
 import type { WorkflowUsagePort } from '../ports.ts';
 import { APPROVAL_TYPES, APPROVER_KINDS, GROUP_LABELS, GROUP_OF } from './approval.ts';
@@ -22,6 +23,19 @@ const SYSTEM_TYPES: { base: Exclude<ApprovalType, 'leave'>; code: string; name: 
   { base: 'late-early', code: 'MS', name: 'Đi muộn, về sớm' },
   { base: 'resignation', code: 'NV', name: 'Xin nghỉ việc' },
   { base: 'profile', code: 'HS', name: 'Cập nhật hồ sơ' },
+  { base: 'proposal', code: 'DXTB', name: 'Mua thiết bị' },
+];
+
+// Đơn đề xuất: loại có sẵn đều hỏi số tiền (để chọn cấp duyệt) và cho đính kèm.
+const PROPOSAL_FIELDS: LayoutItem[] = [
+  { system: 'title' },
+  { system: 'reason' },
+  { key: 'amount', label: 'Số tiền dự kiến', type: 'money', required: true },
+  { key: 'attachment', label: 'Tài liệu kèm theo', type: 'file', required: false },
+];
+const PROPOSAL_EXTRA_TYPES = [
+  { code: 'DXCTP', name: 'Công tác phí' },
+  { code: 'DXDT', name: 'Chi phí đào tạo' },
 ];
 
 export interface WorkflowInput {
@@ -37,7 +51,14 @@ export interface RequestTypeInput {
   workflowId: number;
   description: string | null;
   status: ActiveStatus;
+  fields?: LayoutItem[];
 }
+
+const conditionText = (when: WorkflowLevel['when']) => {
+  if (!when) return '';
+  const min = when.min.toLocaleString('vi-VN');
+  return when.field === 'days' ? ` (khi nghỉ từ ${min} ngày)` : ` (khi số tiền từ ${min} đ)`;
+};
 
 export type WorkflowService = ReturnType<typeof createWorkflowService>;
 
@@ -51,20 +72,29 @@ export function createWorkflowService({ usage }: { usage: WorkflowUsagePort }) {
     for (const type of Object.keys(APPROVAL_TYPES) as ApprovalType[]) {
       if (await repo.findDefaultWorkflow(type)) continue;
       const steps = legacy.get(type);
-      const levels = steps ? levelsFromSteps(steps, roleIdOf) : defaultLevels(type, roleIdOf('HR'));
+      const levels = steps ? levelsFromSteps(steps, roleIdOf) : defaultLevels(type, roleIdOf('HR'), roleIdOf('BOARD'));
       await repo.insertWorkflow({ name: `Mặc định: ${APPROVAL_TYPES[type]}`, description: null, levels, defaultFor: type });
     }
     for (const t of SYSTEM_TYPES) {
       if (await repo.findSystemType(t.base)) continue;
       const workflowId = (await repo.findDefaultWorkflow(t.base))!.id;
-      await repo.insertRequestType({ code: t.code, name: t.name, base: t.base, workflowId, description: null, isSystem: true });
+      const fields = t.base === 'proposal' ? PROPOSAL_FIELDS : [];
+      await repo.insertRequestType({ code: t.code, name: t.name, base: t.base, workflowId, description: null, isSystem: true, fields });
+      if (t.base !== 'proposal') continue;
+      // Tạo một lần cùng loại hệ thống; HR đổi tên hay ngừng dùng thì không tạo lại.
+      for (const extra of PROPOSAL_EXTRA_TYPES) {
+        if ((await repo.typeTaken('code', extra.code)) || (await repo.typeTaken('name', extra.name))) continue;
+        await repo.insertRequestType({ ...extra, base: t.base, workflowId, description: null, fields });
+      }
     }
   }
 
   async function assertLevels(levels: WorkflowLevel[]) {
     if (!levels.length || levels.length > MAX_LEVELS) fail('VALIDATION', `Quy trình duyệt có từ 1 đến ${MAX_LEVELS} cấp.`);
     const roleIds = new Set((await repo.roleList()).map((r) => r.id));
+    if (levels[0].when) fail('VALIDATION', 'Cấp 1 luôn áp dụng nên không đặt điều kiện.');
     for (const [index, level] of levels.entries()) {
+      if (level.when && !(level.when.min > 0)) fail('VALIDATION', `Cấp ${index + 1}: ngưỡng của điều kiện phải lớn hơn 0.`);
       if (!level.approvers.length || level.approvers.length > MAX_APPROVERS) fail('VALIDATION', `Cấp ${index + 1} cần từ 1 đến ${MAX_APPROVERS} người duyệt.`);
       for (const a of level.approvers) {
         if (a.kind === 'ROLE' && !(a.roleId && roleIds.has(a.roleId))) fail('VALIDATION', `Cấp ${index + 1}: hãy chọn vai trò duyệt.`);
@@ -77,6 +107,7 @@ export function createWorkflowService({ usage }: { usage: WorkflowUsagePort }) {
   const clean = (levels: WorkflowLevel[]): WorkflowLevel[] =>
     levels.map((l) => ({
       mode: l.mode,
+      ...(l.when ? { when: { field: l.when.field, min: l.when.min } } : {}),
       approvers: l.approvers.map((a) => (a.kind === 'ROLE' ? { kind: a.kind, roleId: a.roleId } : a.kind === 'EMPLOYEE' ? { kind: a.kind, employeeId: a.employeeId } : { kind: a.kind })),
     }));
 
@@ -94,7 +125,7 @@ export function createWorkflowService({ usage }: { usage: WorkflowUsagePort }) {
       rows.map(async (w) => ({
         ...w,
         defaultLabel: w.defaultFor ? APPROVAL_TYPES[w.defaultFor] : null,
-        summary: w.levels.map((l) => l.approvers.map(nameOf).join(l.mode === 'ANY' ? ' hoặc ' : ' và ')),
+        summary: w.levels.map((l) => l.approvers.map(nameOf).join(l.mode === 'ANY' ? ' hoặc ' : ' và ') + conditionText(l.when)),
         usedBy: await usedBy(w.id),
       })),
     );
@@ -131,7 +162,7 @@ export function createWorkflowService({ usage }: { usage: WorkflowUsagePort }) {
 
   // Loại đơn đang dùng, cho form tạo đơn.
   const activeTypes = async (base?: ApprovalType) =>
-    (await repo.listRequestTypes()).filter((t) => (!base || t.base === base) && t.status === 'ACTIVE').map((t) => ({ id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, isSystem: t.isSystem, groupLabel: GROUP_LABELS[GROUP_OF[t.base]] }));
+    (await repo.listRequestTypes()).filter((t) => (!base || t.base === base) && t.status === 'ACTIVE').map((t) => ({ id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, fields: t.fields, isSystem: t.isSystem, groupLabel: GROUP_LABELS[GROUP_OF[t.base]] }));
   const roles = async () => (await repo.roleList()).map((r) => ({ id: r.id, name: r.name }));
 
   async function saveType(actor: Actor, id: number | null, input: RequestTypeInput) {
@@ -141,7 +172,11 @@ export function createWorkflowService({ usage }: { usage: WorkflowUsagePort }) {
     if (!(await repo.findWorkflow(input.workflowId))) fail('VALIDATION', 'Hãy chọn quy trình duyệt.');
     if (await repo.typeTaken('code', input.code, id ?? undefined)) fail('VALIDATION', 'Mã loại đơn đã có.');
     if (await repo.typeTaken('name', input.name, id ?? undefined)) fail('VALIDATION', 'Tên loại đơn đã có.');
-    const values = { code: input.code, name: input.name, workflowId: input.workflowId, description: input.description, status: input.status };
+    // Đề nghị cập nhật hồ sơ gửi từ trang hồ sơ, không có form tạo đơn.
+    if (input.base === 'profile' && input.fields?.length) fail('VALIDATION', 'Cập nhật hồ sơ không thêm được trường.');
+    // Không gửi fields (vd. chỉ đổi trạng thái) thì giữ nguyên.
+    const fields = input.fields && checkLayout(input.fields);
+    const values = { code: input.code, name: input.name, workflowId: input.workflowId, description: input.description, status: input.status, ...(fields ? { fields } : {}) };
     if (id === null) {
       const row = await repo.insertRequestType({ ...values, base: input.base });
       await audit(actor, 'Tạo loại đơn', FN, row.id, null, { ...values, base: input.base });

@@ -7,6 +7,7 @@ import { fail, notFound } from '../../../shared/errors.ts';
 import { checkFiles, readStoredFile, saveFile, type UploadedFile } from '../../../shared/files.ts';
 import { setting } from '../../../shared/settings.ts';
 import { assertInScope, employeeIdOf, scopeIds, type CoreApi } from '../../core/index.ts';
+import type { OnlineService } from './online.service.ts';
 import type { PeriodService } from './period.service.ts';
 import * as imports from '../models/period.repo.ts';
 import { dedupePunches, deviceSourcesOn, ipAllowed, webPunchOn } from '../models/policy.ts';
@@ -42,11 +43,12 @@ interface Deps {
   location: LocationPort;
   periods: PeriodService;
   processing: ProcessingService;
+  online: OnlineService;
 }
 
 export type PunchService = ReturnType<typeof createPunchService>;
 
-export function createPunchService({ core, absence, location, periods, processing }: Deps) {
+export function createPunchService({ core, absence, location, periods, processing, online }: Deps) {
   const toTimestamp = (text: string) => {
     const m = TIME_FORMAT.exec(text.trim());
     return m ? `${m[3]}-${m[2]}-${m[1]} ${m[4]}:${m[5]}:${m[6] ?? '00'}` : null;
@@ -55,12 +57,15 @@ export function createPunchService({ core, absence, location, periods, processin
   // F10.1, BR-ATT-08. Lấy GPS theo quyết định của chủ dự án, thay giả định ở ATT mục 10 câu 3; ngoài vùng thì không lưu lượt.
   async function webPunch(actor: Actor, ip: string | null, position: GeoPosition, upload?: UploadedFile) {
     const employeeId = employeeIdOf(actor);
-    if (!webPunchOn(setting('core.attendance_mode'))) fail('VALIDATION', 'Công ty đang dùng máy chấm công, không chấm trên hệ thống.');
-    if (!ipAllowed(ip, setting<string[]>('att.ip_allow'))) fail('MSG-ATT-02', 'Bạn chỉ được chấm công trên mạng của công ty.');
+    const isOnline = await online.onlineToday(employeeId);
+    if (!isOnline) {
+      if (!webPunchOn(setting('core.attendance_mode'))) fail('VALIDATION', 'Công ty đang dùng máy chấm công, không chấm trên hệ thống.');
+      if (!ipAllowed(ip, setting<string[]>('att.ip_allow'))) fail('MSG-ATT-02', 'Bạn chỉ được chấm công trên mạng của công ty.');
+    }
     await periods.assertOpen(today());
-    if (await absence.hasOnsite(employeeId, today())) fail('VALIDATION', 'Hôm nay bạn có Onsite, hãy chấm công GPS tại địa điểm.');
+    if (await absence.hasOnsite(employeeId, today())) fail('VALIDATION', 'Hôm nay bạn có Onsite, hãy chấm công ở chế độ Onsite.');
     const photo = requiredPhoto(upload);
-    const { name, distance } = await location.matchSite(position);
+    const { name, distance } = isOnline ? await location.placeOf(position) : await location.matchSite(position);
     const at = nowStr();
     return tx(async () => {
       const photoFileId = photo ? await saveFile(actor, photo, 'att-punch', employeeId) : null;
@@ -168,5 +173,11 @@ export function createPunchService({ core, absence, location, periods, processin
     return kept.sort((a, b) => b.at.localeCompare(a.at)).map((p) => ({ ...p, employeeName: names.get(p.employeeId) }));
   }
 
-  return { webPunch, addGpsPunch, previewImport, confirmImport, receiveFromDevice, list, listImports: imports.listImports, hasAttendanceData: repo.hasPunches };
+  // Cho menu và màn Đơn từ: hôm nay có gì để chấm trên ứng dụng không, có phải người luôn chấm Online không.
+  async function profile(employeeId: number) {
+    const app = webPunchOn(setting('core.attendance_mode')) || (await online.onlineToday(employeeId)) || (await absence.hasOnsite(employeeId, today()));
+    return { app, alwaysOnline: await online.alwaysOnline(employeeId) };
+  }
+
+  return { profile, webPunch, addGpsPunch, previewImport, confirmImport, receiveFromDevice, list, listImports: imports.listImports, hasAttendanceData: repo.hasPunches };
 }

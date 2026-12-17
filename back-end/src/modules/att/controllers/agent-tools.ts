@@ -107,33 +107,45 @@ export function createAttTools({ core, scheduleService, timesheet, shiftChanges,
     }),
     defineTool({
       name: 'get_ot_summary',
-      description: 'OT trong tháng (YYYY-MM, mặc định tháng này) của một nhân viên: giờ đã duyệt, giờ thực tế, giờ đang chờ duyệt, giới hạn tháng, năm và số giờ còn được đăng ký.',
+      description: 'OT trong tháng (YYYY-MM, mặc định tháng này): giờ đã duyệt, giờ thực tế, giờ đang chờ duyệt, giới hạn tháng, năm và số giờ còn được đăng ký. Mặc định của một nhân viên; team = true để báo cáo nhanh cả nhóm: từng người có OT trong năm thuộc phạm vi được xem (Manager: người mình quản lý; HR, Ban giám đốc: cả công ty), xếp theo giờ đã đăng ký trong tháng.',
       kind: 'READ',
       fn: 'att.ot',
       action: 'view',
-      input: z.object({ employeeId: id.optional(), month: z.string().regex(/^\d{4}-\d{2}$/).optional() }),
+      input: z.object({ employeeId: id.optional(), team: z.boolean().optional(), month: z.string().regex(/^\d{4}-\d{2}$/).optional() }),
       async run(actor, input) {
-        const employeeId = subject(actor, input.employeeId);
-        await assertInScope(actor, 'att.ot', employeeId);
         const month = input.month ?? today().slice(0, 7);
         const [year, mm] = month.split('-').map(Number);
-        const requests = (await ot.list(actor, `${year}-01-01`, `${year}-12-31`)).filter((r) => r.request.employeeId === employeeId);
-        const inMonth = requests.filter((r) => r.request.date.startsWith(month));
-        const sum = (rows: typeof requests, status: string) => round1(rows.filter((r) => r.request.status === status).reduce((s, r) => s + hoursOf(r.request.startTime, r.request.endTime), 0));
-        const registered = (rows: typeof requests) => sum(rows, 'APPROVED') + sum(rows, 'PENDING');
-        const { month: limitMonth, year: limitYear } = await ot.limitsOf(employeeId);
-        return {
-          month,
-          monthRange: `${month}-01 đến ${month}-${lastDayOfMonth(year, mm)}`,
-          approvedHours: sum(inMonth, 'APPROVED'),
-          pendingHours: sum(inMonth, 'PENDING'),
-          actualHours: round1(inMonth.reduce((s, r) => s + (r.actualMinutes ?? 0), 0) / 60),
-          limitMonthHours: limitMonth,
-          remainingMonthHours: round1(Math.max(0, limitMonth - registered(inMonth))),
-          approvedYearHours: sum(requests, 'APPROVED'),
-          limitYearHours: limitYear,
-          remainingYearHours: round1(Math.max(0, limitYear - registered(requests))),
-        };
+        const all = await ot.list(actor, `${year}-01-01`, `${year}-12-31`);
+        type Row = (typeof all)[number];
+        const sum = (rows: Row[], status: string) => round1(rows.filter((r) => r.request.status === status).reduce((s, r) => s + hoursOf(r.request.startTime, r.request.endTime), 0));
+        const registered = (rows: Row[]) => sum(rows, 'APPROVED') + sum(rows, 'PENDING');
+        async function summary(employeeId: number, requests: Row[]) {
+          const inMonth = requests.filter((r) => r.request.date.startsWith(month));
+          const { month: limitMonth, year: limitYear } = await ot.limitsOf(employeeId);
+          return {
+            approvedHours: sum(inMonth, 'APPROVED'),
+            pendingHours: sum(inMonth, 'PENDING'),
+            actualHours: round1(inMonth.reduce((s, r) => s + (r.actualMinutes ?? 0), 0) / 60),
+            limitMonthHours: limitMonth,
+            remainingMonthHours: round1(Math.max(0, limitMonth - registered(inMonth))),
+            approvedYearHours: sum(requests, 'APPROVED'),
+            limitYearHours: limitYear,
+            remainingYearHours: round1(Math.max(0, limitYear - registered(requests))),
+          };
+        }
+        const monthRange = `${month}-01 đến ${month}-${lastDayOfMonth(year, mm)}`;
+        // Báo cáo nhanh cả nhóm (chủ dự án chốt 18/12/2026): danh sách đã cắt theo phạm vi quyền att.ot ở ot.list.
+        if (input.team) {
+          const people = [];
+          for (const [employeeId, requests] of Map.groupBy(all, (r) => r.request.employeeId)) {
+            people.push({ fullName: requests[0].employeeName, code: requests[0].employeeCode, ...(await summary(employeeId, requests)) });
+          }
+          people.sort((a, b) => b.limitMonthHours - b.remainingMonthHours - (a.limitMonthHours - a.remainingMonthHours));
+          return { month, monthRange, people };
+        }
+        const employeeId = subject(actor, input.employeeId);
+        await assertInScope(actor, 'att.ot', employeeId);
+        return { month, monthRange, ...(await summary(employeeId, all.filter((r) => r.request.employeeId === employeeId))) };
       },
     }),
     defineTool({

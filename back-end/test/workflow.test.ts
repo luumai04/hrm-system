@@ -153,3 +153,47 @@ test('Không tạo thêm loại đơn dựa trên Cập nhật hồ sơ', async 
   const workflowId = (await core().workflows.listWorkflows())[0].id;
   await expectCode('VALIDATION', async () => core().workflows.saveType(await hr(), null, { code: 'HS2', name: 'Hồ sơ khác', base: 'profile', workflowId, description: null, status: 'ACTIVE' }));
 });
+
+test('Đơn của người HR duy nhất mà chỉ HR duyệt được thì chuyển Ban giám đốc, hiện trong việc chờ duyệt', async () => {
+  const profiles = c.modules.core.services.profileRequests;
+  await f.person('board@test.vn', 'BOARD');
+  await setDefaultLevels('profile', [level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') })]);
+  const current = await core().employees.detail(await hr(), f.hr.id);
+  const request = await profiles.create(await hr(), { ...parse(personalSchema, current), school: 'ĐH Huế' }, null, []);
+
+  const board = await actorOf('board@test.vn');
+  assert.deepEqual((await profiles.trail(board, request.id)).steps.map((s) => s.approverName), ['Bất kỳ ai có vai trò Ban giám đốc']);
+  assert.ok((await c.modules.home.services.home.inbox(board)).some((i) => i.type === 'profile' && i.id === request.id));
+  // Đến lượt duyệt thì xem được giá trị cũ và mới, không phải duyệt mù; người không liên quan vẫn không thấy.
+  const seen = await profiles.list(board, { employeeId: f.hr.id });
+  assert.deepEqual(seen.map((r) => [r.id, r.canDecide, r.changes[0].newValue]), [[request.id, true, 'ĐH Huế']]);
+  assert.deepEqual(await profiles.list(await actorOf('junior@test.vn'), { employeeId: f.hr.id }), []);
+  await expectCode('FORBIDDEN', async () => profiles.approve(await hr(), request.id));
+  await profiles.approve(board, request.id);
+  assert.equal(((await core().employees.detail(await hr(), f.hr.id)) as Record<string, unknown>).school, 'ĐH Huế');
+});
+
+test('Rẽ nhánh theo số ngày nghỉ: đơn ngắn chỉ quản lý duyệt, từ 3 ngày thêm HR; cấp 1 không được đặt điều kiện', async () => {
+  const fromThreeDays = { field: 'days' as const, min: 3 };
+  const byManager = level('ANY', { kind: 'MANAGER' });
+  const byHr = { ...level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') }), when: fromThreeDays };
+  await expectCode('VALIDATION', async () => core().workflows.saveWorkflow(await hr(), null, { name: 'Sai điều kiện', description: null, levels: [{ ...byManager, when: fromThreeDays }] }));
+  const workflow = await core().workflows.saveWorkflow(await hr(), null, { name: 'Nghỉ dài ngày', description: null, levels: [byManager, byHr] });
+  assert.deepEqual((await core().workflows.listWorkflows()).find((w) => w.id === workflow.id)!.summary, ['Quản lý trực tiếp', 'HR (khi nghỉ từ 3 ngày)']);
+
+  await setDefaultLevels('leave', [byManager, byHr]);
+  const typeId = (await lvo().leaves.types()).find((type) => type.code === 'KL')!.id;
+  const input = (fromDate: string, toDate: string) => ({ typeId, fromDate, toDate, firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason: 'Việc gia đình' });
+  const junior = () => actorOf('junior@test.vn');
+  const boss = () => actorOf('lead@test.vn');
+  assert.equal((await lvo().leaves.preview(await junior(), input('2027-01-11', '2027-01-11'))).approvers.length, 1);
+  assert.equal((await lvo().leaves.preview(await junior(), input('2027-01-18', '2027-01-20'))).approvers.length, 2);
+
+  const short = await lvo().leaves.create(await junior(), input('2027-01-11', '2027-01-11'), []);
+  assert.equal((await lvo().leaves.approve(await boss(), short.id))?.status, 'APPROVED');
+  const long = await lvo().leaves.create(await junior(), input('2027-01-18', '2027-01-20'), []);
+  assert.equal((await lvo().leaves.approve(await boss(), long.id))?.status, 'PENDING');
+  assert.equal((await lvo().leaves.trail(await hr(), long.id)).steps.length, 2);
+  assert.equal((await lvo().leaves.approve(await hr(), long.id))?.status, 'APPROVED');
+  await setDefaultLevels('leave', [byManager]);
+});

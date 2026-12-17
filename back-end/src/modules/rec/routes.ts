@@ -60,8 +60,14 @@ export function createRecRoutes(c: RecControllers) {
   router.post('/rec/interviews/:id/invite', can('rec.interview', 'update'), c.offer.sendInvite);
   router.get('/rec/applications/:id/offers', can('rec.pipeline'), c.offer.list);
   router.post('/rec/applications/:id/offers/preview', can('rec.pipeline', 'update'), c.offer.preview);
-  router.post('/rec/applications/:id/offers', can('rec.pipeline', 'update'), c.offer.send);
+  router.post('/rec/applications/:id/offers', can('rec.pipeline', 'update'), c.offer.submit);
+  router.post('/rec/offers/:id/send', can('rec.pipeline', 'update'), c.offer.send);
   router.post('/rec/offers/:id/cancel', can('rec.pipeline', 'update'), c.offer.cancel);
+  // Người duyệt do quy trình quyết định (core/approval.ts), không theo quyền chức năng.
+  router.post('/rec/offers/:id/approve', c.offer.approve);
+  router.post('/rec/offers/:id/reject', c.offer.reject);
+  router.get('/rec/applications/:id/rejection/preview', can('rec.candidate', 'update'), c.offer.previewRejection);
+  router.post('/rec/applications/:id/rejection', can('rec.candidate', 'update'), c.offer.sendRejection);
   router.post('/rec/applications/:id/convert', can('rec.pipeline', 'update'), can('core.employee', 'create'), c.pipeline.convert);
   router.get('/rec/applications/:id/evaluations', can('rec.evaluation'), c.interview.evaluations);
   router.post('/rec/applications/:id/interviews', can('rec.interview', 'create'), c.interview.create);
@@ -73,7 +79,7 @@ export function createRecRoutes(c: RecControllers) {
   router.get('/rec/interviews', can('rec.interview'), c.interview.list);
   router.put('/rec/interviews/:id', can('rec.interview', 'update'), c.interview.update);
   router.post('/rec/interviews/:id/cancel', can('rec.interview', 'update'), c.interview.cancel);
-  router.post('/rec/interviews/:id/result', can('rec.interview', 'update'), c.interview.recordResult);
+  router.post('/rec/interviews/:id/result', can('rec.interview'), c.interview.recordResult);
   router.post('/rec/interviews/:id/no-show', can('rec.interview', 'update'), c.interview.markNoShow);
   router.get('/rec/interviews/:id/scorecard', can('rec.evaluation', 'create'), c.interview.myScorecard);
   router.put('/rec/interviews/:id/scorecard', can('rec.evaluation', 'create'), c.interview.saveScorecard);

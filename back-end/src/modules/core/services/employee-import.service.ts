@@ -25,6 +25,7 @@ interface Column {
 const GENDERS = { nam: 'Nam', nữ: 'Nữ', khác: 'Khác' };
 const EMPLOYEE_TYPES = { 'thử việc': 'PROBATION', 'chính thức': 'OFFICIAL' };
 const WORK_TYPES = { 'toàn thời gian': 'FULL_TIME', 'bán thời gian': 'PART_TIME', 'full-time': 'FULL_TIME', 'part-time': 'PART_TIME' };
+const WORK_MODES = { 'tại văn phòng': 'OFFICE', 'từ xa': 'REMOTE', hybrid: 'HYBRID' };
 const MARITAL = { 'độc thân': 'SINGLE', 'đã kết hôn': 'MARRIED', khác: 'OTHER' };
 const EDUCATION = { thpt: 'HIGH_SCHOOL', 'trung cấp': 'VOCATIONAL', 'cao đẳng': 'COLLEGE', 'đại học': 'BACHELOR', 'thạc sĩ': 'MASTER', 'tiến sĩ': 'DOCTOR', khác: 'OTHER' };
 
@@ -59,6 +60,8 @@ const COLUMNS: Column[] = [
   { key: 'educationLevel', header: 'Trình độ (THPT/Trung cấp/Cao đẳng/Đại học/Thạc sĩ/Tiến sĩ/Khác)', values: EDUCATION },
   { key: 'major', header: 'Chuyên ngành' },
   { key: 'school', header: 'Trường' },
+  // Cột thêm sau đặt ở cuối để file mẫu đã điền trước đó không bị lệch.
+  { key: 'workMode', header: 'Chế độ làm việc (Tại văn phòng/Từ xa/Hybrid)', values: WORK_MODES },
 ];
 
 const label = (column: Column) => column.header.replace(/ \*.*$| \(.*$/, '');
@@ -145,7 +148,7 @@ export function createEmployeeImportService({ employeeService, accounts }: { emp
       if (row.error) continue;
 
       const { departmentCode: _d, positionName: _p, managerCode: _m, ...profile } = raw;
-      const result = newEmployeeSchema.safeParse({ ...profile, employeeType: profile.employeeType ?? undefined, workType: profile.workType ?? undefined, departmentId, positionId, managerId: manager?.id ?? null });
+      const result = newEmployeeSchema.safeParse({ ...profile, employeeType: profile.employeeType ?? undefined, workType: profile.workType ?? undefined, workMode: profile.workMode ?? undefined, departmentId, positionId, managerId: manager?.id ?? null });
       if (!result.success) {
         row.error = result.error.issues[0].message;
         continue;

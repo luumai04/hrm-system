@@ -28,12 +28,13 @@ const rated = (items: RecScorecardItem[]) => items.flatMap((i) => (i.score !== n
 const TEMPLATES = 'Mẫu thư gửi ứng viên';
 const TEMPLATE_HELP = 'Viết {tên biến} để chèn thông tin, vd. {vi_tri}';
 const INVITE_BODY = ['Chào {ung_vien},', '', '{cong_ty} trân trọng mời bạn tham dự {vong} cho vị trí {vi_tri}.', '', 'Thời gian: {thoi_gian}', 'Hình thức: {hinh_thuc}', 'Địa điểm hoặc link: {dia_diem}', '', 'Lịch hẹn đính kèm thư này, bạn có thể thêm vào lịch của mình. Vui lòng trả lời thư để xác nhận tham dự.', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
-const OFFER_BODY = ['Chào {ung_vien},', '', 'Cảm ơn bạn đã dành thời gian tham gia tuyển dụng tại {cong_ty}. Chúng tôi vui mừng mời bạn nhận vị trí {vi_tri}.', '', 'Ngày nhận việc: {ngay_nhan_viec}', 'Nơi làm việc: {noi_lam_viec}', 'Hợp đồng đầu tiên: {loai_hop_dong}', '{ghi_chu}', '', 'Bạn vui lòng xác nhận nhận việc hoặc từ chối trước ngày {han_phan_hoi} tại đường link sau:', '{link_phan_hoi}', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
+const OFFER_BODY = ['Chào {ung_vien},', '', 'Cảm ơn bạn đã dành thời gian tham gia tuyển dụng tại {cong_ty}. Chúng tôi vui mừng mời bạn nhận vị trí {vi_tri}.', '', 'Ngày nhận việc: {ngay_nhan_viec}', 'Nơi làm việc: {noi_lam_viec}', 'Hợp đồng đầu tiên: {loai_hop_dong}', 'Lương chính thức: {luong}', '{luong_thu_viec}', '{ghi_chu}', '', 'Bạn vui lòng xác nhận nhận việc hoặc từ chối trước ngày {han_phan_hoi} tại đường link sau:', '{link_phan_hoi}', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
+const REJECT_BODY = ['Chào {ung_vien},', '', 'Cảm ơn bạn đã dành thời gian ứng tuyển vị trí {vi_tri} tại {cong_ty}.', '', 'Sau khi cân nhắc, chúng tôi rất tiếc chưa thể mời bạn đi tiếp ở đợt tuyển này. Chúc bạn sớm tìm được công việc phù hợp.', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
 
 defineSettings('rec', [
   { key: 'rec.sources', label: 'Danh sách nguồn ứng viên', type: 'list', default: ['Website công ty', 'Giới thiệu nội bộ', 'LinkedIn', 'Trang tuyển dụng', 'Khác'] },
   { key: 'rec.criteria_groups', label: 'Nhóm tiêu chí', type: 'list', default: ['Kinh nghiệm', 'Kỹ năng chuyên môn', 'Học vấn', 'Ngoại ngữ', 'Kỹ năng mềm'] },
-  { key: 'rec.reject_reasons', label: 'Lý do loại ứng viên', type: 'list', default: ['Không đạt yêu cầu bắt buộc', 'Không đạt phỏng vấn', 'Không phù hợp văn hóa', 'Đã tuyển đủ', 'Khác'] },
+  { key: 'rec.reject_reasons', label: 'Lý do loại ứng viên', type: 'list', default: ['Không đạt yêu cầu bắt buộc', 'Không đạt phỏng vấn', 'Không phù hợp văn hóa', 'Đã tuyển đủ', 'Công ty thu hồi offer', 'Khác'] },
   { key: 'rec.retention_months', label: 'Thời gian lưu dữ liệu ứng viên không trúng tuyển', type: 'number', min: 6, max: 60, default: 24, unit: 'tháng' },
   { key: 'rec.scorecard_hours', label: 'Hạn nhập đánh giá sau phỏng vấn', type: 'number', min: 4, max: 168, default: 24, unit: 'giờ' },
   { key: 'rec.reminder_minutes', label: 'Nhắc lịch phỏng vấn trước', type: 'number', min: 15, max: 1440, default: 60, unit: 'phút' },
@@ -42,7 +43,9 @@ defineSettings('rec', [
   { key: 'rec.invite_subject', label: 'Tiêu đề thư mời phỏng vấn', type: 'text', group: TEMPLATES, default: 'Thư mời phỏng vấn vị trí {vi_tri} - {cong_ty}', help: TEMPLATE_HELP },
   { key: 'rec.invite_body', label: 'Nội dung thư mời phỏng vấn', type: 'textarea', group: TEMPLATES, default: INVITE_BODY, help: 'Biến: {ung_vien}, {vi_tri}, {cong_ty}, {vong}, {thoi_gian}, {hinh_thuc}, {dia_diem}, {nguoi_gui}' },
   { key: 'rec.offer_subject', label: 'Tiêu đề thư mời nhận việc', type: 'text', group: TEMPLATES, default: 'Thư mời nhận việc vị trí {vi_tri} - {cong_ty}', help: TEMPLATE_HELP },
-  { key: 'rec.offer_body', label: 'Nội dung thư mời nhận việc', type: 'textarea', group: TEMPLATES, default: OFFER_BODY, help: 'Biến: {ung_vien}, {vi_tri}, {cong_ty}, {ngay_nhan_viec}, {noi_lam_viec}, {loai_hop_dong}, {han_phan_hoi}, {ghi_chu}, {link_phan_hoi}, {nguoi_gui}' },
+  { key: 'rec.offer_body', label: 'Nội dung thư mời nhận việc', type: 'textarea', group: TEMPLATES, default: OFFER_BODY, help: 'Biến: {ung_vien}, {vi_tri}, {cong_ty}, {ngay_nhan_viec}, {noi_lam_viec}, {loai_hop_dong}, {han_phan_hoi}, {luong}, {luong_thu_viec}, {ghi_chu}, {link_phan_hoi}, {nguoi_gui}' },
+  { key: 'rec.reject_subject', label: 'Tiêu đề email từ chối', type: 'text', group: TEMPLATES, default: 'Kết quả ứng tuyển vị trí {vi_tri} - {cong_ty}', help: TEMPLATE_HELP },
+  { key: 'rec.reject_body', label: 'Nội dung email từ chối', type: 'textarea', group: TEMPLATES, default: REJECT_BODY, help: 'Biến: {ung_vien}, {vi_tri}, {cong_ty}, {nguoi_gui}' },
 ]);
 
 export { criteriaProblem } from './models/policy.ts';

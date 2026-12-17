@@ -114,6 +114,9 @@ test('BR-LVO-05: số ngày nghỉ bỏ ngày Lễ, cuối tuần; nửa ngày t
 
 test('Duyệt đơn: không tự duyệt, sai quản lý bị chặn; duyệt xong ATT ghi nghỉ phép, hủy thì hoàn phép', async () => {
   const id = (await lvo().leaves.list(await staff(), {}))[0].request.id;
+  // Lọc theo ngày nghỉ cuối: đơn 09–10/11 còn trong danh sách từ 10/11, hết từ 11/11.
+  assert.ok((await lvo().leaves.list(await staff(), { from: '2026-11-10' })).some((r) => r.request.id === id));
+  assert.ok(!(await lvo().leaves.list(await staff(), { from: '2026-11-11' })).some((r) => r.request.id === id));
   await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await staff(), id));
   await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await hr(), id));
   await expectCode('VALIDATION', async () => lvo().leaves.reject(await manager(), id, ''));
@@ -175,11 +178,11 @@ test('BR-LVO-06: Thử việc không dùng phép năm', async () => {
   await expectCode('MSG-LVO-08', async () => lvo().leaves.create(await actorOf('thuviec@test.vn'), leaveInput(await annualId(), '2026-11-18'), []));
 });
 
-test('Đơn WFH được duyệt: đủ công đi làm, không cần chấm, không trừ phép, không tính vào nghỉ có lương', async () => {
+test('Đơn Đào tạo (tính là đi làm, không phải chấm): đủ công đi làm, không trừ phép, không tính vào nghỉ có lương', async () => {
   const date = '2026-11-25';
-  const typeId = (await lvo().leaves.types()).find((t) => t.code === 'WFH')!.id;
+  const typeId = (await lvo().leaves.types()).find((t) => t.code === 'DT')!.id;
   const before = await available();
-  const row = await lvo().leaves.create(await staff(), leaveInput(typeId, date, date, { reason: 'Làm việc tại nhà' }), []);
+  const row = await lvo().leaves.create(await staff(), leaveInput(typeId, date, date, { reason: 'Dự khóa đào tạo' }), []);
   await lvo().leaves.approve(await manager(), row.id);
   assert.equal(await available(), before);
 
@@ -189,7 +192,7 @@ test('Đơn WFH được duyệt: đủ công đi làm, không cần chấm, kh�
   const sheet = (await att().timesheet.list(await hr(), { from: date, to: date })).find((r) => r.employeeId === f.staff.id)!;
   assert.deepEqual([sheet.worked, sheet.paidLeave, sheet.actual], [1, 0, 1]);
   const related = (await att().timesheet.dayDetail(await hr(), f.staff.id, date)).requests;
-  assert.deepEqual(related, [{ type: 'Làm việc từ xa', code: row.code, status: 'APPROVED' }]);
+  assert.deepEqual(related, [{ type: 'Đào tạo', code: row.code, status: 'APPROVED' }]);
   await lvo().leaves.cancel(await hr(), row.id, 'Dọn dữ liệu thử');
   setClock(`${MONDAY} 19:00:00`);
 });
@@ -324,6 +327,29 @@ test('BR-LVO-11, F07.1: Manager tạo cho Team duyệt ngay, phần tự đi v�
   const created = await lvo().onsite.create(await manager(), { kind: 'TRAINING', title: 'Tập huấn', locationId: location.id, fromDate: date, toDate: date, purpose: 'Học', memberIds: [f.staff.id, f.manager.id] });
   assert.deepEqual(created.map((r) => r.status).sort(), ['APPROVED', 'PENDING']);
   await expectCode('MSG-LVO-03', async () => lvo().onsite.create(await staff(), { kind: 'CUSTOMER', title: 'Trùng', locationId: location.id, fromDate: date, toDate: date, purpose: 'x', memberIds: [] }));
+});
+
+test('Theo dõi Onsite: chỉ người liên quan và HR mở được đơn, người khác bị chặn cả khi xuất Excel', async () => {
+  const location = (await lvo().locations.list(await hr()))[0];
+  const date = '2026-12-15';
+  const colleague = await f.person('colleague@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
+  const approver = await f.person('approver@test.vn', 'EMPLOYEE');
+  await f.person('outsider@test.vn', 'EMPLOYEE');
+  await f.person('otherboss@test.vn', 'MANAGER');
+  await setDefaultLevels('onsite', [level('ANY', { kind: 'EMPLOYEE', employeeId: approver.id })]);
+  const [request] = await lvo().onsite.create(await staff(), { kind: 'CUSTOMER', title: 'Bảo trì', locationId: location.id, fromDate: date, toDate: date, purpose: 'Việc riêng của đơn', memberIds: [] });
+  await lvo().onsite.changeMember(await manager(), request.id, colleague.id, true);
+
+  for (const name of ['staff', 'colleague', 'manager', 'approver', 'hr']) {
+    const view = await lvo().onsite.tracking(await actorOf(`${name}@test.vn`), request.id);
+    assert.equal(view.onsite.id, request.id, name);
+  }
+  for (const name of ['outsider', 'otherboss']) {
+    const actor = await actorOf(`${name}@test.vn`);
+    await expectCode('FORBIDDEN', () => lvo().onsite.tracking(actor, request.id));
+    await expectCode('FORBIDDEN', () => lvo().onsite.exportTracking(actor, request.id));
+  }
+  await setDefaultLevels('onsite', [level('ANY', { kind: 'MANAGER' })]);
 });
 
 test('F10.2: import file, dòng lỗi và trùng bị bỏ qua, dòng hợp lệ vẫn nhập', async () => {

@@ -12,6 +12,12 @@ import { createLeaveTypeController } from './controllers/leave-type.controller.t
 import { createLeaveController } from './controllers/leave.controller.ts';
 import { createLocationController } from './controllers/location.controller.ts';
 import { createOnsiteController } from './controllers/onsite.controller.ts';
+import { createRequestCenterController } from './controllers/request-center.controller.ts';
+import { createRequestCenterService } from './services/request-center.service.ts';
+import { createAbsenceRequests } from './services/request-groups/absence.ts';
+import { createAttendanceRequests } from './services/request-groups/attendance.ts';
+import { createHrRequests } from './services/request-groups/hr.ts';
+import { createProposalRequests } from './services/request-groups/proposal.ts';
 import { createLeaveReportController } from './controllers/leave-report.controller.ts';
 import { createStaffingController } from './controllers/staffing.controller.ts';
 import { createLvoRoutes } from './routes.ts';
@@ -47,8 +53,8 @@ const SYSTEM_TYPES = [
   { code: 'KL', name: 'Nghỉ không lương', paid: false, deductAnnual: false, requireAttachment: false, backdateDays: 0, description: null },
   { code: 'VR', name: 'Nghỉ việc riêng có lương', paid: true, deductAnnual: false, requireAttachment: true, backdateDays: 0, description: 'Kết hôn 3 ngày, con kết hôn 1 ngày, tang 3 ngày.' },
   { code: 'OM', name: 'Nghỉ ốm', paid: false, deductAnnual: false, requireAttachment: true, backdateDays: 3, description: 'Đăng ký ngày đã qua tối đa 3 ngày.' },
-  // Tính là đi làm: không cần chấm công, không cần GPS. Cần xác thực GPS tại địa điểm thì dùng Onsite.
-  { code: 'WFH', name: 'Làm việc từ xa', paid: true, deductAnnual: false, countsAsWork: true, requireAttachment: false, backdateDays: 0, description: null },
+  // Tính là đi làm. WFH vẫn phải chấm Online (công ty tắt được); đào tạo, hội nghị không cần chấm. Cần xác thực GPS tại địa điểm thì dùng Onsite.
+  { code: 'WFH', name: 'Làm việc từ xa', paid: true, deductAnnual: false, countsAsWork: true, remoteWork: true, requirePunch: true, requireAttachment: false, backdateDays: 0, description: null },
   { code: 'DT', name: 'Đào tạo', paid: true, deductAnnual: false, countsAsWork: true, requireAttachment: false, backdateDays: 0, description: null },
   { code: 'HN', name: 'Hội nghị, hội thảo', paid: true, deductAnnual: false, countsAsWork: true, requireAttachment: false, backdateDays: 0, description: null },
 ];
@@ -71,6 +77,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   const staffing = createStaffingService({ core, att });
   const types = createLeaveTypeService();
   const leaveReport = createLeaveReportService({ core, att, balance });
+  const requestCenter = createRequestCenterService([createAbsenceRequests({ leaves, onsite }), createAttendanceRequests(att.requestLists), createHrRequests(core.requestLists), createProposalRequests(core.requestLists)], core.customTypeNames);
 
   events.on('calendar.changed', ({ dates }) => leaves.recalcApproved(dates));
   events.on('schedule.changed', ({ employeeId, dates }) => leaves.recalcApproved(dates, employeeId));
@@ -98,7 +105,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     },
   };
 
-  const location: LocationPort = { matchSite: locations.matchSite };
+  const location: LocationPort = { matchSite: locations.matchSite, placeOf: locations.placeOf };
   // container.ts nối vào WorkflowUsagePort của CORE: không xóa quy trình duyệt loại nghỉ đang dùng.
   const workflowUsage = { leaveTypesUsing: leaveRepo.typesUsingWorkflow };
   // REC-04: container.ts nối vào AvailabilityPort của REC.
@@ -126,6 +133,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
       onsite: createOnsiteController({ onsite }),
       staffing: createStaffingController({ staffing }),
       leaveReport: createLeaveReportController({ leaveReport }),
+      requestCenter: createRequestCenterController({ requestCenter }),
     }),
     jobs,
     absence,
@@ -134,7 +142,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     availability,
     // LVO mục 9.1: tool cho AI HR Agent.
     tools: createLvoTools({ balance, types, leaves, onsite }),
-    services: { balance, leaves, onsite, locations, staffing, types, leaveReport },
+    services: { balance, leaves, onsite, locations, staffing, types, leaveReport, requestCenter },
     api: {
       balance: balance.myBalance,
       staffingWarning: staffing.warning,

@@ -9,7 +9,7 @@ import { seesEverything } from '../../core/index.ts';
 import { criteriaProblem, type RecApi } from '../../rec/index.ts';
 import * as aieRepo from '../models/aie.repo.ts';
 import * as repo from '../models/talent.repo.ts';
-import { cosine, cvCriteria, evidenceOf, experienceDecision, maskPersonal, numberLines, profileText, requiredWarnings, settleLevel, talentMachine, totalScore, type MatchLevel } from '../models/policy.ts';
+import { cleanReason, cosine, cvCriteria, evidenceOf, experienceDecision, maskPersonal, numberLines, profileText, requiredWarnings, settleLevel, talentMachine, totalScore, type MatchLevel } from '../models/policy.ts';
 import type { AieTalentMatch } from '../models/schema.ts';
 import type { ModelService, UsableModel } from './ai-model.service.ts';
 import { askModel, currentScoreMap, usableModels } from './model-call.ts';
@@ -106,8 +106,8 @@ export function createTalentService({ rec, models, pipeline }: { rec: RecApi; mo
       const decision = reply.criteria.find((d) => d.name.trim() === c.name);
       if (!decision) return { name: c.name, kind: c.kind, weight: c.weight, level: 'UNKNOWN' as MatchLevel, reason: 'Mô hình không trả kết quả cho tiêu chí này.' };
       const evidence = evidenceOf(decision.evidenceLines, cvLines.lines);
-      const years = experienceDecision(decision, doc.profile.experience, month);
-      return { name: c.name, kind: c.kind, weight: c.weight, level: years?.level ?? settleLevel(decision.level, evidence), reason: years?.reason ?? maskPersonal(decision.reason, [doc.profile.fullName]) };
+      const years = experienceDecision(decision, doc.profile.experience, month, c.level);
+      return { name: c.name, kind: c.kind, weight: c.weight, level: years?.level ?? settleLevel(decision.level, evidence), reason: years?.reason ?? cleanReason(maskPersonal(decision.reason, [doc.profile.fullName])) };
     });
     return repo.finishIfPending(row.id, {
       score: totalScore(matched, currentScoreMap()),

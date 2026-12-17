@@ -151,15 +151,17 @@ export function freeSlots({ dates, employeeIds, windows, busy, durationMinutes, 
 // --- REC-06: thư mời phỏng vấn và thư mời nhận việc ----------------------------
 
 export type OfferContract = 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE';
-export type OfferStatus = 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'CANCELLED';
+export type OfferStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'CANCELLED';
 export const OFFER_CONTRACTS: Record<OfferContract, string> = { PROBATION: 'Thử việc', FIXED_TERM: 'Xác định thời hạn', INDEFINITE: 'Không xác định thời hạn' };
 
-export const offerMachine = createStateMachine<OfferStatus, 'ACCEPT' | 'DECLINE' | 'EXPIRE' | 'CANCEL'>('Thư mời nhận việc', {
+// Duyệt và trả lại đi qua bộ duyệt (core/approval.ts); ở đây là các bước sau đó.
+export const offerMachine = createStateMachine<OfferStatus, 'SEND' | 'ACCEPT' | 'DECLINE' | 'EXPIRE' | 'CANCEL'>('Thư mời nhận việc', {
   ACCEPT: { from: ['SENT'], to: 'ACCEPTED' },
   DECLINE: { from: ['SENT'], to: 'DECLINED' },
   EXPIRE: { from: ['SENT'], to: 'EXPIRED' },
-  CANCEL: { from: ['SENT'], to: 'CANCELLED' },
-}, { SENT: 'Đã gửi, chờ phản hồi', ACCEPTED: 'Đã nhận', DECLINED: 'Đã từ chối', EXPIRED: 'Hết hạn', CANCELLED: 'Đã hủy' });
+  SEND: { from: ['APPROVED'], to: 'SENT' },
+  CANCEL: { from: ['PENDING', 'APPROVED', 'SENT'], to: 'CANCELLED' },
+}, { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt, chờ gửi', REJECTED: 'Người duyệt trả lại', SENT: 'Đã gửi, chờ phản hồi', ACCEPTED: 'Đã nhận', DECLINED: 'Đã từ chối', EXPIRED: 'Hết hạn', CANCELLED: 'Đã hủy' });
 
 // Thay {bien} trong mẫu; biến không có giá trị giữ nguyên để HR thấy mà sửa trước khi gửi.
 export const fillTemplate = (template: string, vars: Record<string, string>) => template.replace(/\{(\w+)\}/g, (match, key: string) => vars[key] ?? match);

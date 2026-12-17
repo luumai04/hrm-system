@@ -7,6 +7,7 @@ import { setting } from '../../../shared/settings.ts';
 import { assertInScope, departmentTree, scopeIds, type CoreApi } from '../../core/index.ts';
 import type { CalendarService } from './calendar.service.ts';
 import * as periodRepo from '../models/period.repo.ts';
+import type { OnlineService } from './online.service.ts';
 import type { PeriodService } from './period.service.ts';
 import type { WorkType } from '../../core/models/schema.ts';
 import { dayToneOf, dedupePunches, NEEDS_ATTENTION, PRESENT, requiredPunches, shiftCount, webPunchOn, workedShift, type OtType } from '../models/policy.ts';
@@ -21,6 +22,7 @@ interface Deps {
   absence: AbsencePort;
   calendar: CalendarService;
   periods: PeriodService;
+  online: OnlineService;
 }
 
 export interface TimesheetFilter {
@@ -65,7 +67,7 @@ const dayOutcome = (date: string, day: DayResult[], edit: { value: number } | un
 
 export type TimesheetService = ReturnType<typeof createTimesheetService>;
 
-export function createTimesheetService({ core, absence, calendar, periods }: Deps) {
+export function createTimesheetService({ core, absence, calendar, periods, online: onlineRule }: Deps) {
   // Báo cáo chấm công dùng chung công thức bảng công nhưng phạm vi theo quyền att.report.
   async function targetIds(actor: Actor, departmentId?: number, perm = 'att.timesheet') {
     const scope = await scopeIds(actor, perm);
@@ -115,7 +117,7 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
         row.absent += 1;
         row.absentValue += r.normValue;
       }
-      if (r.leaveCode) row.leaveByCode[r.leaveCode] = (row.leaveByCode[r.leaveCode] ?? 0) + r.normValue;
+      if (r.leaveCode && !NEEDS_ATTENTION.includes(r.status)) row.leaveByCode[r.leaveCode] = (row.leaveByCode[r.leaveCode] ?? 0) + r.normValue;
     }
     for (const a of await punches.otActualsInRange(ids, filter.from, filter.to)) {
       const row = rows.get(a.employeeId);
@@ -267,13 +269,16 @@ export function createTimesheetService({ core, absence, calendar, periods }: Dep
     const employeeId = actor.employeeId!;
     const shifts = await schedule.effectiveShifts(employeeId, today());
     const holiday = (await calendar.dayType(today())) === 'HOLIDAY';
+    const online = await onlineRule.onlineToday(employeeId);
     return {
       date: today(),
+      online,
       shifts,
       punches: dedupePunches(await punches.punchesOfDay(employeeId, today()), setting('att.dedupe_minutes')),
       required: requiredPunches(shifts, holiday, await absence.absencesOn(employeeId, today())),
       onsite: await absence.hasOnsite(employeeId, today()),
-      webPunch: webPunchOn(setting('core.attendance_mode')),
+      // Chấm được ở chế độ thường (không phải Onsite): công ty chấm trên hệ thống, hoặc người này chấm Online.
+      webPunch: online || webPunchOn(setting('core.attendance_mode')),
       camera: setting<boolean>('att.punch_camera'),
     };
   }

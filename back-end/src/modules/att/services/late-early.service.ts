@@ -5,7 +5,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { createApprovalFlow, employeeIdOf, pendingPick, requestTypeFor, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { createApprovalFlow, employeeIdOf, pendingPick, requestTypeFor, saveRequestFields, typeLayout, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import * as repo from '../models/late-early.repo.ts';
 import type { LateEarlyKind } from '../models/policy.ts';
 import * as schedule from '../models/schedule.repo.ts';
@@ -27,10 +27,12 @@ export interface LateEarlyInput {
   minutes: number;
   reason: string;
   requestTypeId?: number | null;
+  extra?: Record<string, unknown>;
 }
 
 const KIND_LABEL: Record<LateEarlyKind, string> = { LATE: 'Đi muộn', EARLY: 'Về sớm' };
 const TITLE = 'Đơn đi muộn, về sớm';
+const summaryOf = (r: { kind: LateEarlyKind; minutes: number }) => `${KIND_LABEL[r.kind]} ${r.minutes} phút`;
 
 export type LateEarlyService = ReturnType<typeof createLateEarlyService>;
 
@@ -53,7 +55,8 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
       (await repo.pendingFor(ids)).map((r) => ({
         ...pendingPick(r.request),
         employeeName: r.employeeName,
-        title: `${KIND_LABEL[r.request.kind]} ${r.request.minutes} phút`,
+        title: summaryOf(r.request),
+        summary: summaryOf(r.request),
         detail: `${dmy(r.request.date)}, ca ${r.shiftCode}`,
       })),
     pendingInRange: repo.pendingInRange,
@@ -98,6 +101,7 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
     return tx(async () => {
       const requestTypeId = await requestTypeFor('late-early', input.requestTypeId);
       const row = await repo.insert({ code: await requestCode('MS'), employeeId, requestTypeId, date: input.date, shiftId: input.shiftId, kind: input.kind, minutes: input.minutes, reason: input.reason });
+      await saveRequestFields(actor, 'late-early', row.id, await typeLayout(requestTypeId), input.extra);
       const employee = await core.employee(employeeId);
       await flow.notifySubmitted(row, { code: 'NTF-ATT-01', title: `Có ${TITLE.toLowerCase()} mới`, body: `${employee?.fullName} vừa gửi đơn.`, link: '/don-tu', email: true });
       return row;

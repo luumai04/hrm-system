@@ -30,10 +30,11 @@ export function createPipelineService({ core, candidates, interviews }: Deps) {
 
   // Mỗi giai đoạn đích có điều kiện vào riêng; thêm điều kiện là thêm một mục.
   const ENTRY_RULES: Partial<Record<ApplicationStage, Rule<MoveContext>>> = {
-    // BR-REC-12.
+    // BR-REC-12, chốt 17/12/2026: xét vòng Hoàn thành mới nhất; Cân nhắc vẫn chuyển được, giao diện cảnh báo trước.
     async OFFER({ application, to }) {
+      const latest = await repo.latestRoundResult(application.id);
+      if (latest !== 'PASS' && latest !== 'CONSIDER') return stageError(application.stage, to, 'vòng phỏng vấn gần nhất phải có kết quả Đạt hoặc Cân nhắc');
       const rounds = await repo.interviewsOf(application.id);
-      if (!rounds.some((r) => r.status === 'DONE' && r.result === 'PASS')) return stageError(application.stage, to, 'cần ít nhất 1 vòng phỏng vấn đạt');
       if (rounds.some((r) => r.status === 'SCHEDULED')) return stageError(application.stage, to, 'còn vòng phỏng vấn chưa diễn ra');
       return null;
     },
@@ -70,6 +71,13 @@ export function createPipelineService({ core, candidates, interviews }: Deps) {
     if ((await repo.requestHiredCount(job.requestId)) >= request.quantity) await repo.updateRequest(job.requestId, { status: 'COMPLETED' });
   }
 
+  async function reopenRequestIfShort(jobId: number) {
+    const job = (await repo.findJob(jobId))!;
+    if (!job.requestId) return;
+    const request = (await repo.findRequest(job.requestId))!;
+    if (request.status === 'COMPLETED' && (await repo.requestHiredCount(job.requestId)) < request.quantity) await repo.updateRequest(job.requestId, { status: 'APPROVED' });
+  }
+
   async function endApplication(actor: Actor, application: RecApplication, stage: 'REJECTED' | 'WITHDRAWN', reason: string, note: string | null) {
     await repo.updateApplication(application.id, { previousStage: application.stage, endReason: reason, endNote: note, endedAt: nowStr() });
     await candidates.moveStage(actor, application, stage, reason);
@@ -80,8 +88,11 @@ export function createPipelineService({ core, candidates, interviews }: Deps) {
   function conclude(actor: Actor, id: number, input: { stage: 'REJECTED' | 'WITHDRAWN'; reason: string; note: string | null }) {
     return tx(async () => {
       const application = (await repo.findApplication(id)) ?? notFound('Hồ sơ');
-      if (!isOpenStage(application.stage)) fail('MSG-REC-05', `Hồ sơ ở giai đoạn ${STAGE_LABELS[application.stage]} không thể kết luận.`);
+      // Đã tuyển mà chưa chuyển thành nhân viên thì còn đóng được: ứng viên không đến hoặc công ty thu hồi.
+      const notStarted = application.stage === 'HIRED' && !application.employeeId;
+      if (!isOpenStage(application.stage) && !notStarted) fail('MSG-REC-05', `Hồ sơ ở giai đoạn ${STAGE_LABELS[application.stage]} không thể kết luận.`);
       await endApplication(actor, application, input.stage, input.reason, input.note);
+      if (notStarted) await reopenRequestIfShort(application.jobId);
       await audit(actor, 'Kết luận hồ sơ', 'rec.pipeline', id, application.stage, input);
       return repo.findApplication(id);
     });
@@ -93,8 +104,9 @@ export function createPipelineService({ core, candidates, interviews }: Deps) {
       const application = (await repo.findApplication(id)) ?? notFound('Hồ sơ');
       if (!ENDED.includes(application.stage) || !application.previousStage) fail('VALIDATION', 'Chỉ mở lại hồ sơ đã kết thúc.');
       if ((await repo.findJob(application.jobId))?.status === 'CLOSED') fail('VALIDATION', 'Vị trí đã đóng.');
-      await candidates.moveStage(actor, application, application.previousStage, reason);
-      await repo.updateApplication(id, { previousStage: null, endReason: null, endNote: null, endedAt: null });
+      // Đóng từ Đã tuyển thì mở lại về Đề nghị, vì phải mời lại và chỉ tiêu có thể đã dùng cho người khác.
+      await candidates.moveStage(actor, application, application.previousStage === 'HIRED' ? 'OFFER' : application.previousStage, reason);
+      await repo.updateApplication(id, { previousStage: null, endReason: null, endNote: null, endedAt: null, rejectionEmailedAt: null });
       await audit(actor, 'Mở lại hồ sơ', 'rec.pipeline', id, application.stage, { reason });
       return repo.findApplication(id);
     });

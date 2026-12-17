@@ -7,7 +7,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, requestTypeFor, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { assertInScope, assertNoRequiredFields, createApprovalFlow, employeeIdOf, pendingPick as pick, requestTypeFor, saveRequestFields, scopeWhere, typeLayout, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import type { CalendarService } from './calendar.service.ts';
 import type { PeriodService } from './period.service.ts';
 import { windowOf, type AdjustmentKind } from '../models/policy.ts';
@@ -90,7 +90,7 @@ export function createShiftChangeService({ core, absence, periods, processing, s
     async (c) => ((await absence.absencesOn(c.employeeId, c.date)).some((a) => a.session === 'ALL') ? { code: 'VALIDATION', message: `Ngày ${dm(c.date)} đã có đơn nghỉ cả ngày được duyệt.` } : null),
   ];
 
-  async function create(actor: Actor, input: { days: { date: string; dayTemplateId: number | null; shiftId: number | null }[]; reason: string; requestTypeId?: number | null }) {
+  async function create(actor: Actor, input: { days: { date: string; dayTemplateId: number | null; shiftId: number | null }[]; reason: string; requestTypeId?: number | null; extra?: Record<string, unknown> }) {
     const employeeId = employeeIdOf(actor);
     if (!input.days.length || input.days.length > 31) fail('VALIDATION', 'Yêu cầu đổi ca gồm 1 đến 31 ngày.');
     for (const day of input.days) await assertRules(dayRules, { employeeId, date: day.date });
@@ -98,6 +98,7 @@ export function createShiftChangeService({ core, absence, periods, processing, s
     return tx(async () => {
       const requestTypeId = await requestTypeFor('shift-change', input.requestTypeId);
       const row = await repo.insertShiftChange({ code: await requestCode('DC'), employeeId, reason: input.reason, requestTypeId }, input.days);
+      await saveRequestFields(actor, 'shift-change', row.id, await typeLayout(requestTypeId), input.extra);
       await flow.notifySubmitted(row, await newRequestNotice(core, employeeId, 'Có yêu cầu đổi ca mới'));
       return row;
     });
@@ -158,6 +159,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     checkOut: string | null;
     reason: string;
     requestTypeId?: number | null;
+    extra?: Record<string, unknown>;
   }
 
   async function assertTimes(input: AdjustmentInput) {
@@ -185,7 +187,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
   ];
 
   // Dùng chung cho tạo yêu cầu và thẻ xác nhận của trợ lý (AGT-02).
-  async function check(actor: Actor, input: AdjustmentInput) {
+  async function validate(actor: Actor, input: AdjustmentInput) {
     const employeeId = employeeIdOf(actor);
     await periods.assertOpen(input.date);
     await assertRules(limits, { ...input, employeeId });
@@ -193,10 +195,20 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     return employeeId;
   }
 
+  // AGT-02: kiểm tra trước khi trợ lý hiện thẻ xác nhận.
+  async function check(actor: Actor, input: AdjustmentInput) {
+    const employeeId = await validate(actor, input);
+    assertNoRequiredFields(await typeLayout(await requestTypeFor('adjustment', input.requestTypeId)));
+    return employeeId;
+  }
+
   async function create(actor: Actor, input: AdjustmentInput) {
-    const employeeId = await check(actor, input);
+    const employeeId = await validate(actor, input);
     return tx(async () => {
-      const row = await repo.insertAdjustment({ ...input, requestTypeId: await requestTypeFor('adjustment', input.requestTypeId), code: await requestCode('DCC'), employeeId, createdBy: actor.name });
+      const { extra, ...data } = input;
+      const requestTypeId = await requestTypeFor('adjustment', input.requestTypeId);
+      const row = await repo.insertAdjustment({ ...data, requestTypeId, code: await requestCode('DCC'), employeeId, createdBy: actor.name });
+      await saveRequestFields(actor, 'adjustment', row.id, await typeLayout(requestTypeId), extra);
       await flow.notifySubmitted(row, await newRequestNotice(core, employeeId, 'Có yêu cầu điều chỉnh chấm công mới'));
       return row;
     });
@@ -264,6 +276,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     endTime: string;
     reason: string;
     requestTypeId?: number | null;
+    extra?: Record<string, unknown>;
   }
   type OtContext = OtInput & { employeeId: number };
 
@@ -335,6 +348,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
           requestTypeId,
           createdById: self,
         });
+        await saveRequestFields(actor, 'ot', row.id, await typeLayout(requestTypeId), input.extra);
         if (forTeam) {
           rows.push(await flow.approveOnBehalf(actor, row.id, 'Quản lý tạo cho nhân viên, duyệt luôn'));
         } else {
@@ -350,6 +364,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
   async function check(actor: Actor, input: OtInput) {
     await periods.assertOpen(input.date);
     await assertRules(rules, { ...input, employeeId: employeeIdOf(actor) });
+    assertNoRequiredFields(await typeLayout(await requestTypeFor('ot', input.requestTypeId)));
   }
 
   const list = async (actor: Actor, from: string, to: string, status?: RequestStatus) =>

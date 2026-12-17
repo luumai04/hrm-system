@@ -1,5 +1,5 @@
 import { addDays } from '../../../shared/clock.ts';
-import type { ApprovalAction, ApprovalStep, ApprovalType, ApproverKind, ApproverRef, LevelMode, WorkflowLevel } from './schema.ts';
+import type { ApprovalAction, ApprovalStep, ApprovalType, ApproverKind, ApproverRef, LevelMode, RequestValues, WorkflowLevel } from './schema.ts';
 
 export type ContractStatus = 'UPCOMING' | 'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'ENDED' | 'TERMINATED';
 
@@ -48,13 +48,21 @@ export interface ChainFacts {
   // Vai trò -> nhân viên đang giữ vai trò.
   roles: Map<number, number[]>;
   hrRoleId: number;
+  // Ban giám đốc nhận đơn khi HR cũng không còn ai duyệt được, ví dụ người HR duy nhất tự gửi (chốt 18/12/2026).
+  boardRoleId?: number;
+  values?: RequestValues;
 }
 
 // Mặc định trước khi HR thiết lập: Quản lý trực tiếp duyệt; đơn xin nghỉ việc thêm cấp HR (chủ dự án chốt 19/11/2026).
-export function defaultLevels(type: ApprovalType, hrRoleId: number): WorkflowLevel[] {
+const PROPOSAL_BOARD_FROM = 20_000_000;
+
+export function defaultLevels(type: ApprovalType, hrRoleId: number, boardRoleId: number): WorkflowLevel[] {
   const manager: WorkflowLevel = { mode: 'ANY', approvers: [{ kind: 'MANAGER' }] };
   const hr: WorkflowLevel = { mode: 'ANY', approvers: [{ kind: 'ROLE', roleId: hrRoleId }] };
   // Cập nhật hồ sơ: chỉ HR duyệt như CORE-05 (chủ dự án chốt 13/12/2026).
+  // Đề xuất từ 20 triệu thêm Ban giám đốc (chủ dự án chốt 18/12/2026).
+  if (type === 'proposal') return [manager, { mode: 'ANY', approvers: [{ kind: 'ROLE', roleId: boardRoleId }], when: { field: 'amount', min: PROPOSAL_BOARD_FROM } }];
+  if (type === 'offer') return [{ mode: 'ANY', approvers: [{ kind: 'HEAD' }] }];
   return type === 'resignation' ? [manager, hr] : type === 'profile' ? [hr] : [manager];
 }
 
@@ -84,7 +92,10 @@ export function resolveLevels(levels: WorkflowLevel[], f: ChainFacts): ApprovalL
     if (id === null || f.inactiveIds?.includes(id)) return roleSlot(f.hrRoleId, false);
     return { key: `E:${id}`, kind: a.kind, roleId: null, employeeId: id, employeeIds: [id] };
   };
+  // Đơn không có số liệu mà điều kiện cần thì vẫn qua cấp đó: thà duyệt thêm còn hơn bỏ sót.
+  const applies = ({ when }: WorkflowLevel) => !when || (f.values?.[when.field] ?? Infinity) >= when.min;
   const resolved = levels
+    .filter(applies)
     .map((level) => {
       const slots = level.approvers.map(slotOf).filter((s): s is ApproverSlot => s !== null);
       return { mode: level.mode, slots: slots.filter((s, i) => slots.findIndex((o) => o.key === s.key) === i) };
@@ -92,7 +103,8 @@ export function resolveLevels(levels: WorkflowLevel[], f: ChainFacts): ApprovalL
     .filter((level) => level.slots.length)
     .filter((level, i, all) => i === 0 || !sameSlots(level, all[i - 1]));
   if (resolved.length) return resolved;
-  return [{ mode: 'ANY', slots: [roleSlot(f.hrRoleId, false) ?? { key: `R:${f.hrRoleId}`, kind: 'ROLE', roleId: f.hrRoleId, employeeId: null, employeeIds: [] }] }];
+  const last = roleSlot(f.hrRoleId, false) ?? (f.boardRoleId ? roleSlot(f.boardRoleId, false) : null);
+  return [{ mode: 'ANY', slots: [last ?? { key: `R:${f.hrRoleId}`, kind: 'ROLE', roleId: f.hrRoleId, employeeId: null, employeeIds: [] }] }];
 }
 
 export interface ActionLike {

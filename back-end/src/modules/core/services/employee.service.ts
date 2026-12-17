@@ -34,6 +34,7 @@ export const FIELD_LABELS: Partial<Record<keyof repo.ProfileInput, string>> = {
   employeeType: 'Loại nhân viên',
   officialDate: 'Ngày chính thức',
   workType: 'Hình thức làm việc',
+  workMode: 'Chế độ làm việc',
   birthPlace: 'Nơi sinh',
   hometown: 'Quê quán',
   nationality: 'Quốc tịch',

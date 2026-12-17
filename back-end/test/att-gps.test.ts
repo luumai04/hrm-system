@@ -59,7 +59,7 @@ test('GPS: trong bán kính hợp lệ và lưu vị trí; ngoài bán kính, t�
   setClock(`${MONDAY} 08:00:00`);
   const result = await webPunch({ ...OFFICE, lat: 21.0294 });
   assert.equal(result.place, SITE.name);
-  assert.ok(Math.abs(result.distance - 100) <= 1);
+  assert.ok(Math.abs(result.distance! - 100) <= 1);
   const [punch] = await punchedOn(MONDAY);
   assert.deepEqual([punch.source, punch.place, punch.distance, punch.lat], ['WEB', SITE.name, result.distance, 21.0294]);
 

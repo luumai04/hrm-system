@@ -9,6 +9,8 @@ export interface TodayPunch {
   punches: { id: number; at: string; source: string; place: string | null; photoFileId: number | null }[];
   required: number;
   onsite: boolean;
+  // Được chấm Online (không xét bán kính công ty).
+  online: boolean;
   webPunch: boolean;
   camera: boolean;
 }

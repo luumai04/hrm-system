@@ -3,6 +3,8 @@ import { join, resolve } from 'node:path';
 
 const MIN_PAGE_CHARS = 50; // BR-AIE-01
 const OCR_SCALE = 2; // Ảnh scan cần khoảng 150 dpi để Tesseract đọc được dấu tiếng Việt.
+// Dòng Tesseract tự tin dưới mức này thường là hoa văn, đường kẻ trang trí đọc thành chữ rác (thử trên CV scan 16/12/2026: rác 43, tiêu đề 68-72, nội dung 86-96).
+const MIN_LINE_CONFIDENCE = 50;
 
 // Tín hiệu riêng: file hỏng không nên thử lại như lỗi mô hình (BR-AIE-01).
 export class UnreadableFile extends Error {}
@@ -24,9 +26,15 @@ async function ocrImages(images: Buffer[]) {
   const cachePath = join(resolve(process.env.STORAGE_DIR || 'storage'), 'tessdata');
   mkdirSync(cachePath, { recursive: true });
   const worker = await createWorker(['vie', 'eng'], 1, { cachePath });
+  // Chế độ tự nhận bố cục (PSM 3): CV có cột và tên cỡ chữ lớn, chế độ mặc định coi cả trang là một khối nên bỏ sót dòng họ tên.
+  await worker.setParameters({ tessedit_pageseg_mode: '3' as never });
   try {
     const texts: string[] = [];
-    for (const image of images) texts.push((await worker.recognize(image)).data.text);
+    for (const image of images) {
+      const { data } = await worker.recognize(image, {}, { blocks: true });
+      const paragraphs = (data.blocks ?? []).flatMap((block) => block.paragraphs.map((p) => p.lines.filter((l) => l.confidence >= MIN_LINE_CONFIDENCE).map((l) => l.text.trim()).filter(Boolean).join('\n')));
+      texts.push(paragraphs.filter(Boolean).join('\n\n'));
+    }
     return texts;
   } finally {
     await worker.terminate();

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { controller, dateStr, id, optionalId, parse, queryOf, reason, timeStr } from '../../../shared/http.ts';
+import { controller, dateStr, extraFields, id, optionalId, parse, queryOf, reason, timeStr } from '../../../shared/http.ts';
 import type { RequestStatus } from '../../core/index.ts';
 import type { createAdjustmentService, createOtService, createShiftChangeService } from '../services/request.services.ts';
 import { rangeFrom } from './range.ts';
@@ -8,6 +8,7 @@ const shiftChangeSchema = z.object({
   days: z.array(z.object({ date: dateStr, dayTemplateId: optionalId, shiftId: optionalId })).min(1, 'Chọn ít nhất 1 ngày.'),
   reason,
   requestTypeId: optionalId,
+  extra: extraFields,
 });
 
 const adjustmentSchema = z.object({
@@ -18,9 +19,10 @@ const adjustmentSchema = z.object({
   checkOut: timeStr.nullish().or(z.literal('')).transform((v) => v || null),
   reason,
   requestTypeId: optionalId,
+  extra: extraFields,
 });
 
-const otSchema = z.object({ date: dateStr, startTime: timeStr, endTime: timeStr, reason, employeeIds: z.array(id).optional(), requestTypeId: optionalId });
+const otSchema = z.object({ date: dateStr, startTime: timeStr, endTime: timeStr, reason, employeeIds: z.array(id).optional(), requestTypeId: optionalId, extra: extraFields });
 
 interface Deps {
   shiftChanges: ReturnType<typeof createShiftChangeService>;
@@ -48,7 +50,7 @@ export function createRequestController({ shiftChanges, adjustments, ot }: Deps)
     },
     // HR sửa thẳng chấm công cho nhân viên, không qua duyệt.
     async createDirectAdjustment(req, res) {
-      const { employeeId, ...input } = parse(adjustmentSchema.extend({ employeeId: id }), req.body);
+      const { employeeId, ...input } = parse(adjustmentSchema.omit({ extra: true }).extend({ employeeId: id }), req.body);
       res.status(201).json(await adjustments.createDirect(req.user, employeeId, input));
     },
 

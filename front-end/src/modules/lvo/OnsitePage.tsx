@@ -10,7 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, shiftDate, todayText } from '@/lib/format';
-import { useAction, useEmployeeOptions, useFetch, useRequestTypeField } from '@/lib/hooks';
+import { useAction, useCreateDialog, useEmployeeOptions, useFetch } from '@/lib/hooks';
+import { useRequestTypeField } from '@/lib/request-fields';
 import { ONSITE_KINDS, toOptions } from '@/lib/labels';
 
 interface OnsiteRow {
@@ -64,7 +65,7 @@ function TrackingDialog({ id, onClose }: { id: number | null; onClose: () => voi
 
 function Requests() {
   const { me, can } = useAuth();
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating, preset] = useCreateDialog();
   const [trackingId, setTrackingId] = useState<number | null>(null);
   const [editing, setEditing] = useState<OnsiteRow | null>(null);
   const [memberOf, setMemberOf] = useState<OnsiteRow | null>(null);
@@ -74,7 +75,11 @@ function Requests() {
   const isManager = can('lvo.onsite', 'approve');
   const refresh = ['/lvo', '/home'];
   const kinds = useRequestTypeField('onsite', can('lvo.onsite', 'create'));
-  const create = useAction((v: FormValues) => api.post('/lvo/onsite', { ...v, requestTypeId: kinds.toId(v.requestTypeId), memberIds: ((v.memberIds as string[]) ?? []).map(Number) }), { refresh, success: 'Đã gửi yêu cầu Onsite.', onDone: () => setCreating(false) });
+  const send = async (v: FormValues) => {
+    const { values, extra } = await kinds.split(v);
+    return api.post('/lvo/onsite', { ...values, extra, requestTypeId: kinds.toId(values.requestTypeId), memberIds: ((values.memberIds as string[]) ?? []).map(Number) });
+  };
+  const create = useAction(send, { refresh, success: 'Đã gửi yêu cầu Onsite.', onDone: () => setCreating(false) });
   const cancel = useAction((id: number) => api.post(`/lvo/onsite/${id}/cancel`), { refresh, success: 'Đã hủy yêu cầu.' });
   const update = useAction((v: FormValues) => api.put(`/lvo/onsite/${editing?.onsite.id}`, v), { refresh, success: 'Đã lưu yêu cầu.', onDone: () => setEditing(null) });
   const changeMember = useAction((v: FormValues) => api.post(`/lvo/onsite/${memberOf?.onsite.id}/members`, { employeeId: Number(v.employeeId), add: v.action === 'ADD' }), { refresh, success: 'Đã cập nhật người tham gia.', onDone: () => setMemberOf(null) });
@@ -115,9 +120,9 @@ function Requests() {
         wide
         submitLabel="Gửi"
         busy={create.isPending}
-        initial={{ kind: 'CUSTOMER', fromDate: shiftDate(todayText(), 1), toDate: shiftDate(todayText(), 1), memberIds: [], requestTypeId: kinds.initial }}
-        fields={[
-          ...kinds.fields,
+        initial={{ kind: 'CUSTOMER', fromDate: shiftDate(todayText(), 1), toDate: shiftDate(todayText(), 1), memberIds: [], requestTypeId: preset ?? kinds.initial }}
+        onChange={kinds.onChange}
+        fields={kinds.arrange([
           { name: 'title', label: 'Tiêu đề', required: true, full: true },
           { name: 'kind', label: 'Loại', type: 'select', required: true, options: toOptions(ONSITE_KINDS) },
           { name: 'locationId', label: 'Địa điểm', type: 'select', required: true, options: (locations.data ?? []).filter((l) => l.status === 'ACTIVE').map((l) => ({ value: String(l.id), label: l.name })), help: 'Tạo địa điểm mới ở mục Địa điểm làm việc' },
@@ -125,7 +130,7 @@ function Requests() {
           { name: 'toDate', label: 'Đến ngày', type: 'date', required: true },
           { name: 'purpose', label: 'Mục đích', type: 'textarea', required: true, full: true },
           ...(isManager ? [{ name: 'memberIds', label: 'Nhân viên tham gia', type: 'multi' as const, options: team, full: true, help: 'Bỏ trống là chỉ bạn tham gia. Nhân viên Team được duyệt ngay.' }] : []),
-        ]}
+        ])}
         onSubmit={(v) => create.mutate(v)}
       />
       <FormDialog
@@ -196,7 +201,7 @@ export function OnsitePage() {
     <>
       <PageHeader
         title="Onsite"
-        actions={can('lvo.gps', 'create') ? <Button variant="outline" asChild><Link to="/onsite/cham-cong"><MapPin />Chấm công Onsite</Link></Button> : null}
+        actions={can('lvo.gps', 'create') ? <Button variant="outline" asChild><Link to="/cham-cong?che-do=onsite"><MapPin />Chấm công Onsite</Link></Button> : null}
       />
       <Tabs defaultValue="requests">
         <TabsList>

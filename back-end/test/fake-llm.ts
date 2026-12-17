@@ -19,7 +19,7 @@ interface ChatBody {
 // AGT: mỗi bước kịch bản là một lần mô hình trả lời: gọi công cụ hoặc trả lời bằng chữ.
 export type AgentStep = { tools: { name: string; args: Record<string, unknown> }[] } | { content: string };
 interface AgentBody {
-  messages: { role: string; content: string | null; tool_call_id?: string }[];
+  messages: { role: string; content: string | null; tool_call_id?: string; tool_calls?: { extra_content?: unknown }[] }[];
   tools?: { function: { name: string } }[];
 }
 
@@ -79,7 +79,7 @@ export async function startFakeLlm() {
     const step = typeof next === 'function' ? next(body) : next;
     const message = 'content' in step
       ? { content: step.content }
-      : { content: null, tool_calls: step.tools.map((t) => ({ id: `call_${(callCount += 1)}`, type: 'function', function: { name: t.name, arguments: JSON.stringify(t.args) } })) };
+      : { content: null, tool_calls: step.tools.map((t) => ({ id: `call_${(callCount += 1)}`, type: 'function', function: { name: t.name, arguments: JSON.stringify(t.args) }, extra_content: { google: { thought_signature: `sig_${callCount}` } } })) };
     return { choices: [{ message }], usage: { prompt_tokens: 100, completion_tokens: 20 } };
   }
 
@@ -127,6 +127,10 @@ export async function startFakeLlm() {
       return send(200, { data: (body.input as string[]).map((text, index) => ({ index, embedding: wordVector(text) })) });
     }
     // Trợ lý (AGT) gọi không có response_format.
+    // Như Gemini 3: lượt gọi công cụ gửi lại thiếu thought_signature thì trả 400.
+    if (!body.response_format && (body.messages as AgentBody['messages']).some((m) => m.tool_calls?.some((t) => !t.extra_content))) {
+      return send(400, { error: { message: 'Function call is missing a thought_signature' } });
+    }
     if (!body.response_format) return send(200, agentReply(body));
     if (state.failWhen?.(body.messages[1].content)) {
       state.failWhen = null;

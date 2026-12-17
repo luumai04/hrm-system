@@ -10,7 +10,7 @@ import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { sessionOf, type AttApi } from '../../att/index.ts';
-import { assertInScope, createApprovalFlow, defaultWorkflowId, pendingPick, employeeIdOf, has, actsAsHr, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
+import { assertInScope, createApprovalFlow, assertNoRequiredFields, saveRequestFields, defaultWorkflowId, pendingPick, employeeIdOf, has, actsAsHr, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import type { BalanceService } from './balance.service.ts';
 import * as repo from '../models/leave.repo.ts';
@@ -25,6 +25,8 @@ export interface LeaveInput {
   firstSession: DaySession;
   lastSession: DaySession;
   reason: string;
+  // Giá trị các trường HR thêm cho loại nghỉ.
+  extra?: Record<string, unknown>;
 }
 
 interface LeaveContext extends LeaveInput {
@@ -94,6 +96,8 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       if (c.fromDate < employee.joinDate || (employee.resignDate && c.toDate > employee.resignDate)) return violation('VALIDATION', 'Ngày nghỉ nằm ngoài thời gian làm việc.');
       return null;
     },
+    async (c) =>
+      c.type.remoteWork && (await att.alwaysOnline(c.employeeId)) ? violation('VALIDATION', 'Nhân viên đang làm việc từ xa nên chấm công Online, không cần đơn này.') : null,
     async (c) => {
       for (const d of c.days) if (await att.isDateClosed(d.date)) return violation('MSG-ATT-01', `Kỳ công chứa ngày ${dm(d.date)} đã chốt, không thể thay đổi.`);
       return null;
@@ -139,13 +143,15 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     const year = Number(input.fromDate.slice(0, 4));
     const free = await balance.available(await balance.ensureBalance(employeeId, year));
     const workflowId = context.type.workflowId ?? (await defaultWorkflowId('leave'));
-    return { days: context.days, total: context.total, available: free, afterLeave: context.type.deductAnnual ? free - context.total : free, approvers: await core.approverNames(workflowId, employeeId) };
+    return { days: context.days, total: context.total, available: free, afterLeave: context.type.deductAnnual ? free - context.total : free, approvers: await core.approverNames(workflowId, employeeId, undefined, { days: context.total }) };
   }
 
   // AGT-02: kiểm tra đủ BR trước khi trợ lý hiện thẻ xác nhận. Trợ lý không đính kèm được file,
   // nên loại nghỉ bắt buộc minh chứng bị chặn ngay ở đây (LVO mục 9.1).
   async function check(actor: Actor, input: LeaveInput) {
-    await assertRules(rules, await buildContext(employeeIdOf(actor), input, 0, false));
+    const context = await buildContext(employeeIdOf(actor), input, 0, false);
+    await assertRules(rules, context);
+    assertNoRequiredFields(context.type.fields);
     return preview(actor, input);
   }
 
@@ -158,6 +164,9 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     find: repo.findRequest,
     // LVO-04: quy trình duyệt theo loại nghỉ.
     workflowOf: async (r) => (await repo.findType(r.typeId))?.workflowId ?? defaultWorkflowId('leave'),
+    values: (r) => ({ days: r.days }),
+    // Trường riêng của đơn nghỉ kín như lý do nghỉ.
+    canSeeFields: (actor: Actor, r: LeaveRequest): Promise<boolean> => canSeeReason(actor, r),
     setStatus: repo.setRequestStatus,
     assertOpen: async (r) => att.assertOpen(await dates(r)),
     // BR-LVO-08.
@@ -205,7 +214,8 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     const context = await buildContext(employeeId, input, files.length, onBehalf);
     await assertRules(rules, context);
     return tx(async () => {
-      const row = await repo.insertRequest({ ...input, code: await requestCode('NP'), employeeId, days: context.total }, context.days);
+      const row = await repo.insertRequest({ ...input, code: await requestCode('NP'), employeeId, days: context.total, requirePunch: context.type.countsAsWork && context.type.requirePunch }, context.days);
+      await saveRequestFields(actor, 'leave', row.id, context.type.fields, input.extra);
       for (const file of files) await saveFile(actor, file, 'leave', row.id);
       await repo.addHistory(row.id, actor.name, onBehalf ? 'Tạo hộ' : 'Gửi đơn');
       await audit(actor, onBehalf ? 'Tạo hộ đơn nghỉ' : 'Tạo đơn nghỉ', 'lvo.leave', row.id, null, { ...input, employeeId });
@@ -222,7 +232,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
   }
 
   // Lý do chỉ người tạo, người duyệt, HR, Ban giám đốc xem được (LVO mục 2.3, quyết định của chủ dự án).
-  async function canSeeReason(actor: Actor, r: LeaveRequest) {
+  async function canSeeReason(actor: Actor, r: LeaveRequest): Promise<boolean> {
     return seesEverything(actor) || actor.employeeId === r.employeeId || (await isApproverOf(actor, 'lvo.leave', r.employeeId)) || (await flow.isCurrentApprover(actor, r));
   }
 

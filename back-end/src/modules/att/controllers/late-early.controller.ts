@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { controller, dateStr, id, optionalId, parse, queryOf, reason } from '../../../shared/http.ts';
+import { controller, dateStr, extraFields, id, optionalId, parse, queryOf, reason } from '../../../shared/http.ts';
 import type { RequestStatus } from '../../core/index.ts';
 import type { LateEarlyService } from '../services/late-early.service.ts';
 import { rangeFrom } from './range.ts';
@@ -11,6 +11,7 @@ const lateEarlySchema = z.object({
   minutes: z.coerce.number().int('Số phút là số nguyên.'),
   reason,
   requestTypeId: optionalId,
+  extra: extraFields,
 });
 
 // Đơn đi muộn, về sớm. Duyệt nằm ở approval.controller.ts như các yêu cầu khác của ATT.

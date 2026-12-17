@@ -27,6 +27,7 @@ import { createPeriodService } from './services/period.service.ts';
 import { createPeriodReportService } from './services/period-report.service.ts';
 import type { AbsencePort, LocationPort } from './ports.ts';
 import { createProcessingService } from './services/processing.service.ts';
+import { createOnlineService } from './services/online.service.ts';
 import { createPunchService } from './services/punch.service.ts';
 import * as requestRepo from './models/request.repo.ts';
 import { createLateEarlyService } from './services/late-early.service.ts';
@@ -57,6 +58,7 @@ defineSettings('att', [
   { key: 'att.bulk_max_months', label: 'Phân ca hàng loạt: khoảng tối đa', type: 'number', group: GENERAL, min: 1, max: 12, default: 12, unit: 'tháng' },
   { key: 'att.bulk_warn_months', label: 'Phân ca hàng loạt: ngưỡng cảnh báo', type: 'number', group: GENERAL, min: 1, max: 12, default: 3, unit: 'tháng' },
   { key: 'att.punch_camera', label: 'Bắt buộc chụp ảnh khi chấm công', type: 'bool', group: SOURCE, default: false, help: 'Chỉ áp dụng khi Admin chọn chấm công trên hệ thống. Ảnh để HR, quản lý đối chiếu, hệ thống không nhận diện khuôn mặt' },
+  { key: 'att.hybrid_online', label: 'Nhân viên Hybrid được chấm Online không cần đơn', type: 'bool', group: SOURCE, default: true, help: 'Tắt thì người Hybrid chấm như người tại văn phòng, ngày làm ở nhà phải có đơn Làm việc từ xa' },
   { key: 'att.source_gps', label: 'Bật chấm công GPS Onsite', type: 'bool', group: SOURCE, default: true },
   { key: 'att.ip_allow', label: 'Giới hạn IP cho Web Check-in', type: 'list', group: SOURCE, default: [], help: 'Chỉ áp dụng khi chấm công trên hệ thống. Mỗi dòng một IP hoặc dải IP, để trống là không giới hạn' },
   { key: 'att.dedupe_minutes', label: 'Khoảng khử trùng lượt chấm', type: 'number', group: SOURCE, min: 1, max: 10, default: 2, unit: 'phút' },
@@ -116,8 +118,9 @@ export function createAttModule({ core, absence, location, events, notifier }: D
   const adjustments = createAdjustmentService(deps);
   const ot = createOtService(deps);
   const lateEarly = createLateEarlyService({ core, periods, processing, notifier });
-  const punchService = createPunchService({ core, absence, location, periods, processing });
-  const timesheet = createTimesheetService({ core, absence, calendar, periods });
+  const online = createOnlineService({ core, absence });
+  const punchService = createPunchService({ core, absence, location, periods, processing, online });
+  const timesheet = createTimesheetService({ core, absence, calendar, periods, online });
   const confirmations = createConfirmationService({ timesheet, notifier });
   const periodReport = createPeriodReportService({ timesheet, absence, periods });
   const overview = createOverviewService({ core, periods });
@@ -146,6 +149,8 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     { name: 'att.finalize', everyMinutes: 5, run: processing.finalizeDue },
   ];
 
+  // container.ts nối vào PunchProfilePort của CORE (hồ sơ đăng nhập).
+  const punching = { profile: punchService.profile };
   const attendance: AttendancePort = { isDateClosed: periods.isDateClosed, hasAttendanceData: punchService.hasAttendanceData };
 
   // MVC: controller nhận service, routes.ts nối URL vào controller.
@@ -179,11 +184,15 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     deviceRouter: createDeviceIngestRoutes(controllers.device),
     jobs,
     attendance,
+    punching,
     // ATT mục 9.1: tool cho AI HR Agent.
     tools: createAttTools({ core, scheduleService, timesheet, shiftChanges, adjustments, ot }),
     services: { calendar, periods, processing, shiftService, scheduleService, punchService, shiftChanges, adjustments, ot, lateEarly, timesheet, confirmations, devices, periodReport },
     api: {
+      // LVO gom đơn sửa công cho màn Đơn từ.
+      requestLists: { adjustments: adjustments.list, shiftChanges: shiftChanges.list, ot: ot.list, lateEarly: lateEarly.list },
       otLimitsFor,
+      alwaysOnline: online.alwaysOnline,
       dayTypeResolver: calendar.resolver,
       effectiveShifts: schedule.effectiveShifts,
       effectiveInRange: schedule.effectiveInRange,

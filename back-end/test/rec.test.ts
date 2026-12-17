@@ -213,7 +213,6 @@ test('BR-REC-13, 14: tuyển đủ thì chặn; nhu cầu hoàn thành; chuyển
   const actor = await hr();
   await rec().pipeline.move(actor, applicationId, 'OFFER');
   await rec().pipeline.move(actor, applicationId, 'HIRED');
-  await expectCode('MSG-REC-05', () => rec().pipeline.conclude(actor, applicationId, { stage: 'REJECTED', reason: 'x', note: null }));
 
   const second = await rec().candidates.create(actor, jobId, candidate({ fullName: 'Người Thứ Hai', email: 'hai@ungvien.vn', phone: '0912345679' }), cv(), false);
   for (const stage of ['SCREENING', 'INTERVIEW'] as const) await rec().pipeline.move(actor, second.id, stage);
@@ -231,6 +230,8 @@ test('BR-REC-13, 14: tuyển đủ thì chặn; nhu cầu hoàn thành; chuyển
   const employee = await rec().pipeline.convert(actor, applicationId, input);
   assert.match(employee.code, /^NV/);
   await expectCode('VALIDATION', () => rec().pipeline.convert(actor, applicationId, input));
+  // Đã thành nhân viên thì không đóng hồ sơ được nữa (chốt 17/12/2026: chỉ đóng được khi chưa chuyển thành nhân viên).
+  await expectCode('MSG-REC-05', () => rec().pipeline.conclude(actor, applicationId, { stage: 'REJECTED', reason: 'x', note: null }));
 });
 
 test('BR-REC-16, 15: đóng vị trí loại hồ sơ còn mở; quá hạn lưu thì ẩn danh, mở lại đúng giai đoạn cũ', async () => {

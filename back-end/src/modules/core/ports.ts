@@ -4,6 +4,11 @@ export interface AttendancePort {
   hasAttendanceData(employeeId: number): Promise<boolean>;
 }
 
+// Port do CORE khai báo, ATT cài đặt: hồ sơ đăng nhập cần biết người này có gì để chấm trên ứng dụng.
+export interface PunchProfilePort {
+  profile(employeeId: number): Promise<{ app: boolean; alwaysOnline: boolean }>;
+}
+
 // Port do CORE khai báo, LVO cài đặt: loại nghỉ nào đang dùng một quy trình duyệt, để không xóa quy trình đang dùng.
 export interface WorkflowUsagePort {
   leaveTypesUsing(workflowId: number): Promise<string[]>;

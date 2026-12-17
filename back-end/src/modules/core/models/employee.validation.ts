@@ -16,6 +16,7 @@ export const profileSchema = z.object({
   employeeType: z.enum(['PROBATION', 'OFFICIAL']).default('PROBATION'),
   officialDate: blankToNull(dateStr),
   workType: z.enum(['FULL_TIME', 'PART_TIME']).default('FULL_TIME'),
+  workMode: z.enum(['OFFICE', 'REMOTE', 'HYBRID']).default('OFFICE'),
   birthPlace: optionalText(255),
   hometown: optionalText(255),
   nationality: optionalText(50),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { availableBalance, firstGrantMonth, fullYearGrant, GRANT_STRATEGIES, haversine, nearestSite, proratedTotal, sessionsClash } from '../src/modules/lvo/models/policy.ts';
+import { availableBalance, firstGrantMonth, fullYearGrant, GRANT_STRATEGIES, formatDistance, haversine, nearestSite, proratedTotal, sessionsClash } from '../src/modules/lvo/models/policy.ts';
 
 test('BR-LVO-02: phép cả năm cộng thâm niên +1 ngày mỗi đủ 5 năm tính tại 01/01', () => {
   assert.equal(fullYearGrant('2022-03-01', 2026, 12, 1, 5), 12);
@@ -54,4 +54,11 @@ test('Trùng buổi: cả ngày trùng mọi buổi, sáng không trùng chiều
   assert.equal(sessionsClash('ALL', 'PM'), true);
   assert.equal(sessionsClash('AM', 'AM'), true);
   assert.equal(sessionsClash('AM', 'PM'), false);
+});
+
+test('Khoảng cách trong thông báo: dưới 1.000 m ghi mét, từ 1.000 m ghi km một chữ số thập phân', () => {
+  assert.equal(formatDistance(222.4), '222 m');
+  assert.equal(formatDistance(999.4), '999 m');
+  assert.equal(formatDistance(999.6), '1,0 km');
+  assert.equal(formatDistance(1144355), '1144,4 km');
 });

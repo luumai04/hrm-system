@@ -24,9 +24,10 @@ const scoreSetting = (key: string, label: string, value: number) => ({ key, labe
 defineSettings('aie', [
   { key: 'aie.auto_run', label: 'Tự động đánh giá khi có CV mới', type: 'bool', default: true, help: 'Bật: lưu hồ sơ, xác nhận hồ sơ tải hàng loạt hoặc thay CV thì tự chấm. Tắt: HR bấm "Phân tích" ở từng hồ sơ hoặc cả vị trí.' },
   { key: 'aie.anonymize', label: 'Ẩn thông tin cá nhân trước khi chấm', type: 'bool', default: true, help: 'Họ tên, email, SĐT, địa chỉ, ngày sinh, giới tính, tình trạng hôn nhân, link mạng xã hội. Dùng dịch vụ bên ngoài thì luôn ẩn.' },
+  // Chốt 16/12/2026 (lệch tài liệu AIE: Vượt và Đáp ứng cùng 100): Vượt yêu cầu cao hơn Đáp ứng để tách người làm nhiều, làm sâu hơn.
   scoreSetting('aie.score_exceeds', 'Vượt yêu cầu', 100),
-  scoreSetting('aie.score_meets', 'Đáp ứng', 100),
-  scoreSetting('aie.score_partial', 'Đáp ứng một phần', 50),
+  scoreSetting('aie.score_meets', 'Đáp ứng', 80),
+  scoreSetting('aie.score_partial', 'Đáp ứng một phần', 40),
   scoreSetting('aie.score_not_met', 'Không đáp ứng', 0),
   scoreSetting('aie.score_unknown', 'Không đủ thông tin', 0),
 ]);

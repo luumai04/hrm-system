@@ -10,7 +10,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, seniorityText } from '@/lib/format';
 import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
-import { EDUCATION_LEVELS, EMPLOYEE_TYPES, GENDERS, MARITAL_STATUSES, STATUS, toOptions, WORK_TYPES } from '@/lib/labels';
+import { EDUCATION_LEVELS, EMPLOYEE_TYPES, GENDERS, MARITAL_STATUSES, STATUS, toOptions, WORK_PLACES, WORK_TYPES } from '@/lib/labels';
 import { DepartmentTree } from './DepartmentTree';
 import { EmployeeImport } from './EmployeeImport';
 import { OrgChart } from './OrgChart';
@@ -58,6 +58,7 @@ export function employeeFields(departments: Opt, positions: Opt, managers: Opt):
     { name: 'employeeType', label: 'Loại nhân viên', type: 'select', required: true, options: toOptions(EMPLOYEE_TYPES), section: job },
     { name: 'officialDate', label: 'Ngày chính thức', type: 'date', section: job },
     { name: 'workType', label: 'Hình thức làm việc', type: 'select', required: true, options: toOptions(WORK_TYPES), section: job },
+    { name: 'workMode', label: 'Chế độ làm việc', type: 'select', required: true, options: toOptions(WORK_PLACES), help: 'Từ xa, Hybrid được chấm Online, không cần đứng tại công ty', section: job },
     { name: 'departmentId', label: 'Phòng ban', type: 'select', required: true, options: departments, section: job },
     { name: 'positionId', label: 'Chức danh', type: 'select', required: true, options: positions, section: job },
     { name: 'managerId', label: 'Quản lý trực tiếp', type: 'select', options: managers, help: 'Bỏ trống để lấy Trưởng phòng', section: job },
@@ -285,7 +286,7 @@ export function EmployeesPage() {
           )}
         </div>
       </div>
-      <FormDialog open={creating} onOpenChange={setCreating} title="Thêm nhân viên" wide submitLabel="Thêm nhân viên" busy={create.isPending} fields={employeeFields(departments, positions, managers)} initial={{ employeeType: 'PROBATION', workType: 'FULL_TIME', nationality: 'Việt Nam' }} onSubmit={(values) => create.mutate(values)} />
+      <FormDialog open={creating} onOpenChange={setCreating} title="Thêm nhân viên" wide submitLabel="Thêm nhân viên" busy={create.isPending} fields={employeeFields(departments, positions, managers)} initial={{ employeeType: 'PROBATION', workType: 'FULL_TIME', workMode: 'OFFICE', nationality: 'Việt Nam' }} onSubmit={(values) => create.mutate(values)} />
       {can('core.employee', 'create') ? <EmployeeImport open={importing} onOpenChange={setImporting} /> : null}
       <FormDialog
         open={bulk}

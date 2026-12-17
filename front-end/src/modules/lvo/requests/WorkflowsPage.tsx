@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ConfirmDialog, FilterSelect, FormDialog, type FormValues, type Option } from '@/components/data/form';
 import { DataBlock, EmptyBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useEmployeeOptions, useFetch } from '@/lib/hooks';
@@ -14,9 +15,14 @@ interface Approver {
   roleId?: number | null;
   employeeId?: number | null;
 }
+interface Condition {
+  field: 'days' | 'amount';
+  min: number;
+}
 interface Level {
   mode: 'ANY' | 'ALL';
   approvers: Approver[];
+  when?: Condition | null;
 }
 export interface Workflow {
   id: number;
@@ -32,9 +38,12 @@ export interface Workflow {
 const MAX_LEVELS = 5;
 const MAX_APPROVERS = 10;
 const newLevel = (): Level => ({ mode: 'ANY', approvers: [{ kind: 'MANAGER' }] });
+const CONDITIONS: Option[] = [{ value: 'days', label: 'Khi số ngày nghỉ từ' }, { value: 'amount', label: 'Khi số tiền từ (đ)' }];
 
 // Các cấp của một quy trình: mỗi cấp chọn cách duyệt và danh sách người duyệt.
-function LevelsEditor({ levels, onChange, roles, people }: { levels: Level[]; onChange: (levels: Level[]) => void; roles: Option[]; people: Option[] }) {
+function LevelsEditor({ levels, onChange: save, roles, people }: { levels: Level[]; onChange: (levels: Level[]) => void; roles: Option[]; people: Option[] }) {
+  // Cấp 1 luôn áp dụng: cấp được chuyển lên đầu thì bỏ điều kiện.
+  const onChange = (next: Level[]) => save(next.map((l, i) => (i === 0 ? { ...l, when: undefined } : l)));
   const setLevel = (index: number, level: Level) => onChange(levels.map((l, i) => (i === index ? level : l)));
   const move = (index: number, delta: number) => {
     const next = [...levels];
@@ -59,6 +68,13 @@ function LevelsEditor({ levels, onChange, roles, people }: { levels: Level[]; on
                   <Button type="button" variant="ghost" size="icon" className="text-destructive size-8" aria-label={`Xóa cấp ${index + 1}`} disabled={levels.length === 1} onClick={() => onChange(levels.filter((_, i) => i !== index))}><Trash2 /></Button>
                 </span>
               </div>
+              {index > 0 ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <FilterSelect value={level.when?.field ?? ''} onChange={(field) => setLevel(index, { ...level, when: field ? { field: field as Condition['field'], min: level.when?.min ?? 0 } : undefined })} options={CONDITIONS} placeholder="Luôn áp dụng" className="w-52 max-sm:flex-1" />
+                  {level.when ? <Input type="number" min={0} step="any" aria-label={`Ngưỡng của cấp ${index + 1}`} value={level.when.min || ''} onChange={(e) => setLevel(index, { ...level, when: { ...level.when!, min: Number(e.target.value) } })} className="num h-8 w-28" /> : null}
+                  {level.when ? <span className="text-muted-foreground text-xs">{level.when.field === 'days' ? 'ngày trở lên' : 'đ trở lên'}</span> : null}
+                </div>
+              ) : null}
               <ul className="mt-2 space-y-2">
                 {level.approvers.map((a, at) => (
                   <li key={at} className="flex flex-wrap items-center gap-2">

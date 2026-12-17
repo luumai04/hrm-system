@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtMonth, monthRange, shiftMonth, todayText } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
+import { useRequestTypeField } from '@/lib/request-fields';
 import { cn } from '@/lib/utils';
 import { MyConfirmation } from './Confirmation';
 import { AdjustmentDialog, AttendanceStrip, DayDetailDialog, ToneLegend, type CalendarDay, type DayDetail } from './shared';
@@ -31,7 +32,7 @@ export function MonthCalendar({ days, onPick }: { days: CalendarDay[]; onPick: (
             {day.shifts.length ? (
               day.shifts.map((s) => (
                 <span key={s.code} className="num truncate">
-                  {s.code} {s.leaveCode ?? `${s.checkIn ?? '–'}–${s.checkOut ?? '–'}`}
+                  {s.code} {s.leaveCode && !s.checkIn && !s.checkOut ? s.leaveCode : `${s.leaveCode ? `${s.leaveCode} ` : ''}${s.checkIn ?? '–'}–${s.checkOut ?? '–'}`}
                 </span>
               ))
             ) : (
@@ -55,7 +56,12 @@ export function MyAttendancePage() {
   const query = useFetch<CalendarDay[]>(`/att/timesheet/calendar/${employeeId}`, range);
   const sheet = useFetch<{ employeeId: number; workType: 'FULL_TIME' | 'PART_TIME'; standard: number; actual: number; standardShifts: number; workedShifts: number; lateCount: number; missing: number }[]>('/att/timesheet', range);
   const row = sheet.data?.find((r) => r.employeeId === employeeId);
-  const adjust = useAction((values: FormValues) => api.post('/att/adjustments', { ...values, date: adjusting?.date }), {
+  const kinds = useRequestTypeField('adjustment', can('att.adjustment', 'create'));
+  const send = async (v: FormValues) => {
+    const { values, extra } = await kinds.split(v);
+    return api.post('/att/adjustments', { ...values, extra, requestTypeId: kinds.toId(values.requestTypeId), date: adjusting?.date });
+  };
+  const adjust = useAction(send, {
     refresh: ['/att', '/home'],
     success: 'Đã gửi yêu cầu điều chỉnh.',
     onDone: () => {
@@ -118,7 +124,7 @@ export function MyAttendancePage() {
           ) : null
         }
       />
-      <AdjustmentDialog detail={adjusting} title="Đề xuất điều chỉnh chấm công" submitLabel="Gửi" busy={adjust.isPending} onClose={() => setAdjusting(null)} onSubmit={(v) => adjust.mutate(v)} />
+      <AdjustmentDialog requestType={kinds} detail={adjusting} title="Đề xuất điều chỉnh chấm công" submitLabel="Gửi" busy={adjust.isPending} onClose={() => setAdjusting(null)} onSubmit={(v) => adjust.mutate(v)} />
     </>
   );
 }
