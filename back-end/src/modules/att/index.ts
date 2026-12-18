@@ -4,7 +4,8 @@ import { guardFiles } from '../../shared/files.ts';
 import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings, isSaved, saveSetting, setting } from '../../shared/settings.ts';
-import { createApprovalController, inScope, type AttendancePort, type CoreApi } from '../core/index.ts';
+import { createApprovalController, inScope, type AttendancePort, type ApprovalType, type CoreApi } from '../core/index.ts';
+import { attEffects } from './effects/index.ts';
 import { otLimitsFor } from './services/ot-limits.ts';
 import { createCalendarController } from './controllers/calendar.controller.ts';
 import { createConfirmationController } from './controllers/confirmation.controller.ts';
@@ -107,6 +108,7 @@ interface Deps {
 export type AttApi = ReturnType<typeof createAttModule>['api'];
 
 export function createAttModule({ core, absence, location, events, notifier }: Deps) {
+  for (const [base, spec] of Object.entries(attEffects)) core.registerEffect(base as ApprovalType, spec);
   const activeEmployeeIds = async () => (await core.activeEmployees()).map((e) => e.id);
   const calendar = createCalendarService({ events });
   const periods = createPeriodService({ absence, notifier, activeEmployeeIds });

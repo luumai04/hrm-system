@@ -16,6 +16,9 @@ export function createFormVersionController({ formVersions }: { formVersions: Fo
     async current(req, res) {
       res.json(await formVersions.current(idParam(req)));
     },
+    async effect(req, res) {
+      res.json(await formVersions.effectOf(idParam(req)));
+    },
     async list(req, res) {
       res.json(await formVersions.history(idParam(req)));
     },

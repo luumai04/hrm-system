@@ -40,6 +40,25 @@ const BOUND_RULES: ((field: Field, param: EffectParam) => string | null)[] = [
   (f, p) => (p.values && f.options && !sameValues(f, p.values) ? `Trường "${f.label}" phải giữ đúng các giá trị ${p.values.join(', ')}.` : null),
 ];
 
+// Trường có thể gắn cho tham số: đúng kiểu, giữ đúng giá trị cố định nếu tham số đòi, chưa gắn cho tham số khác.
+export function candidates(form: FormSchema, param: EffectParam, binding: Binding): Field[] {
+  const taken = new Set(Object.entries(binding).filter(([name]) => name !== param.name).map(([, key]) => key));
+  return form.fields.filter((f) => !taken.has(f.key) && param.types.includes(f.type) && (!param.values || sameValues(f, param.values)));
+}
+
+// Gắn sẵn các tham số chưa gắn. Tham số bắt buộc: chỉ một trường hợp thì gắn, nhiều trường hợp thì lấy trường trùng tên.
+// Tham số không bắt buộc chỉ gắn khi trùng tên, để không gắn nhầm trường còn thừa. Còn mơ hồ thì để HR chọn.
+export function suggestBinding(form: FormSchema, spec: EffectSpec, binding: Binding): Binding {
+  const next: Binding = Object.fromEntries(Object.entries(binding).filter(([, key]) => form.fields.some((f) => f.key === key)));
+  for (const param of spec.params) {
+    if (next[param.name]) continue;
+    const options = candidates(form, param, next);
+    const chosen = param.required && options.length === 1 ? options[0] : options.find((f) => f.label.trim().toLowerCase() === param.label.toLowerCase());
+    if (chosen) next[param.name] = chosen.key;
+  }
+  return next;
+}
+
 function bindingIssues(form: FormSchema, spec: EffectSpec, binding: Binding): Issue[] {
   const issues: Issue[] = [];
   const add = (field: string, message: string) => issues.push({ field, message });

@@ -163,6 +163,7 @@ export function createCoreRoutes(c: CoreControllers) {
   router.put('/request-types/:id', can('core.approval', 'update'), c.workflow.updateType);
   router.get('/request-types/:id/form', can('core.approval'), c.formVersion.current);
   router.put('/request-types/:id/form', can('core.approval', 'update'), c.formVersion.save);
+  router.get('/request-types/:id/form/effect', can('core.approval'), c.formVersion.effect);
   router.get('/request-types/:id/form/versions', can('core.approval'), c.formVersion.list);
   router.get('/request-types/:id/form/versions/:version', can('core.approval'), c.formVersion.get);
   router.post('/request-types/:id/form/versions/:version/restore', can('core.approval', 'update'), c.formVersion.restore);

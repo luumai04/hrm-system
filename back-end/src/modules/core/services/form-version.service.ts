@@ -33,6 +33,14 @@ export function createFormVersionService() {
     return type;
   }
 
+  const specFor = (base: ApprovalType) => specs.get(base) ?? NO_PARAMS;
+
+  // Tham số effect của loại đơn, cho màn Liên kết.
+  async function effectOf(typeId: number) {
+    const type = await typeOf(typeId);
+    return { base: type.base, ...specFor(type.base) };
+  }
+
   const current = async (typeId: number) => {
     await typeOf(typeId);
     const row = await repo.current(typeId);
@@ -53,7 +61,7 @@ export function createFormVersionService() {
     const type = await typeOf(typeId);
     const binding = input.binding ?? {};
     const effectConfig = input.effectConfig ?? {};
-    const issues = checkFormVersion({ form: input.form, binding, effectConfig }, specs.get(type.base) ?? NO_PARAMS);
+    const issues = checkFormVersion({ form: input.form, binding, effectConfig }, specFor(type.base));
     if (issues.length) fail('VALIDATION', issues[0]!.message, 422, { issues });
     const content: repo.VersionContent = { form: parseForm(input.form).form!, binding, effectConfig };
 
@@ -73,7 +81,7 @@ export function createFormVersionService() {
     return save(actor, typeId, { form, binding, effectConfig });
   }
 
-  return { registerSpec, current, history, get, save, restore };
+  return { registerSpec, specFor, effectOf, current, history, get, save, restore };
 }
 
 export type FormVersionService = ReturnType<typeof createFormVersionService>;

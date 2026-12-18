@@ -23,6 +23,8 @@ before(async () => {
   setClock('2026-12-18 09:00:00');
   c = await boot();
   await orgFixture(c);
+  // Các test dưới đây kiểm tra phiên bản, không kiểm tra liên kết: bỏ tham số thật của đơn gốc để form nào cũng lưu được.
+  for (const base of ['onsite', 'ot', 'adjustment', 'shift-change', 'late-early', 'resignation'] as const) versions().registerSpec(base, { params: [] });
   const { hashPassword } = await import('../src/modules/core/services/auth.service.ts');
   const accounts = await import('../src/modules/core/models/account.repo.ts');
   for (const email of ['staff@test.vn', 'hr@test.vn']) {
@@ -123,9 +125,9 @@ test('Cập nhật hồ sơ không có form riêng; loại đơn lạ báo khôn
   await expectCode('NOT_FOUND', async () => versions().save(await hr(), 99999, { form: form() }));
 });
 
-test('Chưa có tham số effect nào được đăng ký thì không gắn trường được', async () => {
+test('Tham số effect lạ không gắn được', async () => {
   const type = await typeOf('NV');
-  await expectCode('VALIDATION', async () => versions().save(await hr(), type.id, { form: form(field('a', 'text')), binding: { reason: 'a' } }));
+  await expectCode('VALIDATION', async () => versions().save(await hr(), type.id, { form: form(field('a', 'text')), binding: { salary: 'a' } }));
 });
 
 const SPEC: EffectSpec = {

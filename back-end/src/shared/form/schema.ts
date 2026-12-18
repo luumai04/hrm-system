@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
 // Schema form đơn từ (chủ dự án chốt 18/12/2026). Thư mục này không import gì ngoài zod để front-end dùng chung.
-export const FIELD_TYPES = ['text', 'textarea', 'number', 'money', 'date', 'daterange', 'time', 'select', 'multiselect', 'employee', 'employees', 'shift', 'location', 'boolean', 'file'] as const;
+export const FIELD_TYPES = ['text', 'textarea', 'number', 'money', 'date', 'daterange', 'dates', 'time', 'select', 'multiselect', 'employee', 'employees', 'shift', 'dayTemplate', 'location', 'boolean', 'file'] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 export const MAX_FIELDS = 30;
 export const MAX_OPTIONS = 50;
 export const MAX_FILES = 3;
+export const MAX_DATES = 31;
 
 // Điều kiện hiện theo cú pháp json-logic, chỉ các toán tử ở conditions.ts.
 export type Condition = Record<string, unknown>;

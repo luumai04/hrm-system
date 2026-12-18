@@ -1,4 +1,4 @@
-import { MAX_FILES, type Field, type FieldType, type FormSchema, type Issue } from './schema.ts';
+import { MAX_DATES, MAX_FILES, type Field, type FieldType, type FormSchema, type Issue } from './schema.ts';
 import { visibleKeys } from './visibility.ts';
 
 const isEmpty = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
@@ -30,12 +30,14 @@ const CHECKS: Record<FieldType, (field: Field, value: unknown) => string | null>
     const range = v as { from?: unknown; to?: unknown };
     return isDate(range.from) && isDate(range.to) && (range.from as string) <= (range.to as string) ? null : 'cần từ ngày và đến ngày hợp lệ';
   },
+  dates: (_f, v) => (distinct(v) && v.length <= MAX_DATES && v.every(isDate) ? null : `chọn từ 1 đến ${MAX_DATES} ngày hợp lệ, không trùng nhau`),
   time: (_f, v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? null : 'không phải giờ hợp lệ'),
   select: (f, v) => (hasOption(f, v) ? null : 'có lựa chọn ngoài danh sách'),
   multiselect: (f, v) => (distinct(v) && v.every((x) => hasOption(f, x)) ? null : 'có lựa chọn ngoài danh sách'),
   employee: id,
   employees: (_f, v) => (distinct(v) && v.every(isId) ? null : 'chưa chọn đúng nhân viên'),
   shift: id,
+  dayTemplate: id,
   location: id,
   boolean: (_f, v) => ([true, false, 'true', 'false'].includes(v as boolean | string) ? null : 'chỉ nhận Có hoặc Không'),
   file: (_f, v) => (distinct(v) && v.length <= MAX_FILES && v.every(isId) ? null : `đính kèm từ 1 đến ${MAX_FILES} file`),

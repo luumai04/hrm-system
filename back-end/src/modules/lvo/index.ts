@@ -5,7 +5,8 @@ import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings } from '../../shared/settings.ts';
 import type { AbsencePort, AttApi, LocationPort } from '../att/index.ts';
-import { createApprovalController, inScope, type CoreApi } from '../core/index.ts';
+import { createApprovalController, inScope, type ApprovalType, type CoreApi } from '../core/index.ts';
+import { lvoEffects } from './effects/index.ts';
 import { createLvoTools } from './controllers/agent-tools.ts';
 import { createBalanceController } from './controllers/balance.controller.ts';
 import { createLeaveTypeController } from './controllers/leave-type.controller.ts';
@@ -70,6 +71,7 @@ interface Deps {
 export type LvoApi = ReturnType<typeof createLvoModule>['api'];
 
 export function createLvoModule({ core, att, events, notifier, geocoder }: Deps) {
+  for (const [base, spec] of Object.entries(lvoEffects)) core.registerEffect(base as ApprovalType, spec);
   const balance = createBalanceService({ core, notifier });
   const leaves = createLeaveService({ core, att, balance, events, notifier });
   const onsite = createOnsiteService({ core, att, events, notifier });

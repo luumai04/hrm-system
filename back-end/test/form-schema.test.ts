@@ -101,16 +101,16 @@ test('Cấu hình effect chỉ nhận khóa và giá trị effect khai báo; b�
 test('Câu trả lời: đúng kiểu từng trường, bắt buộc phải có, khóa lạ bỏ qua', () => {
   const form: FormSchema = {
     fields: [
-      field('t', 'text'), field('n', 'number', { min: 1, max: 60 }), field('m', 'money'), field('d', 'date'), field('r', 'daterange'), field('h', 'time'),
+      field('t', 'text'), field('n', 'number', { min: 1, max: 60 }), field('m', 'money'), field('d', 'date'), field('r', 'daterange'), field('ds', 'dates'), field('h', 'time'),
       field('s', 'select', { options: pick('x', 'y') }), field('ms', 'multiselect', { options: pick('x', 'y') }),
-      field('e', 'employee'), field('es', 'employees'), field('sh', 'shift'), field('l', 'location'), field('f', 'file'), field('b', 'boolean', { required: false }),
+      field('e', 'employee'), field('es', 'employees'), field('sh', 'shift'), field('dt', 'dayTemplate'), field('l', 'location'), field('f', 'file'), field('b', 'boolean', { required: false }),
     ],
   };
-  const good = { t: 'a', n: '30', m: 1000, d: '2026-12-18', r: { from: '2026-12-18', to: '2026-12-19' }, h: '08:30', s: 'x', ms: ['x', 'y'], e: 3, es: [3, 4], sh: '1', l: 2, f: [10], b: true, thua: 'bo qua' };
+  const good = { t: 'a', n: '30', m: 1000, d: '2026-12-18', r: { from: '2026-12-18', to: '2026-12-19' }, ds: ['2026-12-18', '2026-12-21'], h: '08:30', s: 'x', ms: ['x', 'y'], e: 3, es: [3, 4], sh: '1', dt: 4, l: 2, f: [10], b: true, thua: 'bo qua' };
   assert.deepEqual(checkAnswers(form, good), []);
-  const bad = { t: 'a'.repeat(501), n: 61, m: -5, d: '2026-02-31', r: { from: '2026-12-19', to: '2026-12-18' }, h: '25:00', s: 'z', ms: ['z'], e: 'abc', es: [3, 3], sh: 0, l: 1.5, f: [1, 2, 3, 4], b: 'co' };
+  const bad = { t: 'a'.repeat(501), n: 61, m: -5, d: '2026-02-31', r: { from: '2026-12-19', to: '2026-12-18' }, ds: ['2026-12-18', '2026-12-18'], h: '25:00', s: 'z', ms: ['z'], e: 'abc', es: [3, 3], sh: 0, dt: 'x', l: 1.5, f: [1, 2, 3, 4], b: 'co' };
   assert.deepEqual(checkAnswers(form, bad).map((i) => i.field).sort(), Object.keys(bad).sort());
-  assert.equal(checkAnswers(form, {}).length, 13);
+  assert.equal(checkAnswers(form, {}).length, 15);
 });
 
 test('Trường đang ẩn không bị đòi nhập', () => {

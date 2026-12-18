@@ -36,6 +36,8 @@ import { createAccountService, createUser } from './services/account.service.ts'
 import { createAnnouncementService } from './services/announcement.service.ts';
 import { createDocumentService } from './services/document.service.ts';
 import { approvalSummary, approverNames, customTypeNames, currentApprovers, isCurrentApprover, pendingRequests, requestTypeFor, workflowOfType } from './services/approval.ts';
+import { coreEffects } from './effects/index.ts';
+import type { ApprovalType } from './models/schema.ts';
 import { createFormVersionService } from './services/form-version.service.ts';
 import { createWorkflowService } from './services/workflow.service.ts';
 import { canReadRequestFile, requestPeople, uploadRequestFiles } from './services/request-form.ts';
@@ -156,6 +158,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
   const auth = createAuthService({ notifier });
   const workflows = createWorkflowService({ usage: workflowUsage });
   const formVersions = createFormVersionService();
+  for (const [base, spec] of Object.entries(coreEffects)) formVersions.registerSpec(base as ApprovalType, spec);
   const org = createOrgService();
   const employees = createEmployeeService({ attendance, events, notifier });
   const accounts = createAccountService({ notifier, auth });
@@ -212,6 +215,8 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     tools: createCoreTools({ employees, org }),
     services: { requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, formVersions, employees, accounts, contracts, profileRequests, resignations, proposals, imports, announcements, documents, workforceReport },
     api: {
+      // Module sở hữu đơn gốc đăng ký tham số effect của mình để form biết trường nào gắn vào đâu.
+      registerEffect: formVersions.registerSpec,
       // LVO gom đơn nhân sự cho màn Đơn từ.
       requestLists: { resignations: resignations.list, profiles: profileRequests.list, proposals: proposals.list },
       // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.
