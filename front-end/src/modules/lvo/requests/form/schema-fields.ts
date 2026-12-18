@@ -1,4 +1,4 @@
-import { checkAnswers, type Field as SchemaField, type FieldType, type FormSchema, type Issue } from '@form';
+import { checkAnswers, visibleKeys, type Field as SchemaField, type FieldType, type FormSchema, type Issue } from '@form';
 import type { Field, FormValues, Option } from '@/components/data/form';
 
 // Danh sách tra cứu cho các trường chọn nhân viên, ca, địa điểm.
@@ -83,10 +83,12 @@ export function checkValues(form: FormSchema, values: FormValues): Issue[] {
 }
 
 // Tải file lên trước (server trả mã file), rồi gom câu trả lời đúng dạng server nhận.
+// Trường đang ẩn theo điều kiện bị bỏ, kể cả khi ô nhập còn giá trị cũ, và không tải file của nó.
 export async function toAnswers(form: FormSchema, values: FormValues, upload: (files: File[]) => Promise<number[]>): Promise<Record<string, unknown>> {
+  const visible = visibleKeys(form, values);
   const answers: Record<string, unknown> = {};
   for (const f of form.fields) {
-    const value = plain(f, values[f.key]);
+    const value = visible.has(f.key) ? plain(f, values[f.key]) : undefined;
     if (value === undefined) continue;
     answers[f.key] = f.type === 'file' ? await upload(value as File[]) : value;
   }

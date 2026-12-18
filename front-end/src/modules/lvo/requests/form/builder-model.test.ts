@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseForm, type FormSchema } from '@form';
-import { addField, addOption, changeType, moveField, removeField, removeOption, renameOption, updateField } from './builder-model';
+import { addField, addOption, changeType, conditionIssues, conditionSources, fromCondition, moveField, newRule, operatorsFor, removeField, removeOption, renameOption, setCondition, toCondition, updateField, type ConditionDraft } from './builder-model';
 
 const base: FormSchema = {
   fields: [
@@ -107,5 +107,88 @@ describe('hợp với luật lưu ở bước 1', () => {
   it('ô chọn chưa đặt tên lựa chọn bị chặn', () => {
     const form = updateField(addField(base, 'select'), 'f_none', {});
     expect(parseForm(form).issues.length).toBeGreaterThan(0);
+  });
+});
+
+describe('điều kiện hiện của trường', () => {
+  const form: FormSchema = {
+    fields: [
+      { key: 'kind', type: 'select', label: 'Loại', required: true, options: [{ value: 'SICK', label: 'Ốm' }, { value: 'OTHER', label: 'Khác' }] },
+      { key: 'tags', type: 'multiselect', label: 'Nhãn', required: false, options: [{ value: 'x', label: 'X' }] },
+      { key: 'urgent', type: 'boolean', label: 'Gấp', required: false },
+      { key: 'days', type: 'number', label: 'Số ngày', required: false },
+      { key: 'note', type: 'text', label: 'Ghi chú', required: false },
+      { key: 'proof', type: 'file', label: 'Giấy tờ', required: false },
+    ],
+  };
+  const v = (key: string) => ({ var: key });
+
+  it('chỉ cho chọn trường đứng trước và thuộc kiểu so sánh được', () => {
+    expect(conditionSources(form, 'proof').map((f) => f.key)).toEqual(['kind', 'tags', 'urgent', 'days']);
+    expect(conditionSources(form, 'urgent').map((f) => f.key)).toEqual(['kind', 'tags']);
+    expect(conditionSources(form, 'kind')).toEqual([]);
+  });
+
+  it('phép so sánh theo kiểu của trường nguồn', () => {
+    expect(operatorsFor('select')).toEqual(['==', '!=']);
+    expect(operatorsFor('boolean')).toEqual(['==']);
+    expect(operatorsFor('number')).toEqual(['==', '!=', '>', '>=', '<', '<=']);
+    expect(operatorsFor('multiselect')).toEqual(['in', 'notin']);
+  });
+
+  it('một điều kiện đổi qua lại với json-logic', () => {
+    const draft: ConditionDraft = { match: 'and', rules: [{ field: 'kind', op: '==', value: 'SICK' }] };
+    const condition = toCondition(draft);
+    expect(condition).toEqual({ '==': [v('kind'), 'SICK'] });
+    expect(fromCondition(condition!)).toEqual(draft);
+  });
+
+  it('nhiều điều kiện nối bằng và / hoặc, ô chọn nhiều dùng in', () => {
+    const draft: ConditionDraft = { match: 'or', rules: [{ field: 'days', op: '>', value: 2 }, { field: 'tags', op: 'in', value: 'x' }, { field: 'tags', op: 'notin', value: 'x' }, { field: 'urgent', op: '==', value: true }] };
+    const condition = toCondition(draft)!;
+    expect(condition).toEqual({ or: [{ '>': [v('days'), 2] }, { in: ['x', v('tags')] }, { '!': { in: ['x', v('tags')] } }, { '==': [v('urgent'), true] }] });
+    expect(fromCondition(condition)).toEqual(draft);
+  });
+
+  it('không có điều kiện nào thì không đặt điều kiện', () => {
+    expect(toCondition({ match: 'and', rules: [] })).toBeUndefined();
+  });
+
+  it('điều kiện lạ không đọc được thành ô chọn', () => {
+    expect(fromCondition({ if: [true, 1, 2] })).toBeNull();
+    expect(fromCondition({ and: [{ '==': [v('a'), 1] }, { or: [] }] })).toBeNull();
+  });
+
+  it('điều kiện tạo ra qua được luật lưu ở bước 1', () => {
+    const next = setCondition(form, 'proof', { match: 'and', rules: [{ field: 'kind', op: '==', value: 'SICK' }] });
+    expect(parseForm(next).issues).toEqual([]);
+    expect(next.fields[5]!.visibleWhen).toBeDefined();
+    expect(setCondition(next, 'proof', undefined).fields[5]).not.toHaveProperty('visibleWhen');
+  });
+
+  it('rule mặc định lấy giá trị đầu của trường nguồn', () => {
+    expect(newRule(form.fields[0]!)).toEqual({ field: 'kind', op: '==', value: 'SICK' });
+    expect(newRule(form.fields[2]!)).toEqual({ field: 'urgent', op: '==', value: true });
+    expect(newRule(form.fields[3]!)).toEqual({ field: 'days', op: '==', value: 0 });
+    expect(newRule(form.fields[1]!)).toEqual({ field: 'tags', op: 'in', value: 'x' });
+  });
+
+  describe('conditionIssues báo điều kiện đã hỏng sau khi HR sửa form', () => {
+    const withRule = (rule: ConditionDraft['rules'][number]) => setCondition(form, 'proof', { match: 'and', rules: [rule] });
+    it('điều kiện đúng thì không có lỗi', () => {
+      expect(conditionIssues(withRule({ field: 'kind', op: '==', value: 'SICK' }))).toEqual([]);
+    });
+    it('trường nguồn đổi sang kiểu không so sánh được', () => {
+      const broken = changeType(withRule({ field: 'days', op: '>', value: 2 }), 'days', 'text');
+      expect(conditionIssues(broken).map((i) => i.field)).toEqual(['proof']);
+    });
+    it('phép so sánh không còn hợp với kiểu mới', () => {
+      const broken = changeType(withRule({ field: 'days', op: '>', value: 2 }), 'days', 'boolean');
+      expect(conditionIssues(broken)).toHaveLength(1);
+    });
+    it('lựa chọn được so sánh đã bị bỏ', () => {
+      const broken = removeOption(withRule({ field: 'kind', op: '==', value: 'OTHER' }), 'kind', 1);
+      expect(conditionIssues(broken)).toHaveLength(1);
+    });
   });
 });

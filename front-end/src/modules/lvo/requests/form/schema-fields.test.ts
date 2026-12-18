@@ -127,3 +127,30 @@ describe('toAnswers', () => {
     expect(await toAnswers(form, rest, async () => [])).toMatchObject({ urgent: false });
   });
 });
+
+describe('điều kiện hiện/ẩn', () => {
+  const v = (key: string) => ({ var: key });
+  const cond: FormSchema = {
+    fields: [
+      { key: 'kind', type: 'select', label: 'Loại', required: true, options: [{ value: 'SICK', label: 'Ốm' }, { value: 'OTHER', label: 'Khác' }] },
+      { key: 'proof', type: 'file', label: 'Giấy bác sĩ', required: true, visibleWhen: { '==': [v('kind'), 'SICK'] } },
+    ],
+  };
+
+  it('trường ẩn không bị đòi nhập, hiện ra thì bị đòi', () => {
+    expect(checkValues(cond, { kind: 'OTHER' })).toEqual([]);
+    expect(checkValues(cond, { kind: 'SICK' }).map((i) => i.field)).toEqual(['proof']);
+  });
+
+  it('không tải file của trường đang ẩn dù ô nhập còn giá trị cũ', async () => {
+    const answers = await toAnswers(cond, { kind: 'OTHER', proof: [new File(['x'], 'a.pdf')] }, async () => {
+      throw new Error('không được tải');
+    });
+    expect(answers).toEqual({ kind: 'OTHER' });
+  });
+
+  it('trường hiện thì tải file bình thường', async () => {
+    const answers = await toAnswers(cond, { kind: 'SICK', proof: [new File(['x'], 'a.pdf')] }, async () => [5]);
+    expect(answers).toEqual({ kind: 'SICK', proof: [5] });
+  });
+});

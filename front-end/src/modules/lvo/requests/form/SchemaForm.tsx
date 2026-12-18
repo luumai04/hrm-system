@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { FieldRow, type FormValues, type Option } from '@/components/data/form';
 import { useFetch } from '@/lib/hooks';
 import { lookupsNeeded, toFields, type Lookups } from './schema-fields';
-import type { FormSchema, Issue } from '@form';
+import { visibleKeys, type FormSchema, type Issue } from '@form';
 
 interface Person { id: number; code: string; fullName: string }
 interface Named { id: number; name: string; status?: string }
@@ -33,7 +33,8 @@ interface Props {
 // Vẽ các trường của form đơn từ theo schema, đúng thứ tự HR đã xếp. Không có nút gửi: trang chứa nó tự quyết.
 export function SchemaForm({ form, values, onChange, issues = [], lookups }: Props) {
   const own = useLookups(lookups ? { fields: [] } : form);
-  const fields = toFields(form, lookups ?? own);
+  const visible = visibleKeys(form, values);
+  const fields = toFields(form, lookups ?? own).filter((f) => visible.has(f.name));
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {fields.map((field) => (

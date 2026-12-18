@@ -1,4 +1,5 @@
 import { MAX_FILES, type Field, type FieldType, type FormSchema, type Issue } from './schema.ts';
+import { visibleKeys } from './visibility.ts';
 
 const isEmpty = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
 // Đúng ngày có thật: 31/02 bị Date đẩy sang tháng sau nên so lại chuỗi.
@@ -40,9 +41,10 @@ const CHECKS: Record<FieldType, (field: Field, value: unknown) => string | null>
   file: (_f, v) => (distinct(v) && v.length <= MAX_FILES && v.every(isId) ? null : `đính kèm từ 1 đến ${MAX_FILES} file`),
 };
 
-// visible: trường đang ẩn theo điều kiện thì không đòi nhập và không kiểm tra.
-export function checkAnswers(form: FormSchema, answers: Record<string, unknown>, visible: (field: Field) => boolean = () => true): Issue[] {
-  return form.fields.filter(visible).flatMap((field) => {
+// Trường đang ẩn theo điều kiện thì không đòi nhập và không kiểm tra. visible chỉ để bên gọi tự quyết trường nào hiện.
+export function checkAnswers(form: FormSchema, answers: Record<string, unknown>, visible?: (field: Field) => boolean): Issue[] {
+  const shown = visibleKeys(form, answers);
+  return form.fields.filter(visible ?? ((f) => shown.has(f.key))).flatMap((field) => {
     const value = answers[field.key];
     if (isEmpty(value)) return field.required ? [{ field: field.key, message: `Vui lòng nhập ${field.label}.` }] : [];
     const broken = CHECKS[field.type](field, value);
