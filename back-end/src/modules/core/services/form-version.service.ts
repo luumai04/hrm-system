@@ -3,9 +3,11 @@ import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
-import { checkFormVersion, parseForm, type EffectSpec } from '../../../shared/form/index.ts';
+import { checkFormVersion, parseForm, suggestBinding, type Binding, type EffectSpec, type Field } from '../../../shared/form/index.ts';
+import type { EffectDef, FormTemplate } from '../effects/types.ts';
 import * as approvals from '../models/approval.repo.ts';
 import * as repo from '../models/form-version.repo.ts';
+import { customFields, type CustomField, type LayoutItem } from '../models/request-fields.ts';
 import type { ApprovalType } from '../models/schema.ts';
 
 const FN = 'core.approval';
@@ -24,7 +26,16 @@ const present = (row: Row) => ({ version: row.version, form: row.form, binding: 
 export function createFormVersionService() {
   // Tham số effect của từng loại gốc do module sở hữu loại gốc đó đăng ký (cùng cách đăng ký bộ duyệt với CORE).
   const specs = new Map<ApprovalType, EffectSpec>();
+  const templates = new Map<ApprovalType, FormTemplate>();
   const registerSpec = (base: ApprovalType, spec: EffectSpec) => void specs.set(base, spec);
+  const registerEffect = (base: ApprovalType, def: EffectDef) => {
+    specs.set(base, def.spec);
+    templates.set(base, def.template);
+  };
+  const templateFor = (base: ApprovalType) => {
+    const template = templates.get(base);
+    return template ? structuredClone(template) : undefined;
+  };
 
   async function typeOf(id: number) {
     const type = (await approvals.findRequestType(id)) ?? notFound('Loại đơn');
@@ -81,7 +92,64 @@ export function createFormVersionService() {
     return save(actor, typeId, { form, binding, effectConfig });
   }
 
-  return { registerSpec, specFor, effectOf, current, history, get, save, restore };
+
+  // Chuyển trường cũ của loại đơn (request_types.fields) thành phiên bản 1; loại đã có phiên bản thì giữ nguyên.
+  async function migrateLegacy(base: ApprovalType) {
+    const template = templateFor(base);
+    if (!template) return 0;
+    let migrated = 0;
+    for (const type of (await approvals.listRequestTypes()).filter((t) => t.base === base)) {
+      if (await repo.current(type.id)) continue;
+      const content = fromLegacy(template, type.fields, specFor(base));
+      const issues = checkFormVersion({ ...content, effectConfig: {} }, specFor(base));
+      if (issues.length) fail('VALIDATION', `Loại đơn ${type.code}: ${issues[0]!.message}`);
+      await repo.insert(type.id, 1, { ...content, effectConfig: {} }, 'Hệ thống');
+      migrated++;
+    }
+    return migrated;
+  }
+
+  return { registerSpec, registerEffect, templateFor, specFor, effectOf, current, history, get, save, restore, migrateLegacy };
+}
+
+// Trường hệ thống của form cũ thành trường của form mới, đúng thứ tự HR đã xếp; chưa xếp lần nào thì trường hệ thống đứng trước.
+function fromLegacy(template: FormTemplate, layout: LayoutItem[], spec: EffectSpec): { form: { fields: Field[] }; binding: Binding } {
+  const byKey = new Map(template.form.fields.map((f) => [f.key, f]));
+  const slotOrder = Object.keys(template.slots);
+  const placed = layout.flatMap((item) => ('system' in item && template.slots[item.system] ? [item.system] : []));
+  const slots = placed.length ? [...placed, ...slotOrder.filter((s) => !placed.includes(s))] : slotOrder;
+  const keys = new Set(byKey.keys());
+  const labels = new Set(template.form.fields.map((f) => f.label));
+  const unique = (value: string, taken: Set<string>, name: (n: number) => string) => {
+    let candidate = value;
+    for (let n = 2; taken.has(candidate); n++) candidate = name(n);
+    taken.add(candidate);
+    return candidate;
+  };
+  const custom = new Map(customFields(layout).map((f) => [f, toField(f, unique(f.key, keys, (n) => `${f.key}_${n}`), unique(f.label, labels, (n) => `${f.label} (${n})`))]));
+
+  const fields: Field[] = [];
+  const seen = new Set<string>();
+  const addSlot = (slot: string) => {
+    if (seen.has(slot)) return;
+    seen.add(slot);
+    for (const key of template.slots[slot] ?? []) fields.push(byKey.get(key)!);
+  };
+  if (!placed.length) slots.forEach(addSlot);
+  for (const item of layout) {
+    if ('system' in item) addSlot(item.system);
+    else fields.push(custom.get(item)!);
+  }
+  slots.forEach(addSlot);
+
+  const form = { fields };
+  return { form, binding: suggestBinding(form, spec, template.binding) };
+}
+
+function toField(f: CustomField, key: string, label: string): Field {
+  const field: Field = { key, type: f.type, label, required: f.required };
+  if (f.options) field.options = f.options.map((o) => ({ value: o, label: o }));
+  return field;
 }
 
 export type FormVersionService = ReturnType<typeof createFormVersionService>;

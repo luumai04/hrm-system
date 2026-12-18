@@ -4,7 +4,10 @@ import { files } from '../../../shared/schema.ts';
 import type { FieldValue } from './request-fields.ts';
 import { requestValues, type ApprovalType } from './schema.ts';
 
-export const insert = (requestType: ApprovalType, requestId: number, fields: FieldValue[]) => db().insert(requestValues).values({ requestType, requestId, fields });
+export const insert = (requestType: ApprovalType, requestId: number, fields: FieldValue[], versionId: number | null = null) => db().insert(requestValues).values({ requestType, requestId, fields, versionId });
+
+// Phần trường thêm hiển thị cho người xem: bỏ những giá trị nghiệp vụ của đơn đã tự hiển thị.
+export const shown = (fields: FieldValue[]) => fields.filter((f) => !f.param);
 
 export const valuesOf = async (type: ApprovalType, requestId: number) =>
   (await first(db().select({ fields: requestValues.fields }).from(requestValues).where(and(eq(requestValues.requestType, type), eq(requestValues.requestId, requestId)))))?.fields ?? [];

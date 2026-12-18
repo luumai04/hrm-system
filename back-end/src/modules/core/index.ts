@@ -37,6 +37,7 @@ import { createAnnouncementService } from './services/announcement.service.ts';
 import { createDocumentService } from './services/document.service.ts';
 import { approvalSummary, approverNames, customTypeNames, currentApprovers, isCurrentApprover, pendingRequests, requestTypeFor, workflowOfType } from './services/approval.ts';
 import { coreEffects } from './effects/index.ts';
+import { prepareSubmission } from './services/form-submit.ts';
 import type { ApprovalType } from './models/schema.ts';
 import { createFormVersionService } from './services/form-version.service.ts';
 import { createWorkflowService } from './services/workflow.service.ts';
@@ -80,6 +81,7 @@ export { createApprovalController, type ApprovalController } from './controllers
 export { directory, findUserByEmail } from './models/account.repo.ts';
 export type { AttendancePort, PunchProfilePort, WorkflowUsagePort } from './ports.ts';
 export type { ApprovalType } from './models/schema.ts';
+export { identityTemplate, options, templateField, type EffectDef, type FormTemplate } from './effects/types.ts';
 export { expiringContracts, headcountOf, turnoverRate } from './models/workforce.ts';
 export type { StaffRow } from './models/workforce.ts';
 export { newEmployeeSchema };
@@ -158,7 +160,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
   const auth = createAuthService({ notifier });
   const workflows = createWorkflowService({ usage: workflowUsage });
   const formVersions = createFormVersionService();
-  for (const [base, spec] of Object.entries(coreEffects)) formVersions.registerSpec(base as ApprovalType, spec);
+  for (const [base, spec] of Object.entries(coreEffects)) formVersions.registerEffect(base as ApprovalType, spec);
   const org = createOrgService();
   const employees = createEmployeeService({ attendance, events, notifier });
   const accounts = createAccountService({ notifier, auth });
@@ -213,10 +215,10 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     jobs,
     // CORE mục 9.1: tool cho AI HR Agent.
     tools: createCoreTools({ employees, org }),
-    services: { requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, formVersions, employees, accounts, contracts, profileRequests, resignations, proposals, imports, announcements, documents, workforceReport },
+    services: { formSubmit: { prepare: prepareSubmission }, requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, formVersions, employees, accounts, contracts, profileRequests, resignations, proposals, imports, announcements, documents, workforceReport },
     api: {
       // Module sở hữu đơn gốc đăng ký tham số effect của mình để form biết trường nào gắn vào đâu.
-      registerEffect: formVersions.registerSpec,
+      registerEffect: formVersions.registerEffect,
       // LVO gom đơn nhân sự cho màn Đơn từ.
       requestLists: { resignations: resignations.list, profiles: profileRequests.list, proposals: proposals.list },
       // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.

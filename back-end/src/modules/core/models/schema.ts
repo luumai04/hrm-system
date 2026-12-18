@@ -339,6 +339,8 @@ export const requestValues = pgTable(
     requestType: text('request_type').$type<ApprovalType>().notNull(),
     requestId: integer('request_id').notNull(),
     fields: jsonb('fields').$type<FieldValue[]>().notNull(),
+    // Phiên bản form lúc gửi đơn; đơn tạo bằng trường cũ không có.
+    versionId: integer('version_id').references(() => requestTypeVersions.id),
   },
   (t) => [primaryKey({ columns: [t.requestType, t.requestId] })],
 );

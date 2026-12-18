@@ -1,0 +1,2 @@
+ALTER TABLE "request_values" ADD COLUMN "version_id" integer;--> statement-breakpoint
+ALTER TABLE "request_values" ADD CONSTRAINT "request_values_version_id_request_type_versions_id_fk" FOREIGN KEY ("version_id") REFERENCES "public"."request_type_versions"("id") ON DELETE no action ON UPDATE no action;

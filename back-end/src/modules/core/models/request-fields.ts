@@ -1,5 +1,6 @@
 import { dmy } from '../../../shared/clock.ts';
 import { fail } from '../../../shared/errors.ts';
+import type { FieldType as FormFieldType } from '../../../shared/form/index.ts';
 
 // Trường HR thêm cho một loại đơn (chủ dự án chốt 18/12/2026). Trường hệ thống do form của từng loại gốc định nghĩa;
 // ở đây chỉ giữ chỗ đứng của chúng để HR xếp thứ tự.
@@ -18,16 +19,18 @@ export interface SystemSlot {
 }
 export type LayoutItem = CustomField | SystemSlot;
 
-export type RawValue = string | number | boolean | string[] | number[];
+export type RawValue = string | number | boolean | string[] | number[] | { from: string; to: string };
 // Bản chụp lúc gửi đơn: HR đổi trường sau đó thì đơn cũ vẫn đọc đúng.
 export interface FieldValue {
   key: string;
   label: string;
-  type: FieldType;
+  type: FormFieldType;
   value: RawValue;
   text: string;
   // Trường file: tên từng file để người xem mở được.
   files?: { id: number; name: string }[];
+  // Tham số effect mà nghiệp vụ của đơn đã tự lưu (tiêu đề, lý do...): chỉ giữ để tra cứu, không hiện lại trong phần trường thêm.
+  param?: string;
 }
 
 export const MAX_FIELDS = 20;

@@ -4,6 +4,7 @@ import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import * as repo from '../models/approval.repo.ts';
 import * as employees from '../models/employee.repo.ts';
+import * as versions from '../models/form-version.repo.ts';
 import { defaultLevels, levelsFromSteps } from '../models/policy.ts';
 import { checkLayout, type LayoutItem } from '../models/request-fields.ts';
 import type { ActiveStatus, ApprovalType, WorkflowLevel } from '../models/schema.ts';
@@ -161,8 +162,16 @@ export function createWorkflowService({ usage }: { usage: WorkflowUsagePort }) {
   }
 
   // Loại đơn đang dùng, cho form tạo đơn.
-  const activeTypes = async (base?: ApprovalType) =>
-    (await repo.listRequestTypes()).filter((t) => (!base || t.base === base) && t.status === 'ACTIVE').map((t) => ({ id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, fields: t.fields, isSystem: t.isSystem, groupLabel: GROUP_LABELS[GROUP_OF[t.base]] }));
+  // Kèm form hiện hành (null khi loại đơn chưa chuyển sang form mới) để màn tạo đơn vẽ đúng.
+  async function activeTypes(base?: ApprovalType) {
+    const list = (await repo.listRequestTypes()).filter((t) => (!base || t.base === base) && t.status === 'ACTIVE');
+    return Promise.all(
+      list.map(async (t) => {
+        const row = await versions.current(t.id);
+        return { id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, fields: t.fields, isSystem: t.isSystem, groupLabel: GROUP_LABELS[GROUP_OF[t.base]], version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null };
+      }),
+    );
+  }
   const roles = async () => (await repo.roleList()).map((r) => ({ id: r.id, name: r.name }));
 
   async function saveType(actor: Actor, id: number | null, input: RequestTypeInput) {

@@ -1,0 +1,83 @@
+import type { Actor } from '../../../shared/actor.ts';
+import { dmy } from '../../../shared/clock.ts';
+import { fail } from '../../../shared/errors.ts';
+import { checkAnswers, pruneHidden, type Field } from '../../../shared/form/index.ts';
+import * as approvals from '../models/approval.repo.ts';
+import * as versions from '../models/form-version.repo.ts';
+import type { FieldValue, RawValue } from '../models/request-fields.ts';
+import * as values from '../models/request-value.repo.ts';
+import type { ApprovalType } from '../models/schema.ts';
+import { requestPeople } from './request-form.ts';
+
+const vi = (n: number) => n.toLocaleString('vi-VN');
+const ids = (v: unknown) => (Array.isArray(v) ? (v as number[]) : [v as number]);
+
+export interface Submission {
+  versionId: number;
+  version: number;
+  // Giá trị theo tên tham số của effect, để nghiệp vụ của đơn gốc dùng như dữ liệu đã nhập.
+  params: Record<string, unknown>;
+  // Bản chụp từng trường đang hiện, theo key trường.
+  snapshot: Record<string, FieldValue>;
+  save: (type: ApprovalType, requestId: number) => Promise<void>;
+}
+
+// Chữ hiển thị của từng kiểu trường (Strategy theo kiểu); tên nhân viên, tên file tra cứu ở bên dưới.
+const TEXT: Partial<Record<Field['type'], (field: Field, value: unknown) => string>> = {
+  number: (_f, v) => vi(Number(v)),
+  money: (_f, v) => `${vi(Number(v))} đ`,
+  date: (_f, v) => dmy(v as string),
+  daterange: (_f, v) => `${dmy((v as { from: string }).from)} – ${dmy((v as { to: string }).to)}`,
+  dates: (_f, v) => (v as string[]).map(dmy).join(', '),
+  select: (f, v) => f.options?.find((o) => o.value === v)?.label ?? String(v),
+  multiselect: (f, v) => (v as string[]).map((x) => f.options?.find((o) => o.value === x)?.label ?? x).join(', '),
+  boolean: (_f, v) => (v === true || v === 'true' ? 'Có' : 'Không'),
+};
+
+// Kiểm tra câu trả lời theo phiên bản form hiện hành của loại đơn rồi dựng tham số và bản chụp.
+// native: các tham số mà nghiệp vụ của đơn tự lưu vào cột riêng, nên bản chụp đánh dấu để không hiện lặp.
+export async function prepareSubmission(actor: Actor, requestTypeId: number, answers: Record<string, unknown>, native: string[] = []): Promise<Submission> {
+  const type = await approvals.findRequestType(requestTypeId);
+  if (!type || type.status !== 'ACTIVE') fail('VALIDATION', 'Loại đơn không còn được dùng, hãy chọn loại khác.');
+  const row = await versions.current(requestTypeId);
+  if (!row) fail('VALIDATION', 'Loại đơn này chưa có form. Hãy báo HR thiết lập form cho loại đơn.');
+  const { form, binding } = row!;
+
+  const issues = checkAnswers(form, answers);
+  if (issues.length) fail('VALIDATION', issues[0]!.message, 422, { issues });
+  const given = pruneHidden(form, answers);
+
+  const paramOf = new Map(Object.entries(binding).map(([param, key]) => [key, param]));
+  const params = Object.fromEntries(Object.entries(binding).flatMap(([param, key]) => (given[key] === undefined ? [] : [[param, given[key]]])));
+
+  const people = new Map((await requestPeople(actor)).map((p) => [p.id, p.fullName]));
+  const snapshot: Record<string, FieldValue> = {};
+  for (const field of form.fields) {
+    const value = given[field.key];
+    if (value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length)) continue;
+    const entry: FieldValue = { key: field.key, label: field.label, type: field.type, value: value as RawValue, text: TEXT[field.type]?.(field, value) ?? String(value) };
+    if (field.type === 'employee' || field.type === 'employees') {
+      const names = ids(value).map((id) => people.get(id));
+      if (names.some((n) => !n)) fail('VALIDATION', `${field.label}: hãy chọn nhân viên trong danh sách.`);
+      entry.text = names.join(', ');
+    }
+    if (field.type === 'file') {
+      const rows = await values.uploadsOf(actor.id, ids(value));
+      if (rows.length !== ids(value).length) fail('VALIDATION', `${field.label}: file đính kèm không hợp lệ, hãy tải lại.`);
+      entry.files = rows;
+      entry.text = rows.map((r) => r.name).join(', ');
+    }
+    const param = paramOf.get(field.key);
+    if (param && native.includes(param)) entry.param = param;
+    snapshot[field.key] = entry;
+  }
+
+  return {
+    versionId: row!.id,
+    version: row!.version,
+    params,
+    snapshot,
+    // Gọi trong transaction tạo đơn, ngay sau khi có mã đơn và trước khi báo người duyệt.
+    save: async (base, requestId) => void (await values.insert(base, requestId, Object.values(snapshot), row!.id)),
+  };
+}

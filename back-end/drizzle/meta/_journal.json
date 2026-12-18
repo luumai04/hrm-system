@@ -232,6 +232,13 @@
       "when": 1797563882976,
       "tag": "0032_real_starbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797566877204,
+      "tag": "0033_romantic_joseph",
+      "breakpoints": true
     }
   ]
 }

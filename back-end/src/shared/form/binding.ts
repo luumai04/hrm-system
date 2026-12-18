@@ -59,6 +59,9 @@ export function suggestBinding(form: FormSchema, spec: EffectSpec, binding: Bind
   return next;
 }
 
+const NEEDS_PARAM = new Set<FieldType>(['shift', 'location', 'dayTemplate']);
+const TYPE_NAMES: Partial<Record<FieldType, string>> = { shift: 'Ca', location: 'Địa điểm', dayTemplate: 'Mẫu khung giờ' };
+
 function bindingIssues(form: FormSchema, spec: EffectSpec, binding: Binding): Issue[] {
   const issues: Issue[] = [];
   const add = (field: string, message: string) => issues.push({ field, message });
@@ -83,6 +86,8 @@ function bindingIssues(form: FormSchema, spec: EffectSpec, binding: Binding): Is
       if (broken) add(key, broken);
     }
   }
+  // Ca, địa điểm, mẫu khung giờ lấy danh sách theo đúng ngữ cảnh của effect, nên chỉ dùng khi đã gắn vào tham số.
+  for (const field of form.fields) if (NEEDS_PARAM.has(field.type) && !used.has(field.key)) add(field.key, `Trường "${field.label}" kiểu ${TYPE_NAMES[field.type]} cần gắn vào một tham số của đơn.`);
   return issues;
 }
 

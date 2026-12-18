@@ -118,6 +118,7 @@ export async function pendingRequests(employeeIds: number[]) {
   for (const [type, spec] of specs) {
     const pending = await spec.pending(employeeIds);
     const fields = await fieldValues.valuesOfMany(type, pending.map((r) => r.id));
+    for (const [id, list] of fields) fields.set(id, fieldValues.shown(list));
     rows.push(
       ...pending.map((r) => {
         const name = names.get(r.requestTypeId ?? 0);
@@ -390,7 +391,7 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
     if (!(await canView(actor, request))) forbidden();
     const state = await stateOf(spec, request);
     const label = await labeller(state.levels);
-    const fields = (await seesFields(spec, actor, request)) ? await fieldValues.valuesOf(spec.type, id) : [];
+    const fields = (await seesFields(spec, actor, request)) ? fieldValues.shown(await fieldValues.valuesOf(spec.type, id)) : [];
     const legacyApproved = request.status === 'APPROVED' && !state.actions.some((a) => a.action === 'APPROVE');
     const canDecide = request.status === 'PENDING' && slotsFor(actor, state, request.employeeId).length > 0;
     return {
