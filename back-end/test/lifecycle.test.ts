@@ -9,7 +9,7 @@ import * as requestRepo from '../src/modules/att/models/request.repo.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { notifications } from '../src/shared/schema.ts';
-import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, sendResignation, SYSTEM_HR } from './helpers.ts';
 
 // Vòng đời nhân viên (chủ dự án chốt 19/11/2026): hậu quả khi nghỉ việc, hồ sơ cần hoàn tất, đơn xin nghỉ việc.
 let c: Awaited<ReturnType<typeof boot>>;
@@ -111,10 +111,10 @@ test('Đơn xin nghỉ việc: qua Quản lý rồi HR, duyệt xong HR cho ngh�
   const actor = await actorOf('quit@test.vn');
   const home = c.modules.home.services.home;
 
-  await expectCode('VALIDATION', () => core().resignations.create(actor, { lastDate: '2026-11-01', reason: 'Chuyển việc' }));
-  const request = await core().resignations.create(actor, { lastDate: '2026-12-15', reason: 'Chuyển việc' });
+  await expectCode('VALIDATION', () => sendResignation(core(), actor, '2026-11-01', 'Chuyển việc'));
+  const request = await sendResignation(core(), actor, '2026-12-15', 'Chuyển việc');
   assert.equal(request.status, 'PENDING');
-  await expectCode('VALIDATION', () => core().resignations.create(actor, { lastDate: '2026-12-20', reason: 'Gửi lại' }));
+  await expectCode('VALIDATION', () => sendResignation(core(), actor, '2026-12-20', 'Gửi lại'));
 
   // Mặc định hai cấp: Quản lý trực tiếp, sau đó HR.
   assert.deepEqual((await core().resignations.trail(actor, request.id)).steps.map((s) => s.kindLabel), ['Quản lý trực tiếp', 'HR']);
@@ -142,17 +142,17 @@ test('Đơn xin nghỉ việc: qua Quản lý rồi HR, duyệt xong HR cho ngh�
 test('Đơn xin nghỉ việc: từ chối bắt buộc lý do, người gửi tự hủy khi còn chờ, HR cho nghỉ thẳng thì đơn đang chờ bị hủy', async () => {
   const a = await f.person('quit2@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
   const b = await f.person('quit3@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
-  const first = await core().resignations.create(await actorOf('quit2@test.vn'), { lastDate: '2026-12-31', reason: 'Học tiếp' });
+  const first = await sendResignation(core(), await actorOf('quit2@test.vn'), '2026-12-31', 'Học tiếp');
   await expectCode('VALIDATION', async () => core().resignations.reject(await manager(), first.id, ''));
   assert.equal((await core().resignations.reject(await manager(), first.id, 'Đang cần người cho dự án')).status, 'REJECTED');
   assert.ok((await titlesFor('quit2@test.vn')).includes('Đơn xin nghỉ việc của bạn bị từ chối'));
 
   // Bị từ chối thì gửi lại được; tự hủy khi còn chờ.
-  const again = await core().resignations.create(await actorOf('quit2@test.vn'), { lastDate: '2026-12-31', reason: 'Học tiếp' });
+  const again = await sendResignation(core(), await actorOf('quit2@test.vn'), '2026-12-31', 'Học tiếp');
   assert.equal((await core().resignations.cancel(await actorOf('quit2@test.vn'), again.id, null)).status, 'CANCELLED');
 
   // HR cho nghỉ thẳng khi đơn còn chờ duyệt: đơn không còn cần duyệt.
-  const waiting = await core().resignations.create(await actorOf('quit3@test.vn'), { lastDate: '2026-12-31', reason: 'Gia đình' });
+  const waiting = await sendResignation(core(), await actorOf('quit3@test.vn'), '2026-12-31', 'Gia đình');
   await resign(b.id, '2026-12-31');
   assert.deepEqual([(await mine(b.id))[0].id, (await mine(b.id))[0].status], [waiting.id, 'CANCELLED']);
   assert.equal(a.status, 'ACTIVE');
@@ -189,4 +189,29 @@ test('Hồ sơ cần hoàn tất: thiếu tài khoản, hợp đồng, lịch, q
   assert.equal(await missingOf(gone.id), undefined);
 
   assert.ok((await home.hrTasks(await hr())).incompleteProfiles >= 1);
+});
+
+test('Đơn xin nghỉ việc tạo bằng câu trả lời: kiểm form trước, ngày quá khứ bị chặn, trường thêm hiện ở chi tiết, ngày và lý do không hiện lặp', async () => {
+  await f.person('quit4@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
+  const actor = await actorOf('quit4@test.vn');
+  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'resignation')!.id;
+  const template = core().formVersions.templateFor('resignation')!;
+  const type = await core().workflows.saveType(await hr(), null, {
+    code: 'NVX',
+    name: 'Xin nghỉ việc (có bàn giao)',
+    base: 'resignation',
+    workflowId,
+    description: null,
+    status: 'ACTIVE',
+    form: { form: { fields: [...template.form.fields, { key: 'handover', type: 'textarea', label: 'Kế hoạch bàn giao', required: true }] }, binding: template.binding },
+  });
+  const send = (answers: Record<string, unknown>) => core().resignations.create(actor, { requestTypeId: type.id, answers });
+  await expectCode('VALIDATION', () => send({ lastDate: '2026-12-31', reason: 'Học tiếp' }));
+  await expectCode('VALIDATION', () => send({ lastDate: '2026-11-01', reason: 'Học tiếp', handover: 'Bàn giao cho Bình' }));
+  const request = await send({ lastDate: '2026-12-31', reason: 'Học tiếp', handover: 'Bàn giao cho Bình' });
+  assert.equal(request.lastDate, '2026-12-31');
+  assert.equal(request.reason, 'Học tiếp');
+  assert.deepEqual((await core().resignations.trail(await manager(), request.id)).fields.map((v) => v.text), ['Bàn giao cho Bình']);
+  // Còn đơn chưa xử lý thì không gửi thêm được, kể cả form hợp lệ.
+  await expectCode('VALIDATION', () => send({ lastDate: '2026-12-31', reason: 'Gửi lại', handover: 'x' }));
 });

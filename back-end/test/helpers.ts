@@ -112,3 +112,9 @@ export async function setDefaultLevels(type: ApprovalType, levels: WorkflowLevel
   const row = (await approvalRepo.findWorkflow(id))!;
   await approvalRepo.updateWorkflow(id, { name: row.name, description: row.description, levels });
 }
+
+// Gửi đơn xin nghỉ việc bằng loại hệ thống: ngày nghỉ việc, lý do và các trường thêm là câu trả lời theo form.
+export async function sendResignation(core: Awaited<ReturnType<typeof boot>>['modules']['core']['services'], actor: Actor, lastDate: string, reason: string, extra: Record<string, unknown> = {}) {
+  const type = (await core.workflows.listTypes()).find((t) => t.base === 'resignation' && t.isSystem)!;
+  return core.resignations.create(actor, { requestTypeId: type.id, answers: { lastDate, reason, ...extra } });
+}

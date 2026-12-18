@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { setClock } from '../src/shared/clock.ts';
 import { sendFile } from '../src/shared/files.ts';
 import type { LayoutItem } from '../src/modules/core/models/request-fields.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendResignation, SYSTEM_HR } from './helpers.ts';
 
 // Trường HR thêm cho từng loại đơn (chủ dự án chốt 18/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -165,18 +165,20 @@ test('Loại nghỉ cũng khai được trường riêng', async () => {
 
 test('Đơn sửa công và xin nghỉ việc dùng trường của loại hệ thống khi người gửi không chọn loại', async () => {
   const system = async (base: 'ot' | 'resignation') => (await core().workflows.listTypes()).find((t) => t.base === base && t.isSystem)!;
-  for (const base of ['ot', 'resignation'] as const) {
-    const t = await system(base);
-    await core().workflows.saveType(await hr(), t.id, { code: t.code, name: t.name, base, workflowId: t.workflowId, description: null, status: 'ACTIVE', fields: [{ key: 'project', label: 'Mã dự án', type: 'text', required: true }] });
-  }
+  const ots = await system('ot');
+  await core().workflows.saveType(await hr(), ots.id, { code: ots.code, name: ots.name, base: 'ot', workflowId: ots.workflowId, description: null, status: 'ACTIVE', fields: [{ key: 'project', label: 'Mã dự án', type: 'text', required: true }] });
+  // Xin nghỉ việc dùng form: thêm trường Mã dự án bắt buộc vào phiên bản mới.
+  const quit = await system('resignation');
+  const template = core().formVersions.templateFor('resignation')!;
+  await core().formVersions.save(await hr(), quit.id, { form: { fields: [...template.form.fields, { key: 'project', type: 'text', label: 'Mã dự án', required: true }] }, binding: template.binding });
   const ot = { date: '2026-12-15', startTime: '18:00', endTime: '20:00', reason: 'Gấp tiến độ' };
   await expectCode('VALIDATION', async () => att().ot.create(await staff(), ot));
   await expectCode('VALIDATION', async () => att().ot.check(await staff(), ot));
   const [row] = await att().ot.create(await staff(), { ...ot, extra: { project: 'DA01' } });
   assert.equal((await att().ot.trail(await manager(), row.id)).fields[0].text, 'DA01');
 
-  await expectCode('VALIDATION', async () => core().resignations.create(await staff(), { lastDate: '2027-02-01', reason: 'Chuyển nhà' }));
-  const resignation = await core().resignations.create(await staff(), { lastDate: '2027-02-01', reason: 'Chuyển nhà', extra: { project: 'DA01' } });
+  await expectCode('VALIDATION', async () => sendResignation(core(), await staff(), '2027-02-01', 'Chuyển nhà'));
+  const resignation = await sendResignation(core(), await staff(), '2027-02-01', 'Chuyển nhà', { project: 'DA01' });
   assert.equal((await core().resignations.trail(await manager(), resignation.id)).fields[0].text, 'DA01');
 });
 

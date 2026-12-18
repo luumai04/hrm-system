@@ -202,7 +202,7 @@ test('Trường thêm của loại đơn đi qua được cả JSON lẫn multip
   const leave = await fetch(`${base}/api/lvo/leave`, { method: 'POST', headers: { Cookie: staffCookie }, body: form });
   assert.equal(leave.status, 201, await leave.clone().text());
 
-  const resignation = await call('/resignations', { cookie: staffCookie, body: { lastDate: '2027-02-01', reason: 'Chuyển nhà', extra: {} } });
+  const resignation = await call('/resignations', { cookie: staffCookie, body: { requestTypeId: (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'resignation' && t.isSystem)!.id, answers: { lastDate: '2027-02-01', reason: 'Chuyển nhà' } } });
   assert.equal(resignation.status, 201, JSON.stringify(resignation.body));
   const trail = await call(`/resignations/${(resignation.body as unknown as { id: number }).id}/approval`, { cookie: staffCookie });
   assert.deepEqual((trail.body as unknown as { fields: unknown[] }).fields, []);

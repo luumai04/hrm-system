@@ -16,11 +16,11 @@ const versions = () => c.modules.core.services.formVersions;
 const hr = () => actorOf('hr@test.vn');
 const typeOf = async (code: string) => (await c.modules.core.services.workflows.listTypes()).find((t) => t.code === code)!;
 
-// Loại đơn mới, chưa có phiên bản nào, để test liên kết không lẫn với các test trên.
+// Loại đơn mới của đơn gốc chưa chuyển sang form mới, chưa có phiên bản nào, để các test không lẫn nhau.
 const freshType = async (code: string) => {
   const { workflows } = c.modules.core.services;
-  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === 'resignation')!.id;
-  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base: 'resignation', workflowId, description: null, status: 'ACTIVE' });
+  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === 'late-early')!.id;
+  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base: 'late-early', workflowId, description: null, status: 'ACTIVE' });
 };
 
 const field = (key: string, type: Field['type'], more: Partial<Field> = {}): Field => ({ key, type, label: `Trường ${key}`, required: false, ...more });
@@ -110,7 +110,7 @@ test('Form sai không được lưu và báo từng lỗi theo trường', async
 });
 
 test('Khôi phục phiên bản cũ tạo phiên bản mới có nội dung của bản cũ, không xóa lịch sử', async () => {
-  const type = await typeOf('NV');
+  const type = await freshType('RS1');
   const one = form(field('a', 'text'));
   await versions().save(await hr(), type.id, { form: one });
   await versions().save(await hr(), type.id, { form: form(field('a', 'text'), field('b', 'text')) });
@@ -133,7 +133,7 @@ test('Cập nhật hồ sơ không có form riêng; loại đơn lạ báo khôn
 });
 
 test('Tham số effect lạ không gắn được', async () => {
-  const type = await typeOf('NV');
+  const type = await freshType('RS2');
   await expectCode('VALIDATION', async () => versions().save(await hr(), type.id, { form: form(field('a', 'text')), binding: { salary: 'a' } }));
 });
 
@@ -147,7 +147,7 @@ const SPEC: EffectSpec = {
 const WITH_SPEC = form(field('minutes', 'number', { required: true }), field('kind', 'select', { required: true, options: [{ value: 'LATE', label: 'Muộn' }, { value: 'EARLY', label: 'Sớm' }] }), field('note', 'text'));
 
 test('Có tham số effect thì liên kết được kiểm tra: thiếu tham số bắt buộc, sai kiểu, sai cấu hình đều bị chặn', async () => {
-  versions().registerSpec('resignation', SPEC);
+  versions().registerSpec('late-early', SPEC);
   const type = await freshType('LK1');
   const binding = { minutes: 'minutes', kind: 'kind' };
 

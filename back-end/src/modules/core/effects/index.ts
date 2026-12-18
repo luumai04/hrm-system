@@ -9,7 +9,7 @@ const resignationEffect: EffectDef = {
       { name: 'reason', label: 'Lý do', types: ['text', 'textarea'], required: true },
     ],
   },
-  template: identityTemplate([f('lastDate', 'date', 'Ngày nghỉ việc dự kiến', true), f('reason', 'textarea', 'Lý do', true)], { lastDate: ['lastDate'], reason: ['reason'] }),
+  template: identityTemplate([f('lastDate', 'date', 'Ngày nghỉ việc dự kiến', true, { help: 'Ngày làm việc cuối cùng của bạn' }), f('reason', 'textarea', 'Lý do', true)], { lastDate: ['lastDate'], reason: ['reason'] }),
 };
 
 // Đơn đề xuất chỉ duyệt, không tác động gì sau đó; số tiền dùng để chọn cấp duyệt.

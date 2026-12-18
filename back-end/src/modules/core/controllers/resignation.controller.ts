@@ -1,8 +1,9 @@
 import { z } from 'zod';
-import { controller, extraFields, dateStr, id, optionalId, parse, queryOf, reason } from '../../../shared/http.ts';
+import { controller, id, parse, queryOf } from '../../../shared/http.ts';
 import type { ResignationService } from '../services/resignation.service.ts';
 
-const createSchema = z.object({ lastDate: dateStr, reason, requestTypeId: optionalId, extra: extraFields });
+// Câu trả lời theo form của loại đơn; ngày nghỉ việc dự kiến và lý do là hai trường gắn với tham số của đơn.
+const createSchema = z.object({ requestTypeId: id, answers: z.record(z.string(), z.unknown()) });
 const listSchema = z.object({ employeeId: id.optional(), status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'COMPLETED']).optional() });
 
 // Đơn xin nghỉ việc: nhân viên gửi; duyệt, từ chối, hủy ở approval.controller.ts như các đơn khác.

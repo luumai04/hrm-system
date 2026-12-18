@@ -35,11 +35,10 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
   const requestType = typeIn(mine, draft);
   return {
     options: mine.map(typeOption),
-    initial: { lastDate: todayText() },
-    fields: [{ name: 'lastDate', label: 'Ngày nghỉ việc dự kiến', type: 'date', required: true, help: 'Ngày làm việc cuối cùng của bạn', when: (v) => typeIn(mine, v)?.base === RESIGN }],
-    selected: requestType
-      ? { base: RESIGN, layout: requestType.fields, note: requestType.description ?? RESIGN_NOTE, submit: (v, extra) => api.post('/resignations', { requestTypeId: requestType.id, lastDate: v.lastDate, reason: v.reason, extra }) }
-      : null,
+    // Ngày nghỉ việc dự kiến mặc định là hôm nay (ô của form có tiền tố f_).
+    initial: { f_lastDate: todayText() },
+    fields: [],
+    selected: requestType?.form ? { form: requestType.form, note: requestType.description ?? RESIGN_NOTE, submit: (answers: Record<string, unknown>) => api.post('/resignations', { requestTypeId: requestType.id, answers }) } : null,
   };
 }
 

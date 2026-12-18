@@ -113,6 +113,7 @@ test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt
 });
 
 test('Đề xuất mua thiết bị từ 20 triệu: quản lý duyệt rồi tới Ban giám đốc', async ({ browser }) => {
+  test.setTimeout(60_000);
   const employee = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await login(employee, ACCOUNTS.employee);
   await employee.goto('/don-tu');

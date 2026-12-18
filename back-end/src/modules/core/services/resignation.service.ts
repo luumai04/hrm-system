@@ -7,7 +7,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { employeeIdOf, actsAsHr, scopeWhere } from './access.ts';
 import { createApprovalFlow, pendingPick as pick, requestTypeFor, workflowOfType } from './approval.ts';
-import { saveRequestFields, typeLayout } from './request-form.ts';
+import { prepareSubmission } from './form-submit.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as repo from '../models/resignation.repo.ts';
 import { employees as employeesTable, type RequestStatus, type ResignationRequest } from '../models/schema.ts';
@@ -57,17 +57,22 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
     notifier,
   );
 
-  async function create(actor: Actor, input: { lastDate: string; reason: string; requestTypeId?: number | null; extra?: Record<string, unknown> }) {
+  // Ngày nghỉ việc và lý do lưu ở cột riêng; các trường còn lại nằm trong bản chụp theo phiên bản form.
+  async function create(actor: Actor, input: { requestTypeId: number; answers: Record<string, unknown> }) {
     const employeeId = employeeIdOf(actor);
     const employee = (await employees.findEmployee(employeeId)) ?? notFound('Nhân viên');
     if (employee.status === 'RESIGNED' || employee.resignDate) fail('VALIDATION', 'Hồ sơ của bạn đã có ngày nghỉ việc.');
-    if (input.lastDate < today()) fail('VALIDATION', 'Ngày nghỉ việc dự kiến phải từ hôm nay trở đi.');
     if ((await repo.openOf(employeeId)).length) fail('VALIDATION', 'Bạn đang có đơn xin nghỉ việc chưa xử lý xong. Hãy chờ kết quả hoặc hủy đơn đó trước.');
+    const requestTypeId = await requestTypeFor('resignation', input.requestTypeId);
     return tx(async () => {
-      const row = await repo.insert({ lastDate: input.lastDate, reason: input.reason, requestTypeId: await requestTypeFor('resignation', input.requestTypeId), code: await requestCode('NV'), employeeId });
-      await saveRequestFields(actor, 'resignation', row.id, await typeLayout(row.requestTypeId), input.extra);
-      await flow.notifySubmitted(row, { code: NOTICE, title: 'Có đơn xin nghỉ việc chờ duyệt', body: `${actor.name}: nghỉ việc từ ${dmy(input.lastDate)}.`, link: '/don-tu', email: true });
-      await audit(actor, 'Gửi đơn xin nghỉ việc', FN, row.id, null, input);
+      const sent = await prepareSubmission(actor, input.requestTypeId, input.answers, ['lastDate', 'reason']);
+      const lastDate = String(sent.params.lastDate);
+      if (lastDate < today()) fail('VALIDATION', 'Ngày nghỉ việc dự kiến phải từ hôm nay trở đi.');
+      const reason = String(sent.params.reason).trim();
+      const row = await repo.insert({ lastDate, reason, requestTypeId, code: await requestCode('NV'), employeeId });
+      await sent.save('resignation', row.id);
+      await flow.notifySubmitted(row, { code: NOTICE, title: 'Có đơn xin nghỉ việc chờ duyệt', body: `${actor.name}: nghỉ việc từ ${dmy(lastDate)}.`, link: '/don-tu', email: true });
+      await audit(actor, 'Gửi đơn xin nghỉ việc', FN, row.id, null, { requestTypeId, version: sent.version, lastDate });
       return row;
     });
   }
