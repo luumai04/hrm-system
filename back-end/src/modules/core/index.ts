@@ -13,6 +13,7 @@ import { createCoreTools } from './controllers/agent-tools.ts';
 import { createAnnouncementController } from './controllers/announcement.controller.ts';
 import { createDocumentController } from './controllers/document.controller.ts';
 import { createWorkflowController } from './controllers/workflow.controller.ts';
+import { createFormVersionController } from './controllers/form-version.controller.ts';
 import { createAuthController } from './controllers/auth.controller.ts';
 import { createContractController } from './controllers/contract.controller.ts';
 import { createWorkforceReportController } from './controllers/workforce-report.controller.ts';
@@ -35,6 +36,7 @@ import { createAccountService, createUser } from './services/account.service.ts'
 import { createAnnouncementService } from './services/announcement.service.ts';
 import { createDocumentService } from './services/document.service.ts';
 import { approvalSummary, approverNames, customTypeNames, currentApprovers, isCurrentApprover, pendingRequests, requestTypeFor, workflowOfType } from './services/approval.ts';
+import { createFormVersionService } from './services/form-version.service.ts';
 import { createWorkflowService } from './services/workflow.service.ts';
 import { canReadRequestFile, requestPeople, uploadRequestFiles } from './services/request-form.ts';
 import { createAuthService } from './services/auth.service.ts';
@@ -153,6 +155,7 @@ export type CoreApi = ReturnType<typeof createCoreModule>['api'];
 export function createCoreModule({ attendance, workflowUsage, punching, events, notifier }: Deps) {
   const auth = createAuthService({ notifier });
   const workflows = createWorkflowService({ usage: workflowUsage });
+  const formVersions = createFormVersionService();
   const org = createOrgService();
   const employees = createEmployeeService({ attendance, events, notifier });
   const accounts = createAccountService({ notifier, auth });
@@ -188,6 +191,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     role: createRoleController({ accounts }),
     system: createSystemController({ accounts }),
     workflow: createWorkflowController({ workflows }),
+    formVersion: createFormVersionController({ formVersions }),
     approvals: { resignations: createApprovalController(resignations), proposals: createApprovalController(proposals), 'profile-requests': createApprovalController(profileRequests) },
   });
 
@@ -206,7 +210,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     jobs,
     // CORE mục 9.1: tool cho AI HR Agent.
     tools: createCoreTools({ employees, org }),
-    services: { requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, employees, accounts, contracts, profileRequests, resignations, proposals, imports, announcements, documents, workforceReport },
+    services: { requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, formVersions, employees, accounts, contracts, profileRequests, resignations, proposals, imports, announcements, documents, workforceReport },
     api: {
       // LVO gom đơn nhân sự cho màn Đơn từ.
       requestLists: { resignations: resignations.list, profiles: profileRequests.list, proposals: proposals.list },

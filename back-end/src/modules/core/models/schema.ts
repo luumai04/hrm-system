@@ -2,6 +2,7 @@ import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, uniq
 import type { Scope } from '../../../shared/actor.ts';
 import { at, day } from '../../../shared/schema.ts';
 
+import type { Binding, FormSchema } from '../../../shared/form/index.ts';
 import type { FieldValue, LayoutItem } from './request-fields.ts';
 export type ActiveStatus = 'ACTIVE' | 'INACTIVE';
 export type EmployeeStatus = 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED';
@@ -311,6 +312,25 @@ export const requestTypes = pgTable('request_types', {
   // Trường HR thêm và thứ tự hiển thị trên form của loại đơn.
   fields: jsonb('fields').$type<LayoutItem[]>().notNull().default([]),
 });
+
+// Phiên bản form của loại đơn (chủ dự án chốt 18/12/2026): chỉ thêm, không sửa, không xóa. Phiên bản lớn nhất là bản đang dùng.
+// binding: tham số effect -> key trường; effectConfig: cấu hình của effect theo loại đơn (vd. OT trả lương hay nghỉ bù).
+export const requestTypeVersions = pgTable(
+  'request_type_versions',
+  {
+    id: serial('id').primaryKey(),
+    requestTypeId: integer('request_type_id')
+      .notNull()
+      .references(() => requestTypes.id),
+    version: integer('version').notNull(),
+    form: jsonb('form').$type<FormSchema>().notNull(),
+    binding: jsonb('binding').$type<Binding>().notNull().default({}),
+    effectConfig: jsonb('effect_config').$type<Record<string, string>>().notNull().default({}),
+    createdByName: text('created_by_name').notNull(),
+    createdAt: at('created_at').notNull(),
+  },
+  (t) => [unique('uq_request_type_version').on(t.requestTypeId, t.version)],
+);
 
 // Nội dung các trường thêm của từng đơn, chụp lại lúc gửi; dùng chung cho mọi loại đơn như nhật ký duyệt.
 export const requestValues = pgTable(

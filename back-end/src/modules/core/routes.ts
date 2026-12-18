@@ -15,6 +15,7 @@ import type { RoleController } from './controllers/role.controller.ts';
 import type { SystemController } from './controllers/system.controller.ts';
 import type { ApprovalController } from './controllers/approval.controller.ts';
 import type { WorkflowController } from './controllers/workflow.controller.ts';
+import type { FormVersionController } from './controllers/form-version.controller.ts';
 import { can, requireLogin } from './controllers/middleware.ts';
 
 export interface CoreControllers {
@@ -31,6 +32,7 @@ export interface CoreControllers {
   role: RoleController;
   system: SystemController;
   workflow: WorkflowController;
+  formVersion: FormVersionController;
   approvals: Record<'resignations' | 'profile-requests' | 'proposals', ApprovalController>;
 }
 
@@ -159,6 +161,11 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/request-files', upload.array('files'), c.workflow.uploadFiles);
   router.post('/request-types', can('core.approval', 'update'), c.workflow.createType);
   router.put('/request-types/:id', can('core.approval', 'update'), c.workflow.updateType);
+  router.get('/request-types/:id/form', can('core.approval'), c.formVersion.current);
+  router.put('/request-types/:id/form', can('core.approval', 'update'), c.formVersion.save);
+  router.get('/request-types/:id/form/versions', can('core.approval'), c.formVersion.list);
+  router.get('/request-types/:id/form/versions/:version', can('core.approval'), c.formVersion.get);
+  router.post('/request-types/:id/form/versions/:version/restore', can('core.approval', 'update'), c.formVersion.restore);
 
   return router;
 }

@@ -225,6 +225,13 @@
       "when": 1797531608070,
       "tag": "0031_fair_warpath",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797563882976,
+      "tag": "0032_real_starbolt",
+      "breakpoints": true
     }
   ]
 }
