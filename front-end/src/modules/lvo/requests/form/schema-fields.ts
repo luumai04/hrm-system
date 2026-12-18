@@ -6,13 +6,14 @@ export interface Lookups {
   people: Option[];
   shifts: Option[];
   locations: Option[];
+  dayTemplates: Option[];
 }
-export const NO_LOOKUPS: Lookups = { people: [], shifts: [], locations: [] };
+export const NO_LOOKUPS: Lookups = { people: [], shifts: [], locations: [], dayTemplates: [] };
 
 // Danh sách nào form cần tải: form chỉ có chữ và ngày thì không gọi thêm API nào.
 export function lookupsNeeded(form: FormSchema) {
   const used = (...types: FieldType[]) => form.fields.some((f) => types.includes(f.type));
-  return { people: used('employee', 'employees'), shifts: used('shift'), locations: used('location') };
+  return { people: used('employee', 'employees'), shifts: used('shift'), locations: used('location'), dayTemplates: used('dayTemplate') };
 }
 
 const FILE_HELP = 'JPG, PNG, PDF. Tối đa 3 file, mỗi file 5 MB.';
@@ -25,12 +26,14 @@ const CONTROLS: Record<FieldType, (f: SchemaField, lookups: Lookups) => Partial<
   money: (f) => ({ type: 'number', label: `${f.label} (đ)` }),
   date: () => ({ type: 'date' }),
   daterange: () => ({ type: 'daterange', full: true }),
+  dates: () => ({ type: 'dates', full: true }),
   time: () => ({ type: 'time' }),
   select: (f) => ({ type: 'select', options: f.options }),
   multiselect: (f) => ({ type: 'multi', options: f.options, full: true }),
   employee: (_f, l) => ({ type: 'select', options: l.people, placeholder: 'Chọn nhân viên' }),
   employees: (_f, l) => ({ type: 'multi', options: l.people, full: true }),
   shift: (_f, l) => ({ type: 'select', options: l.shifts, placeholder: 'Chọn ca' }),
+  dayTemplate: (_f, l) => ({ type: 'select', options: l.dayTemplates, placeholder: 'Chọn mẫu khung giờ' }),
   location: (_f, l) => ({ type: 'select', options: l.locations, placeholder: 'Chọn địa điểm' }),
   boolean: () => ({ type: 'bool' }),
   file: () => ({ type: 'files', accept: 'image/jpeg,image/png,application/pdf', help: FILE_HELP, full: true }),
@@ -56,6 +59,7 @@ const NORMALISE: Partial<Record<FieldType, (v: unknown) => unknown>> = {
   money: Number,
   employee: toId,
   shift: toId,
+  dayTemplate: toId,
   location: toId,
   employees: (v) => (v as unknown[]).map(toId),
   boolean: Boolean,

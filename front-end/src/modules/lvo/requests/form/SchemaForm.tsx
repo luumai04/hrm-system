@@ -15,9 +15,10 @@ export function useLookups(form: FormSchema): Lookups {
   const people = useFetch<Person[]>(need.people ? '/request-people' : null);
   const shifts = useFetch<Named[]>(need.shifts ? '/att/shifts' : null);
   const locations = useFetch<Named[]>(need.locations ? '/lvo/locations' : null);
+  const dayTemplates = useFetch<Named[]>(need.dayTemplates ? '/att/day-templates' : null);
   return useMemo(
-    () => ({ people: (people.data ?? []).map((p) => ({ value: String(p.id), label: `${p.fullName} (${p.code})` })), shifts: named(shifts.data), locations: named(locations.data) }),
-    [people.data, shifts.data, locations.data],
+    () => ({ people: (people.data ?? []).map((p) => ({ value: String(p.id), label: `${p.fullName} (${p.code})` })), shifts: named(shifts.data), locations: named(locations.data), dayTemplates: named(dayTemplates.data) }),
+    [people.data, shifts.data, locations.data, dayTemplates.data],
   );
 }
 

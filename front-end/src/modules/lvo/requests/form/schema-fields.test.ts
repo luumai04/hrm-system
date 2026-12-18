@@ -6,6 +6,7 @@ const lookups: Lookups = {
   people: [{ value: '7', label: 'Lê An (NV007)' }],
   shifts: [{ value: '2', label: 'Ca sáng' }],
   locations: [{ value: '5', label: 'Văn phòng Hà Nội' }],
+  dayTemplates: [{ value: '3', label: 'Khung 8h30' }],
 };
 
 const form: FormSchema = {
@@ -19,6 +20,8 @@ const form: FormSchema = {
     { key: 'mode', type: 'select', label: 'Hình thức', required: false, options: [{ value: 'a', label: 'Trực tiếp' }] },
     { key: 'urgent', type: 'boolean', label: 'Gấp', required: false },
     { key: 'proof', type: 'file', label: 'Giấy tờ', required: false, help: 'Bản scan' },
+    { key: 'days', type: 'dates', label: 'Các ngày đổi', required: false },
+    { key: 'tpl', type: 'dayTemplate', label: 'Khung giờ mới', required: false },
   ],
 };
 
@@ -44,6 +47,11 @@ describe('toFields', () => {
     expect(by('place').options).toEqual(lookups.locations);
   });
 
+  it('Nhiều ngày dùng ô chọn nhiều ngày, Mẫu khung giờ là ô chọn từ danh sách mẫu', () => {
+    expect(by('days').type).toBe('dates');
+    expect(by('tpl')).toMatchObject({ type: 'select', options: lookups.dayTemplates });
+  });
+
   it('lựa chọn của trường chọn lấy từ schema', () => {
     expect(by('mode').options).toEqual([{ value: 'a', label: 'Trực tiếp' }]);
   });
@@ -56,8 +64,9 @@ describe('toFields', () => {
 
 describe('lookupsNeeded', () => {
   it('chỉ tải danh sách mà form dùng', () => {
-    expect(lookupsNeeded(form)).toEqual({ people: true, shifts: true, locations: true });
-    expect(lookupsNeeded({ fields: [form.fields[0]!] })).toEqual({ people: false, shifts: false, locations: false });
+    expect(lookupsNeeded(form)).toEqual({ people: true, shifts: true, locations: true, dayTemplates: true });
+    expect(lookupsNeeded({ fields: [form.fields[0]!] })).toEqual({ people: false, shifts: false, locations: false, dayTemplates: false });
+    expect(lookupsNeeded({ fields: [form.fields[10]!] })).toMatchObject({ dayTemplates: true });
     expect(lookupsNeeded({ fields: [form.fields[3]!] })).toMatchObject({ people: true });
   });
 });
@@ -152,5 +161,23 @@ describe('điều kiện hiện/ẩn', () => {
   it('trường hiện thì tải file bình thường', async () => {
     const answers = await toAnswers(cond, { kind: 'SICK', proof: [new File(['x'], 'a.pdf')] }, async () => [5]);
     expect(answers).toEqual({ kind: 'SICK', proof: [5] });
+  });
+});
+
+describe('Nhiều ngày và Mẫu khung giờ', () => {
+  const swap: FormSchema = {
+    fields: [
+      { key: 'days', type: 'dates', label: 'Các ngày đổi', required: true },
+      { key: 'tpl', type: 'dayTemplate', label: 'Khung giờ mới', required: true },
+    ],
+  };
+
+  it('kiểm tra ngay trên form', () => {
+    expect(checkValues(swap, {}).map((i) => i.field)).toEqual(['days', 'tpl']);
+    expect(checkValues(swap, { days: ['2026-12-21', '2026-12-22'], tpl: '3' })).toEqual([]);
+  });
+
+  it('gửi lên: danh sách ngày giữ nguyên, mẫu khung giờ là số', async () => {
+    expect(await toAnswers(swap, { days: ['2026-12-21'], tpl: '3' }, async () => [])).toEqual({ days: ['2026-12-21'], tpl: 3 });
   });
 });
