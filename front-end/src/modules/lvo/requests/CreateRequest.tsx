@@ -25,7 +25,8 @@ export function CreateRequest({ open, onOpenChange }: { open: boolean; onOpenCha
   const redirect = selected && 'redirect' in selected ? selected.redirect : null;
   const designed = selected && 'form' in selected ? selected : null;
   const form = selected && !('redirect' in selected) && !('form' in selected) ? selected : null;
-  const lookups = useLookups(designed?.form ?? NO_FORM);
+  const shared = useLookups(designed?.form ?? NO_FORM);
+  const lookups = { ...shared, ...designed?.lookups };
 
   // OT và Onsite có form riêng (chọn người, địa điểm) nên chọn là chuyển sang trang đó.
   useEffect(() => {

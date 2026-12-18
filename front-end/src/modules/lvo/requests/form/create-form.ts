@@ -6,6 +6,9 @@ import { visibleKeys, type FormSchema } from '@form';
 // Trong form Tạo đơn từ, ô chọn loại đơn tên "type" nên trường của loại đơn có tiền tố để không đụng tên.
 const PREFIX = 'f_';
 
+// Giá trị của một trường trong ô nhập của form Tạo đơn từ.
+export const answerOf = (values: FormValues, key: string) => values[PREFIX + key];
+
 export const stripPrefix = (values: FormValues): FormValues =>
   Object.fromEntries(Object.entries(values).filter(([name]) => name.startsWith(PREFIX)).map(([name, value]) => [name.slice(PREFIX.length), value]));
 

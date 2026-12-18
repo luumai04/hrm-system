@@ -1,18 +1,11 @@
 import { z } from 'zod';
-import { controller, dateStr, extraFields, id, optionalId, parse, queryOf, reason } from '../../../shared/http.ts';
+import { controller, id, parse, queryOf } from '../../../shared/http.ts';
 import type { RequestStatus } from '../../core/index.ts';
 import type { LateEarlyService } from '../services/late-early.service.ts';
 import { rangeFrom } from './range.ts';
 
-const lateEarlySchema = z.object({
-  date: dateStr,
-  shiftId: id,
-  kind: z.enum(['LATE', 'EARLY']),
-  minutes: z.coerce.number().int('Số phút là số nguyên.'),
-  reason,
-  requestTypeId: optionalId,
-  extra: extraFields,
-});
+// Câu trả lời theo form của loại đơn; kiểm từng trường nằm ở form, nghiệp vụ nằm ở service.
+const lateEarlySchema = z.object({ requestTypeId: id, answers: z.record(z.string(), z.unknown()) });
 
 // Đơn đi muộn, về sớm. Duyệt nằm ở approval.controller.ts như các yêu cầu khác của ATT.
 export function createLateEarlyController({ lateEarly }: { lateEarly: LateEarlyService }) {

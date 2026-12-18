@@ -7,6 +7,8 @@ export interface Lookups {
   shifts: Option[];
   locations: Option[];
   dayTemplates: Option[];
+  // Ô Ca trống thì nói lý do (chưa chọn ngày, ngày không có ca).
+  shiftHint?: string;
 }
 export const NO_LOOKUPS: Lookups = { people: [], shifts: [], locations: [], dayTemplates: [] };
 
@@ -32,7 +34,7 @@ const CONTROLS: Record<FieldType, (f: SchemaField, lookups: Lookups) => Partial<
   multiselect: (f) => ({ type: 'multi', options: f.options, full: true }),
   employee: (_f, l) => ({ type: 'select', options: l.people, placeholder: 'Chọn nhân viên' }),
   employees: (_f, l) => ({ type: 'multi', options: l.people, full: true }),
-  shift: (_f, l) => ({ type: 'select', options: l.shifts, placeholder: 'Chọn ca' }),
+  shift: (_f, l) => ({ type: 'select', options: l.shifts, placeholder: l.shiftHint ?? 'Chọn ca' }),
   dayTemplate: (_f, l) => ({ type: 'select', options: l.dayTemplates, placeholder: 'Chọn mẫu khung giờ' }),
   location: (_f, l) => ({ type: 'select', options: l.locations, placeholder: 'Chọn địa điểm' }),
   boolean: () => ({ type: 'bool' }),

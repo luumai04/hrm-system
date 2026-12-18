@@ -118,3 +118,14 @@ export async function sendResignation(core: Awaited<ReturnType<typeof boot>>['mo
   const type = (await core.workflows.listTypes()).find((t) => t.base === 'resignation' && t.isSystem)!;
   return core.resignations.create(actor, { requestTypeId: type.id, answers: { lastDate, reason, ...extra } });
 }
+
+// Gửi đơn đi muộn, về sớm bằng loại hệ thống (hoặc loại chỉ định): các trường là câu trả lời theo form mặc định.
+export async function sendLateEarly(
+  c: Awaited<ReturnType<typeof boot>>,
+  actor: Actor,
+  input: { date: string; shiftId: number; kind: 'LATE' | 'EARLY'; minutes: number; reason: string },
+  requestTypeId?: number,
+) {
+  const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'late-early' && t.isSystem)!.id;
+  return c.modules.att.services.lateEarly.create(actor, { requestTypeId: id, answers: input });
+}

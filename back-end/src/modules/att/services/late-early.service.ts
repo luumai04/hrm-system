@@ -5,7 +5,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { createApprovalFlow, employeeIdOf, pendingPick, requestTypeFor, saveRequestFields, typeLayout, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { createApprovalFlow, employeeIdOf, pendingPick, prepareSubmission, requestTypeFor, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import * as repo from '../models/late-early.repo.ts';
 import type { LateEarlyKind } from '../models/policy.ts';
 import * as schedule from '../models/schedule.repo.ts';
@@ -20,15 +20,16 @@ interface Deps {
   notifier: Notifier;
 }
 
+// Tham số nghiệp vụ của đơn, lấy từ câu trả lời theo form của loại đơn.
 export interface LateEarlyInput {
   date: string;
   shiftId: number;
   kind: LateEarlyKind;
   minutes: number;
   reason: string;
-  requestTypeId?: number | null;
-  extra?: Record<string, unknown>;
 }
+
+const NATIVE = ['date', 'shiftId', 'kind', 'minutes', 'reason'];
 
 const KIND_LABEL: Record<LateEarlyKind, string> = { LATE: 'Đi muộn', EARLY: 'Về sớm' };
 const TITLE = 'Đơn đi muộn, về sớm';
@@ -94,14 +95,17 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
     },
   ];
 
-  async function create(actor: Actor, input: LateEarlyInput) {
+  // Form hợp lệ rồi mới xét nghiệp vụ; các trường HR thêm nằm trong bản chụp theo phiên bản form.
+  async function create(actor: Actor, input: { requestTypeId: number; answers: Record<string, unknown> }) {
     const employeeId = employeeIdOf(actor);
-    await periods.assertOpen(input.date);
-    await assertRules(rules, { ...input, employeeId });
+    const requestTypeId = await requestTypeFor('late-early', input.requestTypeId);
+    const sent = await prepareSubmission(actor, input.requestTypeId, input.answers, NATIVE);
+    const data = sent.params as unknown as LateEarlyInput;
+    await periods.assertOpen(data.date);
+    await assertRules(rules, { ...data, employeeId });
     return tx(async () => {
-      const requestTypeId = await requestTypeFor('late-early', input.requestTypeId);
-      const row = await repo.insert({ code: await requestCode('MS'), employeeId, requestTypeId, date: input.date, shiftId: input.shiftId, kind: input.kind, minutes: input.minutes, reason: input.reason });
-      await saveRequestFields(actor, 'late-early', row.id, await typeLayout(requestTypeId), input.extra);
+      const row = await repo.insert({ code: await requestCode('MS'), employeeId, requestTypeId, date: data.date, shiftId: data.shiftId, kind: data.kind, minutes: data.minutes, reason: data.reason });
+      await sent.save('late-early', row.id);
       const employee = await core.employee(employeeId);
       await flow.notifySubmitted(row, { code: 'NTF-ATT-01', title: `Có ${TITLE.toLowerCase()} mới`, body: `${employee?.fullName} vừa gửi đơn.`, link: '/don-tu', email: true });
       return row;

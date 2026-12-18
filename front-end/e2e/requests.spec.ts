@@ -57,6 +57,28 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
     await toast(page, 'Đã hủy đơn.');
   });
 
+  test('đơn sửa công: đi muộn, về sớm tạo bằng form, ô Ca chỉ có ca của ngày đã chọn', async ({ page }) => {
+    await login(page, ACCOUNTS.employee2);
+    const dialog = await openCreate(page, 'Đi muộn, về sớm');
+    // Chưa chọn ngày thì chưa có ca để chọn; chọn ngày làm việc thì ô Ca có ca của ngày đó.
+    await dialog.getByLabel(/^Ngày/).fill('');
+    await expect(dialog.getByRole('combobox', { name: /^Ca/ })).toContainText('Chọn ngày trước');
+    await dialog.getByLabel(/^Ngày/).fill(workday(4));
+    await dialog.getByRole('combobox', { name: /^Ca/ }).click();
+    await page.getByRole('option').first().click();
+    await dialog.getByRole('combobox', { name: /^Đi muộn hay về sớm/ }).click();
+    await page.getByRole('option', { name: 'Đi muộn', exact: true }).click();
+    await dialog.getByLabel(/^Số phút/).fill('20');
+    await dialog.getByLabel('Lý do').fill('Kiểm thử đi muộn');
+    await dialog.getByRole('button', { name: 'Gửi đơn' }).click();
+    await toast(page, 'Đã gửi đơn, người duyệt sẽ nhận thông báo.');
+
+    await openMine(page, 'Đi muộn 20 phút');
+    await expect(page.getByText('Kiểm thử đi muộn').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Hủy đơn' }).click();
+    await toast(page, 'Đã hủy đơn.');
+  });
+
   test('đơn nhân sự: xin nghỉ việc gửi từ Đơn từ rồi hủy', async ({ page }) => {
     await login(page, ACCOUNTS.employee2);
     const dialog = await openCreate(page, 'Xin nghỉ việc');

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { setClock } from '../src/shared/clock.ts';
-import { saveSetting } from '../src/shared/settings.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, setDefaultLevels, SYSTEM_HR } from './helpers.ts';
+import { saveSetting, setting } from '../src/shared/settings.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendLateEarly, setDefaultLevels, SYSTEM_HR } from './helpers.ts';
 
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
@@ -415,9 +415,9 @@ test('Đơn đi muộn, về sớm: tạo trước, quản lý duyệt thì ca �
   setClock('2026-12-02 09:00:00');
   const morning = (await c.modules.att.api.effectiveShifts(f.staff.id, date)).find((s) => s.startTime === '08:00')!;
   const input = { date, shiftId: morning.id, kind: 'LATE' as const, minutes: 30, reason: 'Đưa con đi khám' };
-  await expectCode('VALIDATION', async () => att().lateEarly.create(await staff(), { ...input, minutes: 61 }));
-  const request = await att().lateEarly.create(await staff(), input);
-  await expectCode('VALIDATION', async () => att().lateEarly.create(await staff(), input));
+  await expectCode('VALIDATION', async () => sendLateEarly(c, await staff(), { ...input, minutes: 61 }));
+  const request = await sendLateEarly(c, await staff(), input);
+  await expectCode('VALIDATION', async () => sendLateEarly(c, await staff(), input));
   assert.deepEqual((await att().lateEarly.trail(await staff(), request.id)).steps.map((s) => s.status), ['CURRENT']);
   await att().lateEarly.approve(await manager(), request.id);
 
@@ -428,7 +428,31 @@ test('Đơn đi muộn, về sớm: tạo trước, quản lý duyệt thì ca �
 
   // Mặc định tối đa 3 đơn mỗi kỳ, tính cả đơn đang chờ.
   setClock('2026-12-02 09:00:00');
-  await att().lateEarly.create(await staff(), { ...input, date: '2026-12-04', kind: 'EARLY' });
-  await att().lateEarly.create(await staff(), { ...input, date: '2026-12-07' });
-  await expectCode('VALIDATION', async () => att().lateEarly.create(await staff(), { ...input, date: '2026-12-08' }));
+  await sendLateEarly(c, await staff(), { ...input, date: '2026-12-04', kind: 'EARLY' });
+  await sendLateEarly(c, await staff(), { ...input, date: '2026-12-07' });
+  await expectCode('VALIDATION', async () => sendLateEarly(c, await staff(), { ...input, date: '2026-12-08' }));
+});
+
+test('Đơn đi muộn, về sớm tạo bằng câu trả lời theo form: thiếu trường báo theo từng trường, nghiệp vụ cũ vẫn chặn sau khi form hợp lệ', async () => {
+  const date = '2026-12-10';
+  setClock('2026-12-09 09:00:00');
+  // Bỏ giới hạn số đơn mỗi kỳ để không dính các đơn của test trên.
+  const limit = setting<number>('att.late_early_max');
+  await saveSetting('att.late_early_max', 0);
+  const types = await c.modules.core.services.workflows.activeTypes('late-early');
+  const system = types.find((t) => t.isSystem)!;
+  const morning = (await c.modules.att.api.effectiveShifts(f.staff.id, date)).find((s) => s.startTime === '08:00')!;
+
+  // Thiếu số phút và lý do: lỗi theo từng trường, chưa tạo đơn nào.
+  const missing = await att().lateEarly.create(await staff(), { requestTypeId: system.id, answers: { date, shiftId: morning.id, kind: 'LATE' } }).catch((e) => e);
+  assert.equal(missing.code, 'VALIDATION');
+  assert.deepEqual(missing.details.issues.map((i: { field: string }) => i.field), ['minutes', 'reason']);
+
+  // Nghiệp vụ cũ vẫn chặn sau khi form hợp lệ: ca không thuộc ngày đó.
+  await expectCode('VALIDATION', async () => sendLateEarly(c, await staff(), { date, shiftId: 99999, kind: 'LATE', minutes: 10, reason: 'Kẹt xe' }));
+
+  const row = await sendLateEarly(c, await staff(), { date, shiftId: morning.id, kind: 'LATE', minutes: 10, reason: 'Kẹt xe' });
+  assert.deepEqual([row.date, row.shiftId, row.kind, row.minutes, row.reason], [date, morning.id, 'LATE', 10, 'Kẹt xe']);
+  assert.ok(row.requestTypeId);
+  await saveSetting('att.late_early_max', limit);
 });

@@ -46,8 +46,9 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
     return <Switch id={id} checked={Boolean(value)} onCheckedChange={onChange} />;
   }
   if (field.type === 'select') {
+    // Ô bắt buộc chưa chọn thì để trống để hiện gợi ý (placeholder); ô không bắt buộc có mục Không chọn.
     return (
-      <Select value={value === null || value === undefined || value === '' ? NONE : String(value)} onValueChange={(v) => onChange(v === NONE ? null : v)}>
+      <Select value={value === null || value === undefined || value === '' ? (field.required ? '' : NONE) : String(value)} onValueChange={(v) => onChange(v === NONE ? null : v)}>
         <SelectTrigger id={id} aria-describedby={describedBy} className="w-full">
           <SelectValue placeholder={field.placeholder ?? 'Chọn'} />
         </SelectTrigger>

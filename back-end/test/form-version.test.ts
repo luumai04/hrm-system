@@ -19,8 +19,8 @@ const typeOf = async (code: string) => (await c.modules.core.services.workflows.
 // Loại đơn mới của đơn gốc chưa chuyển sang form mới, chưa có phiên bản nào, để các test không lẫn nhau.
 const freshType = async (code: string) => {
   const { workflows } = c.modules.core.services;
-  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === 'late-early')!.id;
-  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base: 'late-early', workflowId, description: null, status: 'ACTIVE' });
+  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === 'adjustment')!.id;
+  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base: 'adjustment', workflowId, description: null, status: 'ACTIVE' });
 };
 
 const field = (key: string, type: Field['type'], more: Partial<Field> = {}): Field => ({ key, type, label: `Trường ${key}`, required: false, ...more });
@@ -72,7 +72,7 @@ test('Lưu lần đầu là phiên bản 1, sửa nội dung là phiên bản m�
 });
 
 test('Đổi mỗi thứ tự trường hay mỗi nhãn cũng là một phiên bản mới', async () => {
-  const type = await typeOf('MS');
+  const type = await freshType('ORD');
   await versions().save(await hr(), type.id, { form: form(field('a', 'text'), field('b', 'text')) });
   const swapped = await versions().save(await hr(), type.id, { form: form(field('b', 'text'), field('a', 'text')) });
   assert.equal(swapped.version, 2);
@@ -147,7 +147,7 @@ const SPEC: EffectSpec = {
 const WITH_SPEC = form(field('minutes', 'number', { required: true }), field('kind', 'select', { required: true, options: [{ value: 'LATE', label: 'Muộn' }, { value: 'EARLY', label: 'Sớm' }] }), field('note', 'text'));
 
 test('Có tham số effect thì liên kết được kiểm tra: thiếu tham số bắt buộc, sai kiểu, sai cấu hình đều bị chặn', async () => {
-  versions().registerSpec('late-early', SPEC);
+  versions().registerSpec('adjustment', SPEC);
   const type = await freshType('LK1');
   const binding = { minutes: 'minutes', kind: 'kind' };
 

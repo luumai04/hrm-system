@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { setClock } from '../src/shared/clock.ts';
 import { sendFile } from '../src/shared/files.ts';
 import type { LayoutItem } from '../src/modules/core/models/request-fields.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendResignation, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendLateEarly, sendResignation, SYSTEM_HR } from './helpers.ts';
 
 // Trường HR thêm cho từng loại đơn (chủ dự án chốt 18/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -196,8 +196,8 @@ test('Loại đi muộn do HR tạo: tên loại làm tiêu đề, loại và s�
   const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'late-early')!.id;
   const type = await core().workflows.saveType(await hr(), null, { code: 'MCT', name: 'Đi muộn do công tác', base: 'late-early', workflowId, description: null, status: 'ACTIVE' });
   const shiftId = 1;
-  const own = await att().lateEarly.create(await staff(), { date: '2026-12-17', shiftId, kind: 'EARLY', minutes: 20, reason: 'Gặp khách', requestTypeId: type.id });
-  const system = await att().lateEarly.create(await staff(), { date: '2026-12-18', shiftId, kind: 'LATE', minutes: 15, reason: 'Kẹt xe' });
+  const own = await sendLateEarly(c, await staff(), { date: '2026-12-17', shiftId, kind: 'EARLY', minutes: 20, reason: 'Gặp khách' }, type.id);
+  const system = await sendLateEarly(c, await staff(), { date: '2026-12-18', shiftId, kind: 'LATE', minutes: 15, reason: 'Kẹt xe' });
   const inbox = await c.modules.home.services.home.inbox(await manager());
   const center = await lvo().requestCenter.list(await hr());
   const pick = <T extends { id: number }>(list: T[], key: (r: T) => string, id: number) => list.find((r) => key(r) === 'late-early' && r.id === id)!;

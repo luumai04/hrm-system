@@ -68,7 +68,8 @@ test('Form đủ trường cho Đi muộn, về sớm gắn được hết và l
   const binding = suggestBinding(form, spec, {});
   assert.deepEqual(binding, { date: 'd', shiftId: 's', kind: 'k', minutes: 'm', reason: 'r' });
   const saved = await versions().save(await actorOf('hr@test.vn'), lateEarly.id, { form, binding });
-  assert.equal(saved.version, 1);
+  // Loại hệ thống đã có bản 1 từ form mặc định.
+  assert.equal(saved.version, 2);
 });
 
 test('Form thiếu tham số bắt buộc của đơn gốc không lưu được', async () => {
