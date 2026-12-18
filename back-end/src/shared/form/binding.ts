@@ -1,0 +1,83 @@
+import { parseForm } from './form-rules.ts';
+import type { Field, FieldType, FormSchema, Issue } from './schema.ts';
+
+// Tham số một effect cần, khai báo trong code của module sở hữu đơn gốc.
+export interface EffectParam {
+  name: string;
+  label: string;
+  types: FieldType[];
+  required: boolean;
+  // Ô chọn mà effect hiểu từng giá trị: HR đổi nhãn được, không thêm bớt giá trị.
+  values?: string[];
+}
+// Cấu hình của effect theo loại đơn, không phải trường trên form, vd. OT trả lương hay nghỉ bù.
+export interface EffectConfig {
+  name: string;
+  label: string;
+  values: string[];
+}
+export interface EffectSpec {
+  params: EffectParam[];
+  config?: EffectConfig[];
+}
+
+// Tên tham số -> key của trường.
+export type Binding = Record<string, string>;
+
+export interface FormVersionInput {
+  form: unknown;
+  binding: Binding;
+  effectConfig: Record<string, string>;
+}
+
+const sameValues = (field: Field, values: string[]) => field.options?.length === values.length && values.every((v) => field.options!.some((o) => o.value === v));
+
+// Trường đã gắn cho một tham số phải luôn đáp ứng được tham số đó.
+const BOUND_RULES: ((field: Field, param: EffectParam) => string | null)[] = [
+  (f, p) => (p.types.includes(f.type) ? null : `Trường "${f.label}" có kiểu không hợp với "${p.label}".`),
+  (f, p) => (p.required && f.type !== 'boolean' && !f.required ? `Trường "${f.label}" phải bắt buộc vì "${p.label}" cần nó.` : null),
+  (f, p) => (p.required && f.visibleWhen ? `Trường "${f.label}" không được ẩn theo điều kiện vì "${p.label}" cần nó.` : null),
+  (f, p) => (p.values && f.options && !sameValues(f, p.values) ? `Trường "${f.label}" phải giữ đúng các giá trị ${p.values.join(', ')}.` : null),
+];
+
+function bindingIssues(form: FormSchema, spec: EffectSpec, binding: Binding): Issue[] {
+  const issues: Issue[] = [];
+  const add = (field: string, message: string) => issues.push({ field, message });
+  const used = new Set<string>();
+
+  for (const name of Object.keys(binding)) if (!spec.params.some((p) => p.name === name)) add('', `Đơn gốc không có tham số "${name}".`);
+  for (const param of spec.params) {
+    const key = binding[param.name];
+    if (!key) {
+      if (param.required) add('', `Chưa chọn trường cho "${param.label}".`);
+      continue;
+    }
+    const field = form.fields.find((f) => f.key === key);
+    if (!field) {
+      add(key, `Trường đang dùng cho "${param.label}" không còn trong form.`);
+      continue;
+    }
+    if (used.has(key)) add(key, `Trường "${field.label}" không gắn được cho hai tham số.`);
+    used.add(key);
+    for (const rule of BOUND_RULES) {
+      const broken = rule(field, param);
+      if (broken) add(key, broken);
+    }
+  }
+  return issues;
+}
+
+function configIssues(spec: EffectSpec, chosen: Record<string, string>): Issue[] {
+  return Object.entries(chosen).flatMap(([name, value]) => {
+    const config = spec.config?.find((c) => c.name === name);
+    if (!config) return [{ field: '', message: `Đơn gốc không có cấu hình "${name}".` }];
+    return config.values.includes(value) ? [] : [{ field: '', message: `Giá trị không hợp lệ cho "${config.label}".` }];
+  });
+}
+
+// Chạy khi lưu ở màn tạo loại đơn: form hợp lệ, effect vẫn đủ đầu vào, cấu hình effect đúng.
+export function checkFormVersion({ form, binding, effectConfig }: FormVersionInput, spec: EffectSpec): Issue[] {
+  const parsed = parseForm(form);
+  if (!parsed.form) return parsed.issues;
+  return [...parsed.issues, ...bindingIssues(parsed.form, spec, binding), ...configIssues(spec, effectConfig)];
+}
