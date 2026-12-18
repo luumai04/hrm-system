@@ -40,6 +40,7 @@ export const layoutSchema = z
   .optional();
 const typeSchema = z.object({
   fields: layoutSchema,
+  form: z.object({ form: z.unknown(), binding: z.record(z.string(), z.string()).default({}), effectConfig: z.record(z.string(), z.string()).default({}) }).optional(),
   code: z.string().trim().min(1, 'Vui lòng nhập mã loại đơn.').max(20).toUpperCase(),
   name: z.string().trim().min(1, 'Vui lòng nhập tên loại đơn.').max(100),
   base: baseSchema,

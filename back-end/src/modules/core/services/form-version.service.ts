@@ -13,6 +13,9 @@ import type { ApprovalType } from '../models/schema.ts';
 const FN = 'core.approval';
 const NO_PARAMS: EffectSpec = { params: [] };
 
+// Đơn gốc đã chuyển sang tạo đơn bằng form mới (chủ dự án chốt 18/12/2026, bước 7); thêm dần từng đơn gốc.
+export const FORM_BASES: ApprovalType[] = ['proposal'];
+
 export interface VersionInput {
   form: unknown;
   binding?: Record<string, string>;
@@ -50,6 +53,12 @@ export function createFormVersionService() {
   async function effectOf(typeId: number) {
     const type = await typeOf(typeId);
     return { base: type.base, ...specFor(type.base) };
+  }
+
+  // Đơn gốc chưa chuyển sang form mới thì không có form mặc định.
+  function templateOf(base: ApprovalType) {
+    const template = FORM_BASES.includes(base) ? templateFor(base) : undefined;
+    return template ? { ...template, effectConfig: {}, spec: specFor(base) } : null;
   }
 
   const current = async (typeId: number) => {
@@ -109,7 +118,12 @@ export function createFormVersionService() {
     return migrated;
   }
 
-  return { registerSpec, registerEffect, templateFor, specFor, effectOf, current, history, get, save, restore, migrateLegacy };
+  // Loại đơn của đơn gốc đã chuyển mà chưa có form (tạo mới, hoặc dữ liệu cũ) thì có form mặc định.
+  const migrateAll = async () => {
+    for (const base of FORM_BASES) await migrateLegacy(base);
+  };
+
+  return { registerSpec, registerEffect, templateFor, templateOf, migrateAll, specFor, effectOf, current, history, get, save, restore, migrateLegacy };
 }
 
 // Trường hệ thống của form cũ thành trường của form mới, đúng thứ tự HR đã xếp; chưa xếp lần nào thì trường hệ thống đứng trước.

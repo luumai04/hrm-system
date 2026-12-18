@@ -161,6 +161,7 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/request-files', upload.array('files'), c.workflow.uploadFiles);
   router.post('/request-types', can('core.approval', 'update'), c.workflow.createType);
   router.put('/request-types/:id', can('core.approval', 'update'), c.workflow.updateType);
+  router.get('/request-types/form-template/:base', can('core.approval'), c.formVersion.template);
   router.get('/request-types/:id/form', can('core.approval'), c.formVersion.current);
   router.put('/request-types/:id/form', can('core.approval', 'update'), c.formVersion.save);
   router.get('/request-types/:id/form/effect', can('core.approval'), c.formVersion.effect);

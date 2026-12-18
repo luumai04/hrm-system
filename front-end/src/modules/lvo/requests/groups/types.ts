@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { Field, FormValues, Option } from '@/components/data/form';
 import type { LayoutItem } from '@/lib/request-fields';
+import type { FormSchema } from '@form';
 import type { RequestItem, RequestKind } from '../model';
 
 // Strategy theo nhóm đơn: mỗi nhóm khai báo phần riêng của mình, các màn chỉ đọc từ đây.
@@ -48,6 +49,9 @@ export interface ActiveType {
   description: string | null;
   groupLabel: string;
   fields: LayoutItem[];
+  // Form hiện hành của loại đơn thuộc đơn gốc đã chuyển sang form mới; null là còn dùng trường cũ.
+  version: number | null;
+  form: FormSchema | null;
 }
 
 export interface CreateContext {
@@ -59,6 +63,8 @@ export interface CreateContext {
 export type Selection =
   // Loại có form riêng (OT, Onsite): mở trang đó.
   | { redirect: string }
+  // Loại đơn tạo theo form của HR dựng: gửi câu trả lời theo từng trường.
+  | { form: FormSchema; note?: string | null; success?: string; submit(answers: Record<string, unknown>): Promise<unknown> }
   // base và layout để xếp các ô của form theo cấu hình loại đơn; extra là giá trị các trường HR thêm.
   | { base: string; layout: LayoutItem[]; reasonLabel?: string; note?: string | null; extra?: ReactNode; success?: string; submit(values: FormValues, extra: Record<string, unknown>): Promise<unknown> };
 

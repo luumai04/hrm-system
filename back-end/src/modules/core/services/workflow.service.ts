@@ -9,6 +9,7 @@ import { defaultLevels, levelsFromSteps } from '../models/policy.ts';
 import { checkLayout, type LayoutItem } from '../models/request-fields.ts';
 import type { ActiveStatus, ApprovalType, WorkflowLevel } from '../models/schema.ts';
 import type { WorkflowUsagePort } from '../ports.ts';
+import { FORM_BASES, type FormVersionService, type VersionInput } from './form-version.service.ts';
 import { APPROVAL_TYPES, APPROVER_KINDS, GROUP_LABELS, GROUP_OF } from './approval.ts';
 
 const FN = 'core.approval';
@@ -53,6 +54,8 @@ export interface RequestTypeInput {
   description: string | null;
   status: ActiveStatus;
   fields?: LayoutItem[];
+  // Form của loại đơn thuộc đơn gốc đã chuyển sang form mới: không gửi thì loại mới dùng form mặc định, loại đang sửa giữ form cũ.
+  form?: VersionInput;
 }
 
 const conditionText = (when: WorkflowLevel['when']) => {
@@ -64,7 +67,7 @@ const conditionText = (when: WorkflowLevel['when']) => {
 export type WorkflowService = ReturnType<typeof createWorkflowService>;
 
 // Danh mục quy trình duyệt và loại đơn (chủ dự án chốt 13/12/2026): HR tạo quy trình có tên, mỗi loại đơn chọn một quy trình.
-export function createWorkflowService({ usage }: { usage: WorkflowUsagePort }) {
+export function createWorkflowService({ usage, formVersions }: { usage: WorkflowUsagePort; formVersions: FormVersionService }) {
   // Chạy mỗi lần khởi động: mỗi loại gốc có một quy trình mặc định (lấy từ chuỗi duyệt cũ nếu HR đã thiết lập) và một loại hệ thống.
   async function seed() {
     const roles = await repo.roleList();
@@ -186,15 +189,25 @@ export function createWorkflowService({ usage }: { usage: WorkflowUsagePort }) {
     // Không gửi fields (vd. chỉ đổi trạng thái) thì giữ nguyên.
     const fields = input.fields && checkLayout(input.fields);
     const values = { code: input.code, name: input.name, workflowId: input.workflowId, description: input.description, status: input.status, ...(fields ? { fields } : {}) };
+    const withForm = FORM_BASES.includes(input.base);
     if (id === null) {
-      const row = await repo.insertRequestType({ ...values, base: input.base });
-      await audit(actor, 'Tạo loại đơn', FN, row.id, null, { ...values, base: input.base });
-      return row;
+      return tx(async () => {
+        const row = await repo.insertRequestType({ ...values, base: input.base });
+        await audit(actor, 'Tạo loại đơn', FN, row.id, null, { ...values, base: input.base });
+        if (withForm) {
+          if (input.form) await formVersions.save(actor, row.id, input.form);
+          else await formVersions.migrateLegacy(input.base);
+        }
+        return row;
+      });
     }
     const before = (await repo.findRequestType(id)) ?? notFound('Loại đơn');
     // Loại hệ thống dùng cho đơn cũ và khi người gửi không chọn loại, nên luôn phải dùng được.
     if (before.isSystem && input.status !== 'ACTIVE') fail('VALIDATION', 'Loại đơn hệ thống không ngừng dùng được.');
-    await tx(() => repo.updateRequestType(id, values));
+    await tx(async () => {
+      await repo.updateRequestType(id, values);
+      if (withForm && input.form) await formVersions.save(actor, id, input.form);
+    });
     await audit(actor, 'Sửa loại đơn', FN, id, before, values);
     return (await repo.findRequestType(id))!;
   }

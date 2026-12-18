@@ -1,0 +1,28 @@
+import type { Field, FormValues } from '@/components/data/form';
+import { api } from '@/lib/api';
+import { checkValues, toAnswers, toFields, type Lookups } from './schema-fields';
+import { visibleKeys, type FormSchema } from '@form';
+
+// Trong form Tạo đơn từ, ô chọn loại đơn tên "type" nên trường của loại đơn có tiền tố để không đụng tên.
+const PREFIX = 'f_';
+
+export const stripPrefix = (values: FormValues): FormValues =>
+  Object.fromEntries(Object.entries(values).filter(([name]) => name.startsWith(PREFIX)).map(([name, value]) => [name.slice(PREFIX.length), value]));
+
+// Các ô của form loại đơn, mỗi ô tự ẩn hiện theo điều kiện HR đặt.
+export const formFields = (form: FormSchema, lookups: Lookups): Field[] =>
+  toFields(form, lookups).map((field) => ({ ...field, name: PREFIX + field.name, when: (values) => visibleKeys(form, stripPrefix(values)).has(field.name) }));
+
+const uploadFiles = async (files: File[]) => {
+  const body = new FormData();
+  for (const file of files) body.append('files', file);
+  return (await api.post<{ id: number }[]>('/request-files', body)).map((f) => f.id);
+};
+
+// Kiểm tra trên form rồi tải file, gom câu trả lời đúng dạng server nhận.
+export async function answersOf(form: FormSchema, values: FormValues) {
+  const plain = stripPrefix(values);
+  const issue = checkValues(form, plain)[0];
+  if (issue) throw new Error(issue.message);
+  return toAnswers(form, plain, uploadFiles);
+}

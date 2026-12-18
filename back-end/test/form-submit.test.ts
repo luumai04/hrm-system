@@ -86,10 +86,13 @@ test('Chọn người ngoài phạm vi hoặc file của người khác bị ch�
 test('Loại đơn chưa có form hoặc đã ngừng dùng thì không tạo đơn được', async () => {
   const hr = await actorOf('hr@test.vn');
   const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'proposal')!.id;
-  const bare = await core().workflows.saveType(hr, null, { code: 'TRONG', name: 'Chưa có form', base: 'proposal', workflowId, description: null, status: 'INACTIVE' });
+  const bare = await core().workflows.saveType(hr, null, { code: 'TRONG', name: 'Tạm ngừng', base: 'proposal', workflowId, description: null, status: 'INACTIVE' });
   await expectCode('VALIDATION', () => submit({ title: 'a', reason: 'b' }, 'TRONG'));
-  await core().workflows.saveType(hr, bare.id, { code: 'TRONG', name: 'Chưa có form', base: 'proposal', workflowId, description: null, status: 'ACTIVE' });
-  await expectCode('VALIDATION', () => submit({ title: 'a', reason: 'b' }, 'TRONG'));
+  await core().workflows.saveType(hr, bare.id, { code: 'TRONG', name: 'Tạm ngừng', base: 'proposal', workflowId, description: null, status: 'ACTIVE' });
+  assert.ok(await submit({ title: 'a', reason: 'b' }, 'TRONG'));
+  // Đơn gốc chưa chuyển sang form mới thì chưa có form.
+  const ot = (await core().workflows.listTypes()).find((x) => x.base === 'ot')!;
+  await expectCode('VALIDATION', async () => core().formSubmit.prepare(await actorOf('staff@test.vn'), ot.id, {}, []));
 });
 
 test('Trường Ca, Địa điểm, Mẫu khung giờ chỉ dùng được khi đã gắn vào tham số effect', async () => {
@@ -107,5 +110,5 @@ test('Danh sách loại đơn đang dùng kèm form, liên kết và mã phiên 
   assert.equal(dxtb.version, 1);
   assert.deepEqual(dxtb.binding, { title: 'title', reason: 'reason', amount: 'amount' });
   assert.equal(dxtb.form!.fields.length, 4);
-  assert.equal(list.find((t) => t.code === 'TRONG')!.form, null);
+  assert.equal((await core().workflows.activeTypes('ot'))[0]!.form, null);
 });

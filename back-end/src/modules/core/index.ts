@@ -158,8 +158,8 @@ export type CoreApi = ReturnType<typeof createCoreModule>['api'];
 // Facade của module: bên ngoài chỉ thấy routers, jobs và api.
 export function createCoreModule({ attendance, workflowUsage, punching, events, notifier }: Deps) {
   const auth = createAuthService({ notifier });
-  const workflows = createWorkflowService({ usage: workflowUsage });
   const formVersions = createFormVersionService();
+  const workflows = createWorkflowService({ usage: workflowUsage, formVersions });
   for (const [base, spec] of Object.entries(coreEffects)) formVersions.registerEffect(base as ApprovalType, spec);
   const org = createOrgService();
   const employees = createEmployeeService({ attendance, events, notifier });
@@ -209,6 +209,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     seed: async () => {
       await seedDefaults();
       await workflows.seed();
+      await formVersions.migrateAll();
     },
     authRouter: createAuthRoutes(createAuthController({ auth, org, punching })),
     router,

@@ -16,6 +16,13 @@ const versions = () => c.modules.core.services.formVersions;
 const hr = () => actorOf('hr@test.vn');
 const typeOf = async (code: string) => (await c.modules.core.services.workflows.listTypes()).find((t) => t.code === code)!;
 
+// Loại đơn mới, chưa có phiên bản nào, để test liên kết không lẫn với các test trên.
+const freshType = async (code: string) => {
+  const { workflows } = c.modules.core.services;
+  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === 'resignation')!.id;
+  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base: 'resignation', workflowId, description: null, status: 'ACTIVE' });
+};
+
 const field = (key: string, type: Field['type'], more: Partial<Field> = {}): Field => ({ key, type, label: `Trường ${key}`, required: false, ...more });
 const form = (...fields: Field[]): FormSchema => ({ fields });
 
@@ -140,8 +147,8 @@ const SPEC: EffectSpec = {
 const WITH_SPEC = form(field('minutes', 'number', { required: true }), field('kind', 'select', { required: true, options: [{ value: 'LATE', label: 'Muộn' }, { value: 'EARLY', label: 'Sớm' }] }), field('note', 'text'));
 
 test('Có tham số effect thì liên kết được kiểm tra: thiếu tham số bắt buộc, sai kiểu, sai cấu hình đều bị chặn', async () => {
-  versions().registerSpec('proposal', SPEC);
-  const type = await typeOf('DXTB');
+  versions().registerSpec('resignation', SPEC);
+  const type = await freshType('LK1');
   const binding = { minutes: 'minutes', kind: 'kind' };
 
   await expectCode('VALIDATION', async () => versions().save(await hr(), type.id, { form: WITH_SPEC, binding: { minutes: 'minutes' } }));
@@ -155,7 +162,7 @@ test('Có tham số effect thì liên kết được kiểm tra: thiếu tham s�
 });
 
 test('Phiên bản sau không được bỏ hay đổi kiểu trường đang gắn effect', async () => {
-  const type = await typeOf('DXTB');
+  const type = await typeOf('LK1');
   const binding = { minutes: 'minutes', kind: 'kind' };
   const without = form(field('kind', 'select', { required: true, options: WITH_SPEC.fields[1]!.options }), field('note', 'text'));
   await expectCode('VALIDATION', async () => versions().save(await hr(), type.id, { form: without, binding }));

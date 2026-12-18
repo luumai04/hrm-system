@@ -178,13 +178,14 @@ export function RequestTypesPage() {
       {editing ? (
         <RequestTypeDialog
           editing={Boolean(editing.row)}
+          typeId={editing.row?.other?.id ?? null}
           busy={save.isPending}
           initial={initial}
           initialLayout={editing.row ? data(editing.row).fields : []}
           fields={formFields(bases, workflows.map((w) => ({ value: String(w.id), label: w.name })), defaultLeave)}
           workflows={workflows}
           onClose={close}
-          onSave={(v, layout) => save.mutate({ ...v, fields: layout })}
+          onSave={(v, layout, design) => save.mutate(design ? { ...v, form: design } : { ...v, fields: layout })}
         />
       ) : null}
     </>

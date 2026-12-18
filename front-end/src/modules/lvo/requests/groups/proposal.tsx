@@ -17,16 +17,8 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
   const requestType = typeIn(mine, draft);
   return {
     options: mine.map(typeOption),
-    fields: [{ name: 'title', label: 'Tiêu đề', required: true, full: true, when: (v) => typeIn(mine, v)?.base === PROPOSAL }],
-    selected: requestType
-      ? {
-          base: PROPOSAL,
-          layout: requestType.fields,
-          reasonLabel: 'Nội dung',
-          note: requestType.description ?? NOTE,
-          submit: (v, extra) => api.post('/proposals', { requestTypeId: requestType.id, title: v.title, reason: v.reason, extra }),
-        }
-      : null,
+    fields: [],
+    selected: requestType?.form ? { form: requestType.form, note: requestType.description ?? NOTE, submit: (answers: Record<string, unknown>) => api.post('/proposals', { requestTypeId: requestType.id, answers }) } : null,
   };
 }
 

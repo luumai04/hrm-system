@@ -5,7 +5,8 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { actsAsHr, employeeIdOf, scopeWhere } from './access.ts';
 import { createApprovalFlow, pendingPick as pick, requestTypeFor, workflowOfType } from './approval.ts';
-import { saveRequestFields, typeLayout } from './request-form.ts';
+import { fail } from '../../../shared/errors.ts';
+import { prepareSubmission } from './form-submit.ts';
 import * as repo from '../models/proposal.repo.ts';
 import { employees, type ProposalRequest, type RequestStatus } from '../models/schema.ts';
 
@@ -45,14 +46,21 @@ export function createProposalService({ notifier }: { notifier: Notifier }) {
     notifier,
   );
 
-  async function create(actor: Actor, input: { title: string; reason: string; requestTypeId?: number | null; extra?: Record<string, unknown> }) {
+  // Tiêu đề và nội dung do nghiệp vụ lưu ở cột riêng; các trường còn lại nằm trong bản chụp theo phiên bản form.
+  async function create(actor: Actor, input: { requestTypeId: number; answers: Record<string, unknown> }) {
     const employeeId = employeeIdOf(actor);
+    const requestTypeId = await requestTypeFor('proposal', input.requestTypeId);
     return tx(async () => {
-      const row = await repo.insert({ title: input.title, reason: input.reason, requestTypeId: await requestTypeFor('proposal', input.requestTypeId), code: await requestCode('DX'), employeeId });
+      const sent = await prepareSubmission(actor, input.requestTypeId, input.answers, ['title', 'reason']);
+      const title = String(sent.params.title).trim();
+      const reason = String(sent.params.reason).trim();
+      if (title.length > 150) fail('VALIDATION', 'Tiêu đề tối đa 150 ký tự.');
+      if (reason.length > 2000) fail('VALIDATION', 'Nội dung tối đa 2000 ký tự.');
+      const row = await repo.insert({ title, reason, requestTypeId, code: await requestCode('DX'), employeeId });
       // Lưu trường trước khi báo người duyệt vì số tiền quyết định cấp duyệt.
-      await saveRequestFields(actor, 'proposal', row.id, await typeLayout(row.requestTypeId), input.extra);
-      await flow.notifySubmitted(row, { code: NOTICE, title: 'Có đơn đề xuất chờ duyệt', body: `${actor.name}: ${input.title}`, link: '/don-tu', email: true });
-      await audit(actor, 'Gửi đơn đề xuất', FN, row.id, null, input);
+      await sent.save('proposal', row.id);
+      await flow.notifySubmitted(row, { code: NOTICE, title: 'Có đơn đề xuất chờ duyệt', body: `${actor.name}: ${title}`, link: '/don-tu', email: true });
+      await audit(actor, 'Gửi đơn đề xuất', FN, row.id, null, { requestTypeId, version: sent.version, title });
       return row;
     });
   }

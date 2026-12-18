@@ -149,3 +149,59 @@ test('Đề xuất mua thiết bị từ 20 triệu: quản lý duyệt rồi t�
   await noOverflow(employee);
   await employee.screenshot({ path: 'e2e/results/proposal-done-390.png' });
 });
+
+test('HR dựng form cho loại đề xuất mới; nhân viên điền; người duyệt thấy trường thêm', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const hr = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await login(hr, ACCOUNTS.hr);
+  await hr.goto('/don-tu/loai-don');
+  await hr.locator('section').filter({ hasText: 'Đơn đề xuất' }).getByRole('button', { name: 'Thêm loại đơn' }).click();
+  const dialog = hr.getByRole('dialog');
+  await dialog.locator('#field-code').fill('DXDA');
+  await dialog.getByLabel('Tên loại đơn').fill('Đề xuất dự án');
+  await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
+
+  // Form mặc định có Tiêu đề, Nội dung đã gắn với tính năng nên không bỏ được.
+  await expect(dialog.getByRole('listitem', { name: 'Tiêu đề' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Bỏ trường Tiêu đề' })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Thêm trường' }).click();
+  await hr.getByRole('menuitem', { name: 'Chữ ngắn' }).click();
+  await dialog.getByLabel('Tên trường').fill('Mã dự án');
+  await dialog.getByLabel('Bắt buộc điền').click();
+  await hr.screenshot({ path: 'e2e/results/proposal-designer.png' });
+  await hr.setViewportSize({ width: 390, height: 844 });
+  await noOverflow(hr);
+  await hr.screenshot({ path: 'e2e/results/proposal-designer-390.png' });
+  await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
+  await dialog.getByRole('combobox', { name: 'Quy trình duyệt' }).click();
+  await hr.getByRole('option', { name: 'Mặc định: Đơn đề xuất' }).click();
+  await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(dialog.getByRole('region', { name: 'Form người gửi sẽ thấy' }).getByText('Mã dự án')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Lưu' }).click();
+  await toast(hr, 'Đã lưu loại đơn.');
+
+  const employee = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await login(employee, ACCOUNTS.employee);
+  await employee.goto('/don-tu');
+  await employee.getByRole('button', { name: 'Tạo đơn từ' }).click();
+  const form = employee.getByRole('dialog');
+  await form.getByRole('combobox', { name: 'Loại đơn' }).click();
+  await employee.getByRole('option', { name: 'Đề xuất dự án' }).click();
+  await form.getByLabel('Tiêu đề').fill('Dự án cổng khách hàng');
+  await form.getByLabel('Nội dung').fill('Xin triển khai trong quý 1.');
+  // Thiếu trường bắt buộc thì báo đúng tên trường.
+  await form.getByRole('button', { name: 'Gửi đơn' }).click();
+  await expect(form.getByText(/Mã dự án/).first()).toBeVisible();
+  await form.getByLabel('Mã dự án').fill('PRJ-2027-01');
+  await noOverflow(employee);
+  await employee.screenshot({ path: 'e2e/results/proposal-custom-390.png' });
+  await form.getByRole('button', { name: 'Gửi đơn' }).click();
+  await toast(employee, 'Đã gửi đơn');
+
+  const manager = await browser.newPage();
+  await login(manager, ACCOUNTS.manager);
+  await manager.goto('/don-tu?xem=can-duyet');
+  await manager.getByRole('button').filter({ hasText: 'Đề xuất dự án' }).first().click();
+  await expect(manager.getByText('PRJ-2027-01')).toBeVisible();
+  await expect(manager.getByText('Dự án cổng khách hàng').first()).toBeVisible();
+});
