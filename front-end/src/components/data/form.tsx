@@ -21,7 +21,7 @@ export interface Option {
 export interface Field {
   name: string;
   label: string;
-  type?: 'text' | 'email' | 'number' | 'date' | 'dates' | 'time' | 'datetime-local' | 'password' | 'textarea' | 'select' | 'bool' | 'multi' | 'file' | 'files';
+  type?: 'text' | 'email' | 'number' | 'date' | 'dates' | 'time' | 'datetime-local' | 'password' | 'textarea' | 'select' | 'bool' | 'multi' | 'file' | 'files' | 'daterange';
   options?: Option[];
   required?: boolean;
   help?: string;
@@ -97,6 +97,21 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
       </div>
     );
   }
+  if (field.type === 'daterange') {
+    const range = (value as { from?: string; to?: string } | undefined) ?? {};
+    return (
+      <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby={`${id}-label`}>
+        <label className="text-muted-foreground space-y-1 text-xs">
+          Từ ngày
+          <Input id={id} aria-describedby={describedBy} type="date" value={range.from ?? ''} max={range.to || undefined} onChange={(e) => onChange({ ...range, from: e.target.value })} />
+        </label>
+        <label className="text-muted-foreground space-y-1 text-xs">
+          Đến ngày
+          <Input type="date" value={range.to ?? ''} min={range.from || undefined} onChange={(e) => onChange({ ...range, to: e.target.value })} />
+        </label>
+      </div>
+    );
+  }
   if (field.type === 'textarea') {
     return <Textarea id={id} aria-describedby={describedBy} value={String(value ?? '')} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} rows={field.rows ?? 3} />;
   }
@@ -108,14 +123,19 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
   );
 }
 
-export function FieldRow({ field, value, onChange }: { field: Field; value: unknown; onChange: (value: unknown) => void }) {
+export function FieldRow({ field, value, onChange, error }: { field: Field; value: unknown; onChange: (value: unknown) => void; error?: string }) {
   return (
     <div className={cn('space-y-1.5', field.full && 'sm:col-span-2')}>
-      <Label htmlFor={`field-${field.name}`} className="font-medium">
+      <Label id={`field-${field.name}-label`} htmlFor={`field-${field.name}`} className="font-medium">
         {field.label}
         {field.required ? <span className="text-destructive"> *</span> : null}
       </Label>
       <FieldControl field={field} value={value} onChange={onChange} />
+      {error ? (
+        <p role="alert" className="text-destructive text-xs">
+          {error}
+        </p>
+      ) : null}
       {field.help ? (
         <p id={`field-${field.name}-help`} className="text-muted-foreground text-xs">
           {field.help}

@@ -1,0 +1,94 @@
+import { checkAnswers, type Field as SchemaField, type FieldType, type FormSchema, type Issue } from '@form';
+import type { Field, FormValues, Option } from '@/components/data/form';
+
+// Danh sách tra cứu cho các trường chọn nhân viên, ca, địa điểm.
+export interface Lookups {
+  people: Option[];
+  shifts: Option[];
+  locations: Option[];
+}
+export const NO_LOOKUPS: Lookups = { people: [], shifts: [], locations: [] };
+
+// Danh sách nào form cần tải: form chỉ có chữ và ngày thì không gọi thêm API nào.
+export function lookupsNeeded(form: FormSchema) {
+  const used = (...types: FieldType[]) => form.fields.some((f) => types.includes(f.type));
+  return { people: used('employee', 'employees'), shifts: used('shift'), locations: used('location') };
+}
+
+const FILE_HELP = 'JPG, PNG, PDF. Tối đa 3 file, mỗi file 5 MB.';
+
+// Mỗi kiểu trường cho biết ô nhập tương ứng của form chung (Strategy theo kiểu trường).
+const CONTROLS: Record<FieldType, (f: SchemaField, lookups: Lookups) => Partial<Field>> = {
+  text: () => ({ type: 'text' }),
+  textarea: () => ({ type: 'textarea', full: true }),
+  number: () => ({ type: 'number' }),
+  money: (f) => ({ type: 'number', label: `${f.label} (đ)` }),
+  date: () => ({ type: 'date' }),
+  daterange: () => ({ type: 'daterange', full: true }),
+  time: () => ({ type: 'time' }),
+  select: (f) => ({ type: 'select', options: f.options }),
+  multiselect: (f) => ({ type: 'multi', options: f.options, full: true }),
+  employee: (_f, l) => ({ type: 'select', options: l.people, placeholder: 'Chọn nhân viên' }),
+  employees: (_f, l) => ({ type: 'multi', options: l.people, full: true }),
+  shift: (_f, l) => ({ type: 'select', options: l.shifts, placeholder: 'Chọn ca' }),
+  location: (_f, l) => ({ type: 'select', options: l.locations, placeholder: 'Chọn địa điểm' }),
+  boolean: () => ({ type: 'bool' }),
+  file: () => ({ type: 'files', accept: 'image/jpeg,image/png,application/pdf', help: FILE_HELP, full: true }),
+};
+
+export function toFields(form: FormSchema, lookups: Lookups = NO_LOOKUPS): Field[] {
+  return form.fields.map((f) => ({
+    name: f.key,
+    label: f.label,
+    required: f.required,
+    ...CONTROLS[f.type](f, lookups),
+    // Hướng dẫn HR viết thay cho hướng dẫn mặc định của ô.
+    ...(f.help ? { help: f.help } : {}),
+  }));
+}
+
+const isEmpty = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+const toId = (v: unknown) => Number(v);
+
+// Giá trị ô nhập -> giá trị server nhận. Ô trống trả undefined; Có/Không chưa đụng tới là Không.
+const NORMALISE: Partial<Record<FieldType, (v: unknown) => unknown>> = {
+  number: Number,
+  money: Number,
+  employee: toId,
+  shift: toId,
+  location: toId,
+  employees: (v) => (v as unknown[]).map(toId),
+  boolean: Boolean,
+  daterange: (v) => {
+    const { from, to } = v as { from?: string; to?: string };
+    return !from && !to ? undefined : { from, to };
+  },
+};
+
+function plain(field: SchemaField, value: unknown): unknown {
+  if (field.type === 'boolean') return Boolean(value);
+  if (isEmpty(value)) return undefined;
+  return NORMALISE[field.type]?.(value) ?? value;
+}
+
+// Kiểm tra ngay trên form trước khi gửi. File chưa tải lên nên thay bằng mã tạm để kiểm số lượng.
+export function checkValues(form: FormSchema, values: FormValues): Issue[] {
+  const answers = Object.fromEntries(
+    form.fields.map((f) => {
+      const value = plain(f, values[f.key]);
+      return [f.key, f.type === 'file' && Array.isArray(value) ? value.map((_, i) => i + 1) : value];
+    }),
+  );
+  return checkAnswers(form, answers);
+}
+
+// Tải file lên trước (server trả mã file), rồi gom câu trả lời đúng dạng server nhận.
+export async function toAnswers(form: FormSchema, values: FormValues, upload: (files: File[]) => Promise<number[]>): Promise<Record<string, unknown>> {
+  const answers: Record<string, unknown> = {};
+  for (const f of form.fields) {
+    const value = plain(f, values[f.key]);
+    if (value === undefined) continue;
+    answers[f.key] = f.type === 'file' ? await upload(value as File[]) : value;
+  }
+  return answers;
+}
