@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { setClock } from '../src/shared/clock.ts';
 import { sendFile } from '../src/shared/files.ts';
 import type { LayoutItem } from '../src/modules/core/models/request-fields.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendLateEarly, sendOt, sendResignation, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendLateEarly, sendOnsite, sendOt, sendResignation, SYSTEM_HR } from './helpers.ts';
 
 // Trường HR thêm cho từng loại đơn (chủ dự án chốt 18/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -48,8 +48,9 @@ async function onsiteType(code: string, name: string, fields: LayoutItem[] = FIE
   return core().workflows.saveType(await hr(), null, typeInput(code, name, workflowId, fields));
 }
 
+// Trường cũ của loại đơn đã chuyển thành phiên bản form 1, giữ nguyên key trường.
 const trip = async (requestTypeId: number, date: string, extra?: Record<string, unknown>) =>
-  (await lvo().onsite.create(await staff(), { kind: 'CUSTOMER', title: 'Công tác', locationId, fromDate: date, toDate: date, purpose: 'Triển khai', memberIds: [], requestTypeId, extra }))[0];
+  (await sendOnsite(c, await staff(), { kind: 'CUSTOMER', title: 'Công tác', locationId, fromDate: date, toDate: date, purpose: 'Triển khai' }, requestTypeId, extra))[0];
 
 const upload = async (email: string) => {
   const file = { originalname: 'ke-hoach.pdf', mimetype: 'application/pdf', size: 3, buffer: Buffer.from('pdf') } as Express.Multer.File;

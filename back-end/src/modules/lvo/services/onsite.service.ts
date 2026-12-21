@@ -11,14 +11,14 @@ import { claimOnce } from '../../../shared/scheduler.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { windowOf, type AttApi } from '../../att/index.ts';
-import { createApprovalFlow, employeeIdOf, actsAsHr, requestTypeFor, saveRequestFields, typeLayout, scopeIds, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { answersFromParams, createApprovalFlow, employeeIdOf, actsAsHr, prepareSubmission, requestTypeFor, scopeIds, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import * as leaves from '../models/leave.repo.ts';
 import * as repo from '../models/onsite.repo.ts';
 import { formatDistance, haversine, type OnsiteKind } from '../models/policy.ts';
 import type { OnsiteRequest, WorkLocation } from '../models/schema.ts';
 
-export interface OnsiteInput {
+export type OnsiteInput = {
   kind: OnsiteKind;
   title: string;
   locationId: number;
@@ -26,9 +26,23 @@ export interface OnsiteInput {
   toDate: string;
   purpose: string;
   memberIds: number[];
-  requestTypeId?: number | null;
-  extra?: Record<string, unknown>;
-}
+};
+
+// Loại, tiêu đề, địa điểm, khoảng ngày, mục đích và người đi cùng lưu ở cột riêng; trường HR thêm nằm trong bản chụp theo phiên bản form.
+const NATIVE = ['kind', 'title', 'locationId', 'period', 'purpose', 'memberIds'];
+
+const inputOf = (params: Record<string, unknown>): OnsiteInput => {
+  const period = params.period as { from: string; to: string };
+  return {
+    kind: params.kind as OnsiteKind,
+    title: String(params.title).trim(),
+    locationId: Number(params.locationId),
+    fromDate: period.from,
+    toDate: period.to,
+    purpose: String(params.purpose).trim(),
+    memberIds: ((params.memberIds as unknown[] | undefined) ?? []).map(Number),
+  };
+};
 
 interface GpsInput {
   onsiteId: number;
@@ -120,34 +134,43 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
 
   // F07.1 và LVO mục 2.3: phần nhân viên Team duyệt ngay, phần Manager tự đi vẫn chờ cấp trên duyệt,
   // nên tách làm hai yêu cầu riêng.
-  async function create(actor: Actor, input: OnsiteInput) {
+  async function create(actor: Actor, form: { requestTypeId: number; answers: Record<string, unknown> }) {
     const self = employeeIdOf(actor);
+    const requestTypeId = (await requestTypeFor('onsite', form.requestTypeId)) ?? fail('VALIDATION', 'Loại đơn không đúng.');
+    const sent = await prepareSubmission(actor, requestTypeId, form.answers, NATIVE);
+    const input = inputOf(sent.params);
     await assertInput(input);
     const memberIds = [...new Set(input.memberIds.length ? input.memberIds : [self])];
     const team = memberIds.filter((id) => id !== self);
     for (const id of team) if ((await core.employee(id))?.managerId !== self) forbidden('Chỉ chọn nhân viên trong Team của bạn.');
     for (const id of memberIds) await assertMember(id, input.fromDate, input.toDate);
-    const { memberIds: _ignored, requestTypeId: wanted, extra, ...rest } = input;
-    const fields = { ...rest, requestTypeId: await requestTypeFor('onsite', wanted) };
-    const layout = await typeLayout(fields.requestTypeId);
+    const { memberIds: _ignored, ...rest } = input;
+    const fields = { ...rest, requestTypeId };
     return tx(async () => {
       const created: OnsiteRequest[] = [];
       if (team.length) {
         const row = await repo.insertOnsite({ ...fields, code: await requestCode('OS'), employeeId: self, status: 'APPROVED', deciderId: self, decidedAt: nowStr() }, team);
         created.push(row);
-        await saveRequestFields(actor, 'onsite', row.id, layout, extra);
+        await sent.save('onsite', row.id);
         await events.emit('onsite.changed', { employeeIds: team, dates: eachDay(input.fromDate, input.toDate) });
         await notifier.toEmployees(team, { code: 'NTF-LVO-06', title: `Bạn được phân công Onsite: ${input.title}`, link: '/onsite', email: true });
       }
       if (memberIds.includes(self)) {
         const row = await repo.insertOnsite({ ...fields, code: await requestCode('OS'), employeeId: self, status: 'PENDING' }, [self]);
         created.push(row);
-        await saveRequestFields(actor, 'onsite', row.id, layout, extra);
+        await sent.save('onsite', row.id);
         await flow.notifySubmitted(row, { code: 'NTF-LVO-05', title: 'Có yêu cầu Onsite chờ duyệt', body: `${actor.name}: ${row.code}`, link: '/don-tu', email: true });
       }
       await audit(actor, 'Tạo yêu cầu Onsite', 'lvo.onsite', created[0].id, null, input);
       return created;
     });
+  }
+
+  // Dữ liệu mẫu gửi bằng loại hệ thống, câu trả lời dựng từ giá trị đã biết.
+  async function createDefault(actor: Actor, input: OnsiteInput) {
+    const requestTypeId = (await requestTypeFor('onsite', null)) ?? fail('VALIDATION', 'Chưa có loại đơn Onsite.');
+    const { fromDate, toDate, ...rest } = input;
+    return create(actor, { requestTypeId, answers: await answersFromParams(requestTypeId, { ...rest, period: { from: fromDate, to: toDate } }) });
   }
 
   // F07.2.
@@ -292,5 +315,5 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     }
   }
 
-  return { ...flow, runCheckinReminders, create, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, leaveAfterResignation, runDailyJobs };
+  return { ...flow, runCheckinReminders, create, createDefault, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, leaveAfterResignation, runDailyJobs };
 }

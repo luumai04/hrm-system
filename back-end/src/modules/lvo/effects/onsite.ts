@@ -19,7 +19,7 @@ export const onsiteEffect: EffectDef = {
       f('locationId', 'location', 'Địa điểm', true),
       f('period', 'daterange', 'Từ ngày, đến ngày', true),
       f('purpose', 'textarea', 'Mục đích', true),
-      f('memberIds', 'employees', 'Nhân viên tham gia', false),
+      f('memberIds', 'employees', 'Nhân viên tham gia', false, { help: 'Bỏ trống là chỉ bạn tham gia. Nhân viên Team được duyệt ngay.' }),
     ],
     { title: ['title'], kind: ['kind'], locationId: ['locationId'], period: ['period'], purpose: ['purpose'], memberIds: ['memberIds'] },
   ),

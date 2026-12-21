@@ -9,7 +9,7 @@ import * as requestRepo from '../src/modules/att/models/request.repo.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { notifications } from '../src/shared/schema.ts';
-import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, sendResignation, SYSTEM_HR, sendOt } from './helpers.ts';
+import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, sendResignation, SYSTEM_HR, sendOt, sendOnsite } from './helpers.ts';
 
 // Vòng đời nhân viên (chủ dự án chốt 19/11/2026): hậu quả khi nghỉ việc, hồ sơ cần hoàn tất, đơn xin nghỉ việc.
 let c: Awaited<ReturnType<typeof boot>>;
@@ -66,8 +66,8 @@ test('Nghỉ việc có hiệu lực: hủy đơn đang chờ và đơn đã duy
 
   // Onsite: một đợt đi một mình, một đợt Manager phân công cả hai người.
   const location = await lvo().locations.create(await manager(), { name: 'Khách hàng A', address: '1 Tràng Tiền, Hà Nội', lat: 21.0285, lng: 105.8542, radius: 200 });
-  const [solo] = await lvo().onsite.create(actor, { kind: 'CUSTOMER', title: 'Một mình', locationId: location.id, fromDate: '2026-11-18', toDate: '2026-11-18', purpose: 'Cài đặt', memberIds: [] });
-  const [team] = await lvo().onsite.create(await manager(), { kind: 'TRAINING', title: 'Tập huấn', locationId: location.id, fromDate: '2026-11-19', toDate: '2026-11-19', purpose: 'Học', memberIds: [leaver.id, f.staff.id] });
+  const [solo] = await sendOnsite(c, actor, { kind: 'CUSTOMER', title: 'Một mình', locationId: location.id, fromDate: '2026-11-18', toDate: '2026-11-18', purpose: 'Cài đặt' });
+  const [team] = await sendOnsite(c, await manager(), { kind: 'TRAINING', title: 'Tập huấn', locationId: location.id, fromDate: '2026-11-19', toDate: '2026-11-19', purpose: 'Học', memberIds: [leaver.id, f.staff.id] });
   assert.equal(team.status, 'APPROVED');
 
   // Hợp đồng không thời hạn đang hiệu lực.

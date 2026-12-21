@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import { setClock } from '../src/shared/clock.ts';
 import { personalSchema } from '../src/modules/core/models/employee.validation.ts';
 import { parse } from '../src/shared/http.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, setDefaultLevels, sendOt } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, setDefaultLevels, sendOt, sendOnsite } from './helpers.ts';
 
 // Danh mục quy trình duyệt và loại đơn (chủ dự án chốt 13/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -33,7 +33,7 @@ after(async () => {
 });
 
 const onsite = async (requestTypeId: number | null, date: string) =>
-  (await lvo().onsite.create(await actorOf('junior@test.vn'), { kind: 'CUSTOMER', title: 'Công tác', locationId, fromDate: date, toDate: date, purpose: 'Triển khai', memberIds: [], requestTypeId }))[0];
+  (await sendOnsite(c, await actorOf('junior@test.vn'), { kind: 'CUSTOMER', title: 'Công tác', locationId, fromDate: date, toDate: date, purpose: 'Triển khai' }, requestTypeId ?? undefined))[0];
 
 async function farTrip() {
   const workflow = await core().workflows.saveWorkflow(await hr(), null, {

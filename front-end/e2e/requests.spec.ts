@@ -39,6 +39,29 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
     await toast(page, 'Đã hủy đơn.');
   });
 
+  test('đơn vắng mặt: Onsite gửi ở trang Onsite bằng form Tạo đơn từ, hiện trong Đơn từ rồi hủy', async ({ page }) => {
+    await login(page, ACCOUNTS.employee2);
+    await page.goto('/onsite');
+    await page.getByRole('button', { name: 'Tạo yêu cầu' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('combobox', { name: /^Loại đơn/ })).toContainText('Onsite');
+    await dialog.getByLabel(/^Tiêu đề/).fill('Kiểm thử Onsite');
+    await dialog.getByRole('combobox', { name: /^Địa điểm/ }).click();
+    await page.getByRole('option').first().click();
+    await dialog.getByLabel('Từ ngày', { exact: true }).fill(workday(30));
+    await dialog.getByLabel('Đến ngày', { exact: true }).fill(workday(30));
+    await dialog.getByLabel(/^Mục đích/).fill('Gặp khách hàng');
+    await dialog.getByRole('button', { name: 'Gửi đơn' }).click();
+    await toast(page, 'Đã gửi yêu cầu Onsite.');
+    await expect(page.getByRole('cell', { name: 'Kiểm thử Onsite' }).first()).toBeVisible();
+
+    await openMine(page, 'Kiểm thử Onsite');
+    await page.getByRole('button', { name: 'Hủy đơn' }).click();
+    await page.getByRole('dialog').getByLabel('Lý do').fill('Đổi kế hoạch');
+    await page.getByRole('dialog').getByRole('button', { name: 'Hủy đơn' }).click();
+    await toast(page, 'Đã hủy đơn.');
+  });
+
   test('đơn sửa công: OT gửi ở trang OT hiện trong Đơn từ và hủy không hỏi lý do', async ({ page }) => {
     await login(page, ACCOUNTS.employee2);
     await page.goto('/don-tu/ot');
@@ -123,7 +146,7 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
 });
 
 test.describe('Đơn từ: màn hình', () => {
-  test('Tạo đơn từ có OT tạo ngay trong hộp thoại; Onsite chọn thì mở form riêng', async ({ page }) => {
+  test('Tạo đơn từ có OT và Onsite tạo ngay trong hộp thoại; nhân viên không thấy ô chọn người trong Team', async ({ page }) => {
     await login(page, ACCOUNTS.employee2);
     const ot = await openCreate(page, 'Làm thêm giờ');
     await expect(page).toHaveURL(/\/don-tu$/);
@@ -131,9 +154,10 @@ test.describe('Đơn từ: màn hình', () => {
     // Nhân viên không phải người duyệt thì không thấy ô tạo cho Team.
     await expect(ot.getByText('Tạo cho nhân viên trong Team')).toHaveCount(0);
 
-    await openCreate(page, 'Onsite');
-    await expect(page).toHaveURL(/\/onsite/);
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Tạo yêu cầu Onsite' })).toBeVisible();
+    const onsite = await openCreate(page, 'Onsite');
+    await expect(page).toHaveURL(/\/don-tu$/);
+    await expect(onsite.getByRole('combobox', { name: /^Địa điểm/ })).toBeVisible();
+    await expect(onsite.getByText('Nhân viên tham gia')).toHaveCount(0);
   });
 
   test('danh sách chọn loại đơn nằm trọn trong màn hình và ô lọc ghi đúng là lọc theo nhóm', async ({ page }) => {

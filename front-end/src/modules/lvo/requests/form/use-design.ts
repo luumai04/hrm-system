@@ -3,7 +3,7 @@ import { useFetch } from '@/lib/hooks';
 import type { Binding, EffectSpec, FormSchema } from '@form';
 
 // Đơn gốc đã chuyển sang form HR tự dựng (khớp FORM_BASES ở back-end); thêm dần từng đơn gốc.
-export const FORM_BASES = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot'];
+export const FORM_BASES = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite'];
 
 export interface Design {
   form: FormSchema;

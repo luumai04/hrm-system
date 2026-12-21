@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
 import { FormDialog, type Field, type FormValues } from '@/components/data/form';
 import { useAction, useFetch } from '@/lib/hooks';
 import { arrangeFields, splitValues, usePeopleOptions, usesPeople } from '@/lib/request-fields';
@@ -21,7 +20,6 @@ export interface Preset {
 
 // Một nút Tạo đơn từ cho mọi loại: mỗi nhóm đơn đưa vào loại đơn, ô nhập và cách gửi của mình.
 export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', preset }: { open: boolean; onOpenChange: (open: boolean) => void; title?: string; preset?: Preset }) {
-  const navigate = useNavigate();
   const [draft, setDraft] = useState<FormValues>({});
   const { data } = useFetch<ActiveType[]>(open ? '/request-types/active' : null);
   const context = { open, draft, types: data ?? [] };
@@ -35,16 +33,10 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
     return { type: `rt:${type.id}`, ...Object.fromEntries(fill) };
   }, [preset, data]);
   const selected = forms.map((f) => f.selected).find(Boolean);
-  const redirect = selected && 'redirect' in selected ? selected.redirect : null;
   const designed = selected && 'form' in selected ? selected : null;
-  const form = selected && !('redirect' in selected) && !('form' in selected) ? selected : null;
+  const form = selected && !('form' in selected) ? selected : null;
   const shared = useLookups(designed?.form ?? NO_FORM);
   const lookups = { ...shared, ...designed?.lookups };
-
-  // OT và Onsite có form riêng (chọn người, địa điểm) nên chọn là chuyển sang trang đó.
-  useEffect(() => {
-    if (open && redirect) navigate(redirect);
-  }, [open, redirect, navigate]);
 
   const people = usePeopleOptions(usesPeople(form?.layout));
   const send = async (v: FormValues) => {

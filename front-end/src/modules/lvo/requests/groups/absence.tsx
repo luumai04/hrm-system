@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toFormData, type Field, type FormValues, type Option } from '@/components/data/form';
 import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDay, fmtNumber, todayText } from '@/lib/format';
+import { fmtDay, fmtNumber, shiftDate, todayText } from '@/lib/format';
 import { useAction, useFetch, type EmployeePick } from '@/lib/hooks';
 import type { LayoutItem } from '@/lib/request-fields';
 import { TeamAbsenceHint } from '../../AbsenceCalendarPage';
@@ -110,8 +110,17 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
   ];
 
   let selected: Selection | null = null;
-  if (requestType?.base === 'onsite') selected = { redirect: `/onsite?tao=${requestType.id}` };
-  else if (leaveType) {
+  const onsite = requestType?.base === 'onsite' && requestType.form && can('lvo.onsite', 'create') ? requestType : null;
+  if (onsite?.form) {
+    const members = onsite.binding?.memberIds;
+    selected = {
+      // Chỉ người duyệt được chọn nhân viên trong Team đi cùng; người khác không thấy trường này.
+      form: can('lvo.onsite', 'approve') ? onsite.form : { ...onsite.form, fields: onsite.form.fields.filter((f) => f.key !== members) },
+      note: onsite.description,
+      success: 'Đã gửi yêu cầu Onsite.',
+      submit: (answers: Record<string, unknown>) => api.post('/lvo/onsite', { requestTypeId: onsite.id, answers }),
+    };
+  } else if (leaveType) {
     selected = {
       base: 'leave',
       layout: leaveType.fields,
@@ -138,7 +147,8 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
       ...(leaveTypes ?? []).filter((t) => t.status === 'ACTIVE' && !(t.remoteWork && me?.punch.alwaysOnline && !canProxy)).map((t) => ({ value: `leave:${t.id}`, label: t.name, group: 'Đơn vắng mặt' })),
       ...types.filter((t) => t.base === 'onsite' && can('lvo.onsite', 'create')).map(typeOption),
     ],
-    initial: { employeeId: me?.employeeId ? SELF : undefined, fromDate: todayText(), toDate: todayText(), firstSession: 'ALL', lastSession: 'ALL' },
+    // f_period, f_kind là ô của form Onsite mặc định: đi từ ngày mai (phải tạo trước ít nhất một ngày), loại Onsite khách hàng.
+    initial: { employeeId: me?.employeeId ? SELF : undefined, fromDate: todayText(), toDate: todayText(), firstSession: 'ALL', lastSession: 'ALL', f_period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, f_kind: 'CUSTOMER' },
     fields,
     tail: [
       {

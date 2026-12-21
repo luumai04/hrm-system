@@ -72,16 +72,14 @@ export const useEmployeeOptions = (status?: string) => {
   return (data ?? []).map((e) => ({ value: String(e.id), label: `${e.fullName} (${e.code})` }));
 };
 
-// Hộp thoại tạo đơn của trang OT, Onsite: màn Đơn từ mở sẵn kèm loại đơn đã chọn bằng `?tao=<id>`.
+// Hộp thoại tạo đơn của trang OT, Onsite: link `?tao=moi` mở sẵn hộp thoại.
 export function useCreateDialog() {
   const [params, setParams] = useSearchParams();
   const asked = params.get('tao');
-  // `?tao=moi` chỉ mở hộp thoại; số là loại đơn đã chọn sẵn.
-  const preset = asked && /^\d+$/.test(asked) ? asked : undefined;
   const [open, setOpen] = useState(Boolean(asked));
   const change = (next: boolean) => {
     setOpen(next);
     if (!next && asked) setParams((current) => { const rest = new URLSearchParams(current); rest.delete('tao'); return rest; }, { replace: true });
   };
-  return [open, change, preset] as const;
+  return [open, change] as const;
 }

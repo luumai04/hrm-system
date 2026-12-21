@@ -5,6 +5,7 @@ import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.ts';
 import { setClock } from '../src/shared/clock.ts';
 import type { EffectSpec, Field, FormSchema } from '../src/shared/form/index.ts';
+import * as approvals from '../src/modules/core/models/approval.repo.ts';
 import { actorOf, boot, closeDb, expectCode, orgFixture } from './helpers.ts';
 
 // Phiên bản form của loại đơn (chủ dự án chốt 18/12/2026): mỗi lần Lưu là một phiên bản mới, không có nháp.
@@ -16,11 +17,11 @@ const versions = () => c.modules.core.services.formVersions;
 const hr = () => actorOf('hr@test.vn');
 const typeOf = async (code: string) => (await c.modules.core.services.workflows.listTypes()).find((t) => t.code === code)!;
 
-// Loại đơn mới của đơn gốc chưa chuyển sang form mới, chưa có phiên bản nào, để các test không lẫn nhau.
+// Loại đơn chưa có phiên bản nào, để các test không lẫn nhau. Mọi đơn gốc đã có form mặc định khi tạo loại,
+// nên thêm thẳng vào bảng để có một loại trống.
 const freshType = async (code: string, base = 'onsite' as const) => {
-  const { workflows } = c.modules.core.services;
-  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === base)!.id;
-  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base, workflowId, description: null, status: 'ACTIVE' });
+  const workflowId = (await c.modules.core.services.workflows.listWorkflows()).find((w) => w.defaultFor === base)!.id;
+  return approvals.insertRequestType({ code, name: `Loại ${code}`, base, workflowId, description: null });
 };
 
 const field = (key: string, type: Field['type'], more: Partial<Field> = {}): Field => ({ key, type, label: `Trường ${key}`, required: false, ...more });

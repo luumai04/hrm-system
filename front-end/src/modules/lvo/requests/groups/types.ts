@@ -65,8 +65,6 @@ export interface CreateContext {
 }
 
 export type Selection =
-  // Loại có form riêng (OT, Onsite): mở trang đó.
-  | { redirect: string }
   // Loại đơn tạo theo form của HR dựng: gửi câu trả lời theo từng trường.
   // lookups: danh sách tra cứu nhóm đơn tự lọc (ví dụ ca theo ngày đã chọn), thay cho danh sách chung.
   | { form: FormSchema; note?: string | null; success?: string; lookups?: Partial<Lookups>; submit(answers: Record<string, unknown>): Promise<unknown> }

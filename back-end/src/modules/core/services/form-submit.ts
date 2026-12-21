@@ -51,7 +51,13 @@ export async function prepareSubmission(actor: Actor, requestTypeId: number, ans
 
   const issues = checkAnswers(form, answers);
   if (issues.length) fail('VALIDATION', issues[0]!.message, 422, { issues });
-  const given = pruneHidden(form, answers);
+  // Chữ nhập tay bỏ khoảng trắng thừa ở hai đầu trước khi lưu.
+  const given = Object.fromEntries(
+    Object.entries(pruneHidden(form, answers)).map(([key, value]) => {
+      const type = form.fields.find((f) => f.key === key)?.type;
+      return [key, (type === 'text' || type === 'textarea') && typeof value === 'string' ? value.trim() : value];
+    }),
+  );
 
   const paramOf = new Map(Object.entries(binding).map(([param, key]) => [key, param]));
   const params = Object.fromEntries(Object.entries(binding).flatMap(([param, key]) => (given[key] === undefined ? [] : [[param, given[key]]])));

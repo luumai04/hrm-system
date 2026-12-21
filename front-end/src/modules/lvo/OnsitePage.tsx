@@ -9,10 +9,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDate, fmtDateTime, shiftDate, todayText } from '@/lib/format';
+import { fmtDate, fmtDateTime, todayText } from '@/lib/format';
 import { useAction, useCreateDialog, useEmployeeOptions, useFetch } from '@/lib/hooks';
-import { useRequestTypeField } from '@/lib/request-fields';
 import { ONSITE_KINDS, toOptions } from '@/lib/labels';
+import { CreateRequest } from './requests/CreateRequest';
 
 interface OnsiteRow {
   onsite: { id: number; code: string; employeeId: number; locationId: number; kind: string; title: string; fromDate: string; toDate: string; status: string; purpose: string };
@@ -63,23 +63,20 @@ function TrackingDialog({ id, onClose }: { id: number | null; onClose: () => voi
   );
 }
 
+// Tạo yêu cầu Onsite dùng form Tạo đơn từ của loại Onsite.
+const ONSITE_PRESET = { base: 'onsite', params: {} };
+
 function Requests() {
   const { me, can } = useAuth();
-  const [creating, setCreating, preset] = useCreateDialog();
+  const [creating, setCreating] = useCreateDialog();
   const [trackingId, setTrackingId] = useState<number | null>(null);
   const [editing, setEditing] = useState<OnsiteRow | null>(null);
   const [memberOf, setMemberOf] = useState<OnsiteRow | null>(null);
   const query = useFetch<OnsiteRow[]>('/lvo/onsite');
-  const locations = useFetch<{ id: number; name: string; status: string }[]>('/lvo/locations');
+  const locations = useFetch<{ id: number; name: string; status: string }[]>(editing ? '/lvo/locations' : null);
   const team = useEmployeeOptions();
   const isManager = can('lvo.onsite', 'approve');
   const refresh = ['/lvo', '/home'];
-  const kinds = useRequestTypeField('onsite', can('lvo.onsite', 'create'));
-  const send = async (v: FormValues) => {
-    const { values, extra } = await kinds.split(v);
-    return api.post('/lvo/onsite', { ...values, extra, requestTypeId: kinds.toId(values.requestTypeId), memberIds: ((values.memberIds as string[]) ?? []).map(Number) });
-  };
-  const create = useAction(send, { refresh, success: 'Đã gửi yêu cầu Onsite.', onDone: () => setCreating(false) });
   const cancel = useAction((id: number) => api.post(`/lvo/onsite/${id}/cancel`), { refresh, success: 'Đã hủy yêu cầu.' });
   const update = useAction((v: FormValues) => api.put(`/lvo/onsite/${editing?.onsite.id}`, v), { refresh, success: 'Đã lưu yêu cầu.', onDone: () => setEditing(null) });
   const changeMember = useAction((v: FormValues) => api.post(`/lvo/onsite/${memberOf?.onsite.id}/members`, { employeeId: Number(v.employeeId), add: v.action === 'ADD' }), { refresh, success: 'Đã cập nhật người tham gia.', onDone: () => setMemberOf(null) });
@@ -113,26 +110,7 @@ function Requests() {
           />
         )}
       </DataBlock>
-      <FormDialog
-        open={creating}
-        onOpenChange={setCreating}
-        title="Tạo yêu cầu Onsite"
-        wide
-        submitLabel="Gửi"
-        busy={create.isPending}
-        initial={{ kind: 'CUSTOMER', fromDate: shiftDate(todayText(), 1), toDate: shiftDate(todayText(), 1), memberIds: [], requestTypeId: preset ?? kinds.initial }}
-        onChange={kinds.onChange}
-        fields={kinds.arrange([
-          { name: 'title', label: 'Tiêu đề', required: true, full: true },
-          { name: 'kind', label: 'Loại', type: 'select', required: true, options: toOptions(ONSITE_KINDS) },
-          { name: 'locationId', label: 'Địa điểm', type: 'select', required: true, options: (locations.data ?? []).filter((l) => l.status === 'ACTIVE').map((l) => ({ value: String(l.id), label: l.name })), help: 'Tạo địa điểm mới ở mục Địa điểm làm việc' },
-          { name: 'fromDate', label: 'Từ ngày', type: 'date', required: true },
-          { name: 'toDate', label: 'Đến ngày', type: 'date', required: true },
-          { name: 'purpose', label: 'Mục đích', type: 'textarea', required: true, full: true },
-          ...(isManager ? [{ name: 'memberIds', label: 'Nhân viên tham gia', type: 'multi' as const, options: team, full: true, help: 'Bỏ trống là chỉ bạn tham gia. Nhân viên Team được duyệt ngay.' }] : []),
-        ])}
-        onSubmit={(v) => create.mutate(v)}
-      />
+      {creating ? <CreateRequest open title="Tạo yêu cầu Onsite" preset={ONSITE_PRESET} onOpenChange={setCreating} /> : null}
       <FormDialog
         open={Boolean(editing)}
         onOpenChange={() => setEditing(null)}

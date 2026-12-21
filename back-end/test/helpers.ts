@@ -163,3 +163,16 @@ export async function sendOt(
   const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'ot' && t.isSystem)!.id;
   return c.modules.att.services.ot.create(actor, { requestTypeId: id, answers: input });
 }
+
+// Gửi yêu cầu Onsite bằng loại hệ thống (hoặc loại chỉ định): từ ngày, đến ngày gộp thành trường khoảng ngày; extra là các trường HR thêm.
+export async function sendOnsite(
+  c: Awaited<ReturnType<typeof boot>>,
+  actor: Actor,
+  input: { kind: 'CUSTOMER' | 'CONFERENCE' | 'TRAINING'; title: string; locationId: number; fromDate: string; toDate: string; purpose: string; memberIds?: number[] },
+  requestTypeId?: number,
+  extra: Record<string, unknown> = {},
+) {
+  const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'onsite' && t.isSystem)!.id;
+  const { fromDate, toDate, ...rest } = input;
+  return c.modules.lvo.services.onsite.create(actor, { requestTypeId: id, answers: { ...rest, period: { from: fromDate, to: toDate }, ...extra } });
+}

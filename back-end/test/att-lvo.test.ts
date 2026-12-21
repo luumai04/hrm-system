@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { setClock } from '../src/shared/clock.ts';
 import { saveSetting, setting } from '../src/shared/settings.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendAdjustment, sendLateEarly, sendShiftChange, setDefaultLevels, SYSTEM_HR, sendOt } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendAdjustment, sendLateEarly, sendShiftChange, setDefaultLevels, SYSTEM_HR, sendOt, sendOnsite } from './helpers.ts';
 
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
@@ -304,7 +304,7 @@ test('F05: xóa ca ngày đã xuất bản rồi kéo ca mới thì ca mới là
 test('LVO: Onsite và GPS theo đủ 6 điều kiện, bằng chứng lưu cả lần không hợp lệ', async () => {
   const location = await lvo().locations.create(await manager(), { name: 'Khách hàng A', address: '1 Tràng Tiền, Hà Nội', lat: 21.0285, lng: 105.8542, radius: 200 });
   const date = '2026-11-19';
-  const [request] = await lvo().onsite.create(await staff(), { kind: 'CUSTOMER', title: 'Triển khai', locationId: location.id, fromDate: date, toDate: date, purpose: 'Cài đặt', memberIds: [] });
+  const [request] = await sendOnsite(c, await staff(), { kind: 'CUSTOMER', title: 'Triển khai', locationId: location.id, fromDate: date, toDate: date, purpose: 'Cài đặt' });
   assert.equal(request.status, 'PENDING');
   const check = async (over = {}) => lvo().onsite.gpsCheck(await staff(), { onsiteId: request.id, type: 'IN', lat: 21.0285, lng: 105.8542, accuracy: 20, ...over });
 
@@ -343,9 +343,9 @@ test('LVO: Onsite và GPS theo đủ 6 điều kiện, bằng chứng lưu cả 
 test('BR-LVO-11, F07.1: Manager tạo cho Team duyệt ngay, phần tự đi vẫn chờ; trùng Onsite bị chặn', async () => {
   const location = (await lvo().locations.list(await hr()))[0];
   const date = '2026-11-20';
-  const created = await lvo().onsite.create(await manager(), { kind: 'TRAINING', title: 'Tập huấn', locationId: location.id, fromDate: date, toDate: date, purpose: 'Học', memberIds: [f.staff.id, f.manager.id] });
+  const created = await sendOnsite(c, await manager(), { kind: 'TRAINING', title: 'Tập huấn', locationId: location.id, fromDate: date, toDate: date, purpose: 'Học', memberIds: [f.staff.id, f.manager.id] });
   assert.deepEqual(created.map((r) => r.status).sort(), ['APPROVED', 'PENDING']);
-  await expectCode('MSG-LVO-03', async () => lvo().onsite.create(await staff(), { kind: 'CUSTOMER', title: 'Trùng', locationId: location.id, fromDate: date, toDate: date, purpose: 'x', memberIds: [] }));
+  await expectCode('MSG-LVO-03', async () => sendOnsite(c, await staff(), { kind: 'CUSTOMER', title: 'Trùng', locationId: location.id, fromDate: date, toDate: date, purpose: 'x' }));
 });
 
 test('Theo dõi Onsite: chỉ người liên quan và HR mở được đơn, người khác bị chặn cả khi xuất Excel', async () => {
@@ -356,7 +356,7 @@ test('Theo dõi Onsite: chỉ người liên quan và HR mở được đơn, ng
   await f.person('outsider@test.vn', 'EMPLOYEE');
   await f.person('otherboss@test.vn', 'MANAGER');
   await setDefaultLevels('onsite', [level('ANY', { kind: 'EMPLOYEE', employeeId: approver.id })]);
-  const [request] = await lvo().onsite.create(await staff(), { kind: 'CUSTOMER', title: 'Bảo trì', locationId: location.id, fromDate: date, toDate: date, purpose: 'Việc riêng của đơn', memberIds: [] });
+  const [request] = await sendOnsite(c, await staff(), { kind: 'CUSTOMER', title: 'Bảo trì', locationId: location.id, fromDate: date, toDate: date, purpose: 'Việc riêng của đơn' });
   await lvo().onsite.changeMember(await manager(), request.id, colleague.id, true);
 
   for (const name of ['staff', 'colleague', 'manager', 'approver', 'hr']) {
@@ -500,5 +500,24 @@ test('Đơn OT tạo bằng câu trả lời theo form: thiếu trường báo t
 
   const [team] = await sendOt(c, await manager(), { date: '2026-11-18', startTime: '18:00', endTime: '19:00', reason: 'Trực', employeeIds: [f.staff.id] });
   assert.equal(team.status, 'APPROVED');
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('Yêu cầu Onsite tạo bằng câu trả lời theo form: thiếu trường báo theo từng trường, khoảng ngày thành từ ngày và đến ngày', async () => {
+  const system = (await c.modules.core.services.workflows.activeTypes('onsite')).find((t) => t.isSystem)!;
+  const ot = (await c.modules.core.services.workflows.activeTypes('ot')).find((t) => t.isSystem)!;
+  const location = (await lvo().locations.list(await hr()))[0];
+  setClock('2026-11-24 09:00:00');
+  const missing = await lvo().onsite.create(await staff(), { requestTypeId: system.id, answers: { title: 'Gặp khách' } }).catch((e) => e);
+  assert.equal(missing.code, 'VALIDATION');
+  assert.deepEqual(missing.details.issues.map((i: { field: string }) => i.field), ['kind', 'locationId', 'period', 'purpose']);
+
+  const answers = { title: 'Gặp khách', kind: 'CUSTOMER', locationId: location.id, period: { from: '2026-11-26', to: '2026-11-27' }, purpose: 'Chốt hợp đồng' };
+  // Loại đơn của đơn gốc khác thì không dùng được.
+  await expectCode('VALIDATION', async () => lvo().onsite.create(await staff(), { requestTypeId: ot.id, answers }));
+  const [request] = await lvo().onsite.create(await staff(), { requestTypeId: system.id, answers });
+  assert.deepEqual([request.status, request.fromDate, request.toDate, request.requestTypeId], ['PENDING', '2026-11-26', '2026-11-27', system.id]);
+  // Trường gốc lưu ở cột riêng nên không hiện lặp ở phần trường của đơn.
+  assert.deepEqual((await lvo().onsite.trail(await manager(), request.id)).fields, []);
   setClock(`${MONDAY} 19:00:00`);
 });
