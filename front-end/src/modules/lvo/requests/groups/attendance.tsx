@@ -35,10 +35,10 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
   const { me, can } = useAuth();
   const creatable: Record<string, boolean> = { [ADJUST]: can('att.adjustment', 'create'), [CHANGE]: can('att.shift_change', 'create'), [LATE_EARLY]: can('att.late_early', 'create'), ot: can('att.ot', 'create') };
 
+  const canTeam = can('att.ot', 'approve');
   const requestType = typeIn(types, draft);
   const base = requestType && creatable[requestType.base] ? requestType.base : '';
-  // Đi muộn, về sớm, điều chỉnh công, đổi ca dùng form HR dựng; OT mở trang riêng.
-  const designed = requestType && base && base !== 'ot' && requestType.form ? requestType : null;
+  const designed = requestType && base && requestType.form ? requestType : null;
   // Ô Ca chỉ liệt kê ca của ngày đã chọn ở trường gắn tham số Ngày.
   const byDay = base === LATE_EARLY || base === ADJUST;
   const pickedDate = designed?.binding?.date ? String(answerOf(draft, designed.binding.date) ?? '') : '';
@@ -48,13 +48,13 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
     base === LATE_EARLY
       ? (day.data?.scheduled ?? []).map((s) => ({ value: String(s.id), label: `${s.name} ${s.startTime}–${s.endTime}` }))
       : (day.data?.shifts ?? []).map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` }));
-  const ENDPOINT: Record<string, string> = { [ADJUST]: '/att/adjustments', [CHANGE]: '/att/shift-changes', [LATE_EARLY]: '/att/late-early' };
+  const ENDPOINT: Record<string, string> = { [ADJUST]: '/att/adjustments', [CHANGE]: '/att/shift-changes', [LATE_EARLY]: '/att/late-early', ot: '/att/ot' };
 
   let selected: Selection | null = null;
-  if (base === 'ot') selected = { redirect: `/don-tu/ot?tao=${requestType!.id}` };
-  else if (designed?.form)
+  if (designed?.form)
     selected = {
-      form: designed.form,
+      // Chỉ người duyệt được tạo OT cho nhân viên trong Team; người khác không thấy trường chọn nhân viên.
+      form: base === 'ot' && !canTeam ? { ...designed.form, fields: designed.form.fields.filter((f) => f.key !== designed.binding?.employeeIds) } : designed.form,
       note: designed.description ?? NOTES[base],
       lookups: byDay ? { shifts, shiftHint: !pickedDate ? 'Chọn ngày trước' : day.data && !shifts.length ? 'Ngày này không có ca' : undefined } : undefined,
       submit: (answers: Record<string, unknown>) => api.post(ENDPOINT[base]!, { requestTypeId: designed.id, answers }),

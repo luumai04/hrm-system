@@ -44,12 +44,14 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
     await page.goto('/don-tu/ot');
     await page.getByRole('button', { name: 'Tạo yêu cầu OT' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Ngày').fill(workday(5));
-    await dialog.getByLabel('Giờ bắt đầu').fill('18:00');
-    await dialog.getByLabel('Giờ kết thúc').fill('19:00');
-    await dialog.getByLabel('Lý do').fill('Kiểm thử đơn sửa công');
-    await dialog.getByRole('button', { name: 'Gửi' }).click();
-    await toast(page, 'Đã gửi yêu cầu OT.');
+    // Trang OT mở form Tạo đơn từ với loại OT chọn sẵn.
+    await expect(dialog.getByRole('combobox', { name: /^Loại đơn/ })).toContainText('Làm thêm giờ');
+    await dialog.getByLabel(/^Ngày làm thêm/).fill(workday(5));
+    await dialog.getByLabel(/^Giờ bắt đầu/).fill('18:00');
+    await dialog.getByLabel(/^Giờ kết thúc/).fill('19:00');
+    await dialog.getByLabel(/^Lý do/).fill('Kiểm thử đơn sửa công');
+    await dialog.getByRole('button', { name: 'Gửi đơn' }).click();
+    await toast(page, 'Đã gửi đơn, người duyệt sẽ nhận thông báo.');
 
     await openMine(page, 'Làm thêm giờ');
     await expect(page.getByText('18:00–19:00').first()).toBeVisible();
@@ -121,11 +123,13 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
 });
 
 test.describe('Đơn từ: màn hình', () => {
-  test('Tạo đơn từ có OT và Onsite, chọn thì mở form riêng', async ({ page }) => {
+  test('Tạo đơn từ có OT tạo ngay trong hộp thoại; Onsite chọn thì mở form riêng', async ({ page }) => {
     await login(page, ACCOUNTS.employee2);
-    await openCreate(page, 'Làm thêm giờ');
-    await expect(page).toHaveURL(/\/don-tu\/ot/);
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Tạo yêu cầu OT' })).toBeVisible();
+    const ot = await openCreate(page, 'Làm thêm giờ');
+    await expect(page).toHaveURL(/\/don-tu$/);
+    await expect(ot.getByLabel(/^Giờ bắt đầu/)).toBeVisible();
+    // Nhân viên không phải người duyệt thì không thấy ô tạo cho Team.
+    await expect(ot.getByText('Tạo cho nhân viên trong Team')).toHaveCount(0);
 
     await openCreate(page, 'Onsite');
     await expect(page).toHaveURL(/\/onsite/);

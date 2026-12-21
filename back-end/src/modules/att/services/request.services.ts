@@ -288,14 +288,15 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     },
   }, notifier);
 
-  interface OtInput {
+  type OtInput = {
     date: string;
     startTime: string;
     endTime: string;
     reason: string;
-    requestTypeId?: number | null;
-    extra?: Record<string, unknown>;
-  }
+    employeeIds?: number[];
+  };
+  // Giờ OT, ngày, lý do và người làm thêm lưu ở cột riêng của đơn; trường HR thêm nằm trong bản chụp theo phiên bản form.
+  const NATIVE = ['date', 'startTime', 'endTime', 'reason', 'employeeIds'];
   type OtContext = OtInput & { employeeId: number };
 
   const limitsOf = async (employeeId: number) => otLimitsFor((await core.employee(employeeId))?.workType);
@@ -342,11 +343,13 @@ export function createOtService({ core, calendar, periods, processing, notifier 
   ];
 
   // F15.1: Manager tạo cho nhân viên Team thì duyệt luôn; tạo cho mình vẫn chờ người duyệt.
-  async function create(actor: Actor, input: OtInput & { employeeIds?: number[] }) {
+  async function create(actor: Actor, form: { requestTypeId: number; answers: Record<string, unknown> }) {
     const self = employeeIdOf(actor);
+    const requestTypeId = (await requestTypeFor('ot', form.requestTypeId)) ?? fail('VALIDATION', 'Loại đơn không đúng.');
+    const sent = await prepareSubmission(actor, requestTypeId, form.answers, NATIVE);
+    const input = sent.params as unknown as OtInput;
     const targets = input.employeeIds?.length ? input.employeeIds : [self];
     await periods.assertOpen(input.date);
-    const requestTypeId = await requestTypeFor('ot', input.requestTypeId);
     return tx(async () => {
       const rows: OtRequest[] = [];
       for (const employeeId of targets) {
@@ -366,7 +369,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
           requestTypeId,
           createdById: self,
         });
-        await saveRequestFields(actor, 'ot', row.id, await typeLayout(requestTypeId), input.extra);
+        await sent.save('ot', row.id);
         if (forTeam) {
           rows.push(await flow.approveOnBehalf(actor, row.id, 'Quản lý tạo cho nhân viên, duyệt luôn'));
         } else {
@@ -379,10 +382,18 @@ export function createOtService({ core, calendar, periods, processing, notifier 
   }
 
   // AGT-02: trợ lý chỉ tạo OT cho chính người hỏi; kiểm tra đủ BR-ATT-15 trước khi hiện thẻ xác nhận.
+  // Loại hệ thống có trường bắt buộc mà trợ lý không điền được thì báo ngay.
   async function check(actor: Actor, input: OtInput) {
     await periods.assertOpen(input.date);
     await assertRules(rules, { ...input, employeeId: employeeIdOf(actor) });
-    assertNoRequiredFields(await typeLayout(await requestTypeFor('ot', input.requestTypeId)));
+    const requestTypeId = (await requestTypeFor('ot', null)) ?? fail('VALIDATION', 'Chưa có loại đơn OT.');
+    await prepareSubmission(actor, requestTypeId, await answersFromParams(requestTypeId, input), NATIVE);
+  }
+
+  // Trợ lý AI và dữ liệu mẫu gửi bằng loại hệ thống, câu trả lời dựng từ giá trị đã biết.
+  async function createDefault(actor: Actor, input: OtInput) {
+    const requestTypeId = (await requestTypeFor('ot', null)) ?? fail('VALIDATION', 'Chưa có loại đơn OT.');
+    return create(actor, { requestTypeId, answers: await answersFromParams(requestTypeId, input) });
   }
 
   const list = async (actor: Actor, from: string, to: string, status?: RequestStatus) =>
@@ -392,5 +403,5 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     for (const r of await repo.otToCancel(employeeId, resignDate)) await flow.cancelForResignation(r);
   }
 
-  return { ...flow, check, create, list, cancelAfterResignation, limitsOf };
+  return { ...flow, check, create, createDefault, list, cancelAfterResignation, limitsOf };
 }

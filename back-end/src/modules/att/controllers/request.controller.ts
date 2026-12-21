@@ -19,7 +19,8 @@ const directAdjustmentSchema = z.object({
   reason,
 });
 
-const otSchema = z.object({ date: dateStr, startTime: timeStr, endTime: timeStr, reason, employeeIds: z.array(id).optional(), requestTypeId: optionalId, extra: extraFields });
+// Đơn OT gửi theo câu trả lời của form loại đơn.
+const otSchema = z.object({ requestTypeId: id, answers: z.record(z.string(), z.unknown()) });
 
 interface Deps {
   shiftChanges: ReturnType<typeof createShiftChangeService>;

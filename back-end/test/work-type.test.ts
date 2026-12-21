@@ -7,7 +7,7 @@ import { saveSetting } from '../src/shared/settings.ts';
 import { employees, type WorkType } from '../src/modules/core/models/schema.ts';
 import { evaluateShift, type PunchLike, type ShiftContext, type ShiftTimes } from '../src/modules/att/models/policy.ts';
 import { overloadAlerts } from '../src/modules/home/models/policy.ts';
-import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR, sendOt } from './helpers.ts';
 
 // Hình thức làm việc Toàn thời gian / Bán thời gian (chủ dự án chốt 13/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -101,7 +101,7 @@ test('Bán thời gian không có phép năm; chuyển sang bán thời gian th�
 test('Giới hạn OT tháng riêng cho bán thời gian', async () => {
   setClock('2026-11-12 09:00:00');
   await saveSetting('att.ot_limit_month_part', 1);
-  await expectCode('MSG-ATT-04', async () => att().ot.create(await pt(), { date: '2026-11-12', startTime: '17:30', endTime: '19:30', reason: 'Kiểm kê' }));
+  await expectCode('MSG-ATT-04', async () => sendOt(c, await pt(), { date: '2026-11-12', startTime: '17:30', endTime: '19:30', reason: 'Kiểm kê' }));
   assert.equal((await att().ot.limitsOf(partTimer.id)).month, 1);
   assert.equal((await att().ot.limitsOf(f.staff.id)).month, 40);
 

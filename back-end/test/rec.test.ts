@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { criteriaProblem, interviewScore, scorecardCoverage, scorecardProblem, scorecardScore } from '../src/modules/rec/models/policy.ts';
 import { setClock } from '../src/shared/clock.ts';
-import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, SYSTEM_HR, sendOt } from './helpers.ts';
 
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
@@ -259,7 +259,7 @@ test('Trang đầu: hàng đợi duyệt gom đủ loại, đúng người duy�
   await balance.runDailyJobs();
   const typeId = (await leaves.types()).find((t) => t.code === 'P')!.id;
   await leaves.create(staff, { typeId, fromDate: '2026-11-11', toDate: '2026-11-11', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc riêng' }, []);
-  await c.modules.att.services.ot.create(staff, { date: '2026-11-11', startTime: '18:00', endTime: '19:00', reason: 'Trực' });
+  await sendOt(c, staff, { date: '2026-11-11', startTime: '18:00', endTime: '19:00', reason: 'Trực' });
 
   const inbox = await home.inbox(await manager());
   assert.deepEqual(inbox.map((i) => i.type).sort(), ['leave', 'ot']);

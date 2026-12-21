@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import { setClock } from '../src/shared/clock.ts';
 import { personalSchema } from '../src/modules/core/models/employee.validation.ts';
 import { parse } from '../src/shared/http.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, setDefaultLevels } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, setDefaultLevels, sendOt } from './helpers.ts';
 
 // Danh mục quy trình duyệt và loại đơn (chủ dự án chốt 13/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -111,7 +111,7 @@ test('Danh mục: chặn quy trình sai, xóa quy trình đang dùng, loại đ�
 
 test('Duyệt luôn khi tạo đi qua quy trình duyệt; nút Hủy theo chính sách hủy của loại gốc', async () => {
   const att = c.modules.att.services;
-  const [ot] = await att.ot.create(await manager(), { date: '2026-12-21', startTime: '18:00', endTime: '20:00', reason: 'Triển khai', employeeIds: [lead.id] });
+  const [ot] = await sendOt(c, await manager(), { date: '2026-12-21', startTime: '18:00', endTime: '20:00', reason: 'Triển khai', employeeIds: [lead.id] });
   assert.equal(ot.status, 'APPROVED');
   const trail = await att.ot.trail(await manager(), ot.id);
   assert.deepEqual(trail.steps.map((s) => [s.status, s.note]), [['APPROVED', 'Quản lý tạo cho nhân viên, duyệt luôn']]);

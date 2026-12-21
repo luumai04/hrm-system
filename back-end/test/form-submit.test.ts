@@ -91,8 +91,8 @@ test('Loại đơn chưa có form hoặc đã ngừng dùng thì không tạo đ
   await core().workflows.saveType(hr, bare.id, { code: 'TRONG', name: 'Tạm ngừng', base: 'proposal', workflowId, description: null, status: 'ACTIVE' });
   assert.ok(await submit({ title: 'a', reason: 'b' }, 'TRONG'));
   // Đơn gốc chưa chuyển sang form mới thì chưa có form.
-  const ot = (await core().workflows.listTypes()).find((x) => x.base === 'ot')!;
-  await expectCode('VALIDATION', async () => core().formSubmit.prepare(await actorOf('staff@test.vn'), ot.id, {}, []));
+  const onsite = (await core().workflows.listTypes()).find((x) => x.base === 'onsite')!;
+  await expectCode('VALIDATION', async () => core().formSubmit.prepare(await actorOf('staff@test.vn'), onsite.id, {}, []));
 });
 
 test('Trường Ca, Địa điểm, Mẫu khung giờ chỉ dùng được khi đã gắn vào tham số effect', async () => {
@@ -110,5 +110,5 @@ test('Danh sách loại đơn đang dùng kèm form, liên kết và mã phiên 
   assert.equal(dxtb.version, 1);
   assert.deepEqual(dxtb.binding, { title: 'title', reason: 'reason', amount: 'amount' });
   assert.equal(dxtb.form!.fields.length, 4);
-  assert.equal((await core().workflows.activeTypes('ot'))[0]!.form, null);
+  assert.equal((await core().workflows.activeTypes('onsite'))[0]!.form, null);
 });

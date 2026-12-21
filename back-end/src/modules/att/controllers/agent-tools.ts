@@ -224,7 +224,7 @@ export function createAttTools({ core, scheduleService, timesheet, shiftChanges,
         };
       },
       async run(actor, input) {
-        const [row] = await ot.create(actor, input);
+        const [row] = await ot.createDefault(actor, input);
         return { ref: row.code };
       },
     }),

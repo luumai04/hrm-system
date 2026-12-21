@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { setClock } from '../src/shared/clock.ts';
 import { saveSetting, setting } from '../src/shared/settings.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendAdjustment, sendLateEarly, sendShiftChange, setDefaultLevels, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendAdjustment, sendLateEarly, sendShiftChange, setDefaultLevels, SYSTEM_HR, sendOt } from './helpers.ts';
 
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
@@ -201,9 +201,9 @@ test('OT: trùng ca, vượt giới hạn bị chặn; duyệt rồi tính thự
   const actor = await staff();
   const date = '2026-11-03';
   setClock(`${date} 09:00:00`);
-  await expectCode('MSG-ATT-04', () => att().ot.create(actor, { date, startTime: '16:00', endTime: '18:00', reason: 'Trùng ca' }));
-  await expectCode('MSG-ATT-04', () => att().ot.create(actor, { date, startTime: '17:30', endTime: '23:00', reason: 'Quá giờ' }));
-  const [row] = await att().ot.create(actor, { date, startTime: '17:30', endTime: '19:30', reason: 'Phát hành' });
+  await expectCode('MSG-ATT-04', () => sendOt(c, actor, { date, startTime: '16:00', endTime: '18:00', reason: 'Trùng ca' }));
+  await expectCode('MSG-ATT-04', () => sendOt(c, actor, { date, startTime: '17:30', endTime: '23:00', reason: 'Quá giờ' }));
+  const [row] = await sendOt(c, actor, { date, startTime: '17:30', endTime: '19:30', reason: 'Phát hành' });
   assert.equal(row.status, 'PENDING');
   await att().ot.approve(await manager(), row.id);
   await punchAt(date, ['08:00', '12:00', '13:00', '19:10']);
@@ -214,7 +214,7 @@ test('OT: trùng ca, vượt giới hạn bị chặn; duyệt rồi tính thự
   assert.equal(sheet.find((r) => r.employeeId === f.staff.id)!.ot.WORKDAY, 1.5);
 
   setClock('2026-11-12 09:00:00');
-  const [team] = await att().ot.create(await manager(), { date: '2026-11-12', startTime: '18:00', endTime: '19:00', reason: 'Trực', employeeIds: [f.staff.id] });
+  const [team] = await sendOt(c, await manager(), { date: '2026-11-12', startTime: '18:00', endTime: '19:00', reason: 'Trực', employeeIds: [f.staff.id] });
   assert.equal(team.status, 'APPROVED');
   setClock(`${MONDAY} 19:00:00`);
 });
@@ -488,5 +488,17 @@ test('Đơn đổi ca tạo bằng câu trả lời theo form: thiếu trường
 
   const row = await sendShiftChange(c, await staff(), { dates: ['2026-11-24', '2026-11-25'], dayTemplateId, reason: 'Việc nhà' });
   assert.deepEqual((await shiftChanges.list(await staff())).find((r) => r.request.id === row.id)!.dates, ['2026-11-24', '2026-11-25']);
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('Đơn OT tạo bằng câu trả lời theo form: thiếu trường báo theo từng trường, quản lý chọn nhân viên trong Team thì duyệt luôn', async () => {
+  const system = (await c.modules.core.services.workflows.activeTypes('ot')).find((t) => t.isSystem)!;
+  setClock('2026-11-17 09:00:00');
+  const missing = await att().ot.create(await staff(), { requestTypeId: system.id, answers: { date: '2026-11-18' } }).catch((e) => e);
+  assert.equal(missing.code, 'VALIDATION');
+  assert.deepEqual(missing.details.issues.map((i: { field: string }) => i.field), ['startTime', 'endTime', 'reason']);
+
+  const [team] = await sendOt(c, await manager(), { date: '2026-11-18', startTime: '18:00', endTime: '19:00', reason: 'Trực', employeeIds: [f.staff.id] });
+  assert.equal(team.status, 'APPROVED');
   setClock(`${MONDAY} 19:00:00`);
 });

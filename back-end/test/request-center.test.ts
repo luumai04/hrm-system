@@ -4,7 +4,7 @@ import { personalSchema } from '../src/modules/core/models/employee.validation.t
 import { findTypeByCode } from '../src/modules/lvo/models/leave.repo.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { parse } from '../src/shared/http.ts';
-import { actorOf, boot, closeDb, orgFixture, sendResignation } from './helpers.ts';
+import { actorOf, boot, closeDb, orgFixture, sendResignation, sendOt } from './helpers.ts';
 
 // Màn Đơn từ đọc một danh sách từ LVO, gom theo 3 nhóm đơn (chốt 17/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -24,7 +24,7 @@ before(async () => {
   const unpaid = (await findTypeByCode('KL'))!.id;
   await lvo.services.leaves.create(await staff(), { typeId: unpaid, fromDate: '2026-12-21', toDate: '2026-12-22', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc nhà' }, []);
   await lvo.services.onsite.create(await staff(), { kind: 'CUSTOMER', title: 'Triển khai', locationId: location.id, fromDate: '2026-12-28', toDate: '2026-12-28', purpose: 'Gặp khách', memberIds: [], requestTypeId: null });
-  await att.services.ot.create(await staff(), { date: '2026-12-15', startTime: '18:00', endTime: '19:00', reason: 'Trực hệ thống' });
+  await sendOt(c, await staff(), { date: '2026-12-15', startTime: '18:00', endTime: '19:00', reason: 'Trực hệ thống' });
   await sendResignation(core.services, await staff(), '2027-01-29', 'Chuyển chỗ ở');
   const row = (await core.services.employees.detail(await staff(), f.staff.id)) as unknown as Record<string, unknown>;
   await core.services.profileRequests.create(await staff(), parse(personalSchema, { ...row, major: 'Công nghệ thông tin' }), 'Bổ sung bằng', []);

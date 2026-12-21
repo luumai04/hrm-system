@@ -167,7 +167,7 @@ const approved = await leaves.create(long, leaveInput(nextWorkday(3), 'Về quê
 await leaves.approve(bao, approved.id);
 await leaves.create(anh, leaveInput(nextWorkday(5), 'Đưa con đi khám'), []);
 await leaves.create(await actorOf('minh.cao@saomai.vn'), leaveInput(nextWorkday(4), 'Giải quyết thủ tục hành chính'), []);
-await ot.create(yen, { date: nextWorkday(1), startTime: '17:30', endTime: '19:30', reason: 'Kiểm thử trước khi phát hành' });
+await ot.createDefault(yen, { date: nextWorkday(1), startTime: '17:30', endTime: '19:30', reason: 'Kiểm thử trước khi phát hành' });
 
 const yesterday = addDays(today(), -1);
 const missing = (await container.modules.att.services.timesheet.dayDetail(ha, team[0].id, weekday(yesterday) <= 5 ? yesterday : addDays(today(), -3))).shifts[1];

@@ -9,7 +9,7 @@ import * as requestRepo from '../src/modules/att/models/request.repo.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { notifications } from '../src/shared/schema.ts';
-import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, sendResignation, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, sendResignation, SYSTEM_HR, sendOt } from './helpers.ts';
 
 // Vòng đời nhân viên (chủ dự án chốt 19/11/2026): hậu quả khi nghỉ việc, hồ sơ cần hoàn tất, đơn xin nghỉ việc.
 let c: Awaited<ReturnType<typeof boot>>;
@@ -60,8 +60,8 @@ test('Nghỉ việc có hiệu lực: hủy đơn đang chờ và đơn đã duy
   const start = await balance();
 
   // OT: một yêu cầu chờ duyệt, một đã duyệt sau ngày nghỉ.
-  const [otPending] = await att().ot.create(actor, { date: '2026-11-04', startTime: '17:30', endTime: '19:30', reason: 'Phát hành' });
-  const [otAfter] = await att().ot.create(actor, { date: '2026-11-16', startTime: '17:30', endTime: '19:30', reason: 'Phát hành' });
+  const [otPending] = await sendOt(c, actor, { date: '2026-11-04', startTime: '17:30', endTime: '19:30', reason: 'Phát hành' });
+  const [otAfter] = await sendOt(c, actor, { date: '2026-11-16', startTime: '17:30', endTime: '19:30', reason: 'Phát hành' });
   await att().ot.approve(await manager(), otAfter.id);
 
   // Onsite: một đợt đi một mình, một đợt Manager phân công cả hai người.

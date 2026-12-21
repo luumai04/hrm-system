@@ -214,50 +214,32 @@ test('Trường thêm của loại đơn đi qua được cả JSON lẫn multip
   assert.equal(uploaded.status, 201);
 });
 
-// Test gọi qua API vì controller lọc bỏ khóa không khai báo, gọi thẳng service thì không thấy.
-test('Đơn OT, điều chỉnh công nhận trường HR thêm khi gửi qua API', async () => {
+// Gọi qua API vì controller lọc bỏ khóa không khai báo, gọi thẳng service thì không thấy.
+test('Đơn OT, điều chỉnh công: HR thêm trường vào form loại đơn, nhân viên gửi câu trả lời qua API, người duyệt thấy trường thêm', async () => {
   const hrCookie = await loginAs('hr@test.vn', 'Test@123');
   const staffCookie = await loginAs('staff@test.vn', 'Test@123');
   const workflows = (await call('/approval-workflows', { cookie: hrCookie })).body as unknown as { id: number; defaultFor: string | null }[];
-  const shift = await c.modules.att.services.scheduleService.shiftsFromInput({ dayTemplateId: null, shiftIds: [1] });
-  assert.equal(shift.length, 1);
-
   const cases = [
-    { base: 'ot', path: '/att/ot', body: { date: '2026-11-03', startTime: '18:00', endTime: '19:00', reason: 'Kịp tiến độ' } },
+    { base: 'adjustment', path: '/att/adjustments', answers: { date: '2026-11-02', shiftId: 1, kind: 'IN', checkIn: '08:00', reason: 'Quên chấm' } },
+    { base: 'ot', path: '/att/ot', answers: { date: '2026-11-03', startTime: '18:00', endTime: '19:00', reason: 'Kịp tiến độ' } },
   ];
-  for (const { base: root, path, body } of cases) {
+  for (const { base: root, path, answers } of cases) {
+    const template = (await call(`/request-types/form-template/${root}`, { cookie: hrCookie })).body as unknown as { form: { fields: unknown[] }; binding: Record<string, string> };
     const type = await call('/request-types', {
       cookie: hrCookie,
-      body: { code: `HT-${root}`, name: `Có mã dự án ${root}`, base: root, workflowId: workflows.find((w) => w.defaultFor === root)!.id, fields: [{ key: 'project', label: 'Mã dự án', type: 'text', required: true }] },
+      body: { code: `HT-${root}`, name: `Có mã dự án ${root}`, base: root, workflowId: workflows.find((w) => w.defaultFor === root)!.id, form: { form: { fields: [...template.form.fields, { key: 'project', type: 'text', label: 'Mã dự án', required: true }] }, binding: template.binding } },
     });
     assert.equal(type.status, 201, JSON.stringify(type.body));
-    const sent = await call(path, { cookie: staffCookie, body: { ...body, requestTypeId: (type.body as unknown as { id: number }).id, extra: { project: 'DA01' } } });
+    const requestTypeId = (type.body as unknown as { id: number }).id;
+
+    const missing = await call(path, { cookie: staffCookie, body: { requestTypeId, answers } });
+    assert.equal(missing.status, 422, root);
+    const sent = await call(path, { cookie: staffCookie, body: { requestTypeId, answers: { ...answers, project: 'DA01' } } });
     assert.equal(sent.status, 201, `${root}: ${JSON.stringify(sent.body)}`);
     const row = ([sent.body].flat() as unknown as { id: number }[])[0]!;
     const trail = await call(`${path}/${row.id}/approval`, { cookie: staffCookie });
     assert.equal((trail.body as unknown as { fields: { text: string }[] }).fields[0]?.text, 'DA01', root);
+    // Gửi kiểu cũ (từng giá trị rời) không còn được nhận.
+    assert.equal((await call(path, { cookie: staffCookie, body: { requestTypeId, ...answers } })).status, 422, root);
   }
-});
-
-test('Đơn điều chỉnh công: HR thêm trường vào form loại đơn, nhân viên gửi câu trả lời qua API, người duyệt thấy trường thêm', async () => {
-  const hrCookie = await loginAs('hr@test.vn', 'Test@123');
-  const staffCookie = await loginAs('staff@test.vn', 'Test@123');
-  const workflows = (await call('/approval-workflows', { cookie: hrCookie })).body as unknown as { id: number; defaultFor: string | null }[];
-  const template = (await call('/request-types/form-template/adjustment', { cookie: hrCookie })).body as unknown as { form: { fields: unknown[] }; binding: Record<string, string> };
-  const type = await call('/request-types', {
-    cookie: hrCookie,
-    body: { code: 'HT-adj', name: 'Điều chỉnh có mã dự án', base: 'adjustment', workflowId: workflows.find((w) => w.defaultFor === 'adjustment')!.id, form: { form: { fields: [...template.form.fields, { key: 'project', type: 'text', label: 'Mã dự án', required: true }] }, binding: template.binding } },
-  });
-  assert.equal(type.status, 201, JSON.stringify(type.body));
-  const requestTypeId = (type.body as unknown as { id: number }).id;
-  const answers = { date: '2026-11-02', shiftId: 1, kind: 'IN', checkIn: '08:00', reason: 'Quên chấm' };
-
-  const missing = await call('/att/adjustments', { cookie: staffCookie, body: { requestTypeId, answers } });
-  assert.equal(missing.status, 422);
-  const sent = await call('/att/adjustments', { cookie: staffCookie, body: { requestTypeId, answers: { ...answers, project: 'DA01' } } });
-  assert.equal(sent.status, 201, JSON.stringify(sent.body));
-  const trail = await call(`/att/adjustments/${(sent.body as unknown as { id: number }).id}/approval`, { cookie: staffCookie });
-  assert.equal((trail.body as unknown as { fields: { text: string }[] }).fields[0]?.text, 'DA01');
-  // Gửi kiểu cũ (từng giá trị rời) không còn được nhận.
-  assert.equal((await call('/att/adjustments', { cookie: staffCookie, body: { requestTypeId, ...answers } })).status, 422);
 });

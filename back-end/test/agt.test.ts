@@ -7,7 +7,7 @@ import { PROMPT_VERSION, SUMMARY_PROMPT, systemPrompt, toolData } from '../src/m
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { saveSetting } from '../src/shared/settings.ts';
-import { actorOf, boot, closeDb, expectCode, orgFixture } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, orgFixture, sendOt } from './helpers.ts';
 import { makePdf, startFakeLlm, type AgentStep } from './fake-llm.ts';
 
 // AGT-01, 02, 03 và các quyết định của chủ dự án 13/12/2026.
@@ -332,8 +332,8 @@ test('Kết quả công cụ nằm trong thẻ <du_lieu>; câu trả lời ghi p
 
 test('Báo cáo nhanh OT cả nhóm: team = true trả từng người trong phạm vi được xem, theo cùng công thức với từng người', async () => {
   const att = c.modules.att.services;
-  await att.ot.create(await staff(), { date: '2026-11-05', startTime: '18:00', endTime: '20:00', reason: 'Phát hành' });
-  await att.ot.create(await hr(), { date: '2026-11-05', startTime: '18:00', endTime: '19:00', reason: 'Chốt công' });
+  await sendOt(c, await staff(), { date: '2026-11-05', startTime: '18:00', endTime: '20:00', reason: 'Phát hành' });
+  await sendOt(c, await hr(), { date: '2026-11-05', startTime: '18:00', endTime: '19:00', reason: 'Chốt công' });
 
   await ask(await manager(), 'Báo cáo nhanh OT tháng 11 của nhóm tôi', [call('get_ot_summary', { team: true, month: '2026-11' }), say('-')]);
   const team = JSON.parse(lastToolResult());

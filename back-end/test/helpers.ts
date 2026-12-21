@@ -152,3 +152,14 @@ export async function sendShiftChange(
   const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'shift-change' && t.isSystem)!.id;
   return c.modules.att.services.shiftChanges.create(actor, { requestTypeId: id, answers: input });
 }
+
+// Gửi đơn OT bằng loại hệ thống (hoặc loại chỉ định): các trường là câu trả lời theo form mặc định; employeeIds là tạo cho nhân viên.
+export async function sendOt(
+  c: Awaited<ReturnType<typeof boot>>,
+  actor: Actor,
+  input: { date: string; startTime: string; endTime: string; reason: string; employeeIds?: number[] },
+  requestTypeId?: number,
+) {
+  const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'ot' && t.isSystem)!.id;
+  return c.modules.att.services.ot.create(actor, { requestTypeId: id, answers: input });
+}

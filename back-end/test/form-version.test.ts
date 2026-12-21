@@ -17,7 +17,7 @@ const hr = () => actorOf('hr@test.vn');
 const typeOf = async (code: string) => (await c.modules.core.services.workflows.listTypes()).find((t) => t.code === code)!;
 
 // Loại đơn mới của đơn gốc chưa chuyển sang form mới, chưa có phiên bản nào, để các test không lẫn nhau.
-const freshType = async (code: string, base: 'ot' | 'onsite' = 'ot') => {
+const freshType = async (code: string, base = 'onsite' as const) => {
   const { workflows } = c.modules.core.services;
   const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === base)!.id;
   return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base, workflowId, description: null, status: 'ACTIVE' });
@@ -57,7 +57,7 @@ test('Loại đơn chưa lưu form nào thì chưa có phiên bản', async () =
 });
 
 test('Lưu lần đầu là phiên bản 1, sửa nội dung là phiên bản mới, lưu y hệt thì không thêm phiên bản', async () => {
-  const type = await typeOf('OS');
+  const type = await freshType('FST');
   const first = await versions().save(await hr(), type.id, { form: form(field('a', 'text')) });
   assert.equal(first.version, 1);
   assert.equal(first.changed, true);
@@ -81,7 +81,7 @@ test('Đổi mỗi thứ tự trường hay mỗi nhãn cũng là một phiên b
 });
 
 test('Lịch sử xếp mới nhất lên đầu; xem lại được đúng nội dung từng phiên bản', async () => {
-  const type = await typeOf('OT');
+  const type = await freshType('HIS');
   const one = form(field('a', 'text'));
   const two = form(field('a', 'text'), field('b', 'money'));
   await versions().save(await hr(), type.id, { form: one });
@@ -147,7 +147,7 @@ const SPEC: EffectSpec = {
 const WITH_SPEC = form(field('minutes', 'number', { required: true }), field('kind', 'select', { required: true, options: [{ value: 'LATE', label: 'Muộn' }, { value: 'EARLY', label: 'Sớm' }] }), field('note', 'text'));
 
 test('Có tham số effect thì liên kết được kiểm tra: thiếu tham số bắt buộc, sai kiểu, sai cấu hình đều bị chặn', async () => {
-  versions().registerSpec('ot', SPEC);
+  versions().registerSpec('onsite', SPEC);
   const type = await freshType('LK1');
   const binding = { minutes: 'minutes', kind: 'kind' };
 
@@ -169,6 +169,8 @@ test('Phiên bản sau không được bỏ hay đổi kiểu trường đang g�
   const retyped = form(field('minutes', 'text', { required: true }), WITH_SPEC.fields[1]!);
   await expectCode('VALIDATION', async () => versions().save(await hr(), type.id, { form: retyped, binding }));
   assert.equal((await versions().current(type.id))!.version, 1);
+  // Trả lại spec rỗng để các test sau lưu form tự do.
+  versions().registerSpec('onsite', { params: [] });
 });
 
 async function call(path: string, options: { method?: string; body?: unknown; cookie?: string } = {}) {
@@ -182,7 +184,7 @@ async function call(path: string, options: { method?: string; body?: unknown; co
 const loginAs = async (email: string) => (await call('/auth/login', { body: { email, password: 'Test@123' } })).cookie!;
 
 test('API: HR lưu, xem lịch sử và khôi phục; nhân viên không có quyền; form sai trả từng lỗi', async () => {
-  const type = await freshType('API', 'onsite');
+  const type = await freshType('API');
   const hrCookie = await loginAs('hr@test.vn');
   const staffCookie = await loginAs('staff@test.vn');
   const path = `/request-types/${type.id}/form`;

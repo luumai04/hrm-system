@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { setClock } from '../src/shared/clock.ts';
 import { sendFile } from '../src/shared/files.ts';
 import type { LayoutItem } from '../src/modules/core/models/request-fields.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendLateEarly, sendResignation, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendLateEarly, sendOt, sendResignation, SYSTEM_HR } from './helpers.ts';
 
 // Trường HR thêm cho từng loại đơn (chủ dự án chốt 18/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -165,16 +165,19 @@ test('Loại nghỉ cũng khai được trường riêng', async () => {
 
 test('Đơn sửa công và xin nghỉ việc dùng trường của loại hệ thống khi người gửi không chọn loại', async () => {
   const system = async (base: 'ot' | 'resignation') => (await core().workflows.listTypes()).find((t) => t.base === base && t.isSystem)!;
-  const ots = await system('ot');
-  await core().workflows.saveType(await hr(), ots.id, { code: ots.code, name: ots.name, base: 'ot', workflowId: ots.workflowId, description: null, status: 'ACTIVE', fields: [{ key: 'project', label: 'Mã dự án', type: 'text', required: true }] });
-  // Xin nghỉ việc dùng form: thêm trường Mã dự án bắt buộc vào phiên bản mới.
-  const quit = await system('resignation');
-  const template = core().formVersions.templateFor('resignation')!;
-  await core().formVersions.save(await hr(), quit.id, { form: { fields: [...template.form.fields, { key: 'project', type: 'text', label: 'Mã dự án', required: true }] }, binding: template.binding });
+  // OT và xin nghỉ việc dùng form: thêm trường Mã dự án bắt buộc vào phiên bản mới.
+  const withProject = async (base: 'ot' | 'resignation') => {
+    const type = await system(base);
+    const template = core().formVersions.templateFor(base)!;
+    await core().formVersions.save(await hr(), type.id, { form: { fields: [...template.form.fields, { key: 'project', type: 'text', label: 'Mã dự án', required: true }] }, binding: template.binding });
+    return type;
+  };
+  const ots = await withProject('ot');
+  await withProject('resignation');
   const ot = { date: '2026-12-15', startTime: '18:00', endTime: '20:00', reason: 'Gấp tiến độ' };
-  await expectCode('VALIDATION', async () => att().ot.create(await staff(), ot));
+  await expectCode('VALIDATION', async () => sendOt(c, await staff(), ot));
   await expectCode('VALIDATION', async () => att().ot.check(await staff(), ot));
-  const [row] = await att().ot.create(await staff(), { ...ot, extra: { project: 'DA01' } });
+  const [row] = await att().ot.create(await staff(), { requestTypeId: ots.id, answers: { ...ot, project: 'DA01' } });
   assert.equal((await att().ot.trail(await manager(), row.id)).fields[0].text, 'DA01');
 
   await expectCode('VALIDATION', async () => sendResignation(core(), await staff(), '2027-02-01', 'Chuyển nhà'));
@@ -185,7 +188,7 @@ test('Đơn sửa công và xin nghỉ việc dùng trường của loại hệ 
 test('Đơn thuộc loại HR tạo hiện đúng tên loại ở danh sách và hộp duyệt', async () => {
   const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'ot')!.id;
   const type = await core().workflows.saveType(await hr(), null, { code: 'OTDA', name: 'Làm thêm cho dự án', base: 'ot', workflowId, description: null, status: 'ACTIVE' });
-  const [row] = await att().ot.create(await staff(), { date: '2026-12-16', startTime: '18:00', endTime: '19:00', reason: 'Kịp tiến độ', requestTypeId: type.id });
+  const [row] = await sendOt(c, await staff(), { date: '2026-12-16', startTime: '18:00', endTime: '19:00', reason: 'Kịp tiến độ' }, type.id);
   const listed = (await lvo().requestCenter.list(await hr())).find((r) => r.kind === 'ot' && r.id === row.id)!;
   assert.equal(listed.title, 'Làm thêm cho dự án');
   const waiting = (await c.modules.home.services.home.inbox(await manager())).find((r) => r.type === 'ot' && r.id === row.id)!;

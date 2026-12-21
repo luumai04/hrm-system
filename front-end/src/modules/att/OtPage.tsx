@@ -1,14 +1,13 @@
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
-import { FilterSelect, FormDialog, type FormValues } from '@/components/data/form';
+import { lazy, Suspense, useState } from 'react';
+import { FilterSelect } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, shiftDate, todayText } from '@/lib/format';
-import { useAction, useCreateDialog, useEmployeeOptions, useFetch } from '@/lib/hooks';
-import { useRequestTypeField } from '@/lib/request-fields';
+import { useAction, useCreateDialog, useFetch } from '@/lib/hooks';
 import { REQUEST_STATUSES, toOptions } from '@/lib/labels';
 
 interface OtRow {
@@ -17,25 +16,22 @@ interface OtRow {
   actualMinutes: number | null;
 }
 
+// Tạo yêu cầu OT dùng form Tạo đơn từ của loại OT; trang này chỉ giữ danh sách.
+const CreateRequest = lazy(() => import('@/modules/lvo/requests/CreateRequest').then((m) => ({ default: m.CreateRequest })));
+const OT_PRESET = { base: 'ot', params: {} };
+
 const RANGE = { from: shiftDate(todayText(), -90), to: shiftDate(todayText(), 60) };
 
 // ATT F08: yêu cầu làm thêm giờ, một mục riêng trong module Đơn từ.
 export function OtPage() {
   const { me, can } = useAuth();
   const canTeam = can('att.ot', 'approve');
-  const [creating, setCreating, preset] = useCreateDialog();
+  const [creating, setCreating] = useCreateDialog();
   const [owner, setOwner] = useState(canTeam ? '' : 'mine');
   const [status, setStatus] = useState('');
   const query = useFetch<OtRow[]>('/att/ot', RANGE);
-  const team = useEmployeeOptions();
   const refresh = ['/att', '/home'];
   const cancel = useAction((id: number) => api.post(`/att/ot/${id}/cancel`), { refresh, success: 'Đã hủy yêu cầu.' });
-  const kinds = useRequestTypeField('ot', can('att.ot', 'create'));
-  const send = async (v: FormValues) => {
-    const { values, extra } = await kinds.split(v);
-    return api.post('/att/ot', { ...values, extra, requestTypeId: kinds.toId(values.requestTypeId), employeeIds: (values.employeeIds as string[] | undefined)?.map(Number) });
-  };
-  const create = useAction(send, { refresh, success: 'Đã gửi yêu cầu OT.', onDone: () => setCreating(false) });
   const visible = (rows: OtRow[]) =>
     rows.filter((r) => (owner === 'mine' ? r.request.employeeId === me?.employeeId : owner === 'team' ? r.request.employeeId !== me?.employeeId : true) && (!status || r.request.status === status));
   return (
@@ -66,23 +62,11 @@ export function OtPage() {
           )}
         </DataBlock>
       </Panel>
-      <FormDialog
-        open={creating}
-        onOpenChange={setCreating}
-        title="Tạo yêu cầu OT"
-        submitLabel="Gửi"
-        busy={create.isPending}
-        initial={{ date: todayText(), requestTypeId: preset ?? kinds.initial }}
-        onChange={kinds.onChange}
-        fields={kinds.arrange([
-          { name: 'date', label: 'Ngày', type: 'date', required: true },
-          { name: 'startTime', label: 'Giờ bắt đầu', type: 'time', required: true },
-          { name: 'endTime', label: 'Giờ kết thúc', type: 'time', required: true },
-          { name: 'reason', label: 'Lý do', type: 'textarea', required: true },
-          ...(canTeam ? [{ name: 'employeeIds', label: 'Tạo cho nhân viên trong Team', type: 'multi' as const, options: team, help: 'Bỏ trống là tạo cho bạn. Tạo cho Team thì được duyệt ngay.' }] : []),
-        ])}
-        onSubmit={(v) => create.mutate(v)}
-      />
+      {creating ? (
+        <Suspense fallback={null}>
+          <CreateRequest open title="Tạo yêu cầu OT" preset={OT_PRESET} onOpenChange={setCreating} />
+        </Suspense>
+      ) : null}
     </>
   );
 }
