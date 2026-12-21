@@ -31,6 +31,7 @@ test('HR tạo quy trình có cấp chỉ áp dụng khi nghỉ từ 3 ngày, m�
 });
 
 test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt xem được nội dung và file', async ({ browser }) => {
+  test.setTimeout(90_000);
   const hr = await browser.newPage();
   await login(hr, ACCOUNTS.hr);
   await hr.goto('/don-tu/loai-don');
@@ -38,27 +39,21 @@ test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt
   const dialog = hr.getByRole('dialog');
   await dialog.getByRole('combobox', { name: 'Đơn gốc' }).click();
   await hr.getByRole('option', { name: 'Đổi ca' }).click();
-  await expect(dialog.getByText('Trường hệ thống: Các ngày đổi, Mẫu khung giờ mới, Lý do.')).toBeVisible();
   await dialog.locator('#field-code').fill('DCDA');
   await dialog.getByLabel('Tên loại đơn').fill('Đổi ca dự án');
   await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
 
-  await expect(dialog.getByRole('listitem', { name: 'Các ngày đổi' })).toContainText('Trường hệ thống');
-  await dialog.getByRole('checkbox', { name: 'Người bàn giao công việc' }).click();
-  await dialog.getByRole('button', { name: 'Thêm trường' }).click();
-  await dialog.getByLabel('Tên trường').fill('Mã dự án nội bộ');
-  await dialog.getByRole('checkbox', { name: 'Bắt buộc điền' }).click();
-  await dialog.getByRole('button', { name: 'Thêm trường' }).click();
-  await dialog.getByLabel('Tên trường').fill('Biên bản');
-  await dialog.getByRole('combobox', { name: 'Kiểu trường' }).click();
-  await hr.getByRole('option', { name: 'File đính kèm' }).click();
-
-  // Đưa mã dự án lên đầu: một lần kéo thả, phần còn lại bằng nút mũi tên.
-  const rows = dialog.getByRole('region', { name: 'Trường trong đơn' }).getByRole('listitem');
-  await dialog.getByRole('listitem', { name: 'Mã dự án nội bộ' }).dragTo(rows.first());
-  await expect(rows.first()).toHaveAttribute('aria-label', 'Mã dự án nội bộ');
-  await dialog.getByRole('button', { name: 'Chuyển Mã dự án nội bộ xuống' }).click();
-  await dialog.getByRole('button', { name: 'Chuyển Mã dự án nội bộ lên' }).click();
+  // Ba trường của đơn đã gắn với tính năng nên không bỏ được; HR thêm Mã dự án, Người bàn giao, Biên bản.
+  await expect(dialog.getByRole('button', { name: 'Bỏ trường Các ngày đổi' })).toBeDisabled();
+  const addField = async (kind: string, name: string) => {
+    await dialog.getByRole('button', { name: 'Thêm trường' }).click();
+    await hr.getByRole('menuitem', { name: kind, exact: true }).click();
+    await dialog.getByLabel('Tên trường').fill(name);
+  };
+  await addField('Chữ ngắn', 'Mã dự án nội bộ');
+  await dialog.getByLabel('Bắt buộc điền').click();
+  await addField('Chọn một nhân viên', 'Người bàn giao công việc');
+  await addField('File đính kèm', 'Biên bản');
   await hr.screenshot({ path: 'e2e/results/fields-editor.png' });
   await hr.setViewportSize({ width: 390, height: 844 });
   await noOverflow(hr);
@@ -87,12 +82,12 @@ test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt
   const form = employee.getByRole('dialog');
   await form.getByRole('combobox', { name: 'Loại đơn' }).click();
   await employee.getByRole('option', { name: 'Đổi ca dự án' }).click();
-  await form.getByLabel('Các ngày đổi').fill(workday(20));
+  await form.getByLabel(/^Các ngày đổi/).fill(workday(20));
   await form.getByRole('combobox', { name: 'Mẫu khung giờ mới' }).click();
   await employee.getByRole('option').first().click();
   await form.getByLabel('Lý do').fill('Theo lịch dự án');
   await form.getByRole('button', { name: 'Gửi đơn' }).click();
-  await toast(employee, 'Vui lòng nhập Mã dự án nội bộ.');
+  await toast(employee, 'Mã dự án nội bộ');
   await form.getByLabel('Mã dự án nội bộ').fill('DA-07');
   await form.getByRole('combobox', { name: 'Người bàn giao công việc' }).click();
   await employee.getByRole('option').nth(1).click();

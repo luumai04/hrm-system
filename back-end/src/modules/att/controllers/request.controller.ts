@@ -4,12 +4,8 @@ import type { RequestStatus } from '../../core/index.ts';
 import type { createAdjustmentService, createOtService, createShiftChangeService } from '../services/request.services.ts';
 import { rangeFrom } from './range.ts';
 
-const shiftChangeSchema = z.object({
-  days: z.array(z.object({ date: dateStr, dayTemplateId: optionalId, shiftId: optionalId })).min(1, 'Chọn ít nhất 1 ngày.'),
-  reason,
-  requestTypeId: optionalId,
-  extra: extraFields,
-});
+// Đơn đổi ca gửi theo câu trả lời của form loại đơn.
+const shiftChangeSchema = z.object({ requestTypeId: id, answers: z.record(z.string(), z.unknown()) });
 
 // Đơn điều chỉnh gửi theo câu trả lời của form loại đơn; HR điều chỉnh trực tiếp thì gửi thẳng từng giá trị.
 const adjustmentSchema = z.object({ requestTypeId: id, answers: z.record(z.string(), z.unknown()) });

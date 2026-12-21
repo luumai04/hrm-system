@@ -141,3 +141,14 @@ export async function sendAdjustment(
   const answers = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== null && v !== undefined));
   return c.modules.att.services.adjustments.create(actor, { requestTypeId: id, answers });
 }
+
+// Gửi đơn đổi ca bằng loại hệ thống (hoặc loại chỉ định): các ngày đổi và mẫu khung giờ mới là câu trả lời theo form mặc định.
+export async function sendShiftChange(
+  c: Awaited<ReturnType<typeof boot>>,
+  actor: Actor,
+  input: { dates: string[]; dayTemplateId: number; reason: string },
+  requestTypeId?: number,
+) {
+  const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'shift-change' && t.isSystem)!.id;
+  return c.modules.att.services.shiftChanges.create(actor, { requestTypeId: id, answers: input });
+}

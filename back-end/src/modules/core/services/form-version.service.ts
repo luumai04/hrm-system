@@ -14,7 +14,7 @@ const FN = 'core.approval';
 const NO_PARAMS: EffectSpec = { params: [] };
 
 // Đơn gốc đã chuyển sang tạo đơn bằng form mới (chủ dự án chốt 18/12/2026, bước 7); thêm dần từng đơn gốc.
-export const FORM_BASES: ApprovalType[] = ['proposal', 'resignation', 'late-early', 'adjustment'];
+export const FORM_BASES: ApprovalType[] = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change'];
 
 export interface VersionInput {
   form: unknown;

@@ -90,15 +90,21 @@ export function createShiftChangeService({ core, absence, periods, processing, s
     async (c) => ((await absence.absencesOn(c.employeeId, c.date)).some((a) => a.session === 'ALL') ? { code: 'VALIDATION', message: `Ngày ${dm(c.date)} đã có đơn nghỉ cả ngày được duyệt.` } : null),
   ];
 
-  async function create(actor: Actor, input: { days: { date: string; dayTemplateId: number | null; shiftId: number | null }[]; reason: string; requestTypeId?: number | null; extra?: Record<string, unknown> }) {
+  // Ngày đổi, mẫu khung giờ mới và lý do lưu ở bảng riêng của đơn; trường HR thêm nằm trong bản chụp theo phiên bản form.
+  const NATIVE = ['dates', 'dayTemplateId', 'reason'];
+
+  async function create(actor: Actor, input: { requestTypeId: number; answers: Record<string, unknown> }) {
     const employeeId = employeeIdOf(actor);
-    if (!input.days.length || input.days.length > 31) fail('VALIDATION', 'Yêu cầu đổi ca gồm 1 đến 31 ngày.');
-    for (const day of input.days) await assertRules(dayRules, { employeeId, date: day.date });
-    await periods.assertOpen(input.days.map((d) => d.date));
+    const requestTypeId = (await requestTypeFor('shift-change', input.requestTypeId)) ?? fail('VALIDATION', 'Loại đơn không đúng.');
+    const sent = await prepareSubmission(actor, requestTypeId, input.answers, NATIVE);
+    const dates = sent.params.dates as string[];
+    const days = dates.map((date) => ({ date, dayTemplateId: Number(sent.params.dayTemplateId), shiftId: null }));
+    if (!days.length || days.length > 31) fail('VALIDATION', 'Yêu cầu đổi ca gồm 1 đến 31 ngày.');
+    for (const day of days) await assertRules(dayRules, { employeeId, date: day.date });
+    await periods.assertOpen(dates);
     return tx(async () => {
-      const requestTypeId = await requestTypeFor('shift-change', input.requestTypeId);
-      const row = await repo.insertShiftChange({ code: await requestCode('DC'), employeeId, reason: input.reason, requestTypeId }, input.days);
-      await saveRequestFields(actor, 'shift-change', row.id, await typeLayout(requestTypeId), input.extra);
+      const row = await repo.insertShiftChange({ code: await requestCode('DC'), employeeId, reason: String(sent.params.reason), requestTypeId }, days);
+      await sent.save('shift-change', row.id);
       await flow.notifySubmitted(row, await newRequestNotice(core, employeeId, 'Có yêu cầu đổi ca mới'));
       return row;
     });

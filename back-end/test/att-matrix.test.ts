@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { setClock } from '../src/shared/clock.ts';
-import { actorOf, boot, closeDb, orgFixture, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, orgFixture, sendShiftChange, SYSTEM_HR } from './helpers.ts';
 
 // Bảng chấm công toàn công ty: ma trận nhân viên × ngày, HR và Admin xem cả công ty (quyết định của chủ dự án).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -96,7 +96,8 @@ test('Ca: theo lịch hiệu lực, có lịch ghi đè thì thay lịch gốc, 
   await scheduleService.setCell(await hr(), { employeeId: f.staff.id, date: draftDate, dayTemplateId: null, shiftIds: [late.id] });
   assert.deepEqual((await staffRow({ from: draftDate, to: draftDate })).cells[draftDate].shifts, []);
 
-  const request = await shiftChanges.create(await staff(), { days: [{ date, dayTemplateId: null, shiftId: late.id }], reason: 'Việc nhà' });
+  const dayTemplateId = (await shiftService.saveDayTemplate(SYSTEM_HR, null, { name: 'Zz chỉ ca tối', shiftIds: [late.id] }))!.id;
+  const request = await sendShiftChange(c, await staff(), { dates: [date], dayTemplateId, reason: 'Việc nhà' });
   await shiftChanges.approve(await manager(), request.id);
   assert.deepEqual((await staffRow(week)).cells[date].shifts.map((s) => s.code), ['TOI']);
 });

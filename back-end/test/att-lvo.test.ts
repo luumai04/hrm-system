@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { setClock } from '../src/shared/clock.ts';
 import { saveSetting, setting } from '../src/shared/settings.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendAdjustment, sendLateEarly, setDefaultLevels, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendAdjustment, sendLateEarly, sendShiftChange, setDefaultLevels, SYSTEM_HR } from './helpers.ts';
 
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
@@ -259,8 +259,9 @@ test('F06-F08: đổi ca ghi đè lịch hiệu lực, lịch gốc giữ nguyê
   const { shiftService, shiftChanges, scheduleService } = att();
   const night = await shiftService.createShift(SYSTEM_HR, { code: 'TOI', name: 'Ca tối', startTime: '14:00', endTime: '22:00', breakStart: null, breakEnd: null, workValue: 1, flexMinutes: 5, earlyWindow: 60, lateWindow: 60, color: null });
   const date = '2026-11-13';
-  const request = await shiftChanges.create(await staff(), { days: [{ date, dayTemplateId: null, shiftId: night.id }], reason: 'Việc nhà' });
-  await expectCode('MSG-ATT-05', async () => shiftChanges.create(await staff(), { days: [{ date, dayTemplateId: null, shiftId: night.id }], reason: 'Trùng' }));
+  const dayTemplateId = (await shiftService.saveDayTemplate(SYSTEM_HR, null, { name: 'Zz chỉ ca tối', shiftIds: [night.id] }))!.id;
+  const request = await sendShiftChange(c, await staff(), { dates: [date], dayTemplateId, reason: 'Việc nhà' });
+  await expectCode('MSG-ATT-05', async () => sendShiftChange(c, await staff(), { dates: [date], dayTemplateId, reason: 'Trùng' }));
   await shiftChanges.approve(await manager(), request.id);
   assert.deepEqual((await scheduleService.effectiveShifts(f.staff.id, date)).map((s) => s.code), ['TOI']);
   await shiftChanges.cancel(await staff(), request.id);
@@ -473,4 +474,19 @@ test('Đơn đi muộn, về sớm tạo bằng câu trả lời theo form: thi�
   assert.deepEqual([row.date, row.shiftId, row.kind, row.minutes, row.reason], [date, morning.id, 'LATE', 10, 'Kẹt xe']);
   assert.ok(row.requestTypeId);
   await saveSetting('att.late_early_max', limit);
+});
+
+test('Đơn đổi ca tạo bằng câu trả lời theo form: thiếu trường báo theo từng trường, nhiều ngày thành một đơn nhiều dòng', async () => {
+  const { shiftService, shiftChanges } = att();
+  const system = (await c.modules.core.services.workflows.activeTypes('shift-change')).find((t) => t.isSystem)!;
+  const dayTemplateId = (await shiftService.listDayTemplates())[0].id;
+  setClock('2026-11-02 09:00:00');
+
+  const missing = await shiftChanges.create(await staff(), { requestTypeId: system.id, answers: { dayTemplateId } }).catch((e) => e);
+  assert.equal(missing.code, 'VALIDATION');
+  assert.deepEqual(missing.details.issues.map((i: { field: string }) => i.field), ['dates', 'reason']);
+
+  const row = await sendShiftChange(c, await staff(), { dates: ['2026-11-24', '2026-11-25'], dayTemplateId, reason: 'Việc nhà' });
+  assert.deepEqual((await shiftChanges.list(await staff())).find((r) => r.request.id === row.id)!.dates, ['2026-11-24', '2026-11-25']);
+  setClock(`${MONDAY} 19:00:00`);
 });

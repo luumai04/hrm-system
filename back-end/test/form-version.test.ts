@@ -17,10 +17,10 @@ const hr = () => actorOf('hr@test.vn');
 const typeOf = async (code: string) => (await c.modules.core.services.workflows.listTypes()).find((t) => t.code === code)!;
 
 // Loại đơn mới của đơn gốc chưa chuyển sang form mới, chưa có phiên bản nào, để các test không lẫn nhau.
-const freshType = async (code: string) => {
+const freshType = async (code: string, base: 'ot' | 'onsite' = 'ot') => {
   const { workflows } = c.modules.core.services;
-  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === 'ot')!.id;
-  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base: 'ot', workflowId, description: null, status: 'ACTIVE' });
+  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === base)!.id;
+  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base, workflowId, description: null, status: 'ACTIVE' });
 };
 
 const field = (key: string, type: Field['type'], more: Partial<Field> = {}): Field => ({ key, type, label: `Trường ${key}`, required: false, ...more });
@@ -51,7 +51,7 @@ after(async () => {
 });
 
 test('Loại đơn chưa lưu form nào thì chưa có phiên bản', async () => {
-  const type = await typeOf('DC');
+  const type = await freshType('NOV');
   assert.equal(await versions().current(type.id), null);
   assert.deepEqual(await versions().history(type.id), []);
 });
@@ -182,7 +182,7 @@ async function call(path: string, options: { method?: string; body?: unknown; co
 const loginAs = async (email: string) => (await call('/auth/login', { body: { email, password: 'Test@123' } })).cookie!;
 
 test('API: HR lưu, xem lịch sử và khôi phục; nhân viên không có quyền; form sai trả từng lỗi', async () => {
-  const type = await typeOf('DC');
+  const type = await freshType('API', 'onsite');
   const hrCookie = await loginAs('hr@test.vn');
   const staffCookie = await loginAs('staff@test.vn');
   const path = `/request-types/${type.id}/form`;

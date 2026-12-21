@@ -1,4 +1,4 @@
-import type { Field, FormValues, Option } from '@/components/data/form';
+import type { Option } from '@/components/data/form';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { todayText } from '@/lib/format';
@@ -31,46 +31,40 @@ function Detail({ item, showImpact, children }: DetailProps) {
   });
 }
 
-function useCreate({ open, draft, types }: CreateContext): CreateForm {
+function useCreate({ draft, types }: CreateContext): CreateForm {
   const { me, can } = useAuth();
-  const templates = useFetch<{ id: number; name: string; status: string }[]>(open && can('att.shift_change', 'create') ? '/att/day-templates' : null);
   const creatable: Record<string, boolean> = { [ADJUST]: can('att.adjustment', 'create'), [CHANGE]: can('att.shift_change', 'create'), [LATE_EARLY]: can('att.late_early', 'create'), ot: can('att.ot', 'create') };
 
   const requestType = typeIn(types, draft);
   const base = requestType && creatable[requestType.base] ? requestType.base : '';
-  const baseOf = (v: FormValues) => typeIn(types, v)?.base;
-  // Đi muộn, về sớm và điều chỉnh công dùng form HR dựng: ô Ca chỉ liệt kê ca của ngày đã chọn ở trường gắn tham số Ngày.
-  const designed = requestType && (base === LATE_EARLY || base === ADJUST) && requestType.form ? requestType : null;
+  // Đi muộn, về sớm, điều chỉnh công, đổi ca dùng form HR dựng; OT mở trang riêng.
+  const designed = requestType && base && base !== 'ot' && requestType.form ? requestType : null;
+  // Ô Ca chỉ liệt kê ca của ngày đã chọn ở trường gắn tham số Ngày.
+  const byDay = base === LATE_EARLY || base === ADJUST;
   const pickedDate = designed?.binding?.date ? String(answerOf(draft, designed.binding.date) ?? '') : '';
-  const day = useFetch<DayDetail>(designed && pickedDate && me?.employeeId ? `/att/timesheet/day/${me.employeeId}` : null, { date: pickedDate });
+  const day = useFetch<DayDetail>(designed && byDay && pickedDate && me?.employeeId ? `/att/timesheet/day/${me.employeeId}` : null, { date: pickedDate });
   // Điều chỉnh công chọn ca đã có kết quả chấm; đi muộn, về sớm chọn ca theo lịch, kể cả ngày chưa tới.
   const shifts: Option[] =
     base === LATE_EARLY
       ? (day.data?.scheduled ?? []).map((s) => ({ value: String(s.id), label: `${s.name} ${s.startTime}–${s.endTime}` }))
       : (day.data?.shifts ?? []).map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` }));
-  const fields: Field[] = [
-    { name: 'dates', label: 'Các ngày đổi', type: 'dates', required: true, help: 'Chọn từng ngày, không cần liên tiếp, tối đa 31 ngày', when: (v) => baseOf(v) === CHANGE },
-    { name: 'dayTemplateId', label: 'Mẫu khung giờ mới', type: 'select', required: true, options: (templates.data ?? []).filter((t) => t.status === 'ACTIVE').map((t) => ({ value: String(t.id), label: t.name })), when: (v) => baseOf(v) === CHANGE },
-  ];
+  const ENDPOINT: Record<string, string> = { [ADJUST]: '/att/adjustments', [CHANGE]: '/att/shift-changes', [LATE_EARLY]: '/att/late-early' };
 
-  const submit = (v: FormValues, extra: Record<string, unknown>) =>
-    api.post('/att/shift-changes', { requestTypeId: requestType!.id, reason: v.reason, days: ((v.dates as string[] | undefined) ?? []).map((date) => ({ date, dayTemplateId: Number(v.dayTemplateId), shiftId: null })), extra });
   let selected: Selection | null = null;
   if (base === 'ot') selected = { redirect: `/don-tu/ot?tao=${requestType!.id}` };
   else if (designed?.form)
     selected = {
       form: designed.form,
       note: designed.description ?? NOTES[base],
-      lookups: { shifts, shiftHint: !pickedDate ? 'Chọn ngày trước' : day.data && !shifts.length ? 'Ngày này không có ca' : undefined },
-      submit: (answers: Record<string, unknown>) => api.post(base === ADJUST ? '/att/adjustments' : '/att/late-early', { requestTypeId: designed.id, answers }),
+      lookups: byDay ? { shifts, shiftHint: !pickedDate ? 'Chọn ngày trước' : day.data && !shifts.length ? 'Ngày này không có ca' : undefined } : undefined,
+      submit: (answers: Record<string, unknown>) => api.post(ENDPOINT[base]!, { requestTypeId: designed.id, answers }),
     };
-  else if (base) selected = { base, layout: requestType!.fields, note: requestType!.description ?? NOTES[base], submit };
 
   return {
     options: types.filter((t) => creatable[t.base]).map(typeOption),
-    // f_date: ô Ngày của form đi muộn, điều chỉnh mặc định hôm nay (ô của form có tiền tố f_).
-    initial: { f_date: todayText(), dates: [] },
-    fields,
+    // Ô của form có tiền tố f_: Ngày mặc định hôm nay, Các ngày đổi bắt đầu rỗng.
+    initial: { f_date: todayText(), f_dates: [] },
+    fields: [],
     selected,
   };
 }
