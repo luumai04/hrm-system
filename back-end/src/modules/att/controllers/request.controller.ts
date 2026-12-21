@@ -11,15 +11,16 @@ const shiftChangeSchema = z.object({
   extra: extraFields,
 });
 
-const adjustmentSchema = z.object({
+// Đơn điều chỉnh gửi theo câu trả lời của form loại đơn; HR điều chỉnh trực tiếp thì gửi thẳng từng giá trị.
+const adjustmentSchema = z.object({ requestTypeId: id, answers: z.record(z.string(), z.unknown()) });
+const directAdjustmentSchema = z.object({
+  employeeId: id,
   date: dateStr,
   shiftId: id,
   kind: z.enum(['IN', 'OUT', 'BOTH']),
   checkIn: timeStr.nullish().or(z.literal('')).transform((v) => v || null),
   checkOut: timeStr.nullish().or(z.literal('')).transform((v) => v || null),
   reason,
-  requestTypeId: optionalId,
-  extra: extraFields,
 });
 
 const otSchema = z.object({ date: dateStr, startTime: timeStr, endTime: timeStr, reason, employeeIds: z.array(id).optional(), requestTypeId: optionalId, extra: extraFields });
@@ -50,7 +51,7 @@ export function createRequestController({ shiftChanges, adjustments, ot }: Deps)
     },
     // HR sửa thẳng chấm công cho nhân viên, không qua duyệt.
     async createDirectAdjustment(req, res) {
-      const { employeeId, ...input } = parse(adjustmentSchema.omit({ extra: true }).extend({ employeeId: id }), req.body);
+      const { employeeId, ...input } = parse(directAdjustmentSchema, req.body);
       res.status(201).json(await adjustments.createDirect(req.user, employeeId, input));
     },
 

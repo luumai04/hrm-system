@@ -34,6 +34,12 @@ const TEXT: Partial<Record<Field['type'], (field: Field, value: unknown) => stri
   boolean: (_f, v) => (v === true || v === 'true' ? 'Có' : 'Không'),
 };
 
+// Dựng câu trả lời theo form từ giá trị tham số, cho nơi không có form để điền (trợ lý AI, dữ liệu mẫu).
+export async function answersFromParams(requestTypeId: number, params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const row = (await versions.current(requestTypeId)) ?? fail('VALIDATION', 'Loại đơn này chưa có form. Hãy báo HR thiết lập form cho loại đơn.');
+  return Object.fromEntries(Object.entries(row.binding).flatMap(([param, key]) => (params[param] === undefined || params[param] === null ? [] : [[key, params[param]]])));
+}
+
 // Kiểm tra câu trả lời theo phiên bản form hiện hành của loại đơn rồi dựng tham số và bản chụp.
 // native: các tham số mà nghiệp vụ của đơn tự lưu vào cột riêng, nên bản chụp đánh dấu để không hiện lặp.
 export async function prepareSubmission(actor: Actor, requestTypeId: number, answers: Record<string, unknown>, native: string[] = []): Promise<Submission> {

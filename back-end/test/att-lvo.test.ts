@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { setClock } from '../src/shared/clock.ts';
 import { saveSetting, setting } from '../src/shared/settings.ts';
-import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendLateEarly, setDefaultLevels, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendAdjustment, sendLateEarly, setDefaultLevels, SYSTEM_HR } from './helpers.ts';
 
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
@@ -227,13 +227,31 @@ test('BR-ATT-14: quá hạn, ngoài cửa sổ bị chặn; duyệt tạo lượ
   const input = { date, shiftId: morning, kind: 'OUT' as const, checkIn: null, checkOut: '12:00', reason: 'Quên chấm' };
 
   setClock('2026-11-09 09:00:00');
-  await expectCode('MSG-ATT-03', async () => att().adjustments.create(await staff(), input));
+  await expectCode('MSG-ATT-03', async () => sendAdjustment(c, await staff(), input));
   setClock('2026-11-06 09:00:00');
-  await expectCode('MSG-ATT-03', async () => att().adjustments.create(await staff(), { ...input, checkOut: '14:00' }));
-  const row = await att().adjustments.create(await staff(), input);
+  await expectCode('MSG-ATT-03', async () => sendAdjustment(c, await staff(), { ...input, checkOut: '14:00' }));
+  const row = await sendAdjustment(c, await staff(), input);
   await att().adjustments.approve(await manager(), row.id);
   const results = await dayResults(date);
   assert.deepEqual([results[0].status, results[0].adjusted, results[0].checkOut], ['FULL', true, '12:00']);
+  setClock(`${MONDAY} 19:00:00`);
+});
+
+test('Đơn điều chỉnh tạo bằng câu trả lời theo form: giờ chỉ hiện theo loại bổ sung, thiếu giờ báo theo trường', async () => {
+  const date = '2026-11-05';
+  setClock('2026-11-06 09:00:00');
+  const afternoon = (await dayResults(date))[1];
+  const base = { date, shiftId: afternoon.shiftId, reason: 'Quên chấm vào' };
+  const system = (await c.modules.core.services.workflows.activeTypes('adjustment')).find((t) => t.isSystem)!;
+
+  // Chỉ bổ sung giờ vào: thiếu giờ vào thì báo đúng trường đó, không đòi giờ ra (đang ẩn).
+  const missing = await att().adjustments.create(await staff(), { requestTypeId: system.id, answers: { ...base, kind: 'IN' } }).catch((e) => e);
+  assert.equal(missing.code, 'VALIDATION');
+  assert.deepEqual(missing.details.issues.map((i: { field: string }) => i.field), ['checkIn']);
+
+  // Giờ ra gửi kèm khi loại là Giờ vào bị bỏ đi, không lưu.
+  const row = await sendAdjustment(c, await staff(), { ...base, kind: 'IN', checkIn: '13:00', checkOut: '17:00' });
+  assert.deepEqual([row.kind, row.checkIn, row.checkOut], ['IN', '13:00', null]);
   setClock(`${MONDAY} 19:00:00`);
 });
 

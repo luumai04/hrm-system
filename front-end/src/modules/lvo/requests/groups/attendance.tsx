@@ -39,45 +39,37 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
   const requestType = typeIn(types, draft);
   const base = requestType && creatable[requestType.base] ? requestType.base : '';
   const baseOf = (v: FormValues) => typeIn(types, v)?.base;
-  // Đi muộn, về sớm dùng form HR dựng: ô Ca chỉ liệt kê ca theo lịch của ngày đã chọn ở trường gắn tham số Ngày.
-  const lateEarly = requestType?.base === LATE_EARLY && base === LATE_EARLY ? requestType : null;
-  const lateDate = lateEarly?.binding?.date ? String(answerOf(draft, lateEarly.binding.date) ?? '') : '';
-  const pickedDate = base === LATE_EARLY ? lateDate : String(draft.date ?? '');
-  const day = useFetch<DayDetail>((base === ADJUST || base === LATE_EARLY) && pickedDate && me?.employeeId ? `/att/timesheet/day/${me.employeeId}` : null, { date: pickedDate });
+  // Đi muộn, về sớm và điều chỉnh công dùng form HR dựng: ô Ca chỉ liệt kê ca của ngày đã chọn ở trường gắn tham số Ngày.
+  const designed = requestType && (base === LATE_EARLY || base === ADJUST) && requestType.form ? requestType : null;
+  const pickedDate = designed?.binding?.date ? String(answerOf(draft, designed.binding.date) ?? '') : '';
+  const day = useFetch<DayDetail>(designed && pickedDate && me?.employeeId ? `/att/timesheet/day/${me.employeeId}` : null, { date: pickedDate });
   // Điều chỉnh công chọn ca đã có kết quả chấm; đi muộn, về sớm chọn ca theo lịch, kể cả ngày chưa tới.
-  const scheduled: Option[] = (day.data?.scheduled ?? []).map((s) => ({ value: String(s.id), label: `${s.name} ${s.startTime}–${s.endTime}` }));
-  const shifts: Option[] = (day.data?.shifts ?? []).map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` }));
-  const hasShift = (v: FormValues) => baseOf(v) === ADJUST;
+  const shifts: Option[] =
+    base === LATE_EARLY
+      ? (day.data?.scheduled ?? []).map((s) => ({ value: String(s.id), label: `${s.name} ${s.startTime}–${s.endTime}` }))
+      : (day.data?.shifts ?? []).map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` }));
   const fields: Field[] = [
-    { name: 'date', label: 'Ngày cần điều chỉnh', type: 'date', required: true, when: hasShift },
-    { name: 'shiftId', label: 'Ca', type: 'select', required: true, options: shifts, placeholder: day.data && !shifts.length ? 'Ngày này không có ca' : 'Chọn ca', when: (v) => hasShift(v) && Boolean(v.date) },
-    { name: 'kind', label: 'Bổ sung', type: 'select', required: true, options: [{ value: 'IN', label: 'Giờ vào' }, { value: 'OUT', label: 'Giờ ra' }, { value: 'BOTH', label: 'Cả giờ vào và ra' }], when: (v) => baseOf(v) === ADJUST },
-    { name: 'checkIn', label: 'Giờ vào', type: 'time', when: (v) => baseOf(v) === ADJUST && v.kind !== 'OUT' },
-    { name: 'checkOut', label: 'Giờ ra', type: 'time', when: (v) => baseOf(v) === ADJUST && v.kind !== 'IN' },
     { name: 'dates', label: 'Các ngày đổi', type: 'dates', required: true, help: 'Chọn từng ngày, không cần liên tiếp, tối đa 31 ngày', when: (v) => baseOf(v) === CHANGE },
     { name: 'dayTemplateId', label: 'Mẫu khung giờ mới', type: 'select', required: true, options: (templates.data ?? []).filter((t) => t.status === 'ACTIVE').map((t) => ({ value: String(t.id), label: t.name })), when: (v) => baseOf(v) === CHANGE },
   ];
 
-  const submit = (v: FormValues, extra: Record<string, unknown>) => {
-    const requestTypeId = requestType!.id;
-    if (base === ADJUST) return api.post('/att/adjustments', { requestTypeId, date: v.date, shiftId: Number(v.shiftId), kind: v.kind, checkIn: v.kind === 'OUT' ? null : v.checkIn, checkOut: v.kind === 'IN' ? null : v.checkOut, reason: v.reason, extra });
-    return api.post('/att/shift-changes', { requestTypeId, reason: v.reason, days: ((v.dates as string[] | undefined) ?? []).map((date) => ({ date, dayTemplateId: Number(v.dayTemplateId), shiftId: null })), extra });
-  };
+  const submit = (v: FormValues, extra: Record<string, unknown>) =>
+    api.post('/att/shift-changes', { requestTypeId: requestType!.id, reason: v.reason, days: ((v.dates as string[] | undefined) ?? []).map((date) => ({ date, dayTemplateId: Number(v.dayTemplateId), shiftId: null })), extra });
   let selected: Selection | null = null;
   if (base === 'ot') selected = { redirect: `/don-tu/ot?tao=${requestType!.id}` };
-  else if (lateEarly?.form)
+  else if (designed?.form)
     selected = {
-      form: lateEarly.form,
-      note: lateEarly.description ?? NOTES[LATE_EARLY],
-      lookups: { shifts: scheduled, shiftHint: !lateDate ? 'Chọn ngày trước' : day.data && !scheduled.length ? 'Ngày này không có ca' : undefined },
-      submit: (answers: Record<string, unknown>) => api.post('/att/late-early', { requestTypeId: lateEarly.id, answers }),
+      form: designed.form,
+      note: designed.description ?? NOTES[base],
+      lookups: { shifts, shiftHint: !pickedDate ? 'Chọn ngày trước' : day.data && !shifts.length ? 'Ngày này không có ca' : undefined },
+      submit: (answers: Record<string, unknown>) => api.post(base === ADJUST ? '/att/adjustments' : '/att/late-early', { requestTypeId: designed.id, answers }),
     };
   else if (base) selected = { base, layout: requestType!.fields, note: requestType!.description ?? NOTES[base], submit };
 
   return {
     options: types.filter((t) => creatable[t.base]).map(typeOption),
-    // f_date: ô Ngày của form đi muộn, về sớm mặc định hôm nay (ô của form có tiền tố f_).
-    initial: { date: todayText(), f_date: todayText(), kind: 'BOTH', dates: [] },
+    // f_date: ô Ngày của form đi muộn, điều chỉnh mặc định hôm nay (ô của form có tiền tố f_).
+    initial: { f_date: todayText(), dates: [] },
     fields,
     selected,
   };

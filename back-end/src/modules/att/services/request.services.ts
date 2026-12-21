@@ -7,7 +7,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { assertInScope, assertNoRequiredFields, createApprovalFlow, employeeIdOf, pendingPick as pick, requestTypeFor, saveRequestFields, scopeWhere, typeLayout, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { answersFromParams, assertInScope, assertNoRequiredFields, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, saveRequestFields, scopeWhere, typeLayout, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import type { CalendarService } from './calendar.service.ts';
 import type { PeriodService } from './period.service.ts';
 import { windowOf, type AdjustmentKind } from '../models/policy.ts';
@@ -151,7 +151,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     },
   }, notifier);
 
-  interface AdjustmentInput {
+  type AdjustmentInput = {
     date: string;
     shiftId: number;
     kind: AdjustmentKind;
@@ -159,8 +159,11 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     checkOut: string | null;
     reason: string;
     requestTypeId?: number | null;
-    extra?: Record<string, unknown>;
-  }
+  };
+
+  // Tham số nghiệp vụ lưu ở cột riêng của đơn; trường HR thêm nằm trong bản chụp theo phiên bản form.
+  const NATIVE = ['date', 'shiftId', 'kind', 'checkIn', 'checkOut', 'reason'];
+  const inputOf = (p: Record<string, unknown>): AdjustmentInput => ({ date: String(p.date), shiftId: Number(p.shiftId), kind: p.kind as AdjustmentKind, checkIn: (p.checkIn as string | undefined) ?? null, checkOut: (p.checkOut as string | undefined) ?? null, reason: String(p.reason) });
 
   async function assertTimes(input: AdjustmentInput) {
     const shift = await shifts.findShift(input.shiftId);
@@ -195,23 +198,32 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     return employeeId;
   }
 
-  // AGT-02: kiểm tra trước khi trợ lý hiện thẻ xác nhận.
+  // AGT-02: kiểm tra trước khi trợ lý hiện thẻ xác nhận. Loại hệ thống có trường bắt buộc mà trợ lý không điền được thì báo ngay.
   async function check(actor: Actor, input: AdjustmentInput) {
     const employeeId = await validate(actor, input);
-    assertNoRequiredFields(await typeLayout(await requestTypeFor('adjustment', input.requestTypeId)));
+    const requestTypeId = (await requestTypeFor('adjustment', null)) ?? fail('VALIDATION', 'Chưa có loại đơn điều chỉnh chấm công.');
+    await prepareSubmission(actor, requestTypeId, await answersFromParams(requestTypeId, input), NATIVE);
     return employeeId;
   }
 
-  async function create(actor: Actor, input: AdjustmentInput) {
-    const employeeId = await validate(actor, input);
+  // Gửi theo câu trả lời của form loại đơn: form hợp lệ rồi mới xét hạn, số lần, giờ trong cửa sổ ca.
+  async function create(actor: Actor, input: { requestTypeId: number; answers: Record<string, unknown> }) {
+    const requestTypeId = (await requestTypeFor('adjustment', input.requestTypeId)) ?? fail('VALIDATION', 'Loại đơn không đúng.');
+    const sent = await prepareSubmission(actor, requestTypeId, input.answers, NATIVE);
+    const data = inputOf(sent.params);
+    const employeeId = await validate(actor, data);
     return tx(async () => {
-      const { extra, ...data } = input;
-      const requestTypeId = await requestTypeFor('adjustment', input.requestTypeId);
       const row = await repo.insertAdjustment({ ...data, requestTypeId, code: await requestCode('DCC'), employeeId, createdBy: actor.name });
-      await saveRequestFields(actor, 'adjustment', row.id, await typeLayout(requestTypeId), extra);
+      await sent.save('adjustment', row.id);
       await flow.notifySubmitted(row, await newRequestNotice(core, employeeId, 'Có yêu cầu điều chỉnh chấm công mới'));
       return row;
     });
+  }
+
+  // Trợ lý AI và dữ liệu mẫu gửi bằng loại hệ thống, câu trả lời dựng từ giá trị đã biết.
+  async function createDefault(actor: Actor, input: AdjustmentInput) {
+    const requestTypeId = (await requestTypeFor('adjustment', null)) ?? fail('VALIDATION', 'Chưa có loại đơn điều chỉnh chấm công.');
+    return create(actor, { requestTypeId, answers: await answersFromParams(requestTypeId, input) });
   }
 
   // F13.3: HR điều chỉnh trực tiếp, không bị giới hạn hạn và số lần; ghi duyệt thay ở mọi cấp qua quy trình duyệt.
@@ -237,7 +249,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     for (const r of await repo.pendingAdjustmentsOf(employeeId)) await flow.cancelForResignation(r);
   }
 
-  return { ...flow, check, create, createDirect, list, history, cancelAfterResignation };
+  return { ...flow, check, create, createDefault, createDirect, list, history, cancelAfterResignation };
 }
 
 export function createOtService({ core, calendar, periods, processing, notifier }: Deps) {

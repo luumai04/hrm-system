@@ -19,8 +19,8 @@ const typeOf = async (code: string) => (await c.modules.core.services.workflows.
 // Loại đơn mới của đơn gốc chưa chuyển sang form mới, chưa có phiên bản nào, để các test không lẫn nhau.
 const freshType = async (code: string) => {
   const { workflows } = c.modules.core.services;
-  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === 'adjustment')!.id;
-  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base: 'adjustment', workflowId, description: null, status: 'ACTIVE' });
+  const workflowId = (await workflows.listWorkflows()).find((w) => w.defaultFor === 'ot')!.id;
+  return workflows.saveType(await hr(), null, { code, name: `Loại ${code}`, base: 'ot', workflowId, description: null, status: 'ACTIVE' });
 };
 
 const field = (key: string, type: Field['type'], more: Partial<Field> = {}): Field => ({ key, type, label: `Trường ${key}`, required: false, ...more });
@@ -97,7 +97,7 @@ test('Lịch sử xếp mới nhất lên đầu; xem lại được đúng nộ
 });
 
 test('Form sai không được lưu và báo từng lỗi theo trường', async () => {
-  const type = await typeOf('DCC');
+  const type = await freshType('ERR');
   await assert.rejects(
     async () => versions().save(await hr(), type.id, { form: form(field('a', 'text'), field('a', 'text', { label: 'Khác' }), field('s', 'select')) }),
     (error: { code: string; details: { issues: { field: string }[] } }) => {
@@ -147,7 +147,7 @@ const SPEC: EffectSpec = {
 const WITH_SPEC = form(field('minutes', 'number', { required: true }), field('kind', 'select', { required: true, options: [{ value: 'LATE', label: 'Muộn' }, { value: 'EARLY', label: 'Sớm' }] }), field('note', 'text'));
 
 test('Có tham số effect thì liên kết được kiểm tra: thiếu tham số bắt buộc, sai kiểu, sai cấu hình đều bị chặn', async () => {
-  versions().registerSpec('adjustment', SPEC);
+  versions().registerSpec('ot', SPEC);
   const type = await freshType('LK1');
   const binding = { minutes: 'minutes', kind: 'kind' };
 

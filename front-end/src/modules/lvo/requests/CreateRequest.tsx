@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FormDialog, type Field, type FormValues } from '@/components/data/form';
 import { useAction, useFetch } from '@/lib/hooks';
@@ -13,14 +13,27 @@ import { useLookups } from './form/SchemaForm';
 
 const NO_FORM = { fields: [] };
 
+// Mở sẵn một loại đơn với các tham số điền sẵn (ví dụ đề xuất điều chỉnh từ ngày đang xem ở Công của tôi).
+export interface Preset {
+  base: string;
+  params: Record<string, unknown>;
+}
+
 // Một nút Tạo đơn từ cho mọi loại: mỗi nhóm đơn đưa vào loại đơn, ô nhập và cách gửi của mình.
-export function CreateRequest({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', preset }: { open: boolean; onOpenChange: (open: boolean) => void; title?: string; preset?: Preset }) {
   const navigate = useNavigate();
   const [draft, setDraft] = useState<FormValues>({});
   const { data } = useFetch<ActiveType[]>(open ? '/request-types/active' : null);
   const context = { open, draft, types: data ?? [] };
   // Gọi hook của từng nhóm theo thứ tự cố định.
   const forms = [absenceGroup.useCreate(context), attendanceGroup.useCreate(context), hrGroup.useCreate(context), proposalGroup.useCreate(context)];
+  // Chọn sẵn loại hệ thống của đơn gốc và điền các ô theo tham số đã gắn của form.
+  const patch = useMemo(() => {
+    const type = preset && data?.find((t) => t.base === preset.base && t.isSystem);
+    if (!preset || !type?.binding) return undefined;
+    const fill = Object.entries(preset.params).flatMap(([param, value]) => (value === undefined || value === null || !type.binding![param] ? [] : [[`f_${type.binding![param]}`, String(value)]]));
+    return { type: `rt:${type.id}`, ...Object.fromEntries(fill) };
+  }, [preset, data]);
   const selected = forms.map((f) => f.selected).find(Boolean);
   const redirect = selected && 'redirect' in selected ? selected.redirect : null;
   const designed = selected && 'form' in selected ? selected : null;
@@ -56,7 +69,8 @@ export function CreateRequest({ open, onOpenChange }: { open: boolean; onOpenCha
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Tạo đơn từ"
+      title={title}
+      patch={patch}
       submitLabel="Gửi đơn"
       busy={create.isPending}
       initial={Object.assign({}, ...forms.map((f) => f.initial))}

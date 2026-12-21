@@ -79,6 +79,30 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
     await toast(page, 'Đã hủy đơn.');
   });
 
+  test('đơn sửa công: điều chỉnh công tạo từ Công của tôi, form điền sẵn theo ngày đang xem', async ({ page }) => {
+    await login(page, ACCOUNTS.employee2);
+    // Ngày làm việc gần nhất trước hôm nay.
+    const day = new Date();
+    do day.setDate(day.getDate() - 1);
+    while (day.getDay() === 0 || day.getDay() === 6);
+    await page.goto('/cham-cong/cua-toi');
+    if (day.getMonth() !== new Date().getMonth()) await page.getByRole('button', { name: 'Tháng trước' }).click();
+    await page.locator('div.min-w-\\[600px\\] button').nth(day.getDate() - 1).click();
+    await page.getByRole('button', { name: 'Đề xuất điều chỉnh' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: 'Đề xuất điều chỉnh chấm công' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: /^Loại đơn/ })).toContainText('Điều chỉnh chấm công');
+    await expect(dialog.getByRole('combobox', { name: /^Ca/ })).not.toBeEmpty();
+    await dialog.getByLabel(/^Lý do/).fill('Kiểm thử điều chỉnh từ công của tôi');
+    await dialog.getByRole('button', { name: 'Gửi đơn' }).click();
+    await toast(page, 'Đã gửi đơn, người duyệt sẽ nhận thông báo.');
+
+    await openMine(page, 'Điều chỉnh chấm công');
+    await expect(page.getByText('Kiểm thử điều chỉnh từ công của tôi').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Hủy đơn' }).click();
+    await toast(page, 'Đã hủy đơn.');
+  });
+
   test('đơn nhân sự: xin nghỉ việc gửi từ Đơn từ rồi hủy', async ({ page }) => {
     await login(page, ACCOUNTS.employee2);
     const dialog = await openCreate(page, 'Xin nghỉ việc');

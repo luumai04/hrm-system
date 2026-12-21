@@ -6,7 +6,7 @@ import { confirmationOpen, confirmationStatus } from '../src/modules/att/models/
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { notifications } from '../src/shared/schema.ts';
-import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, orgFixture, sendAdjustment, SYSTEM_HR } from './helpers.ts';
 
 // ATT-06 xác nhận bảng công (chủ dự án chốt 17/11/2026): mở sau khi kỳ kết thúc, không chặn chốt kỳ,
 // quá hạn coi như đồng ý; trong đợt xác nhận được điều chỉnh ngày đã quá hạn BR-ATT-14.
@@ -87,12 +87,12 @@ test('Báo sai: chỉ ngày trong kỳ, báo HR; còn phản hồi chờ xử l�
 test('Trong đợt xác nhận được điều chỉnh ngày đã quá hạn BR-ATT-14; hết đợt thì lại bị chặn', async () => {
   const shift = (await att().timesheet.dayDetail(await hr(), f.staff.id, '2026-11-05')).shifts[0];
   const input = { date: '2026-11-05', shiftId: shift.shiftId, kind: 'OUT' as const, checkIn: null, checkOut: '12:00', reason: 'Quên chấm ra' };
-  const request = await att().adjustments.create(await staff(), input);
+  const request = await sendAdjustment(c, await staff(), input);
   await att().adjustments.approve(await manager(), request.id);
   assert.equal((await att().timesheet.dayDetail(await hr(), f.staff.id, '2026-11-05')).shifts[0].status, 'FULL');
 
   setClock('2026-12-04 09:00:00');
-  await expectCode('MSG-ATT-03', async () => att().adjustments.create(await staff(), { ...input, shiftId: (await att().timesheet.dayDetail(await hr(), f.staff.id, '2026-11-05')).shifts[1].shiftId, kind: 'IN', checkIn: '13:00', checkOut: null }));
+  await expectCode('MSG-ATT-03', async () => sendAdjustment(c, await staff(), { ...input, shiftId: (await att().timesheet.dayDetail(await hr(), f.staff.id, '2026-11-05')).shifts[1].shiftId, kind: 'IN', checkIn: '13:00', checkOut: null }));
   setClock('2026-12-01 10:00:00');
 });
 

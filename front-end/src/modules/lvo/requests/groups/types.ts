@@ -49,6 +49,7 @@ export interface ActiveType {
   base: string;
   description: string | null;
   groupLabel: string;
+  isSystem: boolean;
   fields: LayoutItem[];
   // Form hiện hành của loại đơn thuộc đơn gốc đã chuyển sang form mới; null là còn dùng trường cũ.
   version: number | null;

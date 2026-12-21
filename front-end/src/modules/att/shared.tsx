@@ -5,7 +5,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { fileUrl } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtTime, weekdayOf } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
-import type { useRequestTypeField } from '@/lib/request-fields';
 import { DAY_TYPES, PUNCH_SOURCES, statusLabel, type Tone } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
@@ -206,8 +205,14 @@ function adjustmentKind(shift?: DayDetail['shifts'][number]) {
   return 'BOTH';
 }
 
-// Điền sẵn ca có vấn đề và giờ của ca đó, dùng chung cho nhân viên đề xuất và HR điều chỉnh trực tiếp.
-export function AdjustmentDialog({ detail, title, description, submitLabel, busy, onClose, onSubmit, requestType }: { detail: DayDetail | null; title: string; description?: string; submitLabel?: string; busy?: boolean; onClose: () => void; onSubmit: (values: FormValues) => void; requestType?: ReturnType<typeof useRequestTypeField> }) {
+// Giá trị điền sẵn cho đơn điều chỉnh của một ngày: ca có vấn đề, loại cần bổ sung và giờ của ca đó (tên theo tham số của đơn).
+export function adjustmentParams(detail: DayDetail) {
+  const shift = detail.shifts.find((s) => NEEDS_ADJUSTING.includes(s.status)) ?? detail.shifts[0];
+  return { date: detail.date, shiftId: shift?.shiftId, kind: adjustmentKind(shift), checkIn: shift?.startTime, checkOut: shift?.endTime };
+}
+
+// HR điều chỉnh trực tiếp một ca, điền sẵn ca có vấn đề và giờ của ca đó. Nhân viên đề xuất thì dùng form Tạo đơn từ.
+export function AdjustmentDialog({ detail, title, description, submitLabel, busy, onClose, onSubmit }: { detail: DayDetail | null; title: string; description?: string; submitLabel?: string; busy?: boolean; onClose: () => void; onSubmit: (values: FormValues) => void }) {
   const shift = detail?.shifts.find((s) => NEEDS_ADJUSTING.includes(s.status)) ?? detail?.shifts[0];
   const system: Field[] = [
     { name: 'shiftId', label: 'Ca', type: 'select', required: true, options: detail?.shifts.map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` })) },
@@ -220,20 +225,17 @@ export function AdjustmentDialog({ detail, title, description, submitLabel, busy
     <FormDialog
       open={Boolean(detail)}
       onOpenChange={onClose}
-      onChange={requestType?.onChange}
       title={title}
       description={description}
       submitLabel={submitLabel}
       busy={busy}
       initial={{
-        requestTypeId: requestType?.initial,
         shiftId: shift ? String(shift.shiftId) : undefined,
         kind: adjustmentKind(shift),
         checkIn: shift?.startTime,
         checkOut: shift?.endTime,
       }}
-      // HR điều chỉnh trực tiếp không điền trường của loại đơn.
-      fields={requestType ? requestType.arrange(system) : system}
+      fields={system}
       onSubmit={(v) => onSubmit({ ...v, checkIn: v.kind === 'OUT' ? null : v.checkIn, checkOut: v.kind === 'IN' ? null : v.checkOut })}
     />
   );

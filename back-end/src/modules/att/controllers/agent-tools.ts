@@ -200,7 +200,7 @@ export function createAttTools({ core, scheduleService, timesheet, shiftChanges,
         };
       },
       async run(actor, a) {
-        const row = await adjustments.create(actor, (await toAdjustment(actor, a)).input);
+        const row = await adjustments.createDefault(actor, (await toAdjustment(actor, a)).input);
         return { ref: row.code };
       },
     }),

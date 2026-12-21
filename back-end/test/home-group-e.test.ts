@@ -8,7 +8,7 @@ import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { files, notifications } from '../src/shared/schema.ts';
 import { saveSetting } from '../src/shared/settings.ts';
-import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, orgFixture, sendAdjustment, SYSTEM_HR } from './helpers.ts';
 
 // HOME-01..04 và SHR-04 (chủ dự án chốt 17/11/2026: HR đăng tin, sinh nhật toàn công ty, cảnh báo quá tải hiện trên Tổng quan và báo một lần).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -104,7 +104,7 @@ test('HOME-02: việc cần làm gồm ca thiếu chấm công còn điều ch�
   assert.match(missing!.detail, /02\/11 ca SA/);
 
   const shiftId = (await c.modules.att.services.timesheet.dayDetail(await hr(), f.staff.id, '2026-11-02')).shifts[0].shiftId;
-  const adjustment = await c.modules.att.services.adjustments.create(await staff(), { date: '2026-11-02', shiftId, kind: 'OUT', checkIn: null, checkOut: '12:00', reason: 'Quên chấm' });
+  const adjustment = await sendAdjustment(c, await staff(), { date: '2026-11-02', shiftId, kind: 'OUT', checkIn: null, checkOut: '12:00', reason: 'Quên chấm' });
   await c.modules.att.services.adjustments.requestInfo(await manager(), adjustment.id, 'Gửi ảnh camera giúp anh');
   const after = await home().todos(await staff());
   assert.equal(after.some((t) => t.kind === 'missing'), false);

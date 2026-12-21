@@ -1,16 +1,16 @@
 import { CalendarCheck, ChevronLeft, ChevronRight, Clock, UserCheck, UserX } from 'lucide-react';
-import { useState } from 'react';
-import type { FormValues } from '@/components/data/form';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { DataBlock, KpiStrip, PageHeader, Panel } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
-import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtMonth, monthRange, shiftMonth, todayText } from '@/lib/format';
-import { useAction, useFetch } from '@/lib/hooks';
-import { useRequestTypeField } from '@/lib/request-fields';
+import { useFetch } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 import { MyConfirmation } from './Confirmation';
-import { AdjustmentDialog, AttendanceStrip, DayDetailDialog, ToneLegend, type CalendarDay, type DayDetail } from './shared';
+import { adjustmentParams, AttendanceStrip, DayDetailDialog, ToneLegend, type CalendarDay, type DayDetail } from './shared';
+
+// Đề xuất điều chỉnh dùng form Tạo đơn từ của loại điều chỉnh, điền sẵn theo ngày đang xem.
+const CreateRequest = lazy(() => import('@/modules/lvo/requests/CreateRequest').then((m) => ({ default: m.CreateRequest })));
 
 const WEEK_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
@@ -56,19 +56,8 @@ export function MyAttendancePage() {
   const query = useFetch<CalendarDay[]>(`/att/timesheet/calendar/${employeeId}`, range);
   const sheet = useFetch<{ employeeId: number; workType: 'FULL_TIME' | 'PART_TIME'; standard: number; actual: number; standardShifts: number; workedShifts: number; lateCount: number; missing: number }[]>('/att/timesheet', range);
   const row = sheet.data?.find((r) => r.employeeId === employeeId);
-  const kinds = useRequestTypeField('adjustment', can('att.adjustment', 'create'));
-  const send = async (v: FormValues) => {
-    const { values, extra } = await kinds.split(v);
-    return api.post('/att/adjustments', { ...values, extra, requestTypeId: kinds.toId(values.requestTypeId), date: adjusting?.date });
-  };
-  const adjust = useAction(send, {
-    refresh: ['/att', '/home'],
-    success: 'Đã gửi yêu cầu điều chỉnh.',
-    onDone: () => {
-      setAdjusting(null);
-      setPicked(null);
-    },
-  });
+  // Giữ nguyên tham chiếu để form không bị điền lại đè lên chỗ người dùng đang nhập.
+  const preset = useMemo(() => (adjusting ? { base: 'adjustment', params: adjustmentParams(adjusting) } : undefined), [adjusting]);
 
   return (
     <>
@@ -124,7 +113,20 @@ export function MyAttendancePage() {
           ) : null
         }
       />
-      <AdjustmentDialog requestType={kinds} detail={adjusting} title="Đề xuất điều chỉnh chấm công" submitLabel="Gửi" busy={adjust.isPending} onClose={() => setAdjusting(null)} onSubmit={(v) => adjust.mutate(v)} />
+      {adjusting ? (
+        <Suspense fallback={null}>
+          <CreateRequest
+            open
+            title="Đề xuất điều chỉnh chấm công"
+            preset={preset}
+            onOpenChange={(open) => {
+              if (open) return;
+              setAdjusting(null);
+              setPicked(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

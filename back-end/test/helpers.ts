@@ -129,3 +129,15 @@ export async function sendLateEarly(
   const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'late-early' && t.isSystem)!.id;
   return c.modules.att.services.lateEarly.create(actor, { requestTypeId: id, answers: input });
 }
+
+// Gửi đơn điều chỉnh chấm công bằng loại hệ thống (hoặc loại chỉ định): các trường là câu trả lời theo form mặc định.
+export async function sendAdjustment(
+  c: Awaited<ReturnType<typeof boot>>,
+  actor: Actor,
+  input: { date: string; shiftId: number; kind: 'IN' | 'OUT' | 'BOTH'; checkIn?: string | null; checkOut?: string | null; reason: string },
+  requestTypeId?: number,
+) {
+  const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'adjustment' && t.isSystem)!.id;
+  const answers = Object.fromEntries(Object.entries(input).filter(([, v]) => v !== null && v !== undefined));
+  return c.modules.att.services.adjustments.create(actor, { requestTypeId: id, answers });
+}

@@ -73,7 +73,7 @@ export {
 } from './services/access.ts';
 export { APPROVAL_TYPES, assertWorkflow, createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, GROUP_LABELS, GROUP_OF, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
 export { assertNoRequiredFields, saveRequestFields, typeLayout } from './services/request-form.ts';
-export { prepareSubmission } from './services/form-submit.ts';
+export { answersFromParams, prepareSubmission } from './services/form-submit.ts';
 export { checkLayout, type LayoutItem } from './models/request-fields.ts';
 export { layoutSchema } from './controllers/workflow.controller.ts';
 export type { RequestGroup } from './models/schema.ts';

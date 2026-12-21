@@ -171,7 +171,7 @@ await ot.create(yen, { date: nextWorkday(1), startTime: '17:30', endTime: '19:30
 
 const yesterday = addDays(today(), -1);
 const missing = (await container.modules.att.services.timesheet.dayDetail(ha, team[0].id, weekday(yesterday) <= 5 ? yesterday : addDays(today(), -3))).shifts[1];
-if (missing) await adjustments.create(anh, { date: missing.date, shiftId: missing.shiftId, kind: 'OUT', checkIn: null, checkOut: '17:00', reason: 'Quên chấm công cuối ngày' });
+if (missing) await adjustments.createDefault(anh, { date: missing.date, shiftId: missing.shiftId, kind: 'OUT', checkIn: null, checkOut: '17:00', reason: 'Quên chấm công cuối ngày' });
 
 const office = await locations.create(bao, { name: 'Văn phòng khách hàng Hòa Phát', address: '39 Nguyễn Đình Chiểu, Hai Bà Trưng, Hà Nội', lat: 21.0129, lng: 105.8497, radius: 200 });
 const trip = nextWorkday(2);
