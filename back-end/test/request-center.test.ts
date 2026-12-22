@@ -35,11 +35,11 @@ after(async () => {
   await closeDb();
 });
 
-test('một danh sách gồm đơn của cả ba nhóm, mỗi đơn kèm đường dẫn để duyệt', async () => {
+test('một danh sách gồm đơn của các nhóm, mỗi đơn kèm đường dẫn để duyệt', async () => {
   const items = await listOf('staff@test.vn');
   assert.deepEqual(
     items.map((i) => [i.kind, i.group]).sort(),
-    [['leave', 'Đơn vắng mặt'], ['onsite', 'Đơn vắng mặt'], ['ot', 'Đơn sửa công'], ['profile', 'Đơn nhân sự'], ['resignation', 'Đơn nhân sự']],
+    [['leave', 'Đơn vắng mặt'], ['onsite', 'Địa điểm làm việc'], ['ot', 'Đơn sửa công'], ['profile', 'Đơn nhân sự'], ['resignation', 'Đơn nhân sự']],
   );
   for (const item of items) assert.match(item.path, new RegExp(`/${item.id}$`));
   const of = (kind: string) => items.find((i) => i.kind === kind)!;

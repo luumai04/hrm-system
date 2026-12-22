@@ -66,7 +66,7 @@ function formFields(bases: Option[], workflows: Option[], defaultLeave: string):
   const isLeave = (v: FormValues) => v.base === 'leave';
   const other = (v: FormValues) => !isLeave(v);
   return [
-    ...(bases.length ? [{ name: 'base', label: 'Đơn gốc', type: 'select' as const, required: true, options: bases, placeholder: 'Chọn đơn gốc', help: 'Quyết định trường hệ thống và việc xảy ra khi duyệt (trừ phép, tính lại công, đổi lịch...)' }] : []),
+    ...(bases.length ? [{ name: 'base', label: 'Đơn gốc', type: 'select' as const, required: true, options: bases, placeholder: 'Chọn đơn gốc', help: 'Quyết định form mặc định và việc xảy ra khi duyệt (trừ phép, tính lại công, đổi lịch...)' }] : []),
     { name: 'code', label: 'Mã', required: true, help: 'Viết tắt, không trùng loại khác; loại nghỉ hiện mã này trên bảng công' },
     { name: 'name', label: 'Tên loại đơn', required: true },
     { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', options: workflows, placeholder: defaultLeave, help: 'Bỏ trống là dùng quy trình mặc định của đơn nghỉ', when: isLeave },

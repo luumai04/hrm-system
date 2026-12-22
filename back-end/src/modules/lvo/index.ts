@@ -18,6 +18,7 @@ import { createRequestCenterController } from './controllers/request-center.cont
 import { createRequestCenterService } from './services/request-center.service.ts';
 import { createAbsenceRequests } from './services/request-groups/absence.ts';
 import { createAttendanceRequests } from './services/request-groups/attendance.ts';
+import { createLocationRequests } from './services/request-groups/location.ts';
 import { createHrRequests } from './services/request-groups/hr.ts';
 import { createProposalRequests } from './services/request-groups/proposal.ts';
 import { createLeaveReportController } from './controllers/leave-report.controller.ts';
@@ -81,7 +82,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   const leaveForms = createLeaveFormService({ core });
   const types = createLeaveTypeService({ leaveForms });
   const leaveReport = createLeaveReportService({ core, att, balance });
-  const requestCenter = createRequestCenterService([createAbsenceRequests({ leaves, onsite }), createAttendanceRequests(att.requestLists), createHrRequests(core.requestLists), createProposalRequests(core.requestLists)], core.customTypeNames);
+  const requestCenter = createRequestCenterService([createAbsenceRequests({ leaves }), createLocationRequests({ onsite }), createAttendanceRequests(att.requestLists), createHrRequests(core.requestLists), createProposalRequests(core.requestLists)], core.customTypeNames);
 
   events.on('calendar.changed', ({ dates }) => leaves.recalcApproved(dates));
   events.on('schedule.changed', ({ employeeId, dates }) => leaves.recalcApproved(dates, employeeId));

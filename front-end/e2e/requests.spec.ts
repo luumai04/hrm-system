@@ -175,7 +175,7 @@ test.describe('Đơn từ: màn hình', () => {
     expect(box.y + box.height).toBeLessThanOrEqual(720);
   });
 
-  test('HR mở Loại đơn ngay từ trang Đơn từ; trang chia theo 4 nhóm, mỗi nhóm một nút thêm', async ({ page }) => {
+  test('HR mở Loại đơn ngay từ trang Đơn từ; trang chia theo 5 nhóm, mỗi nhóm một nút thêm', async ({ page }) => {
     await login(page, ACCOUNTS.hr);
     await page.goto('/don-tu');
     await page.getByRole('link', { name: 'Loại đơn' }).click();
@@ -183,10 +183,11 @@ test.describe('Đơn từ: màn hình', () => {
 
     const absence = panel(page, 'Đơn vắng mặt');
     await expect(absence.getByRole('cell', { name: 'Nghỉ phép năm' })).toBeVisible();
-    await expect(absence.getByRole('cell', { name: 'Onsite', exact: true }).first()).toBeVisible();
+    await expect(panel(page, 'Địa điểm làm việc').getByRole('cell', { name: 'Onsite', exact: true }).first()).toBeVisible();
 
-    // Tạo loại đơn qua 4 bước; nhóm chỉ có một đơn gốc (Đơn đề xuất) thì đã chọn sẵn.
-    const add = async (group: string, base: string | null, code: string, name: string) => {
+    // Tạo loại đơn qua 4 bước; nhóm chỉ có một đơn gốc (Đơn vắng mặt, Đơn đề xuất) thì đã chọn sẵn.
+    // Loại nghỉ dùng quy trình mặc định của đơn nghỉ nên không chọn quy trình.
+    const add = async (group: string, base: string | null, code: string, name: string, leave = false) => {
       await panel(page, group).getByRole('button', { name: 'Thêm loại đơn' }).click();
       const dialog = page.getByRole('dialog');
       if (base) {
@@ -198,7 +199,7 @@ test.describe('Đơn từ: màn hình', () => {
       const next = dialog.getByRole('button', { name: 'Tiếp tục' });
       await next.click();
       await next.click();
-      if (base !== 'Nghỉ') {
+      if (!leave) {
         await dialog.getByRole('combobox', { name: 'Quy trình duyệt' }).click();
         await page.getByRole('option').first().click();
       }
@@ -206,7 +207,7 @@ test.describe('Đơn từ: màn hình', () => {
       await dialog.getByRole('button', { name: 'Lưu' }).click();
       await expect(panel(page, group).getByRole('cell', { name })).toBeVisible();
     };
-    await add('Đơn vắng mặt', 'Nghỉ', 'NB', 'Nghỉ bù');
+    await add('Đơn vắng mặt', null, 'NB', 'Nghỉ bù', true);
     await add('Đơn sửa công', 'Làm thêm giờ', 'OTL', 'OT ngày lễ');
     await add('Đơn đề xuất', null, 'DXCT', 'Đề xuất cải tiến');
   });

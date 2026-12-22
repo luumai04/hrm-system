@@ -6,7 +6,7 @@ import type { RequestItem, RequestKind } from '../model';
 
 // Strategy theo nhóm đơn: mỗi nhóm khai báo phần riêng của mình, các màn chỉ đọc từ đây.
 export interface RequestGroup {
-  label: 'Đơn vắng mặt' | 'Đơn sửa công' | 'Đơn nhân sự' | 'Đơn đề xuất';
+  label: 'Đơn vắng mặt' | 'Địa điểm làm việc' | 'Đơn sửa công' | 'Đơn nhân sự' | 'Đơn đề xuất';
   kinds: RequestKind[];
   // Phần riêng ở khung chi tiết đơn. Là component để mỗi nhóm tự tải thêm dữ liệu của nó.
   Detail: ComponentType<DetailProps>;

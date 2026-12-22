@@ -9,9 +9,9 @@ import { TeamAbsenceHint } from '../../AbsenceCalendarPage';
 import { answerOf } from '../form/create-form';
 import { StaffingImpact } from '../StaffingImpact';
 import { Section } from './section';
-import { typeIn, typeOption, type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection } from './types';
+import { type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection } from './types';
 
-// Đơn vắng mặt: nghỉ và Onsite.
+// Đơn vắng mặt: đơn nghỉ theo loại nghỉ.
 interface LeaveDetail {
   days: { date: string; session: string; value: number }[];
   history: { id: number; at: string; actorName: string; action: string; reason: string | null }[];
@@ -42,7 +42,7 @@ const SELF = 'self';
 const SESSION: Record<string, string> = { ALL: '', AM: ' sáng', PM: ' chiều' };
 
 function Detail({ item, showImpact, children }: DetailProps) {
-  const leave = useFetch<LeaveDetail>(item.kind === 'leave' ? item.path : null);
+  const leave = useFetch<LeaveDetail>(item.path);
   return children({
     cancelNeedsReason: true,
     history: leave.data?.history.map((h) => ({ key: `h${h.id}`, at: h.at, text: `${h.action}, ${h.actorName}`, note: h.reason })),
@@ -50,7 +50,7 @@ function Detail({ item, showImpact, children }: DetailProps) {
       <>
         {showImpact ? (
           <Section title="Người còn làm nếu duyệt">
-            <StaffingImpact kind={item.kind as 'leave' | 'onsite'} id={item.id} />
+            <StaffingImpact kind="leave" id={item.id} />
           </Section>
         ) : null}
         {leave.data ? (
@@ -81,7 +81,7 @@ function leaveForm(type: LeaveType, single: boolean): FormSchema {
   return { ...type.form!, fields };
 }
 
-function useCreate({ open, draft, types }: CreateContext): CreateForm {
+function useCreate({ open, draft }: CreateContext): CreateForm {
   const { me, can } = useAuth();
   const [computed, setComputed] = useState<Preview | null>(null);
   const { data: leaveTypes } = useFetch<LeaveType[]>(open && can('lvo.leave', 'create') ? '/lvo/types' : null);
@@ -92,7 +92,6 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
   const type = String(draft.type ?? '');
   const isLeave = (v: FormValues) => String(v.type ?? '').startsWith('leave:');
   const leaveType = leaveTypes?.find((t) => `leave:${t.id}` === type && t.form);
-  const requestType = typeIn(types, draft);
   const targetId = draft.employeeId && draft.employeeId !== SELF ? String(draft.employeeId) : undefined;
   const autoApprove = Boolean(targetId && draft.autoApprove);
 
@@ -124,17 +123,7 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
   ];
 
   let selected: Selection | null = null;
-  const onsite = requestType?.base === 'onsite' && requestType.form && can('lvo.onsite', 'create') ? requestType : null;
-  if (onsite?.form) {
-    const members = onsite.binding?.memberIds;
-    selected = {
-      // Chỉ người duyệt được chọn nhân viên trong Team đi cùng; người khác không thấy trường này.
-      form: can('lvo.onsite', 'approve') ? onsite.form : { ...onsite.form, fields: onsite.form.fields.filter((f) => f.key !== members) },
-      note: onsite.description,
-      success: 'Đã gửi yêu cầu Onsite.',
-      submit: (answers: Record<string, unknown>) => api.post('/lvo/onsite', { requestTypeId: onsite.id, answers }),
-    };
-  } else if (leaveType) {
+  if (leaveType) {
     selected = {
       form: leaveForm(leaveType, Boolean(fromDate) && fromDate === toDate),
       note: leaveType.description,
@@ -158,14 +147,12 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
     options: [
       // Người đã chấm Online không cần đơn làm từ xa; HR vẫn thấy để tạo hộ người khác, tạo cho mình thì API chặn.
       ...(leaveTypes ?? []).filter((t) => t.status === 'ACTIVE' && t.form && !(t.remoteWork && me?.punch.alwaysOnline && !canProxy)).map((t) => ({ value: `leave:${t.id}`, label: t.name, group: 'Đơn vắng mặt' })),
-      ...types.filter((t) => t.base === 'onsite' && can('lvo.onsite', 'create')).map(typeOption),
     ],
-    // f_period, f_kind là ô của form mặc định: Onsite đi từ ngày mai (phải tạo trước ít nhất một ngày), loại Onsite khách hàng.
-    // Đơn nghỉ dùng chung ô f_period nhưng HR đổi loại thì ngày vẫn giữ, người gửi sửa lại.
-    initial: { employeeId: me?.employeeId ? SELF : undefined, f_period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, f_kind: 'CUSTOMER', f_firstSession: 'ALL', f_lastSession: 'ALL' },
+    // f_period là ô của form mặc định, mặc định nghỉ ngày mai; đổi loại đơn thì ngày vẫn giữ, người gửi sửa lại.
+    initial: { employeeId: me?.employeeId ? SELF : undefined, f_period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, f_firstSession: 'ALL', f_lastSession: 'ALL' },
     fields,
     selected,
   };
 }
 
-export const absenceGroup: RequestGroup = { label: 'Đơn vắng mặt', kinds: ['leave', 'onsite'], Detail, useCreate };
+export const absenceGroup: RequestGroup = { label: 'Đơn vắng mặt', kinds: ['leave'], Detail, useCreate };

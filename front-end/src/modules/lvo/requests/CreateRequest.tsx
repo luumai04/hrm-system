@@ -4,6 +4,7 @@ import { useAction, useFetch } from '@/lib/hooks';
 import { absenceGroup } from './groups/absence';
 import { attendanceGroup } from './groups/attendance';
 import { hrGroup } from './groups/hr';
+import { locationGroup } from './groups/location';
 import { proposalGroup } from './groups/proposal';
 import type { ActiveType } from './groups/types';
 import { answersOf, formFields } from './form/create-form';
@@ -23,7 +24,7 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
   const { data } = useFetch<ActiveType[]>(open ? '/request-types/active' : null);
   const context = { open, draft, types: data ?? [] };
   // Gọi hook của từng nhóm theo thứ tự cố định.
-  const forms = [absenceGroup.useCreate(context), attendanceGroup.useCreate(context), hrGroup.useCreate(context), proposalGroup.useCreate(context)];
+  const forms = [absenceGroup.useCreate(context), locationGroup.useCreate(context), attendanceGroup.useCreate(context), hrGroup.useCreate(context), proposalGroup.useCreate(context)];
   // Chọn sẵn loại hệ thống của đơn gốc và điền các ô theo tham số đã gắn của form.
   const patch = useMemo(() => {
     const type = preset && data?.find((t) => t.base === preset.base && t.isSystem);

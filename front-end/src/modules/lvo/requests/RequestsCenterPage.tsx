@@ -173,7 +173,7 @@ export function RequestsCenterPage() {
     <>
       <PageHeader
         title="Đơn từ"
-        note="Đơn vắng mặt, đơn sửa công, đơn nhân sự, đơn đề xuất: gửi, theo dõi và duyệt ở một chỗ."
+        note="Đơn vắng mặt, Onsite, đơn sửa công, đơn nhân sự, đơn đề xuất: gửi, theo dõi và duyệt ở một chỗ."
         actions={
           <>
             <ViewSwitch value={view} onChange={setView} options={VIEWS} />

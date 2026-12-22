@@ -99,7 +99,7 @@ test('Danh mục: chặn quy trình sai, xóa quy trình đang dùng, loại đ�
 
   const types = await core().workflows.listTypes();
   const far = types.find((t) => t.code === 'CTX')!;
-  assert.deepEqual([far.groupLabel, far.workflowName], ['Đơn vắng mặt', 'Công tác xa']);
+  assert.deepEqual([far.groupLabel, far.workflowName], ['Địa điểm làm việc', 'Công tác xa']);
   await core().workflows.saveType(actor, far.id, { ...far, status: 'INACTIVE' });
   await expectCode('VALIDATION', () => onsite(far.id, '2026-12-24'));
   await expectCode('VALIDATION', () => onsite(types.find((t) => t.code === 'OT')!.id, '2026-12-24'));
