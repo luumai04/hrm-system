@@ -153,3 +153,25 @@ test('Sửa JD hoặc tiêu chí của vị trí đã mở từ nhu cầu: ngư�
   assert.equal((await titlesFor('manager@test.vn')).length, before + 2);
   assert.ok((await titlesFor('manager@test.vn')).at(-1)!.includes('đã sửa'));
 });
+
+test('Chi tiết nhu cầu cho biết từng người làm được gì ở bước hiện tại, kèm tên người tạo', async () => {
+  const flags = async (id: number, who: () => ReturnType<typeof hr>) => (await hiring().requestDetail(await who(), id)).can;
+
+  const drafting = await request('DRAFTING');
+  assert.deepEqual(await flags(drafting.id, manager), { edit: true, editCriteria: false, clarify: false, submit: false, confirm: false, decide: false, cancel: true });
+  assert.deepEqual(await flags(drafting.id, hr), { edit: true, editCriteria: true, clarify: true, submit: true, confirm: false, decide: false, cancel: true });
+  assert.equal((await hiring().requestDetail(await hr(), drafting.id)).createdByName, f.manager.fullName);
+
+  const confirming = await request('CONFIRMING');
+  assert.deepEqual(await flags(confirming.id, manager), { edit: false, editCriteria: false, clarify: false, submit: false, confirm: true, decide: false, cancel: true });
+  assert.equal((await flags(confirming.id, hr)).confirm, false);
+
+  const pending = await request('PENDING');
+  assert.equal((await flags(pending.id, board)).decide, true);
+  assert.equal((await flags(pending.id, manager)).decide, false);
+
+  const approved = await request('APPROVED');
+  assert.equal((await flags(approved.id, hr)).cancel, true);
+  assert.equal((await flags(approved.id, manager)).cancel, false);
+  assert.equal((await flags(approved.id, hr)).edit, false);
+});

@@ -14,10 +14,11 @@ const allocatedOfRequest = sql<number>`(SELECT coalesce(sum(j.quantity), 0)::int
 export const findRequest = (id: number) => first(db().select().from(recRequests).where(eq(recRequests.id, id)));
 export const listRequests = (scope: SQL | undefined) =>
   db()
-    .select({ ...getTableColumns(recRequests), departmentName: departments.name, positionName: positions.name, hired: hiredOfRequest, allocated: allocatedOfRequest })
+    .select({ ...getTableColumns(recRequests), departmentName: departments.name, positionName: positions.name, createdByName: employees.fullName, hired: hiredOfRequest, allocated: allocatedOfRequest })
     .from(recRequests)
     .innerJoin(departments, eq(departments.id, recRequests.departmentId))
     .innerJoin(positions, eq(positions.id, recRequests.positionId))
+    .leftJoin(employees, eq(employees.id, recRequests.createdById))
     .where(scope)
     .orderBy(desc(recRequests.id));
 export async function insertRequest(values: RequestInput & { code: string; status: HiringRequestStatus; createdById: number | null }) {
