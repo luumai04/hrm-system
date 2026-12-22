@@ -67,7 +67,8 @@ export interface CreateContext {
 export type Selection =
   // Loại đơn tạo theo form của HR dựng: gửi câu trả lời theo từng trường.
   // lookups: danh sách tra cứu nhóm đơn tự lọc (ví dụ ca theo ngày đã chọn), thay cho danh sách chung.
-  | { form: FormSchema; note?: string | null; success?: string; lookups?: Partial<Lookups>; submit(answers: Record<string, unknown>): Promise<unknown> }
+  // extra: phần nhóm đơn tự vẽ dưới form (ví dụ số ngày nghỉ, số dư sau nghỉ).
+  | { form: FormSchema; note?: string | null; success?: string; lookups?: Partial<Lookups>; extra?: ReactNode; submit(answers: Record<string, unknown>): Promise<unknown> }
   // base và layout để xếp các ô của form theo cấu hình loại đơn; extra là giá trị các trường HR thêm.
   | { base: string; layout: LayoutItem[]; reasonLabel?: string; note?: string | null; extra?: ReactNode; success?: string; submit(values: FormValues, extra: Record<string, unknown>): Promise<unknown> };
 

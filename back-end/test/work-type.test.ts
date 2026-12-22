@@ -80,7 +80,7 @@ test('Bảng công bán thời gian tính theo ca có chấm công: ca chuẩn b
 test('Bán thời gian không có phép năm; chuyển sang bán thời gian thì khóa số dư, chuyển lại thì cấp từ tháng sau', async () => {
   const annual = (await lvo().leaves.types()).find((t) => t.code === 'P')!.id;
   const input = { typeId: annual, fromDate: '2026-11-16', toDate: '2026-11-16', firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason: 'Việc gia đình' };
-  await expectCode('VALIDATION', async () => lvo().leaves.create(await pt(), input, []));
+  await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await pt(), input));
   assert.equal((await lvo().balance.ensureBalance(partTimer.id, 2026)).yearTotal, 0);
 
   await saveSetting('lvo.grant_method', 'MONTHLY');
@@ -90,7 +90,7 @@ test('Bán thời gian không có phép năm; chuyển sang bán thời gian th�
   await setWorkType(staff, 'PART_TIME');
   await lvo().balance.accrue(staff, 2026, 8);
   assert.equal((await lvo().balance.ensureBalance(staff, 2026)).granted, 5);
-  await expectCode('VALIDATION', async () => lvo().leaves.create(await actorOf('staff@test.vn'), input, []));
+  await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await actorOf('staff@test.vn'), input));
   await setWorkType(staff, 'FULL_TIME');
   await lvo().balance.accrue(staff, 2026, 10);
   // Tháng 9 đến 12 là 4 ngày, đã qua tháng 9, 10 nên cấp thêm 2 ngày; cả năm 5 + 4.

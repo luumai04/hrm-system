@@ -66,8 +66,8 @@ test('HR đặt ngưỡng theo phòng ban, theo ca; không trùng ngưỡng củ
 
 test('LVO-05: khi duyệt thấy số người còn làm từng ca, đơn trùng ngày; dưới ngưỡng thì cảnh báo, vẫn duyệt được', async () => {
   const an = await actorOf('an@test.vn');
-  await lvo().leaves.create(an, leave(unpaid, 'AM'), []);
-  const mine = await lvo().leaves.create(await staff(), leave(unpaid, 'ALL'), []);
+  await lvo().leaves.createDefault(an, leave(unpaid, 'AM'));
+  const mine = await lvo().leaves.createDefault(await staff(), leave(unpaid, 'ALL'));
   leaveId = mine.id;
 
   const impact = await lvo().staffing.impact(await manager(), 'leave', leaveId);
@@ -102,7 +102,7 @@ test('LVO-05: người không xem được đơn và không phải người duy�
 });
 
 test('LVO-06: đồng nghiệp cùng phòng thấy ai vắng ngày nào, chỉ thấy loại vắng mặt, không thấy loại nghỉ hay lý do', async () => {
-  await lvo().leaves.create(await actorOf('binh@test.vn'), leave(wfh, 'ALL', '2026-11-06'), []);
+  await lvo().leaves.createDefault(await actorOf('binh@test.vn'), leave(wfh, 'ALL', '2026-11-06'));
   const calendar = await lvo().staffing.calendar(await actorOf('an@test.vn'), { from: '2026-11-01', to: '2026-11-30' });
   assert.ok(calendar.employees.some((e) => e.id === f.staff.id));
   const labels = calendar.items.map((i) => `${i.employeeId}:${i.date}:${i.label}:${i.status}`);

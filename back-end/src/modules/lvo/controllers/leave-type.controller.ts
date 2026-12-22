@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { controller, idParam, optionalId, optionalText, parse } from '../../../shared/http.ts';
 import { layoutSchema } from '../../core/index.ts';
+import type { LeaveFormService } from '../services/leave-form.service.ts';
 import type { LeaveTypeService } from '../services/leave-type.service.ts';
+
+// Form dựng cho loại nghỉ, như form của loại đơn.
+const formSchema = z.object({ form: z.unknown(), binding: z.record(z.string(), z.string()).default({}), effectConfig: z.record(z.string(), z.string()).default({}) });
 
 const typeSchema = z
   .object({
@@ -19,6 +23,7 @@ const typeSchema = z
     requireAttachment: z.boolean().default(false),
     workflowId: optionalId,
     fields: layoutSchema,
+    form: formSchema.optional(),
     description: optionalText(500),
   })
   // BR-LVO-01.
@@ -28,8 +33,9 @@ const typeSchema = z
   .transform((v) => (v.countsAsWork ? v : { ...v, remoteWork: false, requirePunch: false }));
 
 const statusSchema = z.object({ status: z.enum(['ACTIVE', 'INACTIVE']) });
+const versionParam = (value: string | string[] | undefined) => parse(z.coerce.number().int().min(1), value);
 
-export function createLeaveTypeController({ types }: { types: LeaveTypeService }) {
+export function createLeaveTypeController({ types, leaveForms }: { types: LeaveTypeService; leaveForms: LeaveFormService }) {
   return controller({
     async list(req, res) {
       res.json(await types.list(req.user));
@@ -42,6 +48,24 @@ export function createLeaveTypeController({ types }: { types: LeaveTypeService }
     },
     async setStatus(req, res) {
       res.json(await types.setStatus(req.user, idParam(req), parse(statusSchema, req.body).status));
+    },
+    async formTemplate(_req, res) {
+      res.json(leaveForms.template());
+    },
+    async form(req, res) {
+      res.json(await leaveForms.current(idParam(req)));
+    },
+    async saveForm(req, res) {
+      res.json(await leaveForms.save(req.user, idParam(req), parse(formSchema, req.body)));
+    },
+    async formVersions(req, res) {
+      res.json(await leaveForms.history(idParam(req)));
+    },
+    async formVersion(req, res) {
+      res.json(await leaveForms.get(idParam(req), versionParam(req.params.version)));
+    },
+    async restoreForm(req, res) {
+      res.json(await leaveForms.restore(req.user, idParam(req), versionParam(req.params.version)));
     },
   });
 }

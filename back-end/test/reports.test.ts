@@ -138,7 +138,7 @@ test('Nhân sự: hợp đồng và thử việc sắp hết hạn trong 90 ngà
 
 test('Chấm công và OT: mỗi người một dòng, công theo loại đơn, OT duyệt và thực tế, cảnh báo lũy kế so với giới hạn', async () => {
   // Thứ 2 đủ công; thứ 3 đi muộn ca sáng; thứ 4 nghỉ không lương đã duyệt; thứ 5 và 6 vắng.
-  const leave = await lvo().leaves.create(await staff(), { typeId: (await lvo().leaves.types()).find((t) => t.code === 'KL')!.id, fromDate: '2026-11-04', toDate: '2026-11-04', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc gia đình riêng tư' }, []);
+  const leave = await lvo().leaves.createDefault(await staff(), { typeId: (await lvo().leaves.types()).find((t) => t.code === 'KL')!.id, fromDate: '2026-11-04', toDate: '2026-11-04', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc gia đình riêng tư' });
   await lvo().leaves.approve(await manager(), leave.id);
   await punchAt('2026-11-02', ['07:55', '12:01', '12:58', '17:05']);
   await punchAt('2026-11-03', ['08:20', '12:00', '13:00', '17:00']);

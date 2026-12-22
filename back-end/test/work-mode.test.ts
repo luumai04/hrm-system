@@ -28,7 +28,7 @@ const results = async (employeeId: number, date: string) => (await att().timeshe
 const wfhInput = (date: string) => ({ typeId: wfh, fromDate: date, toDate: date, firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason: 'Làm ở nhà' });
 
 async function approvedWfh(email: string, date: string) {
-  const row = await lvo().leaves.create(await actorOf(email), wfhInput(date), []);
+  const row = await lvo().leaves.createDefault(await actorOf(email), wfhInput(date));
   await lvo().leaves.approve(await manager(), row.id);
   return row;
 }
@@ -92,11 +92,11 @@ test('công ty dùng máy chấm công: người văn phòng chấm máy, ngư�
 
 test('người đã chấm Online không tạo đơn Làm việc từ xa, kể cả HR tạo hộ', async () => {
   setClock('2026-11-06 09:00:00');
-  await expectCode('VALIDATION', async () => lvo().leaves.create(await actorOf('remote@test.vn'), wfhInput('2026-11-12'), []));
-  await expectCode('VALIDATION', async () => lvo().leaves.create(await actorOf('hybrid@test.vn'), wfhInput('2026-11-12'), []));
-  await expectCode('VALIDATION', async () => lvo().leaves.create(await hr(), wfhInput('2026-11-12'), [], { employeeId: remote.id }));
+  await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await actorOf('remote@test.vn'), wfhInput('2026-11-12')));
+  await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await actorOf('hybrid@test.vn'), wfhInput('2026-11-12')));
+  await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await hr(), wfhInput('2026-11-12'), { employeeId: remote.id }));
   await saveSetting('att.hybrid_online', false);
-  const row = await lvo().leaves.create(await actorOf('hybrid@test.vn'), wfhInput('2026-11-12'), []);
+  const row = await lvo().leaves.createDefault(await actorOf('hybrid@test.vn'), wfhInput('2026-11-12'));
   assert.equal(row.status, 'PENDING');
   await saveSetting('att.hybrid_online', true);
 });

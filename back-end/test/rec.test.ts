@@ -258,7 +258,7 @@ test('Trang đầu: hàng đợi duyệt gom đủ loại, đúng người duy�
   const staff = await actorOf('staff@test.vn');
   await balance.runDailyJobs();
   const typeId = (await leaves.types()).find((t) => t.code === 'P')!.id;
-  await leaves.create(staff, { typeId, fromDate: '2026-11-11', toDate: '2026-11-11', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc riêng' }, []);
+  await leaves.createDefault(staff, { typeId, fromDate: '2026-11-11', toDate: '2026-11-11', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc riêng' });
   await sendOt(c, staff, { date: '2026-11-11', startTime: '18:00', endTime: '19:00', reason: 'Trực' });
 
   const inbox = await home.inbox(await manager());

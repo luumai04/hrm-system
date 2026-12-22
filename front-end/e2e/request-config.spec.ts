@@ -201,3 +201,14 @@ test('HR dựng form cho loại đề xuất mới; nhân viên điền; ngườ
   await expect(manager.getByText('PRJ-2027-01')).toBeVisible();
   await expect(manager.getByText('Dự án cổng khách hàng').first()).toBeVisible();
 });
+
+test('Loại nghỉ dựng form như loại đơn: trường gắn với tính ngày nghỉ không bỏ được', async ({ page }) => {
+  await login(page, ACCOUNTS.hr);
+  await page.goto('/don-tu/loai-don');
+  await page.getByRole('row').filter({ hasText: 'Nghỉ không lương' }).getByRole('button', { name: 'Sửa' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: '2. Trường trong đơn' }).click();
+  await expect(dialog.getByRole('button', { name: 'Bỏ trường Thời gian nghỉ' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Thêm trường' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Hủy' }).click();
+});

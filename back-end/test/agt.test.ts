@@ -97,7 +97,7 @@ test('Ngoài phạm vi dữ liệu thì trả "Không có quyền", không trả
 test('Không trả lý do nghỉ của người khác, kể cả cho người duyệt (LVO mục 9.1)', async () => {
   const typeId = (await lvo().leaves.types()).find((t) => t.code === 'P')!.id;
   const leave = { typeId, fromDate: '2026-11-16', toDate: '2026-11-16', firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason: 'Việc gia đình riêng tư' };
-  await lvo().leaves.create(await staff(), leave, []);
+  await lvo().leaves.createDefault(await staff(), leave);
   await ask(await manager(), 'Đơn nghỉ nào đang chờ tôi duyệt?', [call('get_leave_requests', { status: 'PENDING' }), say('Có 1 đơn.')]);
   const result = lastToolResult();
   assert.match(result, /"waitingForMe":true/);

@@ -168,13 +168,13 @@ test('Nghỉ nửa ngày: ca cả ngày không chia được, buổi không có 
   const date = '2026-11-16';
   setClock('2026-11-10 09:00:00');
   await lvo().balance.runDailyJobs();
-  await assert.rejects(async () => lvo().leaves.create(await staff(), leave(date, 'AM'), []), /là ca cả ngày nên không nghỉ nửa ngày được/);
-  await assert.rejects(async () => lvo().leaves.create(await staff(), leave(date, 'PM'), []), /là ca cả ngày nên không nghỉ nửa ngày được/);
-  await lvo().leaves.create(await staff(), leave(date, 'ALL'), []);
+  await assert.rejects(async () => lvo().leaves.createDefault(await staff(), leave(date, 'AM')), /là ca cả ngày nên không nghỉ nửa ngày được/);
+  await assert.rejects(async () => lvo().leaves.createDefault(await staff(), leave(date, 'PM')), /là ca cả ngày nên không nghỉ nửa ngày được/);
+  await lvo().leaves.createDefault(await staff(), leave(date, 'ALL'));
 
   const morningOnly = '2026-11-17';
   const morning = (await att().shiftService.listShifts()).find((s) => s.code === 'SA')!;
   await att().scheduleService.editDay(await hr(), { employeeId: f.staff.id, date: morningOnly, shiftIds: [morning.id], reason: 'Làm nửa ngày' });
-  await assert.rejects(async () => lvo().leaves.create(await staff(), leave(morningOnly, 'PM'), []), /không có ca buổi chiều/);
-  assert.equal((await lvo().leaves.create(await staff(), leave(morningOnly, 'AM'), [])).days, 0.5);
+  await assert.rejects(async () => lvo().leaves.createDefault(await staff(), leave(morningOnly, 'PM')), /không có ca buổi chiều/);
+  assert.equal((await lvo().leaves.createDefault(await staff(), leave(morningOnly, 'AM'))).days, 0.5);
 });

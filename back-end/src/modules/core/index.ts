@@ -73,7 +73,10 @@ export {
 } from './services/access.ts';
 export { APPROVAL_TYPES, assertWorkflow, createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, GROUP_LABELS, GROUP_OF, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
 export { assertNoRequiredFields, saveRequestFields, typeLayout } from './services/request-form.ts';
-export { answersFromParams, prepareSubmission } from './services/form-submit.ts';
+export { answersFromParams, answersOf, prepareSubmission, submissionOf } from './services/form-submit.ts';
+import * as requestValues from './models/request-value.repo.ts';
+export { createVersioning, legacyVersion, type VersionInput, type VersionRow, type VersionStore } from './services/form-version.service.ts';
+export type { VersionContent } from './models/form-version.repo.ts';
 export { checkLayout, type LayoutItem } from './models/request-fields.ts';
 export { layoutSchema } from './controllers/workflow.controller.ts';
 export type { RequestGroup } from './models/schema.ts';
@@ -221,6 +224,12 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     api: {
       // Module sở hữu đơn gốc đăng ký tham số effect của mình để form biết trường nào gắn vào đâu.
       registerEffect: formVersions.registerEffect,
+      // Loại nghỉ lưu phiên bản form ở LVO nhưng dùng form mặc định và tham số effect đăng ký ở đây.
+      formTemplate: formVersions.templateFor,
+      formTemplateOf: formVersions.templateOf,
+      formSpec: formVersions.specFor,
+      // Giá trị đã gửi theo form của một đơn (gồm cả trường gốc), cho module sở hữu đơn đọc lại.
+      requestValues: requestValues.valuesOf,
       // LVO gom đơn nhân sự cho màn Đơn từ.
       requestLists: { resignations: resignations.list, profiles: profileRequests.list, proposals: proposals.list },
       // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.

@@ -13,8 +13,8 @@ import type { ApprovalType } from '../models/schema.ts';
 const FN = 'core.approval';
 const NO_PARAMS: EffectSpec = { params: [] };
 
-// Đơn gốc đã chuyển sang tạo đơn bằng form mới (chủ dự án chốt 18/12/2026, bước 7); thêm dần từng đơn gốc.
-export const FORM_BASES: ApprovalType[] = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite'];
+// Đơn gốc tạo đơn bằng form mới (chủ dự án chốt 18/12/2026, bước 7). Đơn nghỉ lưu phiên bản ở bảng của LVO.
+export const FORM_BASES: ApprovalType[] = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite', 'leave'];
 
 export interface VersionInput {
   form: unknown;
@@ -22,10 +22,83 @@ export interface VersionInput {
   effectConfig?: Record<string, string>;
 }
 
-type Row = NonNullable<Awaited<ReturnType<typeof repo.current>>>;
-const present = (row: Row) => ({ version: row.version, form: row.form, binding: row.binding, effectConfig: row.effectConfig, createdByName: row.createdByName, createdAt: row.createdAt });
+export interface VersionRow extends repo.VersionContent {
+  id: number;
+  version: number;
+  createdByName: string;
+  createdAt: string;
+}
 
-// Phiên bản form của loại đơn. Phiên bản chỉ thêm, đơn đã gửi sau này giữ mã phiên bản đã dùng.
+// Nơi lưu phiên bản form: loại đơn ở CORE, loại nghỉ ở LVO (bảng riêng vì loại nghỉ là bảng riêng).
+export interface VersionStore {
+  // Tên chức năng ghi nhật ký.
+  fn: string;
+  // Kiểm tra loại có tồn tại, dùng được form, và trả tham số effect của nó.
+  specOf(typeId: number): Promise<EffectSpec>;
+  // Ràng buộc riêng của bên sở hữu loại (vd. loại nghỉ bắt buộc đính kèm).
+  check?(typeId: number, content: repo.VersionContent): Promise<void>;
+  current(typeId: number): Promise<VersionRow | undefined>;
+  find(typeId: number, version: number): Promise<VersionRow | undefined>;
+  list(typeId: number): Promise<VersionRow[]>;
+  insert(typeId: number, version: number, content: repo.VersionContent, createdByName: string): Promise<VersionRow>;
+}
+
+const present = (row: VersionRow) => ({ version: row.version, form: row.form, binding: row.binding, effectConfig: row.effectConfig, createdByName: row.createdByName, createdAt: row.createdAt });
+
+// Lưu, xem, khôi phục phiên bản form. Phiên bản chỉ thêm, đơn đã gửi giữ mã phiên bản đã dùng.
+export function createVersioning(store: VersionStore) {
+  const current = async (typeId: number) => {
+    await store.specOf(typeId);
+    const row = await store.current(typeId);
+    return row ? present(row) : null;
+  };
+
+  async function history(typeId: number) {
+    await store.specOf(typeId);
+    return (await store.list(typeId)).map((r) => ({ version: r.version, fieldCount: r.form.fields.length, createdByName: r.createdByName, createdAt: r.createdAt }));
+  }
+
+  async function get(typeId: number, version: number) {
+    await store.specOf(typeId);
+    return present((await store.find(typeId, version)) ?? notFound('Phiên bản form'));
+  }
+
+  async function save(actor: Actor, typeId: number, input: VersionInput) {
+    const binding = input.binding ?? {};
+    const effectConfig = input.effectConfig ?? {};
+    const issues = checkFormVersion({ form: input.form, binding, effectConfig }, await store.specOf(typeId));
+    if (issues.length) fail('VALIDATION', issues[0]!.message, 422, { issues });
+    const content: repo.VersionContent = { form: parseForm(input.form).form!, binding, effectConfig };
+    await store.check?.(typeId, content);
+
+    return tx(async () => {
+      const latest = await store.current(typeId);
+      // Lưu y hệt bản đang dùng thì không tạo thêm phiên bản.
+      if (latest && isDeepStrictEqual({ form: latest.form, binding: latest.binding, effectConfig: latest.effectConfig }, content)) return { ...present(latest), changed: false };
+      const row = await store.insert(typeId, (latest?.version ?? 0) + 1, content, actor.name);
+      await audit(actor, 'Lưu phiên bản form loại đơn', store.fn, typeId, latest ? { version: latest.version } : null, { version: row.version, fields: content.form.fields.length });
+      return { ...present(row), changed: true };
+    });
+  }
+
+  // Khôi phục không ghi đè lịch sử: nội dung bản cũ thành một phiên bản mới.
+  async function restore(actor: Actor, typeId: number, version: number) {
+    const { form, binding, effectConfig } = await get(typeId, version);
+    return save(actor, typeId, { form, binding, effectConfig });
+  }
+
+  return { current, history, get, save, restore };
+}
+
+// Trường cũ của loại (cột fields) thành nội dung phiên bản 1 theo form mặc định của đơn gốc.
+export function legacyVersion(template: FormTemplate, layout: LayoutItem[], spec: EffectSpec): repo.VersionContent {
+  const content = fromLegacy(template, layout, spec);
+  const issues = checkFormVersion({ ...content, effectConfig: {} }, spec);
+  if (issues.length) fail('VALIDATION', issues[0]!.message);
+  return { ...content, effectConfig: {} };
+}
+
+// Phiên bản form của loại đơn.
 export function createFormVersionService() {
   // Tham số effect của từng loại gốc do module sở hữu loại gốc đó đăng ký (cùng cách đăng ký bộ duyệt với CORE).
   const specs = new Map<ApprovalType, EffectSpec>();
@@ -61,46 +134,14 @@ export function createFormVersionService() {
     return template ? { ...template, effectConfig: {}, spec: specFor(base) } : null;
   }
 
-  const current = async (typeId: number) => {
-    await typeOf(typeId);
-    const row = await repo.current(typeId);
-    return row ? present(row) : null;
-  };
-
-  async function history(typeId: number) {
-    await typeOf(typeId);
-    return (await repo.list(typeId)).map((r) => ({ version: r.version, fieldCount: r.form.fields.length, createdByName: r.createdByName, createdAt: r.createdAt }));
-  }
-
-  async function get(typeId: number, version: number) {
-    await typeOf(typeId);
-    return present((await repo.find(typeId, version)) ?? notFound('Phiên bản form'));
-  }
-
-  async function save(actor: Actor, typeId: number, input: VersionInput) {
-    const type = await typeOf(typeId);
-    const binding = input.binding ?? {};
-    const effectConfig = input.effectConfig ?? {};
-    const issues = checkFormVersion({ form: input.form, binding, effectConfig }, specFor(type.base));
-    if (issues.length) fail('VALIDATION', issues[0]!.message, 422, { issues });
-    const content: repo.VersionContent = { form: parseForm(input.form).form!, binding, effectConfig };
-
-    return tx(async () => {
-      const latest = await repo.current(typeId);
-      // Lưu y hệt bản đang dùng thì không tạo thêm phiên bản.
-      if (latest && isDeepStrictEqual({ form: latest.form, binding: latest.binding, effectConfig: latest.effectConfig }, content)) return { ...present(latest), changed: false };
-      const row = await repo.insert(typeId, (latest?.version ?? 0) + 1, content, actor.name);
-      await audit(actor, 'Lưu phiên bản form loại đơn', FN, typeId, latest ? { version: latest.version } : null, { version: row.version, fields: content.form.fields.length });
-      return { ...present(row), changed: true };
-    });
-  }
-
-  // Khôi phục không ghi đè lịch sử: nội dung bản cũ thành một phiên bản mới.
-  async function restore(actor: Actor, typeId: number, version: number) {
-    const { form, binding, effectConfig } = await get(typeId, version);
-    return save(actor, typeId, { form, binding, effectConfig });
-  }
-
+  const versioning = createVersioning({
+    fn: FN,
+    specOf: async (typeId) => specFor((await typeOf(typeId)).base),
+    current: repo.current,
+    find: repo.find,
+    list: repo.list,
+    insert: repo.insert,
+  });
 
   // Chuyển trường cũ của loại đơn (request_types.fields) thành phiên bản 1; loại đã có phiên bản thì giữ nguyên.
   async function migrateLegacy(base: ApprovalType) {
@@ -109,10 +150,7 @@ export function createFormVersionService() {
     let migrated = 0;
     for (const type of (await approvals.listRequestTypes()).filter((t) => t.base === base)) {
       if (await repo.current(type.id)) continue;
-      const content = fromLegacy(template, type.fields, specFor(base));
-      const issues = checkFormVersion({ ...content, effectConfig: {} }, specFor(base));
-      if (issues.length) fail('VALIDATION', `Loại đơn ${type.code}: ${issues[0]!.message}`);
-      await repo.insert(type.id, 1, { ...content, effectConfig: {} }, 'Hệ thống');
+      await repo.insert(type.id, 1, legacyVersion(template, type.fields, specFor(base)), 'Hệ thống');
       migrated++;
     }
     return migrated;
@@ -123,7 +161,7 @@ export function createFormVersionService() {
     for (const base of FORM_BASES) await migrateLegacy(base);
   };
 
-  return { registerSpec, registerEffect, templateFor, templateOf, migrateAll, specFor, effectOf, current, history, get, save, restore, migrateLegacy };
+  return { registerSpec, registerEffect, templateFor, templateOf, migrateAll, specFor, effectOf, ...versioning, migrateLegacy };
 }
 
 // Trường hệ thống của form cũ thành trường của form mới, đúng thứ tự HR đã xếp; chưa xếp lần nào thì trường hệ thống đứng trước.

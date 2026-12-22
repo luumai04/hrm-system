@@ -114,7 +114,7 @@ test('Đọc đủ dữ liệu nhạy cảm: hồ sơ, lý do nghỉ, ghi chú h
   assert.equal(detail.nationalId, '012345678901');
   assert.ok('birthDate' in (await core().employees.detail(await board(), f.staff.id)));
 
-  const leave = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-04'), []);
+  const leave = await lvo().leaves.createDefault(await staff(), leaveInput(await unpaidId(), '2026-11-04'));
   assert.equal((await lvo().leaves.detail(await board(), leave.id)).request.reason, 'Việc gia đình riêng tư');
   await lvo().leaves.cancel(await staff(), leave.id);
 
@@ -143,7 +143,7 @@ test('Chuỗi duyệt: cấp Ban giám đốc là cả nhóm; thành viên duy n
 
 test('Cấp duyệt Ban giám đốc: Quản lý duyệt trước, thành viên Ban giám đốc duyệt sau; HR không duyệt thay được cấp này', async () => {
   await setDefaultLevels('leave', [level('ANY', { kind: 'MANAGER' }), level('ANY', { kind: 'ROLE', roleId: await roleIdOf('BOARD') })]);
-  const leave = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-05'), []);
+  const leave = await lvo().leaves.createDefault(await staff(), leaveInput(await unpaidId(), '2026-11-05'));
   await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await board(), leave.id));
   await lvo().leaves.approve(await manager(), leave.id);
   assert.ok((await titlesFor('board@test.vn')).some((t) => t.includes('chờ bạn duyệt (cấp 2/2)')));
@@ -155,7 +155,7 @@ test('Cấp duyệt Ban giám đốc: Quản lý duyệt trước, thành viên 
 });
 
 test('Thành viên duy nhất của Ban giám đốc gửi đơn: bỏ qua cấp của mình, không ai bị kẹt', async () => {
-  const leave = await lvo().leaves.create(await board(), leaveInput(await unpaidId(), '2026-11-06'), []);
+  const leave = await lvo().leaves.createDefault(await board(), leaveInput(await unpaidId(), '2026-11-06'));
   assert.deepEqual((await lvo().leaves.preview(await board(), leaveInput(await unpaidId(), '2026-11-09'))).approvers, ['HR']);
   assert.equal((await lvo().leaves.approve(await hr(), leave.id))?.status, 'APPROVED');
 });
@@ -163,7 +163,7 @@ test('Thành viên duy nhất của Ban giám đốc gửi đơn: bỏ qua cấp
 test('Duyệt đơn của người mình quản lý trực tiếp như một Manager', async () => {
   await setDefaultLevels('leave', [level('ANY', { kind: 'MANAGER' })]);
   const report = await f.person('report@test.vn', 'EMPLOYEE', { managerId: boardMember.id });
-  const leave = await lvo().leaves.create(await actorOf('report@test.vn'), leaveInput(await unpaidId(), '2026-11-10'), []);
+  const leave = await lvo().leaves.createDefault(await actorOf('report@test.vn'), leaveInput(await unpaidId(), '2026-11-10'));
   assert.equal(leave.employeeId, report.id);
   assert.equal((await lvo().leaves.approve(await board(), leave.id))?.status, 'APPROVED');
 });
@@ -184,7 +184,7 @@ test('Tổng quan điều hành: chỉ số khớp bảng công, quân số và 
   const newcomer = await f.person('newcomer@test.vn', 'EMPLOYEE', { joinDate: '2026-11-01', employeeType: 'PROBATION' });
   await core().contracts.create(await hr(), { employeeId: f.manager.id, number: 'HD-SAP-HET', type: 'FIXED_TERM', signedDate: '2026-01-01', startDate: '2026-01-01', endDate: '2026-11-20', note: null });
   await core().contracts.create(await hr(), { employeeId: newcomer.id, number: 'HD-90-NGAY', type: 'PROBATION', signedDate: '2026-11-01', startDate: '2026-11-01', endDate: '2026-12-20', note: null });
-  const pending = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-11'), []);
+  const pending = await lvo().leaves.createDefault(await staff(), leaveInput(await unpaidId(), '2026-11-11'));
 
   // Kỳ 11/2026 đã kết thúc: số liệu tính cả kỳ và so với cả kỳ 10/2026.
   setClock('2026-12-01 09:00:00');
@@ -221,7 +221,7 @@ test('Kỳ đang chạy: công tính đến hết hôm qua và so với cùng s�
 });
 
 test('Đơn chờ quá 2 ngày làm việc được đếm là quá hạn, ở đúng phòng ban của người gửi', async () => {
-  const request = await lvo().leaves.create(await staff(), leaveInput(await unpaidId(), '2026-11-12'), []);
+  const request = await lvo().leaves.createDefault(await staff(), leaveInput(await unpaidId(), '2026-11-12'));
   setClock('2026-11-06 09:00:00');
   const data = await c.modules.home.services.home.board(await board(), period.from, period.to);
   setClock(`${MONDAY} 09:00:00`);

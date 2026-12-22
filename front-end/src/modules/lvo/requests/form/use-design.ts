@@ -3,7 +3,11 @@ import { useFetch } from '@/lib/hooks';
 import type { Binding, EffectSpec, FormSchema } from '@form';
 
 // Đơn gốc đã chuyển sang form HR tự dựng (khớp FORM_BASES ở back-end); thêm dần từng đơn gốc.
-export const FORM_BASES = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite'];
+export const FORM_BASES = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite', 'leave'];
+
+// Loại nghỉ là bảng riêng của LVO nên form của nó đọc ở API của LVO.
+const templatePath = (base: string) => (base === 'leave' ? '/lvo/types/form-template' : `/request-types/form-template/${base}`);
+const currentPath = (base: string, typeId: number) => (base === 'leave' ? `/lvo/types/${typeId}/form` : `/request-types/${typeId}/form`);
 
 export interface Design {
   form: FormSchema;
@@ -20,8 +24,8 @@ interface Current extends Design {
 // Form đang dựng của một loại đơn: loại đã có thì lấy phiên bản hiện hành, loại mới thì lấy form mặc định của đơn gốc.
 export function useDesign(base: string, typeId: number | null) {
   const enabled = FORM_BASES.includes(base);
-  const template = useFetch<Template | null>(enabled ? `/request-types/form-template/${base}` : null);
-  const current = useFetch<Current | null>(enabled && typeId ? `/request-types/${typeId}/form` : null);
+  const template = useFetch<Template | null>(enabled ? templatePath(base) : null);
+  const current = useFetch<Current | null>(enabled && typeId ? currentPath(base, typeId) : null);
   const [design, setDesign] = useState<Design | null>(null);
   const ready = enabled && !template.isLoading && (!typeId || !current.isLoading);
 

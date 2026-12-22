@@ -239,6 +239,13 @@
       "when": 1797566877204,
       "tag": "0033_romantic_joseph",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797838859581,
+      "tag": "0034_smiling_nightmare",
+      "breakpoints": true
     }
   ]
 }

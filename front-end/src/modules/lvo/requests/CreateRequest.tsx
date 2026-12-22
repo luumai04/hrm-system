@@ -71,7 +71,7 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
       onSubmit={(v) => (form || designed) && create.mutate(v)}
     >
       {(designed ?? form)?.note ? <p className="tone-good rounded-lg px-3 py-2 text-sm">{(designed ?? form)!.note}</p> : null}
-      {form?.extra}
+      {(designed ?? form)?.extra}
     </FormDialog>
   );
 }

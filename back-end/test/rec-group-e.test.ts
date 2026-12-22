@@ -77,7 +77,7 @@ test('REC-04: khung rảnh phải nằm trọn trong giờ làm của mọi ngư
 test('REC-04: gợi ý theo ca làm của interviewer; đơn nghỉ đang chờ và vòng đã có đều tính là bận', async () => {
   const actor = await hr();
   const unpaid = (await findTypeByCode('KL'))!.id;
-  await c.modules.lvo.services.leaves.create(await actorOf('pv@test.vn'), { typeId: unpaid, fromDate: '2026-11-04', toDate: '2026-11-04', firstSession: 'AM', lastSession: 'AM', reason: 'Việc riêng' }, []);
+  await c.modules.lvo.services.leaves.createDefault(await actorOf('pv@test.vn'), { typeId: unpaid, fromDate: '2026-11-04', toDate: '2026-11-04', firstSession: 'AM', lastSession: 'AM', reason: 'Việc riêng' });
   interviewId = (await rec().interviews.create(actor, applicationId, { name: 'Vòng kỹ thuật', startAt: '2026-11-03 09:00:00', durationMinutes: 60, mode: 'ONSITE', location: 'Phòng họp 1', link: null, interviewerIds: [interviewer.id], force: false })).id;
 
   const { slots, unavailable } = await rec().interviews.suggest({ interviewerIds: [interviewer.id, f.hr.id], durationMinutes: 60, from: '2026-11-03', to: '2026-11-04' });

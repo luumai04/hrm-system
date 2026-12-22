@@ -52,9 +52,9 @@ test('Nghỉ việc có hiệu lực: hủy đơn đang chờ và đơn đã duy
   await lvo().balance.adjust(await hr(), { employeeId: leaver.id, year: 2026, delta: 5, reason: 'Số dư đầu kỳ' });
 
   // Nghỉ phép: một đơn chờ duyệt, một đã duyệt trước ngày nghỉ, một đã duyệt sau ngày nghỉ.
-  const pending = await lvo().leaves.create(actor, await leaveInput('2026-11-10'), []);
-  const before = await lvo().leaves.create(actor, await leaveInput('2026-11-05'), []);
-  const after = await lvo().leaves.create(actor, await leaveInput('2026-11-17'), []);
+  const pending = await lvo().leaves.createDefault(actor, await leaveInput('2026-11-10'));
+  const before = await lvo().leaves.createDefault(actor, await leaveInput('2026-11-05'));
+  const after = await lvo().leaves.createDefault(actor, await leaveInput('2026-11-17'));
   await lvo().leaves.approve(await manager(), before.id);
   await lvo().leaves.approve(await manager(), after.id);
   const start = await balance();

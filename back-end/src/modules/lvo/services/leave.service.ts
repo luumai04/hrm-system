@@ -2,17 +2,18 @@ import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addDays, dm, dmy, eachDay, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
-import { forbidden, notFound } from '../../../shared/errors.ts';
-import { ATTACHMENT, checkFiles, filesOf, saveFile, type UploadedFile } from '../../../shared/files.ts';
+import { fail, forbidden, notFound } from '../../../shared/errors.ts';
+import { filesOf } from '../../../shared/files.ts';
 import type { EventBus } from '../../../shared/events.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { sessionOf, type AttApi } from '../../att/index.ts';
-import { assertInScope, createApprovalFlow, assertNoRequiredFields, saveRequestFields, defaultWorkflowId, pendingPick, employeeIdOf, has, actsAsHr, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
+import { answersOf, assertInScope, createApprovalFlow, defaultWorkflowId, submissionOf, pendingPick, employeeIdOf, has, actsAsHr, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import type { BalanceService } from './balance.service.ts';
+import * as forms from '../models/leave-form.repo.ts';
 import * as repo from '../models/leave.repo.ts';
 import * as onsite from '../models/onsite.repo.ts';
 import { sessionsClash, type DaySession } from '../models/policy.ts';
@@ -25,9 +26,26 @@ export interface LeaveInput {
   firstSession: DaySession;
   lastSession: DaySession;
   reason: string;
-  // Giá trị các trường HR thêm cho loại nghỉ.
-  extra?: Record<string, unknown>;
 }
+
+// Khoảng ngày, buổi, lý do và file đính kèm lưu ở cột, bảng riêng của đơn nghỉ; trường HR thêm nằm trong bản chụp theo phiên bản form.
+const NATIVE = ['period', 'firstSession', 'lastSession', 'reason', 'files'];
+
+const inputOf = (typeId: number, params: Record<string, unknown>): LeaveInput => {
+  const period = params.period as { from: string; to: string };
+  return {
+    typeId,
+    fromDate: period.from,
+    toDate: period.to,
+    // Bỏ trống buổi (hoặc form không có ô buổi) là nghỉ cả ngày.
+    firstSession: (params.firstSession as DaySession | undefined) ?? 'ALL',
+    lastSession: (params.lastSession as DaySession | undefined) ?? 'ALL',
+    reason: String(params.reason).trim(),
+  };
+};
+
+// Tham số của đơn nghỉ theo tên tham số effect, để dựng câu trả lời cho trợ lý AI và dữ liệu mẫu.
+const paramsOf = (input: LeaveInput) => ({ period: { from: input.fromDate, to: input.toDate }, firstSession: input.firstSession, lastSession: input.lastSession, reason: input.reason });
 
 interface LeaveContext extends LeaveInput {
   employeeId: number;
@@ -151,9 +169,12 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
   async function check(actor: Actor, input: LeaveInput) {
     const context = await buildContext(employeeIdOf(actor), input, 0, false);
     await assertRules(rules, context);
-    assertNoRequiredFields(context.type.fields);
+    const row = await formOf(input.typeId);
+    await submissionOf(actor, row, answersOf(row.binding, paramsOf(input)), NATIVE, null);
     return preview(actor, input);
   }
+
+  const formOf = async (typeId: number) => (await forms.current(typeId)) ?? fail('VALIDATION', 'Loại nghỉ này chưa có form. Hãy báo HR thiết lập form cho loại nghỉ.');
 
   const dates = async (r: LeaveRequest) => (await repo.requestDays(r.id)).map((d) => d.date);
 
@@ -207,16 +228,19 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     },
   }, notifier);
 
-  async function create(actor: Actor, input: LeaveInput, files: UploadedFile[], options: { employeeId?: number | null; autoApprove?: boolean } = {}) {
+  // HR tạo hộ: options.employeeId; file đính kèm là trường File của form, tải lên trước như mọi đơn.
+  async function create(actor: Actor, form: { typeId: number; answers: Record<string, unknown> }, options: { employeeId?: number | null; autoApprove?: boolean } = {}) {
     const employeeId = await subjectOf(actor, options.employeeId);
     const onBehalf = employeeId !== actor.employeeId;
-    checkFiles(files, ATTACHMENT);
+    const version = await formOf(form.typeId);
+    const sent = await submissionOf(actor, version, form.answers, NATIVE, null);
+    const input = inputOf(form.typeId, sent.params);
+    const files = (sent.params.files as unknown[] | undefined) ?? [];
     const context = await buildContext(employeeId, input, files.length, onBehalf);
     await assertRules(rules, context);
     return tx(async () => {
-      const row = await repo.insertRequest({ ...input, code: await requestCode('NP'), employeeId, days: context.total, requirePunch: context.type.countsAsWork && context.type.requirePunch }, context.days);
-      await saveRequestFields(actor, 'leave', row.id, context.type.fields, input.extra);
-      for (const file of files) await saveFile(actor, file, 'leave', row.id);
+      const row = await repo.insertRequest({ ...input, code: await requestCode('NP'), employeeId, days: context.total, requirePunch: context.type.countsAsWork && context.type.requirePunch, formVersionId: version.id }, context.days);
+      await sent.save('leave', row.id);
       await repo.addHistory(row.id, actor.name, onBehalf ? 'Tạo hộ' : 'Gửi đơn');
       await audit(actor, onBehalf ? 'Tạo hộ đơn nghỉ' : 'Tạo đơn nghỉ', 'lvo.leave', row.id, null, { ...input, employeeId });
       const employee = await core.employee(employeeId);
@@ -229,6 +253,18 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       if (onBehalf) await notifier.toEmployees([employeeId], { code: 'NTF-LVO-02', title: `HR đã tạo hộ đơn nghỉ ${row.code} cho bạn`, link: '/don-tu' });
       return row;
     });
+  }
+
+  // Trợ lý AI và dữ liệu mẫu gửi bằng tham số đã biết, câu trả lời dựng theo form hiện hành của loại nghỉ.
+  async function createDefault(actor: Actor, input: LeaveInput, options: { employeeId?: number | null; autoApprove?: boolean } = {}) {
+    const row = await formOf(input.typeId);
+    return create(actor, { typeId: input.typeId, answers: answersOf(row.binding, paramsOf(input)) }, options);
+  }
+
+  // File đính kèm: đơn gửi theo form nằm trong trường File gắn Đính kèm; đơn cũ là file gửi kèm đơn.
+  async function attachments(id: number) {
+    const attached = (await core.requestValues('leave', id)).find((f) => f.param === 'files')?.files ?? [];
+    return [...(await filesOf('leave', id)), ...attached];
   }
 
   // Lý do chỉ người tạo, người duyệt, HR, Ban giám đốc xem được (LVO mục 2.3, quyết định của chủ dự án).
@@ -245,7 +281,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       request: { ...row.request, reason: showReason ? row.request.reason : null },
       days: await repo.requestDays(id),
       history: await repo.historyOf(id),
-      files: showReason ? await filesOf('leave', id) : [],
+      files: showReason ? await attachments(id) : [],
       canDecide: await flow.isCurrentApprover(actor, row.request),
     };
   }
@@ -286,6 +322,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     preview,
     check,
     create,
+    createDefault,
     detail,
     list,
     calendar,

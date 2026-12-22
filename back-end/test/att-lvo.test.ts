@@ -90,14 +90,14 @@ const available = async () => (await lvo().balance.myBalance(await hr(), f.staff
 
 test('BR-LVO-04: không đủ số dư bị chặn; cấp phép xong gửi được và tạm giữ', async () => {
   const typeId = await annualId();
-  await expectCode('MSG-LVO-01', async () => lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-09'), []));
+  await expectCode('MSG-LVO-01', async () => lvo().leaves.createDefault(await staff(), leaveInput(typeId, '2026-11-09')));
   await lvo().balance.runDailyJobs();
   assert.equal(await available(), 11);
-  const created = await lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-09', '2026-11-10'), []);
+  const created = await lvo().leaves.createDefault(await staff(), leaveInput(typeId, '2026-11-09', '2026-11-10'));
   assert.equal(created.days, 2);
   assert.equal(await available(), 9);
-  await expectCode('MSG-LVO-03', async () => lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-10'), []));
-  await expectCode('MSG-LVO-02', async () => lvo().leaves.create(await staff(), leaveInput(typeId, MONDAY), []));
+  await expectCode('MSG-LVO-03', async () => lvo().leaves.createDefault(await staff(), leaveInput(typeId, '2026-11-10')));
+  await expectCode('MSG-LVO-02', async () => lvo().leaves.createDefault(await staff(), leaveInput(typeId, MONDAY)));
 });
 
 test('BR-LVO-05: số ngày nghỉ bỏ ngày Lễ, cuối tuần; nửa ngày tính 0,5', async () => {
@@ -107,7 +107,7 @@ test('BR-LVO-05: số ngày nghỉ bỏ ngày Lễ, cuối tuần; nửa ngày t
   const half = await lvo().leaves.preview(await staff(), leaveInput(typeId, '2026-11-11', '2026-11-12', { firstSession: 'PM', lastSession: 'AM' }));
   assert.equal(half.total, 1);
   await expectCode('MSG-LVO-04', async () => {
-    const context = await lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-07', '2026-11-08'), []);
+    const context = await lvo().leaves.createDefault(await staff(), leaveInput(typeId, '2026-11-07', '2026-11-08'));
     return context;
   });
 });
@@ -137,7 +137,7 @@ test('Duyệt đơn: không tự duyệt, sai quản lý bị chặn; duyệt xo
 
 test('Duyệt nhiều cấp: Quản lý trực tiếp rồi HR, yêu cầu bổ sung, đúng người đúng cấp', async () => {
   await setDefaultLevels('leave', [level('ANY', { kind: 'MANAGER' }), level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') })]);
-  const created = await lvo().leaves.create(await staff(), leaveInput(await annualId(), '2026-11-23'), []);
+  const created = await lvo().leaves.createDefault(await staff(), leaveInput(await annualId(), '2026-11-23'));
   await expectCode('FORBIDDEN', async () => lvo().leaves.approve(await hr(), created.id));
 
   await lvo().leaves.requestInfo(await manager(), created.id, 'Bổ sung giấy hẹn khám');
@@ -154,7 +154,7 @@ test('Duyệt nhiều cấp: Quản lý trực tiếp rồi HR, yêu cầu bổ 
   assert.equal((await lvo().leaves.approve(await hr(), created.id)).status, 'APPROVED');
 
   // Từ chối ở cấp 2 thì đơn bị từ chối ngay.
-  const second = await lvo().leaves.create(await staff(), leaveInput(await annualId(), '2026-11-24'), []);
+  const second = await lvo().leaves.createDefault(await staff(), leaveInput(await annualId(), '2026-11-24'));
   await lvo().leaves.approve(await manager(), second.id);
   assert.equal((await lvo().leaves.reject(await hr(), second.id, 'Trùng lịch dự án')).status, 'REJECTED');
   await lvo().leaves.cancel(await hr(), created.id, 'Dọn dữ liệu thử');
@@ -163,7 +163,7 @@ test('Duyệt nhiều cấp: Quản lý trực tiếp rồi HR, yêu cầu bổ 
 
 test('BR-LVO-09: đơn đã duyệt có ngày thành ngày Lễ thì tính lại và hoàn phần chênh', async () => {
   const typeId = await annualId();
-  const row = await lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-16', '2026-11-17'), []);
+  const row = await lvo().leaves.createDefault(await staff(), leaveInput(typeId, '2026-11-16', '2026-11-17'));
   await lvo().leaves.approve(await manager(), row.id);
   assert.equal(await available(), 9);
   await att().calendar.createPeriod(SYSTEM_HR, { name: 'Lễ mới', type: 'HOLIDAY', fromDate: '2026-11-17', toDate: '2026-11-17', note: null });
@@ -175,14 +175,14 @@ test('BR-LVO-09: đơn đã duyệt có ngày thành ngày Lễ thì tính lại
 test('BR-LVO-06: Thử việc không dùng phép năm', async () => {
   const probation = await f.person('thuviec@test.vn', 'EMPLOYEE', { employeeType: 'PROBATION', managerId: f.manager.id });
   await lvo().balance.adjust(await hr(), { employeeId: probation.id, year: 2026, delta: 2, reason: 'Thử' });
-  await expectCode('MSG-LVO-08', async () => lvo().leaves.create(await actorOf('thuviec@test.vn'), leaveInput(await annualId(), '2026-11-18'), []));
+  await expectCode('MSG-LVO-08', async () => lvo().leaves.createDefault(await actorOf('thuviec@test.vn'), leaveInput(await annualId(), '2026-11-18')));
 });
 
 test('Đơn Đào tạo (tính là đi làm, không phải chấm): đủ công đi làm, không trừ phép, không tính vào nghỉ có lương', async () => {
   const date = '2026-11-25';
   const typeId = (await lvo().leaves.types()).find((t) => t.code === 'DT')!.id;
   const before = await available();
-  const row = await lvo().leaves.create(await staff(), leaveInput(typeId, date, date, { reason: 'Dự khóa đào tạo' }), []);
+  const row = await lvo().leaves.createDefault(await staff(), leaveInput(typeId, date, date, { reason: 'Dự khóa đào tạo' }));
   await lvo().leaves.approve(await manager(), row.id);
   assert.equal(await available(), before);
 
@@ -396,7 +396,7 @@ test('F10.2: import file, dòng lỗi và trùng bị bỏ qua, dòng hợp lệ
 test('F18: chưa hết kỳ không chốt được; chốt thì yêu cầu chờ hết hạn, hoàn phép và chặn thay đổi; mở chốt phải có kỳ gần nhất', async () => {
   const typeId = await annualId();
   setClock('2026-11-26 09:00:00');
-  const pending = await lvo().leaves.create(await staff(), leaveInput(typeId, '2026-11-27'), []);
+  const pending = await lvo().leaves.createDefault(await staff(), leaveInput(typeId, '2026-11-27'));
   const before = await available();
   const period = await att().periods.ensurePeriod('2026-11-26');
   await expectCode('VALIDATION', async () => att().periods.close(await hr(), period.id));

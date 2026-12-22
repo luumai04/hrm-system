@@ -27,6 +27,9 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
     await dialog.getByLabel('Từ ngày').fill(workday(40));
     await dialog.getByLabel('Đến ngày').fill(workday(40));
     await dialog.getByLabel('Lý do').fill('Kiểm thử đơn vắng mặt');
+    // Nghỉ một ngày thì chỉ chọn buổi đầu; vẫn tính thử số ngày nghỉ theo form HR dựng.
+    await expect(dialog.getByRole('combobox', { name: /^Buổi cuối/ })).toHaveCount(0);
+    await expect(dialog.getByText(/Số ngày nghỉ:/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Gửi đơn' }).click();
     await toast(page, 'Đã gửi đơn, người duyệt sẽ nhận thông báo.');
 

@@ -178,7 +178,7 @@ export function RequestTypesPage() {
       {editing ? (
         <RequestTypeDialog
           editing={Boolean(editing.row)}
-          typeId={editing.row?.other?.id ?? null}
+          typeId={editing.row ? data(editing.row).id : null}
           busy={save.isPending}
           initial={initial}
           initialLayout={editing.row ? data(editing.row).fields : []}

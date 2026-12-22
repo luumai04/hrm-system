@@ -163,10 +163,10 @@ const nextWorkday = (count: number) => {
 };
 
 const leaveInput = (date: string, reason: string) => ({ typeId: annual.id, fromDate: date, toDate: date, firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason });
-const approved = await leaves.create(long, leaveInput(nextWorkday(3), 'Về quê có việc gia đình'), []);
+const approved = await leaves.createDefault(long, leaveInput(nextWorkday(3), 'Về quê có việc gia đình'));
 await leaves.approve(bao, approved.id);
-await leaves.create(anh, leaveInput(nextWorkday(5), 'Đưa con đi khám'), []);
-await leaves.create(await actorOf('minh.cao@saomai.vn'), leaveInput(nextWorkday(4), 'Giải quyết thủ tục hành chính'), []);
+await leaves.createDefault(anh, leaveInput(nextWorkday(5), 'Đưa con đi khám'));
+await leaves.createDefault(await actorOf('minh.cao@saomai.vn'), leaveInput(nextWorkday(4), 'Giải quyết thủ tục hành chính'));
 await ot.createDefault(yen, { date: nextWorkday(1), startTime: '17:30', endTime: '19:30', reason: 'Kiểm thử trước khi phát hành' });
 
 const yesterday = addDays(today(), -1);

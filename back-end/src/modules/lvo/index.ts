@@ -10,6 +10,7 @@ import { lvoEffects } from './effects/index.ts';
 import { createLvoTools } from './controllers/agent-tools.ts';
 import { createBalanceController } from './controllers/balance.controller.ts';
 import { createLeaveTypeController } from './controllers/leave-type.controller.ts';
+import { createLeaveFormService } from './services/leave-form.service.ts';
 import { createLeaveController } from './controllers/leave.controller.ts';
 import { createLocationController } from './controllers/location.controller.ts';
 import { createOnsiteController } from './controllers/onsite.controller.ts';
@@ -77,7 +78,8 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   const onsite = createOnsiteService({ core, att, events, notifier });
   const locations = createLocationService();
   const staffing = createStaffingService({ core, att });
-  const types = createLeaveTypeService();
+  const leaveForms = createLeaveFormService({ core });
+  const types = createLeaveTypeService({ leaveForms });
   const leaveReport = createLeaveReportService({ core, att, balance });
   const requestCenter = createRequestCenterService([createAbsenceRequests({ leaves, onsite }), createAttendanceRequests(att.requestLists), createHrRequests(core.requestLists), createProposalRequests(core.requestLists)], core.customTypeNames);
 
@@ -124,10 +126,12 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
       for (const type of SYSTEM_TYPES) {
         if (!(await leaveRepo.findTypeByCode(type.code))) await leaveRepo.insertType({ ...type, isSystem: true });
       }
+      // Loại nghỉ chưa có form (loại có sẵn, dữ liệu cũ) thì có form phiên bản 1.
+      await leaveForms.migrateAll();
     },
     // MVC: controller nhận service, routes.ts nối URL vào controller.
     router: createLvoRoutes({
-      leaveType: createLeaveTypeController({ types }),
+      leaveType: createLeaveTypeController({ types, leaveForms }),
       balance: createBalanceController({ balance }),
       leave: createLeaveController({ leaves }),
       approvals: { leave: createApprovalController(leaves), onsite: createApprovalController(onsite) },
@@ -144,7 +148,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     availability,
     // LVO mục 9.1: tool cho AI HR Agent.
     tools: createLvoTools({ balance, types, leaves, onsite }),
-    services: { balance, leaves, onsite, locations, staffing, types, leaveReport, requestCenter },
+    services: { balance, leaves, leaveForms, onsite, locations, staffing, types, leaveReport, requestCenter },
     api: {
       balance: balance.myBalance,
       staffingWarning: staffing.warning,

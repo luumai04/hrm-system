@@ -85,23 +85,18 @@ test('Chấm công kèm ảnh qua multipart; ảnh chỉ người trong phạm v
   await saveSetting('att.punch_camera', false);
 });
 
-test('HR tạo hộ đơn nghỉ qua multipart và duyệt luôn; Employee gửi kèm mã người khác bị chặn', async () => {
+test('HR tạo hộ đơn nghỉ qua API và duyệt luôn; Employee gửi kèm mã người khác bị chặn', async () => {
   const hrCookie = await loginAs('hr@test.vn', 'Test@123');
   const staffCookie = await loginAs('staff@test.vn', 'Test@123');
   const staff = await actorOf('staff@test.vn');
   const manager = await actorOf('manager@test.vn');
   const types = (await call('/lvo/types', { cookie: staffCookie })).body as unknown as { id: number; code: string }[];
-  const leaveForm = (extra: Record<string, string>) => {
-    const form = new FormData();
-    const fields = { typeId: String(types.find((t) => t.code === 'KL')!.id), fromDate: '2026-11-05', toDate: '2026-11-05', firstSession: 'ALL', lastSession: 'ALL', reason: 'Nằm viện', ...extra };
-    for (const [key, value] of Object.entries(fields)) form.set(key, value);
-    return form;
-  };
-  const send = (cookie: string, form: FormData) => fetch(`${base}/api/lvo/leave`, { method: 'POST', headers: { Cookie: cookie }, body: form });
-  assert.equal((await send(staffCookie, leaveForm({ employeeId: String(manager.employeeId) }))).status, 403);
-  const created = await send(hrCookie, leaveForm({ employeeId: String(staff.employeeId), autoApprove: 'true' }));
+  // Đơn nghỉ gửi câu trả lời theo form của loại nghỉ.
+  const leaveBody = (extra: Record<string, unknown>) => ({ typeId: types.find((t) => t.code === 'KL')!.id, answers: { period: { from: '2026-11-05', to: '2026-11-05' }, reason: 'Nằm viện' }, ...extra });
+  assert.equal((await call('/lvo/leave', { cookie: staffCookie, body: leaveBody({ employeeId: manager.employeeId }) })).status, 403);
+  const created = await call('/lvo/leave', { cookie: hrCookie, body: leaveBody({ employeeId: staff.employeeId, autoApprove: true }) });
   assert.equal(created.status, 201);
-  const leave = (await created.json()) as { employeeId: number; status: string };
+  const leave = created.body as unknown as { employeeId: number; status: string };
   assert.deepEqual([leave.employeeId, leave.status], [staff.employeeId, 'APPROVED']);
 });
 
@@ -187,7 +182,7 @@ test('Đăng xuất làm phiên hết hiệu lực; API không có thì trả 40
   assert.equal((await call('/home', { cookie })).status, 401);
 });
 
-test('Trường thêm của loại đơn đi qua được cả JSON lẫn multipart; tải file cho trường cần đăng nhập', async () => {
+test('Trường thêm của loại nghỉ thành trường của form; tải file cho trường cần đăng nhập', async () => {
   const hrCookie = await loginAs('hr@test.vn', 'Test@123');
   const staffCookie = await loginAs('staff@test.vn', 'Test@123');
   const created = await call('/lvo/types', {
@@ -197,10 +192,10 @@ test('Trường thêm của loại đơn đi qua được cả JSON lẫn multip
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const typeId = (created.body as unknown as { id: number }).id;
 
-  const form = new FormData();
-  for (const [key, value] of Object.entries({ typeId, fromDate: '2026-11-16', toDate: '2026-11-16', reason: 'Việc nhà', extra: JSON.stringify({ note: 'Giao cho Bình' }) })) form.set(key, String(value));
-  const leave = await fetch(`${base}/api/lvo/leave`, { method: 'POST', headers: { Cookie: staffCookie }, body: form });
-  assert.equal(leave.status, 201, await leave.clone().text());
+  const form = (await call(`/lvo/types/${typeId}/form`, { cookie: hrCookie })).body as unknown as { form: { fields: { key: string }[] } };
+  assert.ok(form.form.fields.some((f) => f.key === 'note'));
+  const leave = await call('/lvo/leave', { cookie: staffCookie, body: { typeId, answers: { period: { from: '2026-11-16', to: '2026-11-16' }, reason: 'Việc nhà', note: 'Giao cho Bình' } } });
+  assert.equal(leave.status, 201, JSON.stringify(leave.body));
 
   const resignation = await call('/resignations', { cookie: staffCookie, body: { requestTypeId: (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'resignation' && t.isSystem)!.id, answers: { lastDate: '2027-02-01', reason: 'Chuyển nhà' } } });
   assert.equal(resignation.status, 201, JSON.stringify(resignation.body));

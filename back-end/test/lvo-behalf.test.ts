@@ -49,10 +49,10 @@ after(async () => {
 
 test('Chỉ HR được tạo hộ: Employee, Manager tạo cho người khác đều bị chặn', async () => {
   const leave = await input('2026-11-09');
-  await expectCode('FORBIDDEN', async () => lvo().leaves.create(await staff(), leave, [], { employeeId: f.hr.id }));
-  await expectCode('FORBIDDEN', async () => lvo().leaves.create(await manager(), leave, [], { employeeId: f.staff.id }));
+  await expectCode('FORBIDDEN', async () => lvo().leaves.createDefault(await staff(), leave, { employeeId: f.hr.id }));
+  await expectCode('FORBIDDEN', async () => lvo().leaves.createDefault(await manager(), leave, { employeeId: f.staff.id }));
   await expectCode('FORBIDDEN', async () => lvo().leaves.preview(await staff(), leave, f.hr.id));
-  await expectCode('NOT_FOUND', async () => lvo().leaves.create(await hr(), leave, [], { employeeId: 999_999 }));
+  await expectCode('NOT_FOUND', async () => lvo().leaves.createDefault(await hr(), leave, { employeeId: 999_999 }));
 });
 
 test('Xem trước theo đúng người được chọn: số dư và người duyệt của nhân viên đó (BR-CR-02)', async () => {
@@ -65,7 +65,7 @@ test('Xem trước theo đúng người được chọn: số dư và người d
 
 test('Tạo hộ không duyệt luôn: đơn của nhân viên, chờ Quản lý duyệt, nhân viên và người duyệt đều được báo', async () => {
   const before = await balanceOf();
-  const row = await lvo().leaves.create(await hr(), await input('2026-11-09'), [], { employeeId: f.staff.id });
+  const row = await lvo().leaves.createDefault(await hr(), await input('2026-11-09'), { employeeId: f.staff.id });
   assert.deepEqual([row.employeeId, row.status], [f.staff.id, 'PENDING']);
   assert.equal((await balanceOf()).held, before.held + 1);
   assert.ok((await titlesFor('staff@test.vn')).includes(`HR đã tạo hộ đơn nghỉ ${row.code} cho bạn`));
@@ -77,7 +77,7 @@ test('Tạo hộ không duyệt luôn: đơn của nhân viên, chờ Quản lý
 test('Tạo hộ duyệt luôn: trừ phép, tính công nghỉ, quy trình ghi HR duyệt thay ở mọi cấp, báo Quản lý', async () => {
   const before = await balanceOf();
   const date = '2026-11-10';
-  const row = (await lvo().leaves.create(await hr(), await input(date), [], { employeeId: f.staff.id, autoApprove: true }))!;
+  const row = (await lvo().leaves.createDefault(await hr(), await input(date), { employeeId: f.staff.id, autoApprove: true }))!;
   assert.equal(row.status, 'APPROVED');
   const after = await balanceOf();
   assert.equal(after.available, before.available - 1);
@@ -93,17 +93,17 @@ test('Tạo hộ duyệt luôn: trừ phép, tính công nghỉ, quy trình ghi 
 
 test('Tạo hộ được cho ngày đã qua; nhân viên tự gửi vẫn bị chặn; vẫn chặn khi không đủ số dư', async () => {
   const past = await input('2026-10-30');
-  await expectCode('MSG-LVO-02', async () => lvo().leaves.create(await staff(), past, []));
-  const row = await lvo().leaves.create(await hr(), past, [], { employeeId: f.staff.id });
+  await expectCode('MSG-LVO-02', async () => lvo().leaves.createDefault(await staff(), past));
+  const row = await lvo().leaves.createDefault(await hr(), past, { employeeId: f.staff.id });
   await lvo().leaves.cancel(await hr(), row.id, 'Tạo nhầm');
   await lvo().balance.adjust(await hr(), { employeeId: f.staff.id, year: 2026, delta: -(await balanceOf()).available, reason: 'Về 0 để kiểm thử' });
-  await expectCode('MSG-LVO-01', async () => lvo().leaves.create(await hr(), await input('2026-11-16'), [], { employeeId: f.staff.id, autoApprove: true }));
+  await expectCode('MSG-LVO-01', async () => lvo().leaves.createDefault(await hr(), await input('2026-11-16'), { employeeId: f.staff.id, autoApprove: true }));
   await lvo().balance.adjust(await hr(), { employeeId: f.staff.id, year: 2026, delta: 5, reason: 'Trả lại số dư' });
 });
 
 test('HR hủy được đơn chờ duyệt đã tạo nhầm, hoàn tạm giữ; Manager không hủy được đơn của Team', async () => {
   const before = await balanceOf();
-  const row = await lvo().leaves.create(await hr(), await input('2026-11-17'), [], { employeeId: f.staff.id });
+  const row = await lvo().leaves.createDefault(await hr(), await input('2026-11-17'), { employeeId: f.staff.id });
   await expectCode('FORBIDDEN', async () => lvo().leaves.cancel(await manager(), row.id, 'Không được'));
   await lvo().leaves.cancel(await hr(), row.id, 'Tạo nhầm người');
   assert.equal((await balanceOf()).held, before.held);
@@ -111,12 +111,12 @@ test('HR hủy được đơn chờ duyệt đã tạo nhầm, hoàn tạm giữ
 
 test('Không ai tự duyệt đơn của mình: HR đánh dấu duyệt luôn cho chính mình thì đơn vẫn chờ duyệt', async () => {
   await lvo().balance.adjust(await hr(), { employeeId: f.hr.id, year: 2026, delta: 2, reason: 'Số dư đầu kỳ' });
-  const own = await lvo().leaves.create(await hr(), await input('2026-11-18'), [], { employeeId: f.hr.id, autoApprove: true });
+  const own = await lvo().leaves.createDefault(await hr(), await input('2026-11-18'), { employeeId: f.hr.id, autoApprove: true });
   assert.deepEqual([own.employeeId, own.status], [f.hr.id, 'PENDING']);
 });
 
 test('Kỳ công đã chốt thì HR cũng không tạo hộ được', async () => {
   const period = await att().periods.ensurePeriod('2026-10-15');
   await att().periods.close(await hr(), period.id);
-  await expectCode('MSG-ATT-01', async () => lvo().leaves.create(await hr(), await input('2026-10-28'), [], { employeeId: f.staff.id, autoApprove: true }));
+  await expectCode('MSG-ATT-01', async () => lvo().leaves.createDefault(await hr(), await input('2026-10-28'), { employeeId: f.staff.id, autoApprove: true }));
 });

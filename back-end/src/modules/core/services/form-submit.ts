@@ -1,7 +1,7 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { dmy } from '../../../shared/clock.ts';
 import { fail } from '../../../shared/errors.ts';
-import { checkAnswers, pruneHidden, type Field } from '../../../shared/form/index.ts';
+import { checkAnswers, pruneHidden, type Binding, type Field, type FormSchema } from '../../../shared/form/index.ts';
 import * as approvals from '../models/approval.repo.ts';
 import * as versions from '../models/form-version.repo.ts';
 import type { FieldValue, RawValue } from '../models/request-fields.ts';
@@ -34,10 +34,16 @@ const TEXT: Partial<Record<Field['type'], (field: Field, value: unknown) => stri
   boolean: (_f, v) => (v === true || v === 'true' ? 'Có' : 'Không'),
 };
 
+const NO_FORM = 'Loại đơn này chưa có form. Hãy báo HR thiết lập form cho loại đơn.';
+
+// Câu trả lời theo form dựng từ giá trị tham số và liên kết của phiên bản.
+export const answersOf = (binding: Binding, params: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(binding).flatMap(([param, key]) => (params[param] === undefined || params[param] === null ? [] : [[key, params[param]]])));
+
 // Dựng câu trả lời theo form từ giá trị tham số, cho nơi không có form để điền (trợ lý AI, dữ liệu mẫu).
 export async function answersFromParams(requestTypeId: number, params: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const row = (await versions.current(requestTypeId)) ?? fail('VALIDATION', 'Loại đơn này chưa có form. Hãy báo HR thiết lập form cho loại đơn.');
-  return Object.fromEntries(Object.entries(row.binding).flatMap(([param, key]) => (params[param] === undefined || params[param] === null ? [] : [[key, params[param]]])));
+  const row = (await versions.current(requestTypeId)) ?? fail('VALIDATION', NO_FORM);
+  return answersOf(row.binding, params);
 }
 
 // Kiểm tra câu trả lời theo phiên bản form hiện hành của loại đơn rồi dựng tham số và bản chụp.
@@ -45,9 +51,13 @@ export async function answersFromParams(requestTypeId: number, params: Record<st
 export async function prepareSubmission(actor: Actor, requestTypeId: number, answers: Record<string, unknown>, native: string[] = []): Promise<Submission> {
   const type = await approvals.findRequestType(requestTypeId);
   if (!type || type.status !== 'ACTIVE') fail('VALIDATION', 'Loại đơn không còn được dùng, hãy chọn loại khác.');
-  const row = await versions.current(requestTypeId);
-  if (!row) fail('VALIDATION', 'Loại đơn này chưa có form. Hãy báo HR thiết lập form cho loại đơn.');
-  const { form, binding } = row!;
+  const row = (await versions.current(requestTypeId)) ?? fail('VALIDATION', NO_FORM);
+  return submissionOf(actor, row, answers, native, row.id);
+}
+
+// Như trên với một phiên bản đưa vào. linkVersion: mã phiên bản ghi kèm giá trị đơn; phiên bản ở bảng của module khác (loại nghỉ) thì null, module đó tự lưu.
+export async function submissionOf(actor: Actor, row: { id: number; version: number; form: FormSchema; binding: Binding }, answers: Record<string, unknown>, native: string[], linkVersion: number | null): Promise<Submission> {
+  const { form, binding } = row;
 
   const issues = checkAnswers(form, answers);
   if (issues.length) fail('VALIDATION', issues[0]!.message, 422, { issues });
@@ -85,11 +95,11 @@ export async function prepareSubmission(actor: Actor, requestTypeId: number, ans
   }
 
   return {
-    versionId: row!.id,
-    version: row!.version,
+    versionId: row.id,
+    version: row.version,
     params,
     snapshot,
     // Gọi trong transaction tạo đơn, ngay sau khi có mã đơn và trước khi báo người duyệt.
-    save: async (base, requestId) => void (await values.insert(base, requestId, Object.values(snapshot), row!.id)),
+    save: async (base, requestId) => void (await values.insert(base, requestId, Object.values(snapshot), linkVersion)),
   };
 }

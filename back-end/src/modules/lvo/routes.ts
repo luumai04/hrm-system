@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { upload } from '../../shared/files.ts';
 import { can, requireLogin, type ApprovalController } from '../core/index.ts';
 import type { BalanceController } from './controllers/balance.controller.ts';
 import type { LeaveTypeController } from './controllers/leave-type.controller.ts';
@@ -34,6 +33,13 @@ export function createLvoRoutes(c: LvoControllers) {
   router.post('/lvo/types', can('lvo.leave_type', 'create'), c.leaveType.create);
   router.put('/lvo/types/:id', can('lvo.leave_type', 'update'), c.leaveType.update);
   router.post('/lvo/types/:id/status', can('lvo.leave_type', 'update'), c.leaveType.setStatus);
+  // Form của loại nghỉ: form mặc định, phiên bản hiện hành, lưu, lịch sử, khôi phục.
+  router.get('/lvo/types/form-template', can('lvo.leave_type'), c.leaveType.formTemplate);
+  router.get('/lvo/types/:id/form', can('lvo.leave_type'), c.leaveType.form);
+  router.put('/lvo/types/:id/form', can('lvo.leave_type', 'update'), c.leaveType.saveForm);
+  router.get('/lvo/types/:id/form/versions', can('lvo.leave_type'), c.leaveType.formVersions);
+  router.get('/lvo/types/:id/form/versions/:version', can('lvo.leave_type'), c.leaveType.formVersion);
+  router.post('/lvo/types/:id/form/versions/:version/restore', can('lvo.leave_type', 'update'), c.leaveType.restoreForm);
 
   router.get('/lvo/balance', can('lvo.balance'), c.balance.mine);
   router.get('/lvo/balances', can('lvo.balance'), c.balance.listAll);
@@ -44,7 +50,7 @@ export function createLvoRoutes(c: LvoControllers) {
   router.post('/lvo/leave/preview', can('lvo.leave', 'create'), c.leave.preview);
   router.get('/lvo/leave', can('lvo.leave'), c.leave.list);
   router.get('/lvo/leave/calendar', can('lvo.leave'), c.leave.calendar);
-  router.post('/lvo/leave', can('lvo.leave', 'create'), upload.array('files', 3), c.leave.create);
+  router.post('/lvo/leave', can('lvo.leave', 'create'), c.leave.create);
   router.get('/lvo/leave/:id', can('lvo.leave'), c.leave.detail);
 
   // Quyền duyệt kiểm tra trong service theo chuỗi duyệt của từng loại yêu cầu.

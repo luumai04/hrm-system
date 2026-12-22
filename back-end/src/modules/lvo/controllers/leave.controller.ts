@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { blankToNull, controller, dateStr, extraFields, id, idParam, optionalId, parse, queryOf } from '../../../shared/http.ts';
+import { controller, dateStr, id, idParam, optionalId, parse, queryOf } from '../../../shared/http.ts';
 import type { RequestStatus } from '../../core/index.ts';
 import type { LeaveService } from '../services/leave.service.ts';
 
@@ -10,10 +10,9 @@ const leaveSchema = z.object({
   toDate: dateStr,
   firstSession: session,
   lastSession: session,
-  reason: z.string().trim().min(1, 'Vui lòng nhập lý do.').max(500),
-  extra: extraFields,
 });
-const newLeaveSchema = leaveSchema.extend({ employeeId: blankToNull(id), autoApprove: z.stringbool().default(false) });
+// Tạo đơn: câu trả lời theo phiên bản form của loại nghỉ; HR tạo hộ thì có người nghỉ và có thể duyệt luôn.
+const newLeaveSchema = z.object({ typeId: id, answers: z.record(z.string(), z.unknown()), employeeId: optionalId, autoApprove: z.boolean().default(false) });
 const previewSchema = leaveSchema.extend({ reason: z.string().default(''), employeeId: optionalId });
 
 // Đơn nghỉ: xem trước số ngày, danh sách, lịch nghỉ, tạo (HR tạo hộ được), chi tiết. Duyệt nằm ở approval.controller.ts.
@@ -41,7 +40,7 @@ export function createLeaveController({ leaves }: { leaves: LeaveService }) {
     },
     async create(req, res) {
       const { employeeId, autoApprove, ...input } = parse(newLeaveSchema, req.body);
-      res.status(201).json(await leaves.create(req.user, input, (req.files ?? []) as Express.Multer.File[], { employeeId, autoApprove }));
+      res.status(201).json(await leaves.create(req.user, input, { employeeId, autoApprove }));
     },
     async detail(req, res) {
       res.json(await leaves.detail(req.user, idParam(req)));

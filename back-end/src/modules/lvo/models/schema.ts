@@ -2,6 +2,7 @@ import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, s
 import { at, day } from '../../../shared/schema.ts';
 import { approvalWorkflows, departments, employees, requestTypes, type ActiveStatus, type RequestStatus } from '../../core/models/schema.ts';
 import type { LayoutItem } from '../../core/models/request-fields.ts';
+import type { Binding, FormSchema } from '../../../shared/form/index.ts';
 import { attShifts } from '../../att/models/schema.ts';
 import type { DaySession, LedgerKind, OnsiteKind } from './policy.ts';
 
@@ -28,6 +29,24 @@ export const leaveTypes = pgTable('leave_types', {
   isSystem: boolean('is_system').notNull().default(false),
   fields: jsonb('fields').$type<LayoutItem[]>().notNull().default([]),
 });
+
+// Phiên bản form của loại nghỉ, cùng cách đánh số với phiên bản form của loại đơn ở CORE.
+export const leaveTypeVersions = pgTable(
+  'leave_type_versions',
+  {
+    id: serial('id').primaryKey(),
+    typeId: integer('type_id')
+      .notNull()
+      .references(() => leaveTypes.id),
+    version: integer('version').notNull(),
+    form: jsonb('form').$type<FormSchema>().notNull(),
+    binding: jsonb('binding').$type<Binding>().notNull().default({}),
+    effectConfig: jsonb('effect_config').$type<Record<string, string>>().notNull().default({}),
+    createdByName: text('created_by_name').notNull(),
+    createdAt: at('created_at').notNull(),
+  },
+  (t) => [unique('uq_leave_type_version').on(t.typeId, t.version)],
+);
 
 export const leaveBalances = pgTable(
   'leave_balances',
@@ -83,6 +102,8 @@ export const leaveRequests = pgTable(
     reason: text('reason').notNull(),
     // Chép từ loại đơn lúc gửi, để HR đổi loại đơn không làm ngày đã qua bị tính lại.
     requirePunch: boolean('require_punch').notNull().default(false),
+    // Phiên bản form lúc gửi; đơn tạo trước khi có form không có.
+    formVersionId: integer('form_version_id').references(() => leaveTypeVersions.id),
     status: text('status').$type<RequestStatus>().notNull().default('PENDING'),
     deciderId: integer('decider_id'),
     decidedAt: at('decided_at'),

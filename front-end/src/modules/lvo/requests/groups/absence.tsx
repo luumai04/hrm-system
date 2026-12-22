@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { toFormData, type Field, type FormValues, type Option } from '@/components/data/form';
+import type { Field, FormValues, Option } from '@/components/data/form';
+import type { Binding, FormSchema } from '@form';
 import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDay, fmtNumber, shiftDate, todayText } from '@/lib/format';
 import { useAction, useFetch, type EmployeePick } from '@/lib/hooks';
-import type { LayoutItem } from '@/lib/request-fields';
 import { TeamAbsenceHint } from '../../AbsenceCalendarPage';
+import { answerOf } from '../form/create-form';
 import { StaffingImpact } from '../StaffingImpact';
 import { Section } from './section';
 import { typeIn, typeOption, type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection } from './types';
@@ -25,7 +26,9 @@ interface LeaveType {
   remoteWork: boolean;
   description: string | null;
   status: string;
-  fields: LayoutItem[];
+  // Form hiện hành của loại nghỉ; null khi loại chưa có form.
+  form: FormSchema | null;
+  binding: Binding | null;
 }
 
 interface Preview {
@@ -63,6 +66,21 @@ function Detail({ item, showImpact, children }: DetailProps) {
   });
 }
 
+// Buổi nghỉ hợp lệ theo vị trí ngày (LVO F02.2): một ngày thì sáng, chiều hoặc cả ngày; nhiều ngày thì ngày đầu nghỉ từ chiều, ngày cuối nghỉ đến trưa.
+const SESSIONS_OF: Record<'single' | 'first' | 'last', string[]> = { single: ['ALL', 'AM', 'PM'], first: ['ALL', 'PM'], last: ['ALL', 'AM'] };
+
+// Form của loại nghỉ theo loại và khoảng ngày đang chọn: loại không cho nửa ngày thì bỏ ô buổi, nghỉ một ngày thì bỏ ô buổi cuối.
+function leaveForm(type: LeaveType, single: boolean): FormSchema {
+  const binding = type.binding ?? {};
+  const fields = type.form!.fields.flatMap((field) => {
+    const session = field.key === binding.firstSession ? (single ? 'single' : 'first') : field.key === binding.lastSession ? 'last' : null;
+    if (!session) return [field];
+    if (!type.allowHalfDay || (session === 'last' && single)) return [];
+    return [{ ...field, options: field.options?.filter((o) => SESSIONS_OF[session].includes(o.value)) }];
+  });
+  return { ...type.form!, fields };
+}
+
 function useCreate({ open, draft, types }: CreateContext): CreateForm {
   const { me, can } = useAuth();
   const [computed, setComputed] = useState<Preview | null>(null);
@@ -73,22 +91,29 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
 
   const type = String(draft.type ?? '');
   const isLeave = (v: FormValues) => String(v.type ?? '').startsWith('leave:');
-  const leaveType = leaveTypes?.find((t) => `leave:${t.id}` === type);
+  const leaveType = leaveTypes?.find((t) => `leave:${t.id}` === type && t.form);
   const requestType = typeIn(types, draft);
   const targetId = draft.employeeId && draft.employeeId !== SELF ? String(draft.employeeId) : undefined;
   const autoApprove = Boolean(targetId && draft.autoApprove);
 
+  // Ngày và buổi lấy từ các trường đã gắn tham số của form loại nghỉ.
+  const binding = leaveType?.binding ?? {};
+  const period = (binding.period ? answerOf(draft, binding.period) : undefined) as { from?: string; to?: string } | undefined;
+  const fromDate = period?.from ?? '';
+  const toDate = period?.to ?? '';
+  const sessionOf = (param: string) => String((binding[param] && answerOf(draft, binding[param])) || 'ALL');
+  const firstSession = sessionOf('firstSession');
+  const lastSession = sessionOf('lastSession');
+
   // Tính thử số ngày nghỉ và số dư sau nghỉ mỗi khi đổi loại, ngày hoặc buổi (LVO F02.2).
   const check = useAction((v: FormValues) => api.post<Preview>('/lvo/leave/preview', v), { onDone: (r: Preview) => setComputed(r), onError: () => { setComputed(null); return true; } });
-  const leaveReady = Boolean(leaveType && draft.fromDate && draft.toDate);
+  const leaveReady = Boolean(leaveType && fromDate && toDate && fromDate <= toDate);
   useEffect(() => {
     setComputed(null);
-    if (open && leaveReady) check.mutate({ typeId: leaveType!.id, fromDate: draft.fromDate, toDate: draft.toDate, firstSession: draft.firstSession ?? 'ALL', lastSession: draft.lastSession ?? 'ALL', employeeId: targetId });
+    if (open && leaveReady) check.mutate({ typeId: leaveType!.id, fromDate, toDate, firstSession, lastSession, employeeId: targetId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, leaveReady, type, targetId, draft.fromDate, draft.toDate, draft.firstSession, draft.lastSession]);
+  }, [open, leaveReady, type, targetId, fromDate, toDate, firstSession, lastSession]);
 
-  const single = draft.fromDate && draft.fromDate === draft.toDate;
-  const halfDay = leaveType?.allowHalfDay !== false;
   const people: Option[] = [
     ...(me?.employeeId ? [{ value: SELF, label: 'Chính tôi' }] : []),
     ...(staff.data ?? []).filter((e) => e.id !== me?.employeeId).map((e) => ({ value: String(e.id), label: `${e.fullName} (${e.code})` })),
@@ -96,17 +121,6 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
   const fields: Field[] = [
     { name: 'employeeId', label: 'Người nghỉ', type: 'select', required: true, options: people, placeholder: 'Chọn nhân viên', help: 'Tạo hộ khi nhân viên không tự gửi được, không xét hạn báo trước', when: (v) => isLeave(v) && canProxy },
     { name: 'autoApprove', label: 'Duyệt luôn, không qua quy trình duyệt', type: 'bool', when: (v) => isLeave(v) && Boolean(v.employeeId) && v.employeeId !== SELF },
-    { name: 'fromDate', label: 'Từ ngày', type: 'date', required: true, when: isLeave },
-    { name: 'toDate', label: 'Đến ngày', type: 'date', required: true, when: isLeave },
-    {
-      name: 'firstSession',
-      label: single ? 'Buổi nghỉ' : 'Buổi ngày đầu',
-      type: 'select',
-      required: true,
-      options: single ? [{ value: 'ALL', label: 'Cả ngày' }, { value: 'AM', label: 'Buổi sáng' }, { value: 'PM', label: 'Buổi chiều' }] : [{ value: 'ALL', label: 'Cả ngày' }, { value: 'PM', label: 'Buổi chiều' }],
-      when: (v) => isLeave(v) && halfDay,
-    },
-    { name: 'lastSession', label: 'Buổi ngày cuối', type: 'select', required: true, options: [{ value: 'ALL', label: 'Cả ngày' }, { value: 'AM', label: 'Buổi sáng' }], when: (v) => isLeave(v) && halfDay && !single },
   ];
 
   let selected: Selection | null = null;
@@ -122,8 +136,7 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
     };
   } else if (leaveType) {
     selected = {
-      base: 'leave',
-      layout: leaveType.fields,
+      form: leaveForm(leaveType, Boolean(fromDate) && fromDate === toDate),
       note: leaveType.description,
       success: autoApprove ? 'Đã tạo và duyệt đơn nghỉ.' : undefined,
       extra: (
@@ -134,32 +147,23 @@ function useCreate({ open, draft, types }: CreateContext): CreateForm {
               {autoApprove ? null : <span className="text-muted-foreground block">Người duyệt: {computed.approvers.join(', sau đó ')}</span>}
             </p>
           ) : null}
-          {leaveReady && !targetId ? <TeamAbsenceHint from={String(draft.fromDate)} to={String(draft.toDate)} excludeId={me?.employeeId} /> : null}
+          {leaveReady && !targetId ? <TeamAbsenceHint from={fromDate} to={toDate} excludeId={me?.employeeId} /> : null}
         </>
       ),
-      submit: (v, extra) => api.post('/lvo/leave', toFormData({ ...v, type: undefined, typeId: leaveType.id, employeeId: targetId, autoApprove, extra: JSON.stringify(extra) })),
+      submit: (answers: Record<string, unknown>) => api.post('/lvo/leave', { typeId: leaveType.id, answers, employeeId: targetId ? Number(targetId) : undefined, autoApprove }),
     };
   }
 
   return {
     options: [
       // Người đã chấm Online không cần đơn làm từ xa; HR vẫn thấy để tạo hộ người khác, tạo cho mình thì API chặn.
-      ...(leaveTypes ?? []).filter((t) => t.status === 'ACTIVE' && !(t.remoteWork && me?.punch.alwaysOnline && !canProxy)).map((t) => ({ value: `leave:${t.id}`, label: t.name, group: 'Đơn vắng mặt' })),
+      ...(leaveTypes ?? []).filter((t) => t.status === 'ACTIVE' && t.form && !(t.remoteWork && me?.punch.alwaysOnline && !canProxy)).map((t) => ({ value: `leave:${t.id}`, label: t.name, group: 'Đơn vắng mặt' })),
       ...types.filter((t) => t.base === 'onsite' && can('lvo.onsite', 'create')).map(typeOption),
     ],
-    // f_period, f_kind là ô của form Onsite mặc định: đi từ ngày mai (phải tạo trước ít nhất một ngày), loại Onsite khách hàng.
-    initial: { employeeId: me?.employeeId ? SELF : undefined, fromDate: todayText(), toDate: todayText(), firstSession: 'ALL', lastSession: 'ALL', f_period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, f_kind: 'CUSTOMER' },
+    // f_period, f_kind là ô của form mặc định: Onsite đi từ ngày mai (phải tạo trước ít nhất một ngày), loại Onsite khách hàng.
+    // Đơn nghỉ dùng chung ô f_period nhưng HR đổi loại thì ngày vẫn giữ, người gửi sửa lại.
+    initial: { employeeId: me?.employeeId ? SELF : undefined, f_period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, f_kind: 'CUSTOMER', f_firstSession: 'ALL', f_lastSession: 'ALL' },
     fields,
-    tail: [
-      {
-        name: 'files',
-        label: leaveType?.requireAttachment ? 'Đính kèm (bắt buộc)' : 'Đính kèm',
-        type: 'files',
-        accept: 'image/jpeg,image/png,application/pdf',
-        help: 'JPG, PNG, PDF. Tối đa 3 file, mỗi file 5 MB.',
-        when: isLeave,
-      },
-    ],
     selected,
   };
 }

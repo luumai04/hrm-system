@@ -189,9 +189,9 @@ test('Rẽ nhánh theo số ngày nghỉ: đơn ngắn chỉ quản lý duyệt,
   assert.equal((await lvo().leaves.preview(await junior(), input('2027-01-11', '2027-01-11'))).approvers.length, 1);
   assert.equal((await lvo().leaves.preview(await junior(), input('2027-01-18', '2027-01-20'))).approvers.length, 2);
 
-  const short = await lvo().leaves.create(await junior(), input('2027-01-11', '2027-01-11'), []);
+  const short = await lvo().leaves.createDefault(await junior(), input('2027-01-11', '2027-01-11'));
   assert.equal((await lvo().leaves.approve(await boss(), short.id))?.status, 'APPROVED');
-  const long = await lvo().leaves.create(await junior(), input('2027-01-18', '2027-01-20'), []);
+  const long = await lvo().leaves.createDefault(await junior(), input('2027-01-18', '2027-01-20'));
   assert.equal((await lvo().leaves.approve(await boss(), long.id))?.status, 'PENDING');
   assert.equal((await lvo().leaves.trail(await hr(), long.id)).steps.length, 2);
   assert.equal((await lvo().leaves.approve(await hr(), long.id))?.status, 'APPROVED');

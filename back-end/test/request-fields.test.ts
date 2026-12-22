@@ -156,11 +156,12 @@ test('Loại nghỉ cũng khai được trường riêng', async () => {
     fields: [{ key: 'note', label: 'Công việc bàn giao', type: 'textarea', required: true }],
   });
   const input = { typeId: type.id, fromDate: '2027-01-05', toDate: '2027-01-05', firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason: 'Việc nhà' };
-  await expectCode('VALIDATION', async () => lvo().leaves.create(await staff(), input, []));
+  await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await staff(), input));
   // Trợ lý AI không điền được trường riêng nên báo ngay khi kiểm tra.
   await expectCode('VALIDATION', async () => lvo().leaves.check(await staff(), input));
 
-  const row = await lvo().leaves.create(await staff(), { ...input, extra: { note: 'Giao cho Bình' } }, []);
+  // Trường cũ của loại nghỉ thành trường của form phiên bản 1, giữ key note.
+  const row = await lvo().leaves.create(await staff(), { typeId: type.id, answers: { period: { from: '2027-01-05', to: '2027-01-05' }, reason: 'Việc nhà', note: 'Giao cho Bình' } });
   assert.deepEqual((await lvo().leaves.trail(await manager(), row.id)).fields.map((v) => v.text), ['Giao cho Bình']);
 });
 

@@ -125,7 +125,7 @@ export function createLvoTools({ balance, types, leaves, onsite }: Deps) {
         };
       },
       async run(actor, args) {
-        const row = await leaves.create(actor, (await toLeave(actor, args)).input, []);
+        const row = await leaves.createDefault(actor, (await toLeave(actor, args)).input);
         return { ref: row.code };
       },
     }),

@@ -22,7 +22,7 @@ before(async () => {
 
   const location = await lvo.services.locations.create(await actorOf('manager@test.vn'), { name: 'Chi nhánh Đà Nẵng', address: 'Đà Nẵng', lat: 16.05, lng: 108.2, radius: 200 });
   const unpaid = (await findTypeByCode('KL'))!.id;
-  await lvo.services.leaves.create(await staff(), { typeId: unpaid, fromDate: '2026-12-21', toDate: '2026-12-22', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc nhà' }, []);
+  await lvo.services.leaves.createDefault(await staff(), { typeId: unpaid, fromDate: '2026-12-21', toDate: '2026-12-22', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc nhà' });
   await sendOnsite(c, await staff(), { kind: 'CUSTOMER', title: 'Triển khai', locationId: location.id, fromDate: '2026-12-28', toDate: '2026-12-28', purpose: 'Gặp khách' });
   await sendOt(c, await staff(), { date: '2026-12-15', startTime: '18:00', endTime: '19:00', reason: 'Trực hệ thống' });
   await sendResignation(core.services, await staff(), '2027-01-29', 'Chuyển chỗ ở');
