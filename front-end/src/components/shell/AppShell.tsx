@@ -92,10 +92,10 @@ function Brand() {
       {me?.company.logoFileId ? (
         <img src={fileUrl(me.company.logoFileId)} alt="" className="size-8 rounded-md object-contain" />
       ) : (
-        <span className="bg-primary flex size-8 flex-none items-center justify-center rounded-md text-xs font-bold text-white">HR</span>
+        <span className="bg-primary flex size-8 flex-none items-center justify-center rounded-md text-xs font-bold text-white">On</span>
       )}
       <span className="min-w-0">
-        <span className="block leading-tight font-semibold">HRM</span>
+        <span className="block leading-tight font-semibold">Onroll</span>
         <span className="text-muted-foreground block truncate text-xs leading-tight">{me?.company.name}</span>
       </span>
     </Link>
@@ -307,7 +307,7 @@ export function AppShell() {
                 </span>
               ))
             ) : (
-              <span className="font-semibold md:hidden">HRM</span>
+              <span className="font-semibold md:hidden">Onroll</span>
             )}
           </div>
           <Notifications />

@@ -96,7 +96,7 @@ export function createAuthService({ notifier }: { notifier: Notifier }) {
     const expires = addMinutes(nowStr(), setting('core.reset_minutes'));
     await repo.insertReset(hashToken(token), userId, expires);
     const link = `${process.env.APP_URL || ''}/dat-lai-mat-khau?token=${token}`;
-    await notifier.email(user.email, 'Đặt lại mật khẩu HRM', `Mở link sau để đặt lại mật khẩu (hết hạn lúc ${expires.slice(11, 16)}): ${link}`);
+    await notifier.email(user.email, 'Đặt lại mật khẩu Onroll', `Mở link sau để đặt lại mật khẩu (hết hạn lúc ${expires.slice(11, 16)}): ${link}`);
     return notifier.mailLive() ? null : link;
   }
 

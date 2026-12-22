@@ -22,8 +22,8 @@ function AuthCard({ title, note, children }: { title: string; note?: string; chi
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <aside className="bg-primary relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <span className="text-primary flex size-9 items-center justify-center rounded-lg bg-white text-sm font-bold">HR</span>
-          <span className="text-lg font-semibold">HRM</span>
+          <span className="text-primary flex size-9 items-center justify-center rounded-lg bg-white text-sm font-bold">On</span>
+          <span className="text-lg font-semibold">Onroll</span>
         </div>
         <div className="max-w-md">
           <p className="text-3xl leading-tight font-bold">Quản lý nhân sự gọn nhẹ cho doanh nghiệp Việt.</p>
@@ -43,8 +43,8 @@ function AuthCard({ title, note, children }: { title: string; note?: string; chi
       <div className="flex items-center justify-center p-4 sm:p-8">
         <div className="bg-card w-full max-w-sm rounded-2xl border p-6 shadow-sm sm:p-8">
           <div className="mb-6 flex items-center gap-2 lg:hidden">
-            <span className="bg-primary flex size-8 items-center justify-center rounded-lg text-xs font-bold text-white">HR</span>
-            <span className="font-semibold">HRM</span>
+            <span className="bg-primary flex size-8 items-center justify-center rounded-lg text-xs font-bold text-white">On</span>
+            <span className="font-semibold">Onroll</span>
           </div>
           <h1>{title}</h1>
           {note ? <p className="text-muted-foreground mt-1">{note}</p> : null}
