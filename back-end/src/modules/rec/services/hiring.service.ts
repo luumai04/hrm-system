@@ -151,7 +151,7 @@ export function createHiringService({ core, events, notifier, jdAssist, closeOpe
     if (problem) fail('MSG-REC-01', problem);
     await repo.updateRequest(id, { status, decisionReason: null });
     await audit(actor, 'Gửi người tạo xác nhận JD', 'rec.request', id, row.status, { status });
-    await notifier.toEmployees([row.createdById], { code: 'NTF-REC-12', title: `Nhu cầu ${row.code} cần bạn xác nhận JD và tiêu chí`, link: requestLink(id), email: true });
+    await notifier.toEmployees([row.createdById], { code: 'NTF-REC-13', title: `Nhu cầu ${row.code} cần bạn xác nhận JD và tiêu chí`, link: requestLink(id), email: true });
     return repo.findRequest(id);
   }
 
@@ -162,7 +162,7 @@ export function createHiringService({ core, events, notifier, jdAssist, closeOpe
     const status = hiringRequestMachine.next(row.status, 'RETURN');
     await repo.updateRequest(id, { status, decisionReason: reason });
     await audit(actor, 'Trả lại JD cho HR', 'rec.request', id, row.status, { status, reason });
-    await notifier.toRole('HR', { code: 'NTF-REC-13', title: `Nhu cầu ${row.code} bị trả lại, cần soạn lại JD`, body: reason, link: requestLink(id), email: true });
+    await notifier.toRole('HR', { code: 'NTF-REC-14', title: `Nhu cầu ${row.code} bị trả lại, cần soạn lại JD`, body: reason, link: requestLink(id), email: true });
     return repo.findRequest(id);
   }
 
@@ -312,7 +312,7 @@ export function createHiringService({ core, events, notifier, jdAssist, closeOpe
   async function tellRequestCreator(job: RecJob, what: string) {
     if (!job.requestId || job.status === 'DRAFT') return;
     const request = await repo.findRequest(job.requestId);
-    await notifier.toEmployees([request?.createdById], { code: 'NTF-REC-14', title: `Vị trí ${job.title} ${what}`, body: `Vị trí mở từ nhu cầu ${request?.code}.`, link: '/tuyen-dung/vi-tri' });
+    await notifier.toEmployees([request?.createdById], { code: 'NTF-REC-15', title: `Vị trí ${job.title} ${what}`, body: `Vị trí mở từ nhu cầu ${request?.code}.`, link: '/tuyen-dung/vi-tri' });
   }
 
   // Mỗi lần đổi bộ tiêu chí là một phiên bản mới; AIE nghe sự kiện để chấm lại (BR-REC-03, BR-AIE-10).

@@ -175,3 +175,17 @@ test('Chi tiết nhu cầu cho biết từng người làm được gì ở bư�
   assert.equal((await flags(approved.id, manager)).cancel, false);
   assert.equal((await flags(approved.id, hr)).edit, false);
 });
+
+test('Quy trình duyệt nhu cầu nằm trong Danh mục quy trình duyệt, HR sửa được người duyệt', async () => {
+  const { workflows } = c.modules.core.services;
+  const listed = (await workflows.listWorkflows()).find((w) => w.defaultFor === 'hiring-request')!;
+  assert.equal(listed.defaultLabel, 'Nhu cầu tuyển dụng');
+  assert.equal(listed.summary.length, 1);
+  assert.match(listed.summary[0], /^HR hoặc /);
+  const board = await roleIdOf('BOARD');
+  await workflows.saveWorkflow(await hr(), listed.id, { name: listed.name, description: listed.description, levels: [level('ANY', { kind: 'ROLE', roleId: board })] });
+  assert.equal((await workflows.listWorkflows()).find((w) => w.id === listed.id)!.summary.length, 1);
+  const pending = await request('PENDING');
+  await expectCode('FORBIDDEN', async () => hiring().approveRequest(await hr(), pending.id));
+  await workflows.saveWorkflow(await hr(), listed.id, { name: listed.name, description: listed.description, levels: listed.levels });
+});
