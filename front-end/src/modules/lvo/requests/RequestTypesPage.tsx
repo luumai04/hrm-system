@@ -1,189 +1,122 @@
-import { Plus } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { useState } from 'react';
-import type { Field, FormValues, Option } from '@/components/data/form';
-import { Dash, DataBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
+import { useNavigate } from 'react-router-dom';
+import { FilterSelect, FormDialog, type FormValues, type Option } from '@/components/data/form';
+import { DataBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
 import { REQUEST_BASES } from '@/lib/labels';
 import { GROUPS } from './groups';
-import type { RequestGroup } from './groups/types';
-import type { RequestKind } from './model';
-import { RequestTypeDialog } from './RequestTypeDialog';
+import { LEAVE_DEFAULTS } from './type-form';
+import { filterRows, tagOf, typePath, typeRows, type LeaveType, type RequestType, type TypeRow } from './types-admin';
 import type { Workflow } from './WorkflowsPage';
 
-interface LeaveType {
-  id: number;
-  code: string;
-  name: string;
-  paid: boolean;
-  deductAnnual: boolean;
-  countsAsWork: boolean;
-  remoteWork: boolean;
-  requirePunch: boolean;
-  allowHalfDay: boolean;
-  noticeDays: number;
-  backdateDays: number;
-  maxDays: number | null;
-  requireAttachment: boolean;
-  description: string | null;
-  status: string;
-  workflowId: number | null;
+const STATUSES: Option[] = [
+  { value: 'ACTIVE', label: 'Hoạt động' },
+  { value: 'INACTIVE', label: 'Ngừng dùng' },
+];
+
+export function TypeTag({ row }: { row: Pick<TypeRow, 'isSystem' | 'base'> }) {
+  return <Badge variant={row.isSystem ? 'default' : 'outline'}>{tagOf(row as TypeRow)}</Badge>;
 }
 
-interface RequestType {
-  id: number;
-  code: string;
-  name: string;
-  base: RequestKind;
-  workflowId: number;
-  workflowName: string;
-  description: string | null;
-  status: string;
-  isSystem: boolean;
-}
-
-// Loại nghỉ có thuộc tính riêng nên lưu ở LVO, các loại còn lại ở danh mục loại đơn của CORE; trên màn chung một bảng theo nhóm.
-type Row = { base: RequestKind; workflow: string } & ({ leave: LeaveType; other?: never } | { other: RequestType; leave?: never });
-type Editing = { group: RequestGroup; row?: Row };
-
-const data = (r: Row) => r.leave ?? r.other;
-const active = (r: Row) => data(r).status === 'ACTIVE';
-const yesNo = (r: Row, value: (t: LeaveType) => boolean) => (r.leave ? (value(r.leave) ? 'Có' : 'Không') : <Dash />);
-const LEAVE_DEFAULTS = { paid: true, deductAnnual: false, allowHalfDay: true, noticeDays: 1, backdateDays: 0 };
-
-const requestBody = (r: Partial<RequestType>, v: FormValues = {}) => ({ code: r.code, name: r.name, base: r.base, workflowId: r.workflowId, description: r.description ?? null, status: r.status ?? 'ACTIVE', ...v });
-
-function leaveBody(v: FormValues) {
-  const work = Boolean(v.countsAsWork);
-  const paid = work || Boolean(v.paid);
-  return { ...v, countsAsWork: work, remoteWork: work && Boolean(v.remoteWork), requirePunch: work && Boolean(v.requirePunch), paid, deductAnnual: paid && !work ? Boolean(v.deductAnnual) : false, maxDays: v.maxDays === '' ? null : v.maxDays, workflowId: v.workflowId ? Number(v.workflowId) : null };
-}
-
-function formFields(bases: Option[], workflows: Option[], defaultLeave: string): Field[] {
-  const isLeave = (v: FormValues) => v.base === 'leave';
-  const other = (v: FormValues) => !isLeave(v);
-  return [
-    ...(bases.length ? [{ name: 'base', label: 'Đơn gốc', type: 'select' as const, required: true, options: bases, placeholder: 'Chọn đơn gốc', help: 'Quyết định form mặc định và việc xảy ra khi duyệt (trừ phép, tính lại công, đổi lịch...)' }] : []),
-    { name: 'code', label: 'Mã', required: true, help: 'Viết tắt, không trùng loại khác; loại nghỉ hiện mã này trên bảng công' },
-    { name: 'name', label: 'Tên loại đơn', required: true },
-    { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', options: workflows, placeholder: defaultLeave, help: 'Bỏ trống là dùng quy trình mặc định của đơn nghỉ', when: isLeave },
-    { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', required: true, options: workflows, placeholder: 'Chọn quy trình', when: other },
-    { name: 'countsAsWork', label: 'Tính là đi làm', type: 'bool', help: 'WFH, đào tạo, hội nghị: tính công như ngày đi làm, không trừ phép', when: isLeave },
-    { name: 'remoteWork', label: 'Là đơn làm việc từ xa', type: 'bool', help: 'Ngày được duyệt thì chấm Online được; người làm từ xa không cần đơn này', when: (v) => isLeave(v) && Boolean(v.countsAsWork) },
-    { name: 'requirePunch', label: 'Duyệt xong vẫn phải chấm công', type: 'bool', help: 'Tắt thì ngày được duyệt đủ công, không cần chấm. Chỉ áp dụng cho đơn gửi sau khi đổi', when: (v) => isLeave(v) && Boolean(v.countsAsWork) },
-    { name: 'paid', label: 'Có lương', type: 'bool', when: (v) => isLeave(v) && !v.countsAsWork },
-    { name: 'deductAnnual', label: 'Trừ phép năm', type: 'bool', when: (v) => isLeave(v) && Boolean(v.paid) && !v.countsAsWork },
-    { name: 'allowHalfDay', label: 'Cho phép nửa ngày', type: 'bool', when: isLeave },
-    { name: 'requireAttachment', label: 'Bắt buộc đính kèm', type: 'bool', when: isLeave },
-    { name: 'noticeDays', label: 'Báo trước tối thiểu (ngày)', type: 'number', when: isLeave },
-    { name: 'backdateDays', label: 'Đăng ký ngày đã qua (ngày)', type: 'number', help: '0 là không cho', when: isLeave },
-    { name: 'maxDays', label: 'Số ngày tối đa mỗi đơn', type: 'number', step: '0.5', help: 'Bỏ trống là không giới hạn', when: isLeave },
-    { name: 'description', label: 'Hướng dẫn cho người gửi', type: 'textarea', help: 'Hiện ở form tạo đơn', full: true },
-  ];
-}
-
-// Danh mục loại đơn theo nhóm: mỗi nhóm một bảng và một nút thêm.
+// Danh sách loại đơn cho HR (chủ dự án chốt 22/12/2026): loại gốc và loại theo đơn gốc chung một bảng, bấm dòng để mở chi tiết.
 export function RequestTypesPage() {
-  const { can } = useAuth();
-  const [editing, setEditing] = useState<Editing | null>(null);
-  const workflows = useFetch<Workflow[]>(can('core.approval') ? '/approval-workflows' : null).data ?? [];
-  const leaveTypes = useFetch<LeaveType[]>(can('lvo.leave_type') ? '/lvo/types' : null);
-  const requestTypes = useFetch<RequestType[]>(can('core.approval') ? '/request-types' : null);
-  const defaultLeave = workflows.find((w) => w.defaultFor === 'leave')?.name ?? 'Quy trình mặc định';
-  const close = () => setEditing(null);
-  const refresh = ['/lvo/types', '/request-types', '/approval-workflows'];
-
-  const save = useAction(
-    (v: FormValues) => {
-      const id = editing?.row ? data(editing.row).id : null;
-      if (v.base === 'leave') return id ? api.put(`/lvo/types/${id}`, leaveBody(v)) : api.post('/lvo/types', leaveBody(v));
-      const values = { ...v, workflowId: Number(v.workflowId) };
-      return id ? api.put(`/request-types/${id}`, requestBody(editing!.row!.other!, values)) : api.post('/request-types', requestBody({}, values));
+  const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
+  const [filters, setFilters] = useState({ group: '', base: '', status: '', q: '' });
+  const workflows = useFetch<Workflow[]>('/approval-workflows');
+  const leaveTypes = useFetch<LeaveType[]>('/lvo/types');
+  const requestTypes = useFetch<RequestType[]>('/request-types');
+  const query = {
+    data: leaveTypes.data && requestTypes.data ? typeRows(leaveTypes.data, requestTypes.data, workflows.data ?? [], GROUPS) : undefined,
+    isLoading: leaveTypes.isLoading || requestTypes.isLoading,
+    error: leaveTypes.error ?? requestTypes.error,
+    refetch: () => {
+      leaveTypes.refetch();
+      requestTypes.refetch();
     },
-    { refresh, success: 'Đã lưu loại đơn.', onDone: close },
-  );
-  const toggle = useAction(
-    (r: Row) => {
-      const status = active(r) ? 'INACTIVE' : 'ACTIVE';
-      return r.leave ? api.post(`/lvo/types/${r.leave.id}/status`, { status }) : api.put(`/request-types/${r.other.id}`, requestBody(r.other, { status }));
-    },
-    { refresh },
-  );
-
-  const rows: Row[] = [
-    ...(leaveTypes.data ?? []).map((t): Row => ({ base: 'leave', leave: t, workflow: workflows.find((w) => w.id === t.workflowId)?.name ?? defaultLeave })),
-    ...(requestTypes.data ?? []).map((t): Row => ({ base: t.base, other: t, workflow: t.workflowName })),
-  ];
-  const canEdit = (base: RequestKind) => can(base === 'leave' ? 'lvo.leave_type' : 'core.approval', 'update');
-  // Đề nghị cập nhật hồ sơ gửi từ trang hồ sơ nên chỉ có loại hệ thống.
-  const baseOptions = (group: RequestGroup): Option[] =>
-    group.kinds.filter((base) => base !== 'profile' && can(base === 'leave' ? 'lvo.leave_type' : 'core.approval', base === 'leave' ? 'create' : 'update')).map((base) => ({ value: base, label: REQUEST_BASES[base] }));
-
-  const bases = editing && !editing.row ? baseOptions(editing.group) : [];
-  const initial: FormValues = editing?.row
-    ? { ...data(editing.row), base: editing.row.base, workflowId: data(editing.row).workflowId ? String(data(editing.row).workflowId) : undefined }
-    : { ...LEAVE_DEFAULTS, base: bases.length === 1 ? bases[0]!.value : undefined };
-  const query = { data: rows, isLoading: leaveTypes.isLoading || requestTypes.isLoading, error: leaveTypes.error ?? requestTypes.error, refetch: () => { leaveTypes.refetch(); requestTypes.refetch(); } };
+  };
+  const set = (patch: Partial<typeof filters>) => setFilters((f) => ({ ...f, ...patch }));
+  const bases: Option[] = GROUPS.flatMap((g) => g.kinds.filter(() => !filters.group || g.label === filters.group).map((k) => ({ value: k, label: REQUEST_BASES[k] })));
 
   return (
     <>
-      <PageHeader title="Loại đơn" note="Các loại đơn nhân viên chọn khi tạo đơn từ, chia 5 nhóm. Mỗi loại chọn một quy trình duyệt ở màn Quy trình duyệt." />
-      <div className="space-y-4">
-        {GROUPS.map((group) => {
-          const absence = group.kinds.includes('leave');
-          return (
-            <Panel key={group.label} title={group.label} actions={baseOptions(group).length ? <Button size="sm" onClick={() => setEditing({ group })}><Plus />Thêm loại đơn</Button> : null}>
-              <DataBlock query={query}>
-                {(all) => (
-                  <DataTable
-                    rows={all.filter((r) => group.kinds.includes(r.base)).sort((a, b) => group.kinds.indexOf(a.base) - group.kinds.indexOf(b.base))}
-                    rowKey={(r) => `${r.base}-${data(r).id}`}
-                    empty="Chưa có loại đơn nào."
-                    columns={[
-                      { header: 'Mã', cell: (r) => <span className="code">{data(r).code}</span>, width: '72px' },
-                      { header: 'Tên', cell: (r) => data(r).name, primary: true },
-                      { header: 'Đơn gốc', cell: (r) => REQUEST_BASES[r.base], hideOnMobile: true },
-                      ...(absence
-                        ? [
-                            { header: 'Có lương', cell: (r: Row) => yesNo(r, (t) => t.paid), hideOnMobile: true },
-                            { header: 'Trừ phép năm', cell: (r: Row) => yesNo(r, (t) => t.deductAnnual), hideOnMobile: true },
-                            { header: 'Tính là đi làm', cell: (r: Row) => yesNo(r, (t) => t.countsAsWork), hideOnMobile: true },
-                            { header: 'Báo trước', cell: (r: Row) => (r.leave ? `${r.leave.noticeDays} ngày` : <Dash />), align: 'right' as const, hideOnMobile: true },
-                          ]
-                        : []),
-                      { header: 'Quy trình duyệt', cell: (r) => r.workflow, hideOnMobile: true },
-                      { header: 'Trạng thái', cell: (r) => <StatusBadge code={data(r).status} label={active(r) ? 'Hoạt động' : undefined} /> },
-                    ]}
-                    actions={(r) =>
-                      canEdit(r.base) ? (
-                        <>
-                          <Button size="sm" variant="ghost" onClick={() => setEditing({ group, row: r })}>Sửa</Button>
-                          {r.other?.isSystem ? null : <Button size="sm" variant="ghost" onClick={() => toggle.mutate(r)}>{active(r) ? 'Ngừng' : 'Kích hoạt'}</Button>}
-                        </>
-                      ) : null
-                    }
-                  />
-                )}
-              </DataBlock>
-            </Panel>
-          );
-        })}
-      </div>
-      {editing ? (
-        <RequestTypeDialog
-          editing={Boolean(editing.row)}
-          typeId={editing.row ? data(editing.row).id : null}
-          busy={save.isPending}
-          initial={initial}
-          fields={formFields(bases, workflows.map((w) => ({ value: String(w.id), label: w.name })), defaultLeave)}
-          workflows={workflows}
-          onClose={close}
-          onSave={(v, design) => save.mutate(design ? { ...v, form: design } : v)}
-        />
-      ) : null}
+      <PageHeader
+        title="Loại đơn"
+        note="Loại gốc của từng đơn gốc và các loại HR tạo theo đơn gốc. Bấm vào một loại để sửa thông tin, form, liên kết và quy trình duyệt."
+        actions={
+          <Button onClick={() => setAdding(true)}>
+            <Plus />
+            Thêm loại đơn
+          </Button>
+        }
+      />
+      <Panel>
+        <div className="mb-3 flex flex-wrap gap-2">
+          <div className="relative min-w-48 flex-1">
+            <Search className="text-muted-foreground absolute top-2 left-2.5 size-4" />
+            <Input className="h-8 pl-8" placeholder="Tìm theo mã, tên loại đơn" aria-label="Tìm loại đơn" value={filters.q} onChange={(e) => set({ q: e.target.value })} />
+          </div>
+          <FilterSelect value={filters.group} onChange={(group) => set({ group, base: '' })} options={GROUPS.map((g) => ({ value: g.label, label: g.label }))} placeholder="Mọi nhóm" className="w-full sm:w-44" />
+          <FilterSelect value={filters.base} onChange={(base) => set({ base })} options={bases} placeholder="Mọi đơn gốc" className="w-full sm:w-48" />
+          <FilterSelect value={filters.status} onChange={(status) => set({ status })} options={STATUSES} placeholder="Mọi trạng thái" className="w-full sm:w-40" />
+        </div>
+        <DataBlock query={query}>
+          {(rows) => (
+            <DataTable
+              rows={filterRows(rows, filters)}
+              rowKey={(r) => `${r.kind}-${r.id}`}
+              empty="Không có loại đơn nào khớp bộ lọc."
+              onRowClick={(r) => navigate(typePath(r))}
+              columns={[
+                { header: 'Mã', cell: (r) => <span className="code">{r.code}</span>, width: '80px' },
+                { header: 'Tên', cell: (r) => r.name, primary: true },
+                { header: 'Loại', cell: (r) => <TypeTag row={r} /> },
+                { header: 'Nhóm', cell: (r) => r.group, hideOnMobile: true },
+                { header: 'Quy trình duyệt', cell: (r) => r.workflow, hideOnMobile: true },
+                { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} label={r.status === 'ACTIVE' ? 'Hoạt động' : undefined} /> },
+              ]}
+            />
+          )}
+        </DataBlock>
+      </Panel>
+      {adding ? <AddTypeDialog workflows={workflows.data ?? []} onClose={() => setAdding(false)} onCreated={(path) => navigate(path)} /> : null}
     </>
+  );
+}
+
+// Thêm loại: chọn đơn gốc, nhập mã và tên rồi vào trang chi tiết để làm tiếp form, liên kết, quy trình.
+function AddTypeDialog({ workflows, onClose, onCreated }: { workflows: Workflow[]; onClose: () => void; onCreated: (path: string) => void }) {
+  // Cập nhật hồ sơ gửi từ trang hồ sơ nên chỉ có loại gốc.
+  const bases: Option[] = GROUPS.flatMap((g) => g.kinds.filter((k) => k !== 'profile').map((k) => ({ value: k, label: REQUEST_BASES[k], group: g.label })));
+  const create = useAction(
+    async (v: FormValues) => {
+      if (v.base === 'leave') return { kind: 'leave' as const, id: (await api.post<{ id: number }>('/lvo/types', { ...LEAVE_DEFAULTS, code: v.code, name: v.name })).id };
+      const workflowId = workflows.find((w) => w.defaultFor === v.base)?.id ?? workflows[0]?.id;
+      const row = await api.post<{ id: number }>('/request-types', { code: v.code, name: v.name, base: v.base, workflowId, description: null, status: 'ACTIVE' });
+      return { kind: 'request' as const, id: row.id };
+    },
+    { refresh: ['/lvo/types', '/request-types'], success: 'Đã thêm loại đơn. Hãy hoàn thiện form và quy trình duyệt.', onDone: (r: { kind: 'leave' | 'request'; id: number }) => onCreated(typePath(r)) },
+  );
+  return (
+    <FormDialog
+      open
+      onOpenChange={onClose}
+      title="Thêm loại đơn"
+      description="Chọn đơn gốc để quyết định form mặc định và việc xảy ra khi duyệt; các phần còn lại làm ở trang chi tiết."
+      submitLabel="Thêm"
+      busy={create.isPending}
+      fields={[
+        { name: 'base', label: 'Đơn gốc', type: 'select', required: true, options: bases, placeholder: 'Chọn đơn gốc' },
+        { name: 'code', label: 'Mã', required: true, help: 'Viết tắt, không trùng loại khác; loại nghỉ tối đa 5 ký tự' },
+        { name: 'name', label: 'Tên loại đơn', required: true },
+      ]}
+      onSubmit={(v) => create.mutate(v)}
+    />
   );
 }

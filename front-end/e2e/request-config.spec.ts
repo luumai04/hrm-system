@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ACCOUNTS, login, workday } from './helpers';
+import { ACCOUNTS, addRequestType, login, workday } from './helpers';
 
 // HR cấu hình đơn từ: quy trình rẽ nhánh và trường của loại đơn (chốt 18/12/2026).
 const toast = (page: Page, text: string) => expect(page.locator('[data-sonner-toast]').getByText(text)).toBeVisible();
@@ -34,45 +34,38 @@ test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt
   test.setTimeout(90_000);
   const hr = await browser.newPage();
   await login(hr, ACCOUNTS.hr);
-  await hr.goto('/don-tu/loai-don');
-  await hr.locator('section').filter({ hasText: 'Đơn sửa công' }).getByRole('button', { name: 'Thêm loại đơn' }).click();
-  const dialog = hr.getByRole('dialog');
-  await dialog.getByRole('combobox', { name: 'Đơn gốc' }).click();
-  await hr.getByRole('option', { name: 'Đổi ca' }).click();
-  await dialog.locator('#field-code').fill('DCDA');
-  await dialog.getByLabel('Tên loại đơn').fill('Đổi ca dự án');
-  await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
+  await addRequestType(hr, 'Đổi ca', 'DCDA', 'Đổi ca dự án');
+  await hr.getByRole('tab', { name: 'Form' }).click();
+  const tab = hr.getByRole('tabpanel');
 
   // Ba trường của đơn đã gắn với tính năng nên không bỏ được; HR thêm Mã dự án, Người bàn giao, Biên bản.
-  await expect(dialog.getByRole('button', { name: 'Bỏ trường Các ngày đổi' })).toBeDisabled();
+  await expect(tab.getByRole('button', { name: 'Bỏ trường Các ngày đổi' })).toBeDisabled();
   const addField = async (kind: string, name: string) => {
-    await dialog.getByRole('button', { name: 'Thêm trường' }).click();
+    await tab.getByRole('button', { name: 'Thêm trường' }).click();
     await hr.getByRole('menuitem', { name: kind, exact: true }).click();
-    await dialog.getByLabel('Tên trường').fill(name);
+    await tab.getByLabel('Tên trường').fill(name);
   };
   await addField('Chữ ngắn', 'Mã dự án nội bộ');
-  await dialog.getByLabel('Bắt buộc điền').click();
+  await tab.getByLabel('Bắt buộc điền').click();
   await addField('Chọn một nhân viên', 'Người bàn giao công việc');
   await addField('File đính kèm', 'Biên bản');
+  const preview = tab.getByRole('region', { name: 'Xem trước' });
+  await expect(preview.getByText('Mã dự án nội bộ')).toBeVisible();
+  await expect(preview.getByText('Người bàn giao công việc')).toBeVisible();
   await hr.screenshot({ path: 'e2e/results/fields-editor.png' });
   await hr.setViewportSize({ width: 390, height: 844 });
   await noOverflow(hr);
   await hr.screenshot({ path: 'e2e/results/fields-editor-390.png' });
-  await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
-
-  await dialog.getByRole('combobox', { name: 'Quy trình duyệt' }).click();
-  await hr.getByRole('option', { name: 'Mặc định: Đổi ca' }).click();
-  await expect(dialog.getByText('Cấp 1:')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
-
-  const preview = dialog.getByRole('region', { name: 'Form người gửi sẽ thấy' });
-  await expect(preview.getByText('Mã dự án nội bộ')).toBeVisible();
-  await expect(preview.getByText('Người bàn giao công việc')).toBeVisible();
-  await noOverflow(hr);
-  await hr.screenshot({ path: 'e2e/results/type-preview-390.png' });
   await hr.setViewportSize({ width: 1440, height: 900 });
-  await hr.screenshot({ path: 'e2e/results/type-preview.png' });
-  await dialog.getByRole('button', { name: 'Lưu' }).click();
+  await tab.getByRole('button', { name: 'Lưu' }).click();
+  await toast(hr, 'Đã lưu phiên bản form mới.');
+  await expect(tab.getByText('Đang dùng').first()).toBeVisible();
+
+  await hr.getByRole('tab', { name: 'Quy trình duyệt' }).click();
+  await hr.getByRole('tabpanel').getByRole('combobox', { name: 'Quy trình duyệt' }).click();
+  await hr.getByRole('option', { name: 'Mặc định: Đổi ca' }).click();
+  await expect(hr.getByText('Cấp 1:')).toBeVisible();
+  await hr.getByRole('tabpanel').getByRole('button', { name: 'Lưu' }).click();
   await toast(hr, 'Đã lưu loại đơn.');
 
   const employee = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -150,31 +143,24 @@ test('HR dựng form cho loại đề xuất mới; nhân viên điền; ngườ
   test.setTimeout(90_000);
   const hr = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await login(hr, ACCOUNTS.hr);
-  await hr.goto('/don-tu/loai-don');
-  await hr.locator('section').filter({ hasText: 'Đơn đề xuất' }).getByRole('button', { name: 'Thêm loại đơn' }).click();
-  const dialog = hr.getByRole('dialog');
-  await dialog.locator('#field-code').fill('DXDA');
-  await dialog.getByLabel('Tên loại đơn').fill('Đề xuất dự án');
-  await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
+  await addRequestType(hr, 'Đề xuất', 'DXDA', 'Đề xuất dự án');
+  await hr.getByRole('tab', { name: 'Form' }).click();
+  const tab = hr.getByRole('tabpanel');
 
   // Form mặc định có Tiêu đề, Nội dung đã gắn với tính năng nên không bỏ được.
-  await expect(dialog.getByRole('listitem', { name: 'Tiêu đề' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Bỏ trường Tiêu đề' })).toBeDisabled();
-  await dialog.getByRole('button', { name: 'Thêm trường' }).click();
+  await expect(tab.getByRole('listitem', { name: 'Tiêu đề' })).toBeVisible();
+  await expect(tab.getByRole('button', { name: 'Bỏ trường Tiêu đề' })).toBeDisabled();
+  await tab.getByRole('button', { name: 'Thêm trường' }).click();
   await hr.getByRole('menuitem', { name: 'Chữ ngắn' }).click();
-  await dialog.getByLabel('Tên trường').fill('Mã dự án');
-  await dialog.getByLabel('Bắt buộc điền').click();
+  await tab.getByLabel('Tên trường').fill('Mã dự án');
+  await tab.getByLabel('Bắt buộc điền').click();
   await hr.screenshot({ path: 'e2e/results/proposal-designer.png' });
   await hr.setViewportSize({ width: 390, height: 844 });
   await noOverflow(hr);
   await hr.screenshot({ path: 'e2e/results/proposal-designer-390.png' });
-  await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
-  await dialog.getByRole('combobox', { name: 'Quy trình duyệt' }).click();
-  await hr.getByRole('option', { name: 'Mặc định: Đơn đề xuất' }).click();
-  await dialog.getByRole('button', { name: 'Tiếp tục' }).click();
-  await expect(dialog.getByRole('region', { name: 'Form người gửi sẽ thấy' }).getByText('Mã dự án')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Lưu' }).click();
-  await toast(hr, 'Đã lưu loại đơn.');
+  await expect(tab.getByRole('region', { name: 'Xem trước' }).getByText('Mã dự án')).toBeVisible();
+  await tab.getByRole('button', { name: 'Lưu' }).click();
+  await toast(hr, 'Đã lưu phiên bản form mới.');
 
   const employee = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await login(employee, ACCOUNTS.employee);
@@ -202,13 +188,13 @@ test('HR dựng form cho loại đề xuất mới; nhân viên điền; ngườ
   await expect(manager.getByText('Dự án cổng khách hàng').first()).toBeVisible();
 });
 
-test('Loại nghỉ dựng form như loại đơn: trường gắn với tính ngày nghỉ không bỏ được', async ({ page }) => {
+test('Loại nghỉ có tab Form như loại đơn: trường gắn với tính ngày nghỉ không bỏ được', async ({ page }) => {
   await login(page, ACCOUNTS.hr);
   await page.goto('/don-tu/loai-don');
-  await page.getByRole('row').filter({ hasText: 'Nghỉ không lương' }).getByRole('button', { name: 'Sửa' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: '2. Trường trong đơn' }).click();
-  await expect(dialog.getByRole('button', { name: 'Bỏ trường Thời gian nghỉ' })).toBeDisabled();
-  await expect(dialog.getByRole('button', { name: 'Thêm trường' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Hủy' }).click();
+  await page.getByRole('row').filter({ hasText: 'Nghỉ không lương' }).click();
+  await page.getByRole('tab', { name: 'Form' }).click();
+  const tab = page.getByRole('tabpanel');
+  await expect(tab.getByRole('button', { name: 'Bỏ trường Thời gian nghỉ' })).toBeDisabled();
+  await expect(tab.getByRole('button', { name: 'Thêm trường' })).toBeVisible();
+  await expect(tab.getByText('Lịch sử phiên bản')).toBeVisible();
 });

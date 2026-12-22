@@ -133,7 +133,7 @@ export const NAV: NavItem[] = [
       {
         label: 'Thiết lập đơn từ',
         tabs: [
-          { label: 'Loại đơn', to: '/don-tu/loai-don', access: [['lvo.leave_type', 'update'], ['core.approval', 'update']] },
+          { label: 'Loại đơn', to: '/don-tu/loai-don', access: [['core.approval', 'update']] },
           { label: 'Quy trình duyệt', to: '/don-tu/quy-trinh-duyet', access: [['core.approval']] },
           { label: 'Ngưỡng nhân sự', to: '/don-tu/nguong-nhan-su', access: [['lvo.staffing', 'create']] },
         ],

@@ -26,3 +26,16 @@ export function workday(days: number) {
   while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
+
+// HR thêm loại đơn ở trang Loại đơn: chọn đơn gốc, mã, tên rồi vào thẳng trang chi tiết của loại mới.
+export async function addRequestType(page: Page, base: string, code: string, name: string) {
+  await page.goto('/don-tu/loai-don');
+  await page.getByRole('button', { name: 'Thêm loại đơn' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: /^Đơn gốc/ }).click();
+  await page.getByRole('option', { name: base, exact: true }).click();
+  await dialog.getByLabel(/^Mã/).fill(code);
+  await dialog.getByLabel(/^Tên loại đơn/).fill(name);
+  await dialog.getByRole('button', { name: 'Thêm', exact: true }).click();
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+}

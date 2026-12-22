@@ -1,10 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ACCOUNTS, login, workday } from './helpers';
+import { ACCOUNTS, addRequestType, login, workday } from './helpers';
 
 // employee2 để không giẫm lên đơn của leave-approval.spec.
 const toast = (page: Page, text: string) => expect(page.locator('[data-sonner-toast]').getByText(text)).toBeVisible();
 const list = (page: Page) => page.getByLabel('Danh sách đơn');
-const panel = (page: Page, title: string) => page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
 async function openCreate(page: Page, type: string) {
   await page.goto('/don-tu');
@@ -184,43 +183,36 @@ test.describe('Đơn từ: màn hình', () => {
     expect(box.y + box.height).toBeLessThanOrEqual(720);
   });
 
-  test('HR mở Loại đơn ngay từ trang Đơn từ; trang chia theo 5 nhóm, mỗi nhóm một nút thêm', async ({ page }) => {
-    // Tạo 3 loại đơn, mỗi loại qua 4 bước, nên cần lâu hơn mức 30 giây mặc định khi chạy cả bộ.
-    test.setTimeout(60_000);
+  test('HR mở Loại đơn ngay từ trang Đơn từ; một bảng gắn tag, thêm loại thì vào trang chi tiết, xóa được khi chưa có đơn', async ({ page }) => {
     await login(page, ACCOUNTS.hr);
     await page.goto('/don-tu');
     await page.getByRole('link', { name: 'Loại đơn' }).click();
-    await expect(page).toHaveURL(/\/don-tu\/loai-don/);
+    await expect(page).toHaveURL(/\/don-tu\/loai-don$/);
 
-    const absence = panel(page, 'Đơn vắng mặt');
-    await expect(absence.getByRole('cell', { name: 'Nghỉ phép năm' })).toBeVisible();
-    await expect(panel(page, 'Địa điểm làm việc').getByRole('cell', { name: 'Onsite', exact: true }).first()).toBeVisible();
+    const row = (name: string) => page.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
+    await expect(row('Nghỉ phép năm').getByText('Đơn gốc', { exact: true })).toBeVisible();
+    await expect(row('Nghỉ không lương').getByText('Theo đơn gốc: Nghỉ')).toBeVisible();
 
-    // Tạo loại đơn qua 4 bước; nhóm chỉ có một đơn gốc (Đơn vắng mặt, Đơn đề xuất) thì đã chọn sẵn.
-    // Loại nghỉ dùng quy trình mặc định của đơn nghỉ nên không chọn quy trình.
-    const add = async (group: string, base: string | null, code: string, name: string, leave = false) => {
-      await panel(page, group).getByRole('button', { name: 'Thêm loại đơn' }).click();
-      const dialog = page.getByRole('dialog');
-      if (base) {
-        await dialog.getByLabel('Đơn gốc').click();
-        await page.getByRole('option', { name: base, exact: true }).click();
-      }
-      await dialog.getByLabel(/^Mã/).fill(code);
-      await dialog.getByLabel(/^Tên/).fill(name);
-      const next = dialog.getByRole('button', { name: 'Tiếp tục' });
-      await next.click();
-      await next.click();
-      if (!leave) {
-        await dialog.getByRole('combobox', { name: 'Quy trình duyệt' }).click();
-        await page.getByRole('option').first().click();
-      }
-      await next.click();
-      await dialog.getByRole('button', { name: 'Lưu' }).click();
-      await expect(panel(page, group).getByRole('cell', { name })).toBeVisible();
-    };
-    await add('Đơn vắng mặt', null, 'NB', 'Nghỉ bù', true);
-    await add('Đơn sửa công', 'Làm thêm giờ', 'OTL', 'OT ngày lễ');
-    await add('Đơn đề xuất', null, 'DXCT', 'Đề xuất cải tiến');
+    // Loại gốc không ngừng, không xóa.
+    await row('Nghỉ phép năm').click();
+    await expect(page).toHaveURL(/\/don-tu\/loai-don\/nghi\/\d+$/);
+    await expect(page.getByRole('heading', { name: 'Nghỉ phép năm', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ngừng dùng' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Xóa' })).toHaveCount(0);
+
+    await addRequestType(page, 'Làm thêm giờ', 'OTL', 'OT ngày lễ');
+    await expect(page).toHaveURL(/\/don-tu\/loai-don\/don\/\d+$/);
+    await expect(page.getByText('Theo đơn gốc: Làm thêm giờ')).toBeVisible();
+    await page.getByRole('tab', { name: 'Quy trình duyệt' }).click();
+    await expect(page.getByText('Cấp 1:')).toBeVisible();
+    await page.getByRole('button', { name: 'Xóa' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Xóa' }).click();
+    await expect(page).toHaveURL(/\/don-tu\/loai-don$/);
+    await expect(row('OT ngày lễ')).toHaveCount(0);
+
+    await addRequestType(page, 'Nghỉ', 'NB', 'Nghỉ bù');
+    await expect(page).toHaveURL(/\/don-tu\/loai-don\/nghi\/\d+$/);
+    await expect(page.getByLabel('Có lương')).toBeChecked();
   });
 
   test('nhân viên không thấy lối vào Loại đơn', async ({ page }) => {

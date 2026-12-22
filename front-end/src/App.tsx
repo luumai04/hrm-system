@@ -44,6 +44,7 @@ import { RecruitmentReportPage } from '@/modules/rec/RecruitmentReportPage';
 import { AttendanceReportPage } from '@/modules/reports/AttendanceReportPage';
 import { LeaveReportPage } from '@/modules/reports/LeaveReportPage';
 import { WorkforceReportPage } from '@/modules/reports/WorkforceReportPage';
+import { RequestTypeDetailPage } from '@/modules/lvo/requests/RequestTypeDetailPage';
 import { RequestTypesPage } from '@/modules/lvo/requests/RequestTypesPage';
 import { WorkflowsPage } from '@/modules/lvo/requests/WorkflowsPage';
 import { RequestsCenterPage } from '@/modules/lvo/requests/RequestsCenterPage';
@@ -87,6 +88,7 @@ export function App() {
         <Route path="don-tu/ot" element={<OtPage />} />
         <Route path="don-tu/quy-phep" element={<BalancesPage />} />
         <Route path="don-tu/loai-don" element={<RequestTypesPage />} />
+        <Route path="don-tu/loai-don/:kind/:id" element={<RequestTypeDetailPage />} />
         <Route path="don-tu/quy-trinh-duyet" element={<WorkflowsPage />} />
         <Route path="don-tu/nguong-nhan-su" element={<StaffingRulesPage />} />
         <Route path="don-tu/lich-vang" element={<AbsenceCalendarPage />} />
