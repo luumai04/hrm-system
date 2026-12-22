@@ -60,7 +60,7 @@ export function createAccountService({ notifier, auth }: { notifier: Notifier; a
       await audit(actor, 'Tạo tài khoản', 'user', userId, null, { employeeId, roleIds });
       await notifier.toEmployees([employeeId], {
         code: 'NTF-CORE-01',
-        title: 'Tài khoản HRM của bạn đã được tạo',
+        title: 'Tài khoản Onroll của bạn đã được tạo',
         body: `Tên đăng nhập: ${employee.workEmail}. Mật khẩu tạm: ${password}. Bạn cần đổi mật khẩu ở lần đăng nhập đầu.`,
         email: true,
       });
