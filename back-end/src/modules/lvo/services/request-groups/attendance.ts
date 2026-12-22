@@ -29,7 +29,7 @@ export function createAttendanceRequests(lists: AttApi['requestLists']): Request
           requestRow('shift-change', '/att/shift-changes', r, { code: r.code, title: 'Đổi ca', employeeName, dates, when: dates.map(dm).join(', '), reason: r.reason }),
         ),
         ...ot.map(({ request: r, employeeName }) =>
-          requestRow('ot', '/att/ot', r, { code: r.code, title: 'Làm thêm giờ', employeeName, dates: [r.date], when: `${dmy(r.date)}, ${r.startTime}–${r.endTime}`, reason: r.reason }),
+          requestRow('ot', '/att/ot', r, { code: r.code, title: 'Làm thêm giờ', employeeName, dates: [r.date], when: `${dmy(r.date)}, ${r.startTime}–${r.endTime}${r.makeupDate ? `, làm bù cho ngày ${dmy(r.makeupDate)}` : ''}`, reason: r.reason }),
         ),
         ...lateEarly.map(({ request: r, employeeName, shiftCode }) =>
           requestRow('late-early', '/att/late-early', r, {

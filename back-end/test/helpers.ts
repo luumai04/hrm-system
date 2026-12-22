@@ -157,7 +157,7 @@ export async function sendShiftChange(
 export async function sendOt(
   c: Awaited<ReturnType<typeof boot>>,
   actor: Actor,
-  input: { date: string; startTime: string; endTime: string; reason: string; employeeIds?: number[] },
+  input: { date: string; startTime: string; endTime: string; reason: string; employeeIds?: number[]; makeupDate?: string },
   requestTypeId?: number,
 ) {
   const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'ot' && t.isSystem)!.id;

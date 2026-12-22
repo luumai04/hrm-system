@@ -176,7 +176,8 @@ export function createPunchService({ core, absence, location, periods, processin
   // Cho menu và màn Đơn từ: hôm nay có gì để chấm trên ứng dụng không, có phải người luôn chấm Online không.
   async function profile(employeeId: number) {
     const app = webPunchOn(setting('core.attendance_mode')) || (await online.onlineToday(employeeId)) || (await absence.hasOnsite(employeeId, today()));
-    return { app, alwaysOnline: await online.alwaysOnline(employeeId) };
+    // otMakeup: công ty cho dùng OT làm bù đi muộn, về sớm, để form OT hiện ô Làm bù cho ngày khi loại đơn theo mặc định.
+    return { app, alwaysOnline: await online.alwaysOnline(employeeId), otMakeup: setting<boolean>('att.ot_makeup') };
   }
 
   return { profile, webPunch, addGpsPunch, previewImport, confirmImport, receiveFromDevice, list, listImports: imports.listImports, hasAttendanceData: repo.hasPunches };

@@ -15,8 +15,8 @@ export interface Me {
   company: { name: string; logoFileId: number | null };
   // Admin chọn ở Cấu hình / Hệ thống: SYSTEM có trang Chấm công; DEVICE nhận dữ liệu từ máy (File Import, API thiết bị).
   attendanceMode: 'SYSTEM' | 'DEVICE';
-  // app: hôm nay có gì để chấm trên ứng dụng; alwaysOnline: làm từ xa nên chấm Online mọi ngày.
-  punch: { app: boolean; alwaysOnline: boolean };
+  // app: hôm nay có gì để chấm trên ứng dụng; alwaysOnline: làm từ xa nên chấm Online mọi ngày; otMakeup: công ty cho OT làm bù đi muộn, về sớm.
+  punch: { app: boolean; alwaysOnline: boolean; otMakeup: boolean };
 }
 
 interface AuthValue {

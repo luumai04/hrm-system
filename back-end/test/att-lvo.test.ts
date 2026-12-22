@@ -550,3 +550,46 @@ test('Yêu cầu Onsite tạo bằng câu trả lời theo form: thiếu trườ
   assert.deepEqual((await lvo().onsite.trail(await manager(), request.id)).fields, []);
   setClock(`${MONDAY} 19:00:00`);
 });
+
+test('OT làm bù: tắt thì không chọn được ngày bù; bật thì phút OT bù vào phút đi muộn của ngày chỉ định, phần đã bù không tính OT; loại đơn ghi đè cấu hình công ty', async () => {
+  const late = '2026-12-09';
+  const otDay = '2026-12-10';
+  const system = (await core().workflows.activeTypes('ot')).find((t) => t.isSystem)!;
+  const current = await core().formVersions.current(system.id);
+  const withConfig = (effectConfig: Record<string, string>) => core().formVersions.save(SYSTEM_HR, system.id, { form: current!.form, binding: current!.binding, effectConfig });
+  await punchAt(late, ['08:40', '12:00', '13:00', '17:00']);
+  assert.equal((await dayResults(late))[0].lateMinutes, 40);
+
+  setClock(`${otDay} 09:00:00`);
+  const input = { date: otDay, startTime: '17:30', endTime: '18:30', reason: 'Làm bù', makeupDate: late };
+  // Công ty mặc định tắt làm bù.
+  await expectCode('VALIDATION', async () => sendOt(c, await staff(), input));
+  await saveSetting('att.ot_makeup', true);
+  // Loại đơn tắt riêng thì vẫn không dùng được dù công ty bật.
+  await withConfig({ makeup: 'OFF' });
+  await expectCode('VALIDATION', async () => sendOt(c, await staff(), input));
+  await withConfig({});
+  // Ngày bù phải cùng kỳ công, có phút đi muộn hoặc về sớm; không dùng khi tạo cho Team.
+  await expectCode('VALIDATION', async () => sendOt(c, await staff(), { ...input, makeupDate: '2026-11-30' }));
+  await expectCode('VALIDATION', async () => sendOt(c, await staff(), { ...input, makeupDate: '2026-12-08' }));
+  await expectCode('VALIDATION', async () => sendOt(c, await manager(), { ...input, employeeIds: [f.staff.id] }));
+
+  const [row] = await sendOt(c, await staff(), input);
+  assert.equal(row.makeupDate, late);
+  await att().ot.approve(await manager(), row.id);
+  await punchAt(otDay, ['08:00', '12:00', '13:00', '18:30']);
+  assert.deepEqual([(await dayResults(late))[0].status, (await dayResults(late))[0].lateMinutes], ['FULL', 0]);
+  assert.equal((await att().ot.list(await hr(), otDay, otDay)).find((r) => r.request.id === row.id)!.actualMinutes, 20);
+
+  // Công ty tắt nhưng loại đơn bật riêng thì vẫn dùng được.
+  await saveSetting('att.ot_makeup', false);
+  await withConfig({ makeup: 'ON' });
+  setClock('2026-12-11 09:00:00');
+  await punchAt('2026-12-11', ['08:00', '12:00', '13:00', '16:30']);
+  setClock('2026-12-14 09:00:00');
+  const [other] = await sendOt(c, await staff(), { date: '2026-12-14', startTime: '17:30', endTime: '18:00', reason: 'Làm bù', makeupDate: '2026-12-11' });
+  assert.equal(other.status, 'PENDING');
+  await att().ot.cancel(await staff(), other.id);
+  await withConfig({});
+  setClock(`${MONDAY} 19:00:00`);
+});

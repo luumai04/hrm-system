@@ -6,7 +6,7 @@ export interface AttendancePort {
 
 // Port do CORE khai báo, ATT cài đặt: hồ sơ đăng nhập cần biết người này có gì để chấm trên ứng dụng.
 export interface PunchProfilePort {
-  profile(employeeId: number): Promise<{ app: boolean; alwaysOnline: boolean }>;
+  profile(employeeId: number): Promise<{ app: boolean; alwaysOnline: boolean; otMakeup: boolean }>;
 }
 
 // Port do CORE khai báo, LVO cài đặt: loại nghỉ nào đang dùng một quy trình duyệt, để không xóa quy trình đang dùng.

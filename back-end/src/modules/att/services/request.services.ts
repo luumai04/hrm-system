@@ -282,7 +282,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
       return r.status === 'PENDING' || `${r.date} ${r.startTime}:00` > nowStr();
     },
     pending: async (ids) =>
-      (await repo.pendingOtFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: 'Làm thêm giờ', detail: `${dmy(r.request.date)}, ${r.request.startTime}–${r.request.endTime}` })),
+      (await repo.pendingOtFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: 'Làm thêm giờ', detail: `${dmy(r.request.date)}, ${r.request.startTime}–${r.request.endTime}${r.request.makeupDate ? `, làm bù cho ngày ${dmy(r.request.makeupDate)}` : ''}` })),
     pendingInRange: repo.pendingOtInRange,
     async afterApprove(r) {
       await processing.processDays(r.employeeId, [r.date]);
@@ -292,7 +292,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
       await notifier.toEmployees([r.employeeId], resultNotice('Yêu cầu OT', false, reason));
     },
     async afterCancel(r) {
-      await processing.processDays(r.employeeId, [r.date]);
+      await processing.processDays(r.employeeId, r.makeupDate ? [r.date, r.makeupDate] : [r.date]);
     },
   }, notifier);
 
@@ -302,9 +302,10 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     endTime: string;
     reason: string;
     employeeIds?: number[];
+    makeupDate?: string;
   };
-  // Giờ OT, ngày, lý do và người làm thêm lưu ở cột riêng của đơn; trường HR thêm nằm trong bản chụp theo phiên bản form.
-  const NATIVE = ['date', 'startTime', 'endTime', 'reason', 'employeeIds'];
+  // Giờ OT, ngày, lý do, người làm thêm và ngày làm bù lưu ở cột riêng của đơn; trường HR thêm nằm trong bản chụp theo phiên bản form.
+  const NATIVE = ['date', 'startTime', 'endTime', 'reason', 'employeeIds', 'makeupDate'];
   type OtContext = OtInput & { employeeId: number };
 
   const limitsOf = async (employeeId: number) => otLimitsFor((await core.employee(employeeId))?.workType);
@@ -350,6 +351,19 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     },
   ];
 
+  // OT làm bù (chốt 22/12/2026): loại đơn bật hoặc tắt riêng, bỏ trống thì theo cấu hình công ty; chỉ bù cho chính người tạo,
+  // một ngày có đi muộn, về sớm trong cùng kỳ công với ngày làm thêm.
+  async function assertMakeup(input: OtInput, config: Record<string, string>, targets: number[], self: number) {
+    const date = input.makeupDate!;
+    const enabled = config.makeup ? config.makeup === 'ON' : setting<boolean>('att.ot_makeup');
+    if (!enabled) fail('VALIDATION', 'Loại đơn OT này không dùng để làm bù đi muộn, về sớm. Hãy bỏ trống ô Làm bù cho ngày.');
+    if (targets.some((id) => id !== self)) fail('VALIDATION', 'Làm bù chỉ dùng khi tạo OT cho chính bạn.');
+    if (periods.rangeOf(date).start !== periods.rangeOf(input.date).start) fail('VALIDATION', 'Ngày làm bù phải cùng kỳ công với ngày làm thêm.');
+    if (date > today()) fail('VALIDATION', 'Ngày làm bù phải là ngày đã qua.');
+    await periods.assertOpen(date);
+    if (!(await processing.lateEarlyMinutes(self, date))) fail('VALIDATION', `Ngày ${dmy(date)} không có phút đi muộn, về sớm để làm bù.`);
+  }
+
   // F15.1: Manager tạo cho nhân viên Team thì duyệt luôn; tạo cho mình vẫn chờ người duyệt.
   async function create(actor: Actor, form: { requestTypeId: number; answers: Record<string, unknown> }) {
     const self = employeeIdOf(actor);
@@ -358,6 +372,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     const input = sent.params as unknown as OtInput;
     const targets = input.employeeIds?.length ? input.employeeIds : [self];
     await periods.assertOpen(input.date);
+    if (input.makeupDate) await assertMakeup(input, sent.effectConfig, targets, self);
     return tx(async () => {
       const rows: OtRequest[] = [];
       for (const employeeId of targets) {
@@ -374,6 +389,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
           startTime: input.startTime,
           endTime: input.endTime,
           reason: input.reason,
+          makeupDate: input.makeupDate ?? null,
           requestTypeId,
           createdById: self,
         });

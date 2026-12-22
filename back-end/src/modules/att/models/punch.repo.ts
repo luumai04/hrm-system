@@ -113,7 +113,7 @@ export const scheduledWithoutResult = (date: string) =>
     .leftJoin(attResults, and(eq(attResults.employeeId, attSchedule.employeeId), eq(attResults.date, attSchedule.date), eq(attResults.shiftId, attSchedule.shiftId)))
     .where(and(eq(attSchedule.date, date), eq(attSchedule.status, 'PUBLISHED'), isNull(attResults.id)));
 
-export async function replaceOtActuals(employeeId: number, date: string, rows: { requestId: number | null; minutes: number; otType: OtType }[]) {
+export async function replaceOtActuals(employeeId: number, date: string, rows: { requestId: number | null; minutes: number; makeupMinutes?: number; otType: OtType }[]) {
   await db().delete(attOtActuals).where(and(eq(attOtActuals.employeeId, employeeId), eq(attOtActuals.date, date)));
   if (rows.length) await db().insert(attOtActuals).values(rows.map((r) => ({ ...r, employeeId, date })));
 }

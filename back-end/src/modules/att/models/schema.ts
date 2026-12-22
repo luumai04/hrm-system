@@ -208,6 +208,8 @@ export const attOtRequests = pgTable('att_ot_requests', {
   startTime: text('start_time').notNull(),
   endTime: text('end_time').notNull(),
   reason: text('reason').notNull(),
+  // Ngày đi muộn, về sớm mà giờ OT này làm bù (khi công ty hoặc loại đơn bật làm bù).
+  makeupDate: day('makeup_date'),
   status: text('status').$type<RequestStatus>().notNull().default('PENDING'),
   deciderId: integer('decider_id'),
   decidedAt: at('decided_at'),
@@ -223,7 +225,9 @@ export const attOtActuals = pgTable(
     employeeId: integer('employee_id').notNull().references(() => employees.id),
     date: day('date').notNull(),
     requestId: integer('request_id').references(() => attOtRequests.id),
+    // minutes: phút OT được tính; makeupMinutes: phút đã bù vào đi muộn, về sớm của ngày làm bù, không tính OT.
     minutes: integer('minutes').notNull(),
+    makeupMinutes: integer('makeup_minutes').notNull().default(0),
     otType: text('ot_type').$type<OtType>().notNull(),
   },
   (t) => [index('idx_att_ot_actuals').on(t.employeeId, t.date)],

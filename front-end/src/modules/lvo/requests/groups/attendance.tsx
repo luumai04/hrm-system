@@ -55,11 +55,14 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
   const teamKey = base === 'ot' && canTeam ? designed?.binding?.employeeIds : undefined;
   const team = useTeamPeople(Boolean(teamKey));
 
+  // Chỉ người duyệt được tạo OT cho nhân viên trong Team; ô Làm bù cho ngày chỉ hiện khi loại đơn hoặc công ty bật làm bù.
+  const makeup = designed?.effectConfig?.makeup ? designed.effectConfig.makeup === 'ON' : Boolean(me?.punch.otMakeup);
+  const hiddenKeys = base === 'ot' ? [!canTeam && designed?.binding?.employeeIds, !makeup && designed?.binding?.makeupDate].filter(Boolean) : [];
+
   let selected: Selection | null = null;
   if (designed?.form)
     selected = {
-      // Chỉ người duyệt được tạo OT cho nhân viên trong Team; người khác không thấy trường chọn nhân viên.
-      form: base === 'ot' && !canTeam ? { ...designed.form, fields: designed.form.fields.filter((f) => f.key !== designed.binding?.employeeIds) } : designed.form,
+      form: hiddenKeys.length ? { ...designed.form, fields: designed.form.fields.filter((f) => !hiddenKeys.includes(f.key)) } : designed.form,
       note: designed.description ?? NOTES[base],
       lookups: byDay ? { shifts, shiftHint: !pickedDate ? 'Chọn ngày trước' : day.data && !shifts.length ? 'Ngày này không có ca' : undefined } : teamKey ? { peopleOf: { [teamKey]: team } } : undefined,
       submit: (answers: Record<string, unknown>) => api.post(ENDPOINT[base]!, { requestTypeId: designed.id, answers }),

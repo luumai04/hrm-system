@@ -18,6 +18,14 @@ export const otOfDay = (employeeId: number, date: string) =>
 export const approvedOtOfDay = (employeeId: number, date: string) =>
   db().select().from(attOtRequests).where(and(eq(attOtRequests.employeeId, employeeId), eq(attOtRequests.date, date), eq(attOtRequests.status, 'APPROVED')));
 
+// OT làm bù: phút đã bù vào một ngày, theo ngày làm thêm của đơn OT đã duyệt.
+const makeupOf = (employeeId: number, makeupDate: string) =>
+  and(eq(attOtRequests.employeeId, employeeId), eq(attOtRequests.makeupDate, makeupDate), eq(attOtRequests.status, 'APPROVED'));
+export const makeupCredits = (employeeId: number, makeupDate: string) =>
+  db().select({ date: attOtActuals.date, minutes: attOtActuals.makeupMinutes }).from(attOtActuals).innerJoin(attOtRequests, eq(attOtActuals.requestId, attOtRequests.id)).where(makeupOf(employeeId, makeupDate));
+export const otDatesForMakeup = async (employeeId: number, makeupDate: string) =>
+  (await db().selectDistinct({ date: attOtRequests.date }).from(attOtRequests).where(makeupOf(employeeId, makeupDate))).map((r) => r.date);
+
 // Tổng phút OT đã duyệt và chờ duyệt, phục vụ BR-ATT-15.
 export const otMinutesInRange = async (employeeId: number, from: string, to: string) =>
   (

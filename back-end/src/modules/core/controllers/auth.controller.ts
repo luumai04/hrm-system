@@ -40,7 +40,7 @@ export function createAuthController({ auth, org, punching }: Deps) {
       // Menu Chấm công, tab Import file ẩn hiện theo cách thu thập chấm công Admin đã chọn.
       attendanceMode: setting<'SYSTEM' | 'DEVICE'>('core.attendance_mode'),
       // Mục Chấm công hiện theo từng người; người luôn chấm Online không cần đơn Làm việc từ xa.
-      punch: user.employeeId ? await punching.profile(user.employeeId) : { app: false, alwaysOnline: false },
+      punch: user.employeeId ? await punching.profile(user.employeeId) : { app: false, alwaysOnline: false, otMakeup: false },
     };
   }
 

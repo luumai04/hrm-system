@@ -69,6 +69,7 @@ defineSettings('att', [
   { key: 'att.late_early_max', label: 'Số đơn đi muộn, về sớm tối đa mỗi kỳ', type: 'number', group: LATE_EARLY, min: 0, max: 31, default: 3, help: '0 là không giới hạn' },
   { key: 'att.late_early_minutes', label: 'Số phút tối đa mỗi đơn', type: 'number', group: LATE_EARLY, min: 1, max: 240, default: 60, unit: 'phút', help: 'Hạn tạo đơn theo Hạn tạo yêu cầu điều chỉnh' },
   { key: 'att.ot_pre_approval', label: 'OT yêu cầu duyệt trước', type: 'bool', group: OT, default: true },
+  { key: 'att.ot_makeup', label: 'Cho dùng giờ OT làm bù đi muộn, về sớm', type: 'bool', group: OT, default: false, help: 'Đơn OT có thêm ô Làm bù cho ngày; từng loại đơn OT bật hoặc tắt riêng được' },
   { key: 'att.ot_late_days', label: 'Cho phép tạo OT bổ sung sau khi làm', type: 'number', group: OT, min: 0, max: 7, default: 1, unit: 'ngày' },
   { key: 'att.ot_min', label: 'Thời lượng OT tối thiểu', type: 'number', group: OT, min: 0, max: 120, default: 30, unit: 'phút' },
   { key: 'att.ot_round', label: 'Làm tròn xuống theo bội số', type: 'select', group: OT, default: 15, options: [

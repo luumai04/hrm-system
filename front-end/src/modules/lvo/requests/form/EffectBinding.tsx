@@ -93,7 +93,7 @@ export function EffectBinding({ spec, form, binding, effectConfig, onChange }: P
                 <SelectContent>
                   <SelectItem value={DEFAULT}>Theo mặc định của công ty</SelectItem>
                   {config.values.map((value) => (
-                    <SelectItem key={value} value={value}>{value}</SelectItem>
+                    <SelectItem key={value} value={value}>{config.labels?.[value] ?? value}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

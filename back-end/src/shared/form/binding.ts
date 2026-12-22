@@ -15,6 +15,8 @@ export interface EffectConfig {
   name: string;
   label: string;
   values: string[];
+  // Chữ hiện cho HR thay mã giá trị.
+  labels?: Record<string, string>;
 }
 export interface EffectSpec {
   params: EffectParam[];

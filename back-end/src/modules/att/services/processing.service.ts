@@ -24,12 +24,11 @@ interface Deps {
 export function createProcessingService({ core, absence, calendar, notifier }: Deps) {
   const isFinal = (date: string, shift: Shift) => date < today() || (date === today() && toMin(nowTime()) > windowOf(shift).to);
 
-  // ATT mục 6.3, bước 2 và 3. Chạy lại mỗi khi dữ liệu nguồn của ngày thay đổi.
-  async function processDay(employeeId: number, date: string) {
+  // Đánh giá các ca trong ngày. credit: phút OT làm bù cho ngày này, trừ vào phút đi muộn trước rồi về sớm, lần lượt từng ca.
+  async function evaluateDay(employeeId: number, date: string, credit: number) {
     const shifts = await schedule.effectiveShifts(employeeId, date);
     const dayType = await calendar.dayType(date);
-    const raw = await punches.punchesOfDay(employeeId, date);
-    const dayPunches = dedupePunches(raw, setting('att.dedupe_minutes'));
+    const dayPunches = dedupePunches(await punches.punchesOfDay(employeeId, date), setting('att.dedupe_minutes'));
     const absences = await absence.absencesOn(employeeId, date);
     const onsite = await absence.hasOnsite(employeeId, date);
     const partTime = (await core.employee(employeeId))?.workType === 'PART_TIME';
@@ -37,17 +36,58 @@ export function createProcessingService({ core, absence, calendar, notifier }: D
     const excuses = await lateEarly.approvedOfDay(employeeId, date);
     const excused = (shiftId: number, kind: 'LATE' | 'EARLY') => excuses.filter((x) => x.shiftId === shiftId && x.kind === kind).reduce((sum, x) => sum + x.minutes, 0);
 
-    for (const shift of shifts) {
-      const evaluation = evaluateShift(shift, dayPunches, { ...context, excused: { late: excused(shift.id, 'LATE'), early: excused(shift.id, 'EARLY') } });
-      await punches.upsertResult({ ...evaluation, employeeId, date, shiftId: shift.id, final: isFinal(date, shift) });
-    }
-    if (shifts.length) await punches.deleteStaleResults(employeeId, date, shifts.map((s) => s.id));
-    else await punches.deleteResultsOfDay(employeeId, date);
+    const evaluations = shifts.map((shift) => {
+      const covered = { late: excused(shift.id, 'LATE'), early: excused(shift.id, 'EARLY') };
+      let evaluation = evaluateShift(shift, dayPunches, { ...context, excused: covered });
+      for (const [kind, minutes] of [['late', 'lateMinutes'], ['early', 'earlyMinutes']] as const) {
+        const used = Math.min(credit, evaluation[minutes]);
+        if (!used) continue;
+        credit -= used;
+        covered[kind] += used;
+        evaluation = evaluateShift(shift, dayPunches, { ...context, excused: covered });
+      }
+      return { shift, evaluation };
+    });
+    return { shifts, dayType, dayPunches, partTime, evaluations };
+  }
 
+  // Phút đi muộn, về sớm của một ngày khi chưa có OT làm bù.
+  const lateEarlyMinutes = async (employeeId: number, date: string) =>
+    (await evaluateDay(employeeId, date, 0)).evaluations.reduce((sum, { evaluation }) => sum + evaluation.lateMinutes + evaluation.earlyMinutes, 0);
+
+  // ATT mục 6.3, bước 2 và 3. Chạy lại mỗi khi dữ liệu nguồn của ngày thay đổi.
+  // cascade: tính lại cả ngày làm thêm bù cho ngày này và ngày được bù; lượt tính lại đó không lan tiếp.
+  async function processDay(employeeId: number, date: string, cascade = true) {
+    if (cascade) for (const otDate of await requests.otDatesForMakeup(employeeId, date)) if (otDate !== date) await processDay(employeeId, otDate, false);
+
+    const { shifts, dayType, dayPunches } = await evaluateDay(employeeId, date, 0);
     const approved = await requests.approvedOtOfDay(employeeId, date);
     const strategy = OT_STRATEGIES[setting<boolean>('att.ot_pre_approval') ? 'PRE_APPROVED' : 'PRESENCE'];
-    const actuals = strategy({ punches: dayPunches, shifts, approved, roundStep: setting('att.ot_round'), minMinutes: setting('att.ot_min') });
-    await punches.replaceOtActuals(employeeId, date, actuals.map((a) => ({ ...a, otType: otTypeOf(dayType) })));
+    const gross = strategy({ punches: dayPunches, shifts, approved, roundStep: setting('att.ot_round'), minMinutes: setting('att.ot_min') });
+    // OT làm bù: phần bù không quá số phút đi muộn, về sớm còn lại của ngày được bù; phần còn lại mới tính OT.
+    const left = new Map<string, number>();
+    const actuals = [];
+    for (const a of gross) {
+      const target = approved.find((r) => r.id === a.requestId)?.makeupDate;
+      let makeupMinutes = 0;
+      if (target) {
+        if (!left.has(target)) {
+          const others = (await requests.makeupCredits(employeeId, target)).filter((c) => c.date !== date).reduce((sum, c) => sum + c.minutes, 0);
+          left.set(target, Math.max(0, (await lateEarlyMinutes(employeeId, target)) - others));
+        }
+        makeupMinutes = Math.min(a.minutes, left.get(target)!);
+        left.set(target, left.get(target)! - makeupMinutes);
+      }
+      actuals.push({ ...a, minutes: a.minutes - makeupMinutes, makeupMinutes, otType: otTypeOf(dayType) });
+    }
+    await punches.replaceOtActuals(employeeId, date, actuals);
+
+    const credit = (await requests.makeupCredits(employeeId, date)).reduce((sum, c) => sum + c.minutes, 0);
+    const { evaluations, partTime } = await evaluateDay(employeeId, date, credit);
+    for (const { shift, evaluation } of evaluations) await punches.upsertResult({ ...evaluation, employeeId, date, shiftId: shift.id, final: isFinal(date, shift) });
+    if (shifts.length) await punches.deleteStaleResults(employeeId, date, shifts.map((s) => s.id));
+    else await punches.deleteResultsOfDay(employeeId, date);
+    if (cascade) for (const target of left.keys()) if (target !== date) await processDay(employeeId, target, false);
 
     // BR-ATT-18: giá trị hệ thống đổi thì giữ số sửa tay và gắn cờ cần xem lại.
     const results = (await punches.resultsOfDay(employeeId, date)).map((r) => r.result);
@@ -79,5 +119,5 @@ export function createProcessingService({ core, absence, calendar, notifier }: D
     }
   }
 
-  return { processDay, processDays, finalizeDue };
+  return { processDay, processDays, finalizeDue, lateEarlyMinutes };
 }

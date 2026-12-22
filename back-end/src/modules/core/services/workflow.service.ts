@@ -155,7 +155,7 @@ export function createWorkflowService({ usage, formVersions }: { usage: Workflow
     return Promise.all(
       list.map(async (t) => {
         const row = await versions.current(t.id);
-        return { id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, isSystem: t.isSystem, groupLabel: GROUP_LABELS[GROUP_OF[t.base]], version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null };
+        return { id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, isSystem: t.isSystem, groupLabel: GROUP_LABELS[GROUP_OF[t.base]], version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null, effectConfig: row?.effectConfig ?? {} };
       }),
     );
   }

@@ -19,6 +19,8 @@ export interface Submission {
   params: Record<string, unknown>;
   // Bản chụp từng trường đang hiện, theo key trường.
   snapshot: Record<string, FieldValue>;
+  // Cấu hình effect của phiên bản; bỏ trống mục nào là theo cấu hình công ty.
+  effectConfig: Record<string, string>;
   save: (type: ApprovalType, requestId: number) => Promise<void>;
 }
 
@@ -56,7 +58,7 @@ export async function prepareSubmission(actor: Actor, requestTypeId: number, ans
 }
 
 // Như trên với một phiên bản đưa vào. linkVersion: mã phiên bản ghi kèm giá trị đơn; phiên bản ở bảng của module khác (loại nghỉ) thì null, module đó tự lưu.
-export async function submissionOf(actor: Actor, row: { id: number; version: number; form: FormSchema; binding: Binding }, answers: Record<string, unknown>, native: string[], linkVersion: number | null): Promise<Submission> {
+export async function submissionOf(actor: Actor, row: { id: number; version: number; form: FormSchema; binding: Binding; effectConfig?: Record<string, string> }, answers: Record<string, unknown>, native: string[], linkVersion: number | null): Promise<Submission> {
   const { form, binding } = row;
 
   const issues = checkAnswers(form, answers);
@@ -99,6 +101,7 @@ export async function submissionOf(actor: Actor, row: { id: number; version: num
     version: row.version,
     params,
     snapshot,
+    effectConfig: row.effectConfig ?? {},
     // Gọi trong transaction tạo đơn, ngay sau khi có mã đơn và trước khi báo người duyệt.
     save: async (base, requestId) => void (await values.insert(base, requestId, Object.values(snapshot), linkVersion)),
   };

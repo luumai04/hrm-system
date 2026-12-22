@@ -54,6 +54,8 @@ export interface ActiveType {
   form: FormSchema | null;
   // Tên tham số effect -> key trường đã gắn.
   binding: Record<string, string> | null;
+  // Cấu hình effect của loại đơn; bỏ trống mục nào là theo cấu hình công ty.
+  effectConfig?: Record<string, string>;
 }
 
 export interface CreateContext {
