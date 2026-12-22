@@ -85,8 +85,8 @@ test('công ty dùng máy chấm công: người văn phòng chấm máy, ngư�
   await saveSetting('core.attendance_mode', 'DEVICE');
   await expectCode('VALIDATION', () => punch('staff@test.vn', OFFICE));
   assert.equal((await punch('remote@test.vn')).place, 'Online');
-  assert.deepEqual(await att().punchService.profile(f.staff.id), { app: false, alwaysOnline: false });
-  assert.deepEqual(await att().punchService.profile(remote.id), { app: true, alwaysOnline: true });
+  assert.deepEqual(await att().punchService.profile(f.staff.id), { app: false, alwaysOnline: false, otMakeup: false });
+  assert.deepEqual(await att().punchService.profile(remote.id), { app: true, alwaysOnline: true, otMakeup: false });
   await saveSetting('core.attendance_mode', 'SYSTEM');
 });
 

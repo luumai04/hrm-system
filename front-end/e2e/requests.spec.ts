@@ -176,6 +176,8 @@ test.describe('Đơn từ: màn hình', () => {
   });
 
   test('HR mở Loại đơn ngay từ trang Đơn từ; trang chia theo 5 nhóm, mỗi nhóm một nút thêm', async ({ page }) => {
+    // Tạo 3 loại đơn, mỗi loại qua 4 bước, nên cần lâu hơn mức 30 giây mặc định khi chạy cả bộ.
+    test.setTimeout(60_000);
     await login(page, ACCOUNTS.hr);
     await page.goto('/don-tu');
     await page.getByRole('link', { name: 'Loại đơn' }).click();

@@ -43,7 +43,13 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
   const id = `field-${field.name}`;
   const describedBy = field.help ? `${id}-help` : undefined;
   if (field.type === 'bool') {
-    return <Switch id={id} checked={Boolean(value)} onCheckedChange={onChange} />;
+    // Bọc trong khối để cách nhãn phía trên (nút gạt là phần tử inline), kèm chữ Có / Không cho rõ trạng thái.
+    return (
+      <div className="flex items-center gap-2">
+        <Switch id={id} checked={Boolean(value)} onCheckedChange={onChange} />
+        <span className="text-muted-foreground text-sm">{value ? 'Có' : 'Không'}</span>
+      </div>
+    );
   }
   if (field.type === 'select') {
     // Ô bắt buộc chưa chọn thì để trống để hiện gợi ý (placeholder); ô không bắt buộc có mục Không chọn.

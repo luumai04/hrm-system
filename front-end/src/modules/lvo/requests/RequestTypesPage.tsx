@@ -130,7 +130,7 @@ export function RequestTypesPage() {
 
   return (
     <>
-      <PageHeader title="Loại đơn" note="Các loại đơn nhân viên chọn khi tạo đơn từ, chia 4 nhóm. Mỗi loại chọn một quy trình duyệt ở màn Quy trình duyệt." />
+      <PageHeader title="Loại đơn" note="Các loại đơn nhân viên chọn khi tạo đơn từ, chia 5 nhóm. Mỗi loại chọn một quy trình duyệt ở màn Quy trình duyệt." />
       <div className="space-y-4">
         {GROUPS.map((group) => {
           const absence = group.kinds.includes('leave');
