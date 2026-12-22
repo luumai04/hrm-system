@@ -28,6 +28,8 @@ export function createRecRoutes(c: RecControllers) {
   router.get('/rec/requests/:id', can('rec.request'), c.request.detail);
   router.put('/rec/requests/:id', can('rec.request', 'update'), c.request.update);
   router.put('/rec/requests/:id/criteria', can('rec.request', 'update'), c.request.saveCriteria);
+  router.post('/rec/requests/:id/clarify-jd', can('rec.request', 'update'), c.request.clarifyJd);
+  router.post('/rec/requests/:id/suggest-criteria', can('rec.request', 'update'), c.request.suggestCriteria);
   router.post('/rec/requests/:id/submit', can('rec.request', 'update'), c.request.submit);
   router.post('/rec/requests/:id/return', can('rec.request', 'update'), c.request.giveBack);
   router.post('/rec/requests/:id/confirm', can('rec.request', 'update'), c.request.confirm);

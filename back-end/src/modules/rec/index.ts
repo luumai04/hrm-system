@@ -18,7 +18,7 @@ import { createJobController } from './controllers/job.controller.ts';
 import { createOfferController } from './controllers/offer.controller.ts';
 import { createPipelineController } from './controllers/pipeline.controller.ts';
 import { createPublicRoutes, createRecRoutes } from './routes.ts';
-import type { AvailabilityPort, InterviewQuestionPort } from './ports.ts';
+import type { AvailabilityPort, InterviewQuestionPort, JdAssistPort } from './ports.ts';
 import * as repo from './models/rec.repo.ts';
 import type { RecScorecardItem } from './models/schema.ts';
 
@@ -50,16 +50,16 @@ defineSettings('rec', [
 
 export { criteriaProblem } from './models/policy.ts';
 export type { RecCriterion, RecJob } from './models/schema.ts';
-export type { AvailabilityPort, InterviewQuestionPort } from './ports.ts';
+export type { AvailabilityPort, InterviewQuestionPort, JdAssistPort } from './ports.ts';
 
-export function createRecModule({ core, events, notifier, availability, questions }: { core: CoreApi; events: EventBus; notifier: Notifier; availability: AvailabilityPort; questions: InterviewQuestionPort }) {
+export function createRecModule({ core, events, notifier, availability, questions, jdAssist }: { core: CoreApi; events: EventBus; notifier: Notifier; availability: AvailabilityPort; questions: InterviewQuestionPort; jdAssist: JdAssistPort }) {
   const candidates = createCandidateService({ events });
   // Pipeline và phỏng vấn cần nhau (kết luận hồ sơ hủy lịch), nên phỏng vấn được lấy trễ.
   let interviews: InterviewService;
   const pipeline = createPipelineService({ core, candidates, interviews: () => interviews });
   interviews = createInterviewService({ core, notifier, candidates, availability, questions, events });
   const offers = createOfferService({ core, notifier, pipeline: () => pipeline });
-  const hiring = createHiringService({ core, events, notifier, closeOpenApplications: pipeline.closeOpenApplications });
+  const hiring = createHiringService({ core, events, notifier, jdAssist, closeOpenApplications: pipeline.closeOpenApplications });
 
   guardFiles('cv', candidates.canSee);
 

@@ -13,12 +13,14 @@ import type { RequestStatus } from '../../core/models/schema.ts';
 import { criteriaProblem, HIRING_REQUEST_LABELS, hiringRequestMachine, jobMachine } from '../models/policy.ts';
 import * as repo from '../models/rec.repo.ts';
 import { recJobs, recRequests, type RecJob, type RecRequest } from '../models/schema.ts';
+import type { JdAssistPort } from '../ports.ts';
 import type { CandidateEnder } from './candidate.service.ts';
 
 interface Deps {
   core: CoreApi;
   events: EventBus;
   notifier: Notifier;
+  jdAssist: JdAssistPort;
   closeOpenApplications: CandidateEnder;
 }
 
@@ -35,7 +37,7 @@ const MAX_JOB_QUESTIONS = 20;
 
 export type HiringService = ReturnType<typeof createHiringService>;
 
-export function createHiringService({ core, events, notifier, closeOpenApplications }: Deps) {
+export function createHiringService({ core, events, notifier, jdAssist, closeOpenApplications }: Deps) {
   async function requestScope(actor: Actor): Promise<SQL | undefined> {
     return actor.perms['rec.request']?.scope === 'ALL' ? undefined : inArray(recRequests.departmentId, await actorDepartmentIds(actor));
   }
@@ -199,6 +201,23 @@ export function createHiringService({ core, events, notifier, closeOpenApplicati
     return repo.findRequest(id);
   }
 
+  // HR nhờ AI làm rõ JD: chỉ trả bản gợi ý, HR xem rồi chọn dùng thì mới lưu qua updateRequest.
+  async function clarifyRequestJd(actor: Actor, id: number) {
+    const row = await loadRequest(id);
+    if (!actsAsHr(actor)) forbidden();
+    await assertJdEditable(row);
+    const [detail] = await repo.listRequests(eq(recRequests.id, id));
+    return jdAssist.clarify({ title: detail.positionName, description: row.description, requirements: row.requirements, benefits: row.benefits });
+  }
+
+  async function suggestRequestCriteria(actor: Actor, id: number) {
+    const row = await loadRequest(id);
+    if (!actsAsHr(actor)) forbidden();
+    await assertJdEditable(row);
+    const [detail] = await repo.listRequests(eq(recRequests.id, id));
+    return jdAssist.suggestCriteria({ title: detail.positionName, description: row.description, requirements: row.requirements });
+  }
+
   async function requestDetail(actor: Actor, id: number) {
     const [row] = await repo.listRequests(and(await requestScope(actor), eq(recRequests.id, id)));
     if (!row) notFound('Nhu cầu');
@@ -343,6 +362,8 @@ export function createHiringService({ core, events, notifier, closeOpenApplicati
     approveRequest,
     rejectRequest,
     requestDetail,
+    clarifyRequestJd,
+    suggestRequestCriteria,
     cancelRequest,
     listJobs: async (actor: Actor) => repo.listJobs(await jobScope(actor)),
     detail,

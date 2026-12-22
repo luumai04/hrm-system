@@ -50,6 +50,8 @@ export async function startFakeLlm() {
     } as Record<string, unknown>,
     decisions: {} as Record<string, Decision>,
     suggestion: [] as Record<string, unknown>[],
+    // Bản JD HR nhận khi bấm Làm rõ JD của nhu cầu.
+    clarified: { description: '', requirements: '', benefits: '', issues: [] as string[] },
     summary: 'Ứng viên phù hợp với phần lớn tiêu chí.',
     profileSummary: 'Kỹ sư backend 3 năm kinh nghiệm Node.js, PostgreSQL.',
     interviewSummary: 'Hai người phỏng vấn đánh giá cao kỹ năng Node.js, còn khác nhau về tiếng Anh.',
@@ -97,6 +99,7 @@ export async function startFakeLlm() {
       const names = [...user.matchAll(/^\d+\. Tên: (.+?) \|/gm)].map((m) => m[1]);
       return { questions: names.flatMap((name) => state.questions(name).map((q) => ({ criterionName: name, ...q }))) };
     }
+    if (system.includes('làm rõ mô tả công việc')) return state.clarified;
     if (system.includes('chấm nhanh CV')) return { criteria: quickCriteria(user) };
     if (system.includes('tổng hợp nhận xét phỏng vấn')) return { summary: state.interviewSummary };
     if (system.includes('trích xuất')) return { ...state.profile, summary: state.profileSummary };

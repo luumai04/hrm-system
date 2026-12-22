@@ -11,6 +11,7 @@ import { createTalentController } from './controllers/talent.controller.ts';
 import { createReviewController } from './controllers/review.controller.ts';
 import { createAieRoutes } from './routes.ts';
 import { createModelService } from './services/ai-model.service.ts';
+import { createJdService } from './services/jd.service.ts';
 import { createPipeline } from './services/pipeline.service.ts';
 import { createInterviewSummaryService } from './services/interview-summary.service.ts';
 import { createQuestionService } from './services/question.service.ts';
@@ -47,6 +48,7 @@ export function createAieModule({ rec, events, notifier }: { rec: RecApi; events
   const questions = createQuestionService({ rec, models });
   const summaries = createInterviewSummaryService({ rec, models });
   const talent = createTalentService({ rec, models, pipeline });
+  const jd = createJdService({ models });
 
   events.on('rec.cv.added', async ({ applicationId, confirming }) => {
     // Hồ sơ chờ xác nhận vẫn cần trích xuất để HR đỡ nhập tay (REC F05.2).
@@ -71,6 +73,8 @@ export function createAieModule({ rec, events, notifier }: { rec: RecApi; events
     router: createAieRoutes({ review: createReviewController({ pipeline, review }), model: createAiModelController({ models }), question: createQuestionController({ questions }), summary: createInterviewSummaryController({ summaries }), talent: createTalentController({ talent }) }),
     // Cài đặt port InterviewQuestionPort của REC.
     questions: { forInterview: questions.forInterview },
+    // REC nhờ AI làm rõ JD và gợi ý tiêu chí cho nhu cầu tuyển dụng.
+    jdAssist: jd,
     jobs,
     // AIE mục 9.4: tool cho AI HR Agent.
     tools: createAieTools({ review }),

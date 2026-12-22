@@ -10,7 +10,7 @@ import { createAttModule, type AbsencePort, type LocationPort } from './modules/
 import { createCoreModule, directory, type AttendancePort, type PunchProfilePort, type WorkflowUsagePort } from './modules/core/index.ts';
 import { createHomeModule } from './modules/home/index.ts';
 import { createLvoModule } from './modules/lvo/index.ts';
-import { createRecModule, type AvailabilityPort, type InterviewQuestionPort } from './modules/rec/index.ts';
+import { createRecModule, type AvailabilityPort, type InterviewQuestionPort, type JdAssistPort } from './modules/rec/index.ts';
 
 // Composition Root: nơi duy nhất biết module nào nối với module nào.
 // Phụ thuộc đi một chiều core ← att ← lvo, core ← rec ← aie; home và agt đọc từ tất cả.
@@ -31,12 +31,13 @@ export function createContainer() {
   const location = {} as LocationPort;
   const availability = {} as AvailabilityPort;
   const questions = {} as InterviewQuestionPort;
+  const jdAssist = {} as JdAssistPort;
 
   const core = createCoreModule({ attendance, workflowUsage, punching, events, notifier });
   const att = createAttModule({ core: core.api, absence, location, events, notifier });
   const lvo = createLvoModule({ core: core.api, att: att.api, events, notifier, geocoder: createNominatimGeocoder() });
 
-  const rec = createRecModule({ core: core.api, events, notifier, availability, questions });
+  const rec = createRecModule({ core: core.api, events, notifier, availability, questions, jdAssist });
   const aie = createAieModule({ rec: rec.api, events, notifier });
   const home = createHomeModule({ core: core.api, att: att.api, lvo: lvo.api, rec: rec.api, notifier });
   // AGT: mỗi module cung cấp tool của mình (mục 9 tài liệu module), trợ lý dùng chung mô hình với AIE.
@@ -49,6 +50,7 @@ export function createContainer() {
   Object.assign(location, lvo.location);
   Object.assign(availability, lvo.availability);
   Object.assign(questions, aie.questions);
+  Object.assign(jdAssist, aie.jdAssist);
 
   return {
     events,

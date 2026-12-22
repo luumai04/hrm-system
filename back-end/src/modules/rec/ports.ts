@@ -8,3 +8,9 @@ export interface AvailabilityPort {
 export interface InterviewQuestionPort {
   forInterview(interviewId: number): Promise<{ criterionName: string; question: string; expected: string | null }[]>;
 }
+
+// Nhu cầu tuyển dụng: HR nhờ AI làm rõ JD và gợi ý tiêu chí (chốt 22/12/2026). REC không phụ thuộc AIE nên khai báo port; AIE cài đặt.
+export interface JdAssistPort {
+  clarify(jd: { title: string; description: string | null; requirements: string | null; benefits: string | null }): Promise<{ description: string; requirements: string; benefits: string; issues: string[] }>;
+  suggestCriteria(jd: { title: string; description: string | null; requirements: string | null }): Promise<{ name: string; groupName: string; level: string; kind: 'REQUIRED' | 'PREFERRED'; weight: number }[]>;
+}

@@ -14,6 +14,7 @@ import { setting } from '../../../shared/settings.ts';
 import { criteriaProblem, type RecApi, type RecCriterion, type RecJob } from '../../rec/index.ts';
 import * as repo from '../models/aie.repo.ts';
 import type { ModelService, UsableModel } from './ai-model.service.ts';
+import { createJdService } from './jd.service.ts';
 import { currentScoreMap } from './model-call.ts';
 import {
   detectLanguage,
@@ -72,6 +73,7 @@ const missingCriterion = (): never => {
 export type Pipeline = ReturnType<typeof createPipeline>;
 
 export function createPipeline({ rec, models, notifier }: { rec: RecApi; models: ModelService; notifier: Notifier }) {
+  const jd = createJdService({ models });
   const running = new Set<Promise<void>>();
 
   // BR-AIE-10: mỗi hồ sơ một lượt hiện hành; lượt mới không kế thừa điều chỉnh của HR.
@@ -351,18 +353,9 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     for (const row of await repo.processingEvaluations()) await repo.updateEvaluation(row.id, { status: evaluationMachine.next(row.status, 'REQUEUE') });
   }
 
-  // BR-AIE-15 chặn ở model.service; F02.1 chỉ là gợi ý, HR chọn dòng mới lưu (BR-AIE-04).
+  // F02.1: gợi ý tiêu chí từ JD của vị trí; phần gọi mô hình dùng chung với nhu cầu tuyển dụng (jd.service.ts).
   async function suggestCriteria(jobId: number) {
-    const job = (await rec.findJob(jobId)) ?? notFound('Vị trí');
-    if (!job.description?.trim() && !job.requirements?.trim()) fail('VALIDATION', 'Vị trí chưa có JD để gợi ý.');
-    const state = await models.usable();
-    if (state.problem !== null) fail('VALIDATION', `Chưa gợi ý được: ${state.problem}`);
-    const groups = setting<string[]>('rec.criteria_groups');
-    const reply = await chatJson(state.llm, suggestPrompt(job, groups), suggestionSchema, AbortSignal.timeout(setting<number>('aie.timeout_seconds') * 1000)).catch(() => fail('MSG-AIE-04', EVALUATION_ERRORS['MSG-AIE-04']));
-    const seen = new Set<string>();
-    const items = reply.criteria.filter((c) => c.name.trim() && !seen.has(c.name.trim().toLowerCase()) && seen.add(c.name.trim().toLowerCase())).slice(0, 10);
-    const weights = normalizeWeights(items.map((c) => c.weight));
-    return items.map((c, i) => ({ name: c.name.trim().slice(0, 100), groupName: groups.includes(c.groupName) ? c.groupName : groups[0], level: c.level.trim().slice(0, 200), kind: c.kind, weight: weights[i] }));
+    return jd.suggestCriteria((await rec.findJob(jobId)) ?? notFound('Vị trí'));
   }
 
   return { jobAnalysis, enqueue, onConfirmed, onCriteriaChanged, rerun, rerunJob, tick, drain, requeueInterrupted, suggestCriteria, forget: repo.deleteOfApplication };

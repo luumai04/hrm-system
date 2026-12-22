@@ -40,6 +40,12 @@ export function createHiringRequestController({ hiring }: { hiring: HiringServic
     async saveCriteria(req, res) {
       res.json(await hiring.saveRequestCriteria(req.user, idParam(req), parse(z.array(criterionSchema), req.body)));
     },
+    async clarifyJd(req, res) {
+      res.json(await hiring.clarifyRequestJd(req.user, idParam(req)));
+    },
+    async suggestCriteria(req, res) {
+      res.json(await hiring.suggestRequestCriteria(req.user, idParam(req)));
+    },
     async submit(req, res) {
       res.json(await hiring.submitRequest(req.user, idParam(req)));
     },
