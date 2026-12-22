@@ -196,9 +196,11 @@ test('Chấm công và OT: Manager chỉ thấy team, Ban giám đốc thấy c�
   assert.deepEqual(onlyKd.people.map((p) => p.departmentName), [sales.name]);
 });
 
-test('Phép và vắng mặt: số dư từng người, phép chuyển năm sắp hết hạn, ngày nghỉ theo tháng và loại đơn kể cả Onsite', async () => {
+test('Phép và vắng mặt: số dư từng người, phép chuyển năm sắp hết hạn, ngày nghỉ theo tháng và loại đơn; đào tạo, Onsite tách mục làm việc ngoài văn phòng', async () => {
   const balance = await lvo().balance.ensureBalance(f.staff.id, 2026);
   await leaveRepo.updateBalance(balance.id, { carry: 3, carryExpiry: '2026-11-20' });
+  const training = (await lvo().leaves.types()).find((t) => t.code === 'DT')!;
+  await leaveRepo.insertRequest({ code: 'NP-REPORT-DT', employeeId: f.staff.id, typeId: training.id, fromDate: '2026-11-05', toDate: '2026-11-05', days: 1, reason: 'Khóa học', status: 'APPROVED' }, [{ date: '2026-11-05', session: 'ALL', value: 1 }]);
   await onsiteRepo.insertOnsite({ code: 'ON-REPORT-1', employeeId: f.staff.id, kind: 'CUSTOMER', title: 'Khảo sát khách hàng', locationId, fromDate: '2026-11-02', toDate: '2026-11-04', purpose: 'Khảo sát', status: 'APPROVED' }, [f.staff.id]);
 
   const report = await lvo().leaveReport.report(await hr(), 2026);
@@ -209,16 +211,21 @@ test('Phép và vắng mặt: số dư từng người, phép chuyển năm sắ
   assert.equal(row.available, (await lvo().balance.myBalance(await hr(), f.staff.id, 2026)).available);
   assert.equal(report.totals.carryExpiring, 1);
 
-  // Tháng 11: nghỉ không lương 1 ngày (04/11); Onsite 3 ngày làm việc (02, 03, 04/11).
+  // Tháng 11: nghỉ không lương 1 ngày (04/11). Đào tạo (05/11) và Onsite 3 ngày làm việc (02, 03, 04/11) là đi làm, không tính nghỉ.
   const november = report.months[10];
   assert.equal(november.month, '2026-11');
-  assert.deepEqual(november.byType, { KL: 1, ONSITE: 3 });
-  assert.equal(november.total, 4);
-  assert.deepEqual(report.types.map((t) => t.code), ['KL', 'ONSITE']);
+  assert.deepEqual(november.byType, { KL: 1 });
+  assert.equal(november.total, 1);
+  assert.deepEqual(report.types.map((t) => t.code), ['KL']);
   assert.equal(report.months[9].total, 0);
+  assert.deepEqual(report.away.months[10].byType, { DT: 1, ONSITE: 3 });
+  assert.equal(report.away.months[10].total, 4);
+  assert.deepEqual(report.away.types.map((t) => t.code), ['DT', 'ONSITE']);
   // Dữ liệu chi tiết theo người, tháng, loại đơn cộng lại bằng biểu đồ.
+  const sumBy = (facts: typeof report.facts) => Object.fromEntries([...new Set(facts.map((r) => r.typeCode))].map((code) => [code, facts.filter((r) => r.typeCode === code).reduce((sum, r) => sum + r.days, 0)]));
   const nov = report.facts.filter((r) => r.month === '2026-11');
-  assert.deepEqual(Object.fromEntries(['KL', 'ONSITE'].map((code) => [code, nov.filter((r) => r.typeCode === code).reduce((sum, r) => sum + r.days, 0)])), { KL: 1, ONSITE: 3 });
+  assert.deepEqual(sumBy(nov), { KL: 1 });
+  assert.deepEqual(sumBy(report.away.facts.filter((r) => r.month === '2026-11')), { DT: 1, ONSITE: 3 });
   assert.ok(nov.every((r) => r.employee.includes(f.staff.code)));
 });
 
@@ -226,15 +233,16 @@ test('Phép và vắng mặt: Manager chỉ thấy team, lọc phòng ban, Onsit
   await onsiteRepo.insertOnsite({ code: 'ON-REPORT-2', employeeId: f.hr.id, kind: 'CONFERENCE', title: 'Hội nghị', locationId, fromDate: '2026-11-06', toDate: '2026-11-09', purpose: 'Hội nghị', status: 'APPROVED' }, [f.hr.id]);
   const all = await lvo().leaveReport.report(await hr(), 2026);
   // 06/11 (thứ 6) và 09/11 (thứ 2) là 2 ngày làm việc; 07, 08/11 là cuối tuần.
-  assert.equal(all.months[10].byType.ONSITE, 5);
+  assert.equal(all.away.months[10].byType.ONSITE, 5);
   const team = await lvo().leaveReport.report(await manager(), 2026);
-  assert.equal(team.months[10].byType.ONSITE, 3);
+  assert.equal(team.away.months[10].byType.ONSITE, 3);
   assert.ok(team.balances.every((b) => [f.manager.id, f.staff.id].includes(b.employeeId)));
   const none = await lvo().leaveReport.report(await hr(), 2026, empty.id);
   assert.equal(none.months[10].total, 0);
+  assert.equal(none.away.months[10].total, 0);
   assert.deepEqual(none.balances, []);
   // Nhân viên đã chuyển sang Kinh doanh nên chỉ phòng đó thấy phép và Onsite của họ.
   const kd = await lvo().leaveReport.report(await hr(), 2026, sales.id);
   assert.deepEqual(kd.balances.map((b) => b.employeeId), [f.staff.id]);
-  assert.equal(kd.months[10].byType.ONSITE, 3);
+  assert.equal(kd.away.months[10].byType.ONSITE, 3);
 });

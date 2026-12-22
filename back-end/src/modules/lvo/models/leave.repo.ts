@@ -44,13 +44,14 @@ export const approvedDaysByMonth = (year: number, employeeIds: number[] | null) 
       employeeId: leaveRequests.employeeId,
       code: leaveTypes.code,
       name: leaveTypes.name,
+      work: leaveTypes.countsAsWork,
       days: sql<number>`sum(${leaveRequestDays.value})::float`,
     })
     .from(leaveRequestDays)
     .innerJoin(leaveRequests, eq(leaveRequests.id, leaveRequestDays.requestId))
     .innerJoin(leaveTypes, eq(leaveTypes.id, leaveRequests.typeId))
     .where(and(eq(leaveRequests.status, 'APPROVED'), between(leaveRequestDays.date, `${year}-01-01`, `${year}-12-31`), employeeIds ? inArray(leaveRequests.employeeId, employeeIds) : undefined))
-    .groupBy(sql`substr(${leaveRequestDays.date}::text, 6, 2)`, leaveRequests.employeeId, leaveTypes.code, leaveTypes.name);
+    .groupBy(sql`substr(${leaveRequestDays.date}::text, 6, 2)`, leaveRequests.employeeId, leaveTypes.code, leaveTypes.name, leaveTypes.countsAsWork);
 
 export const insertLedger = (values: { employeeId: number; year: number; kind: LedgerKind; delta: number; balanceAfter: number; reference?: string | null; note?: string | null }) =>
   db().insert(leaveLedger).values({ ...values, at: nowStr() });

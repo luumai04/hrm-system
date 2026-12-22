@@ -10,6 +10,24 @@ import type { BalanceService } from './balance.service.ts';
 
 export type LeaveReportService = ReturnType<typeof createLeaveReportService>;
 
+// Cộng số ngày theo tháng và loại đơn, kèm dữ liệu chi tiết cho pivot: một người, một tháng, một loại đơn.
+function tally(year: number) {
+  const months = Array.from({ length: 12 }, (_, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, total: 0, byType: {} as Record<string, number> }));
+  const types = new Map<string, string>();
+  const detail = new Map<string, { month: string; typeCode: string; type: string; employeeId: number; days: number }>();
+  function add(month: number, code: string, name: string, days: number, employeeId: number) {
+    const key = `${month}:${code}:${employeeId}`;
+    const row = detail.get(key) ?? { month: months[month - 1].month, typeCode: code, type: name, employeeId, days: 0 };
+    row.days = round2(row.days + days);
+    detail.set(key, row);
+    const m = months[month - 1];
+    m.byType[code] = round2((m.byType[code] ?? 0) + days);
+    m.total = round2(m.total + days);
+    types.set(code, name);
+  }
+  return { months, types, detail, add };
+}
+
 const ONSITE = { code: 'ONSITE', name: 'Onsite' };
 
 // Báo cáo Phép và vắng mặt: số dư từng người và số ngày nghỉ theo tháng, loại đơn. Phạm vi theo quyền lvo.report.
@@ -44,21 +62,10 @@ export function createLeaveReportService({ core, att, balance }: { core: CoreApi
     const scope = await scopeIds(actor, 'lvo.report');
     const inDepartmentIds = inDepartment ? (scope ?? [...inDepartment]).filter((id) => inDepartment.has(id)) : scope;
     const ids = ofType ? (inDepartmentIds ?? [...ofType]).filter((id) => ofType.has(id)) : inDepartmentIds;
-    const months = Array.from({ length: 12 }, (_, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, total: 0, byType: {} as Record<string, number> }));
-    const types = new Map<string, string>();
-    // Dữ liệu chi tiết cho pivot và biểu đồ: một người, một tháng, một loại đơn.
-    const detail = new Map<string, { month: string; typeCode: string; type: string; employeeId: number; days: number }>();
-    const addTo = (month: number, code: string, name: string, days: number, employeeId: number) => {
-      const key = `${month}:${code}:${employeeId}`;
-      const row = detail.get(key) ?? { month: months[month - 1].month, typeCode: code, type: name, employeeId, days: 0 };
-      row.days = round2(row.days + days);
-      detail.set(key, row);
-      const m = months[month - 1];
-      m.byType[code] = round2((m.byType[code] ?? 0) + days);
-      m.total = round2(m.total + days);
-      types.set(code, name);
-    };
-    for (const r of await leaveRepo.approvedDaysByMonth(year, ids)) addTo(Number(r.month), r.code, r.name, r.days, r.employeeId);
+    // Nghỉ thật và làm việc ngoài văn phòng (loại tính là đi làm như làm từ xa, đào tạo; Onsite) là hai mục riêng.
+    const leave = tally(year);
+    const away = tally(year);
+    for (const r of await leaveRepo.approvedDaysByMonth(year, ids)) (r.work ? away : leave).add(Number(r.month), r.code, r.name, r.days, r.employeeId);
 
     // Onsite tính theo ngày làm việc của từng người tham gia (ngày nghỉ, lễ không tính).
     const typeOf = await att.dayTypeResolver(`${year}-01-01`, `${year}-12-31`);
@@ -66,20 +73,24 @@ export function createLeaveReportService({ core, att, balance }: { core: CoreApi
       const from = m.fromDate < `${year}-01-01` ? `${year}-01-01` : m.fromDate;
       const to = m.toDate > `${year}-12-31` ? `${year}-12-31` : m.toDate;
       for (const date of eachDay(from, to)) {
-        if (typeOf(date) === 'WORK' || typeOf(date) === 'MAKEUP') addTo(Number(date.slice(5, 7)), ONSITE.code, ONSITE.name, 1, m.employeeId);
+        if (typeOf(date) === 'WORK' || typeOf(date) === 'MAKEUP') away.add(Number(date.slice(5, 7)), ONSITE.code, ONSITE.name, 1, m.employeeId);
       }
     }
 
-    const detailIds = [...new Set([...detail.values()].map((d) => d.employeeId))];
+    const detailIds = [...new Set([...leave.detail.values(), ...away.detail.values()].map((d) => d.employeeId))];
     const people = new Map((detailIds.length ? await core.employeesByIds(detailIds) : []).map((e) => [e.id, e]));
+    const present = (t: ReturnType<typeof tally>) => ({
+      types: [...t.types].map(([code, name]) => ({ code, name })).sort((a, b) => (a.code === ONSITE.code ? 1 : b.code === ONSITE.code ? -1 : a.code.localeCompare(b.code))),
+      months: t.months,
+      facts: [...t.detail.values()].map(({ employeeId, ...row }) => ({ ...row, department: people.get(employeeId)?.departmentName ?? '', employee: people.has(employeeId) ? `${people.get(employeeId)!.fullName} (${people.get(employeeId)!.code})` : '' })),
+    });
     const sum = (pick: (b: (typeof balances)[number]) => number) => round2(balances.reduce((total, b) => total + pick(b), 0));
     return {
       year,
       balances,
       totals: { granted: sum((b) => b.granted), used: sum((b) => b.used), available: sum((b) => b.available), carryExpiring: balances.filter((b) => b.carryExpiring).length },
-      types: [...types].map(([code, name]) => ({ code, name })).sort((a, b) => (a.code === ONSITE.code ? 1 : b.code === ONSITE.code ? -1 : a.code.localeCompare(b.code))),
-      months,
-      facts: [...detail.values()].map(({ employeeId, ...row }) => ({ ...row, department: people.get(employeeId)?.departmentName ?? '', employee: people.has(employeeId) ? `${people.get(employeeId)!.fullName} (${people.get(employeeId)!.code})` : '' })),
+      ...present(leave),
+      away: present(away),
     };
   }
 

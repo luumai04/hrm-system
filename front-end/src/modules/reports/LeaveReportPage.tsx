@@ -24,7 +24,7 @@ interface BalanceRow {
   carryExpiring: boolean;
 }
 
-// Một người, một tháng, một loại đơn (kể cả Onsite theo ngày làm việc).
+// Một người, một tháng, một loại đơn (Onsite tính theo ngày làm việc).
 interface LeaveFact {
   month: string;
   typeCode: string;
@@ -39,6 +39,8 @@ interface LeaveReport {
   balances: BalanceRow[];
   totals: { granted: number; used: number; available: number; carryExpiring: number };
   facts: LeaveFact[];
+  // Làm việc ngoài văn phòng: loại tính là đi làm (làm từ xa, đào tạo...) và Onsite, không tính là nghỉ.
+  away: { facts: LeaveFact[] };
 }
 
 // Màu đi theo loại đơn, không theo thứ hạng: lọc phòng ban làm mất một loại thì các loại còn lại giữ màu.
@@ -48,6 +50,11 @@ const SLOTS: Record<string, number> = { P: 1, KL: 2, VR: 3, OM: 4, WFH: 5, DT: 6
 const MEASURES: Measure<LeaveFact>[] = [
   { key: 'days', label: 'Số ngày nghỉ', unit: 'ngày', digits: 1, additive: true, value: sumOf((f) => f.days) },
   { key: 'people', label: 'Số người nghỉ', unit: 'người', digits: 0, value: distinctOf((f) => f.employee) },
+];
+
+const AWAY_MEASURES: Measure<LeaveFact>[] = [
+  { key: 'days', label: 'Số ngày', unit: 'ngày', digits: 1, additive: true, value: sumOf((f) => f.days) },
+  { key: 'people', label: 'Số người', unit: 'người', digits: 0, value: distinctOf((f) => f.employee) },
 ];
 
 const days = (value: number) => <span className="num">{fmtNumber(value)}</span>;
@@ -109,7 +116,7 @@ export function LeaveReportPage() {
   const dimensions = useMemo<Dimension<LeaveFact>[]>(
     () => [
       { key: 'month', label: 'Tháng', value: (f) => f.month, format: (m) => `T${Number(m.slice(5, 7))}`, time: true, domain: Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`) },
-      { key: 'type', label: 'Loại đơn', value: (f) => f.typeCode, format: (code) => query.data?.facts.find((f) => f.typeCode === code)?.type ?? code, order: (a, b) => (SLOTS[a] ?? 99) - (SLOTS[b] ?? 99) || a.localeCompare(b) },
+      { key: 'type', label: 'Loại đơn', value: (f) => f.typeCode, format: (code) => [...(query.data?.facts ?? []), ...(query.data?.away.facts ?? [])].find((f) => f.typeCode === code)?.type ?? code, order: (a, b) => (SLOTS[a] ?? 99) - (SLOTS[b] ?? 99) || a.localeCompare(b) },
       { key: 'department', label: 'Phòng ban', value: (f) => f.department },
       { key: 'employee', label: 'Nhân viên', value: (f) => f.employee },
     ],
@@ -117,7 +124,7 @@ export function LeaveReportPage() {
   );
   return (
     <>
-      <PageHeader title="Báo cáo phép và vắng mặt" note="Số dư phép từng người và số ngày nghỉ đã duyệt theo tháng, chia theo loại đơn; Onsite tính theo ngày làm việc của từng người." />
+      <PageHeader title="Báo cáo phép và vắng mặt" note="Số dư phép từng người và số ngày nghỉ đã duyệt theo tháng, chia theo loại đơn. Làm từ xa, đào tạo và Onsite là đi làm nên xem riêng ở mục Làm việc ngoài văn phòng." />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterSelect value={year} onChange={setYear} options={years} placeholder="Năm" className="w-36" />
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" className="w-60" />
@@ -144,6 +151,21 @@ export function LeaveReportPage() {
               colorOf={(dimension, value) => (dimension === 'type' ? (SLOTS[value] ? `var(--series-${SLOTS[value]})` : 'var(--series-other)') : null)}
               table={<BalanceTable rows={data.balances} />}
             />
+            <section className="space-y-2" aria-labelledby="away-title">
+              <h2 id="away-title" className="font-semibold">Làm việc ngoài văn phòng</h2>
+              <p className="text-muted-foreground text-sm">Ngày làm từ xa, đào tạo, hội nghị và Onsite đã duyệt; Onsite tính theo ngày làm việc của từng người.</p>
+              <ReportExplorer
+                id="ngoai-van-phong"
+                title="Làm việc ngoài văn phòng"
+                facts={data.away.facts}
+                dimensions={dimensions}
+                measures={AWAY_MEASURES}
+                modes={['chart', 'pivot']}
+                defaults={{ mode: 'chart', rows: 'month', cols: 'type', measure: 'days', agg: 'sum', kind: 'bar' }}
+                colorOf={(dimension, value) => (dimension === 'type' ? (SLOTS[value] ? `var(--series-${SLOTS[value]})` : 'var(--series-other)') : null)}
+                table={null}
+              />
+            </section>
           </div>
         )}
       </DataBlock>
