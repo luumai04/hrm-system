@@ -16,7 +16,6 @@ before(async () => {
   setClock('2026-12-18 09:00:00');
   c = await boot();
   f = await orgFixture(c);
-  await core().formVersions.migrateLegacy('proposal');
 });
 
 after(async () => {

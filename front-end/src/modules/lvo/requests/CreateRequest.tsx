@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { FormDialog, type Field, type FormValues } from '@/components/data/form';
 import { useAction, useFetch } from '@/lib/hooks';
-import { arrangeFields, splitValues, usePeopleOptions, usesPeople } from '@/lib/request-fields';
 import { absenceGroup } from './groups/absence';
 import { attendanceGroup } from './groups/attendance';
 import { hrGroup } from './groups/hr';
@@ -32,29 +31,20 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
     const fill = Object.entries(preset.params).flatMap(([param, value]) => (value === undefined || value === null || !type.binding![param] ? [] : [[`f_${type.binding![param]}`, String(value)]]));
     return { type: `rt:${type.id}`, ...Object.fromEntries(fill) };
   }, [preset, data]);
-  const selected = forms.map((f) => f.selected).find(Boolean);
-  const designed = selected && 'form' in selected ? selected : null;
-  const form = selected && !('form' in selected) ? selected : null;
-  const shared = useLookups(designed?.form ?? NO_FORM);
-  const lookups = { ...shared, ...designed?.lookups };
+  const selected = forms.map((f) => f.selected).find(Boolean) ?? null;
+  const shared = useLookups(selected?.form ?? NO_FORM);
+  const lookups = { ...shared, ...selected?.lookups };
 
-  const people = usePeopleOptions(usesPeople(form?.layout));
-  const send = async (v: FormValues) => {
-    if (designed) return designed.submit(await answersOf(designed.form, v));
-    const { values, extra } = await splitValues(form!.layout, v);
-    return form!.submit(values, extra);
-  };
-  const create = useAction(send, {
+  const create = useAction(async (v: FormValues) => selected!.submit(await answersOf(selected!.form, v)), {
     refresh: ['/lvo', '/att', '/home', '/resignations', '/proposals'],
-    success: (designed ?? form)?.success ?? 'Đã gửi đơn, người duyệt sẽ nhận thông báo.',
+    success: selected?.success ?? 'Đã gửi đơn, người duyệt sẽ nhận thông báo.',
     onDone: () => onOpenChange(false),
   });
 
   const fields: Field[] = [
     { name: 'type', label: 'Loại đơn', type: 'select', required: true, options: forms.flatMap((f) => f.options), placeholder: 'Chọn loại đơn' },
     ...forms.flatMap((f) => f.fields),
-    // Loại đơn tự dựng có ô Lý do (hoặc Nội dung) riêng trong form của nó.
-    ...(designed ? formFields(designed.form, lookups) : [{ name: 'reason', label: form?.reasonLabel ?? 'Lý do', type: 'textarea' as const, required: true, when: (v: FormValues) => Boolean(v.type) }, ...forms.flatMap((f) => f.tail ?? [])]),
+    ...(selected ? formFields(selected.form, lookups) : []),
   ];
 
   return (
@@ -67,11 +57,11 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
       busy={create.isPending}
       initial={Object.assign({}, ...forms.map((f) => f.initial))}
       onChange={setDraft}
-      fields={form ? arrangeFields(form.base, form.layout, fields, people) : fields}
-      onSubmit={(v) => (form || designed) && create.mutate(v)}
+      fields={fields}
+      onSubmit={(v) => selected && create.mutate(v)}
     >
-      {(designed ?? form)?.note ? <p className="tone-good rounded-lg px-3 py-2 text-sm">{(designed ?? form)!.note}</p> : null}
-      {(designed ?? form)?.extra}
+      {selected?.note ? <p className="tone-good rounded-lg px-3 py-2 text-sm">{selected.note}</p> : null}
+      {selected?.extra}
     </FormDialog>
   );
 }

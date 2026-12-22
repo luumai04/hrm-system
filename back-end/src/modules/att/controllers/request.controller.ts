@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { controller, dateStr, extraFields, id, optionalId, parse, queryOf, reason, timeStr } from '../../../shared/http.ts';
+import { controller, dateStr, id, optionalId, parse, queryOf, reason, timeStr } from '../../../shared/http.ts';
 import type { RequestStatus } from '../../core/index.ts';
 import type { createAdjustmentService, createOtService, createShiftChangeService } from '../services/request.services.ts';
 import { rangeFrom } from './range.ts';

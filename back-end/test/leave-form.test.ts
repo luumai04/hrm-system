@@ -36,12 +36,17 @@ after(async () => {
   await closeDb();
 });
 
-test('Loại nghỉ có sẵn có form phiên bản 1 theo form mặc định; loại có trường cũ giữ trường đó', async () => {
+test('Loại nghỉ có sẵn và loại HR tạo không kèm form có phiên bản 1 theo form mặc định; tạo kèm form thì dùng form đó', async () => {
   const unpaid = await lvo().leaveForms.current(await typeId('KL'));
   assert.equal(unpaid!.version, 1);
   assert.deepEqual(unpaid!.binding, { period: 'period', firstSession: 'firstSession', lastSession: 'lastSession', reason: 'reason', files: 'files' });
 
-  const old = await lvo().types.create(await hr(), { ...TYPE, code: 'BG', name: 'Nghỉ có bàn giao', fields: [{ key: 'note', label: 'Công việc bàn giao', type: 'textarea', required: true }] });
+  const plain = await lvo().types.create(await hr(), { ...TYPE, code: 'TN', name: 'Nghỉ thường' });
+  assert.deepEqual((await lvo().leaveForms.current(plain.id))!.form.fields.map((x) => x.key), ['period', 'firstSession', 'lastSession', 'reason', 'files']);
+
+  const template = core().formVersions.templateFor('leave')!;
+  const note: Field = { key: 'note', label: 'Công việc bàn giao', type: 'textarea', required: true };
+  const old = await lvo().types.create(await hr(), { ...TYPE, code: 'BG', name: 'Nghỉ có bàn giao', form: { form: { fields: [...template.form.fields, note] }, binding: template.binding } });
   const form = (await lvo().leaveForms.current(old.id))!.form;
   assert.deepEqual(form.fields.map((x) => x.key), ['period', 'firstSession', 'lastSession', 'reason', 'files', 'note']);
 });

@@ -13,6 +13,5 @@ export const otEffect: EffectDef = {
   },
   template: identityTemplate(
     [f('date', 'date', 'Ngày làm thêm', true), f('startTime', 'time', 'Giờ bắt đầu', true), f('endTime', 'time', 'Giờ kết thúc', true), f('reason', 'textarea', 'Lý do', true), f('employeeIds', 'employees', 'Tạo cho nhân viên trong Team', false, { help: 'Bỏ trống là tạo cho bạn. Tạo cho Team thì được duyệt ngay.' })],
-    { date: ['date'], time: ['startTime', 'endTime'], reason: ['reason'], employeeIds: ['employeeIds'] },
   ),
 };

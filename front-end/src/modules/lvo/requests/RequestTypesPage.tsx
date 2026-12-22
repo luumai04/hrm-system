@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
-import type { LayoutItem } from '@/lib/request-fields';
 import { REQUEST_BASES } from '@/lib/labels';
 import { GROUPS } from './groups';
 import type { RequestGroup } from './groups/types';
@@ -32,7 +31,6 @@ interface LeaveType {
   description: string | null;
   status: string;
   workflowId: number | null;
-  fields: LayoutItem[];
 }
 
 interface RequestType {
@@ -45,7 +43,6 @@ interface RequestType {
   description: string | null;
   status: string;
   isSystem: boolean;
-  fields: LayoutItem[];
 }
 
 // Loại nghỉ có thuộc tính riêng nên lưu ở LVO, các loại còn lại ở danh mục loại đơn của CORE; trên màn chung một bảng theo nhóm.
@@ -181,11 +178,10 @@ export function RequestTypesPage() {
           typeId={editing.row ? data(editing.row).id : null}
           busy={save.isPending}
           initial={initial}
-          initialLayout={editing.row ? data(editing.row).fields : []}
           fields={formFields(bases, workflows.map((w) => ({ value: String(w.id), label: w.name })), defaultLeave)}
           workflows={workflows}
           onClose={close}
-          onSave={(v, layout, design) => save.mutate(design ? { ...v, form: design } : { ...v, fields: layout })}
+          onSave={(v, design) => save.mutate(design ? { ...v, form: design } : v)}
         />
       ) : null}
     </>

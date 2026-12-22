@@ -1,6 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { Field, FormValues, Option } from '@/components/data/form';
-import type { LayoutItem } from '@/lib/request-fields';
 import type { FormSchema } from '@form';
 import type { Lookups } from '../form/schema-fields';
 import type { RequestItem, RequestKind } from '../model';
@@ -50,8 +49,7 @@ export interface ActiveType {
   description: string | null;
   groupLabel: string;
   isSystem: boolean;
-  fields: LayoutItem[];
-  // Form hiện hành của loại đơn thuộc đơn gốc đã chuyển sang form mới; null là còn dùng trường cũ.
+  // Form hiện hành của loại đơn; null với Cập nhật hồ sơ (gửi từ trang hồ sơ, không có form).
   version: number | null;
   form: FormSchema | null;
   // Tên tham số effect -> key trường đã gắn.
@@ -64,21 +62,23 @@ export interface CreateContext {
   types: ActiveType[];
 }
 
-export type Selection =
-  // Loại đơn tạo theo form của HR dựng: gửi câu trả lời theo từng trường.
-  // lookups: danh sách tra cứu nhóm đơn tự lọc (ví dụ ca theo ngày đã chọn), thay cho danh sách chung.
-  // extra: phần nhóm đơn tự vẽ dưới form (ví dụ số ngày nghỉ, số dư sau nghỉ).
-  | { form: FormSchema; note?: string | null; success?: string; lookups?: Partial<Lookups>; extra?: ReactNode; submit(answers: Record<string, unknown>): Promise<unknown> }
-  // base và layout để xếp các ô của form theo cấu hình loại đơn; extra là giá trị các trường HR thêm.
-  | { base: string; layout: LayoutItem[]; reasonLabel?: string; note?: string | null; extra?: ReactNode; success?: string; submit(values: FormValues, extra: Record<string, unknown>): Promise<unknown> };
+// Loại đơn đang chọn, tạo theo form HR dựng: gửi câu trả lời theo từng trường.
+export interface Selection {
+  form: FormSchema;
+  note?: string | null;
+  success?: string;
+  // Danh sách tra cứu nhóm đơn tự lọc (ví dụ ca theo ngày đã chọn), thay cho danh sách chung.
+  lookups?: Partial<Lookups>;
+  // Phần nhóm đơn tự vẽ dưới form (ví dụ số ngày nghỉ, số dư sau nghỉ).
+  extra?: ReactNode;
+  submit(answers: Record<string, unknown>): Promise<unknown>;
+}
 
 export interface CreateForm {
   options: Option[];
   initial?: FormValues;
-  // Mỗi trường tự ẩn hiện theo loại đơn đang chọn.
+  // Ô riêng của nhóm đứng trước form của loại đơn (ví dụ người nghỉ khi tạo hộ); mỗi ô tự ẩn hiện theo loại đang chọn.
   fields: Field[];
-  // Trường đứng sau ô Lý do.
-  tail?: Field[];
   // null khi loại đang chọn không thuộc nhóm này.
   selected: Selection | null;
 }

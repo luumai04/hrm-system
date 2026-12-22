@@ -72,13 +72,10 @@ export {
   seesEverything,
 } from './services/access.ts';
 export { APPROVAL_TYPES, assertWorkflow, createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, GROUP_LABELS, GROUP_OF, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
-export { assertNoRequiredFields, saveRequestFields, typeLayout } from './services/request-form.ts';
 export { answersFromParams, answersOf, prepareSubmission, submissionOf } from './services/form-submit.ts';
 import * as requestValues from './models/request-value.repo.ts';
-export { createVersioning, legacyVersion, type VersionInput, type VersionRow, type VersionStore } from './services/form-version.service.ts';
+export { createVersioning, defaultVersion, type VersionInput, type VersionRow, type VersionStore } from './services/form-version.service.ts';
 export type { VersionContent } from './models/form-version.repo.ts';
-export { checkLayout, type LayoutItem } from './models/request-fields.ts';
-export { layoutSchema } from './controllers/workflow.controller.ts';
 export type { RequestGroup } from './models/schema.ts';
 export type { ApprovalRequest, RequestStatus } from './services/approval.ts';
 export { createApprovalController, type ApprovalController } from './controllers/approval.controller.ts';
@@ -213,7 +210,6 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     seed: async () => {
       await seedDefaults();
       await workflows.seed();
-      await formVersions.migrateAll();
     },
     authRouter: createAuthRoutes(createAuthController({ auth, org, punching })),
     router,

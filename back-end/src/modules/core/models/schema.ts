@@ -3,7 +3,7 @@ import type { Scope } from '../../../shared/actor.ts';
 import { at, day } from '../../../shared/schema.ts';
 
 import type { Binding, FormSchema } from '../../../shared/form/index.ts';
-import type { FieldValue, LayoutItem } from './request-fields.ts';
+import type { FieldValue } from './request-fields.ts';
 export type ActiveStatus = 'ACTIVE' | 'INACTIVE';
 export type EmployeeStatus = 'ACTIVE' | 'ON_LEAVE' | 'RESIGNED';
 export type EmployeeType = 'PROBATION' | 'OFFICIAL';
@@ -309,8 +309,6 @@ export const requestTypes = pgTable('request_types', {
   description: text('description'),
   status: text('status').$type<ActiveStatus>().notNull().default('ACTIVE'),
   isSystem: boolean('is_system').notNull().default(false),
-  // Trường HR thêm và thứ tự hiển thị trên form của loại đơn.
-  fields: jsonb('fields').$type<LayoutItem[]>().notNull().default([]),
 });
 
 // Phiên bản form của loại đơn (chủ dự án chốt 18/12/2026): chỉ thêm, không sửa, không xóa. Phiên bản lớn nhất là bản đang dùng.

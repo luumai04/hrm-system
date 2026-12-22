@@ -1,5 +1,5 @@
 import { fail, notFound } from '../../../shared/errors.ts';
-import { createVersioning, legacyVersion, type CoreApi, type VersionContent } from '../../core/index.ts';
+import { createVersioning, defaultVersion, type CoreApi, type VersionContent } from '../../core/index.ts';
 import * as forms from '../models/leave-form.repo.ts';
 import * as repo from '../models/leave.repo.ts';
 
@@ -27,18 +27,16 @@ export function createLeaveFormService({ core }: { core: Pick<CoreApi, 'formTemp
     insert: forms.insert,
   });
 
-  // Loại nghỉ chưa có phiên bản (loại mới, hoặc dữ liệu cũ) thì trường cũ thành phiên bản 1 theo form mặc định.
-  async function migrate(typeId: number) {
-    if (await forms.current(typeId)) return;
-    const type = (await repo.findType(typeId)) ?? notFound('Loại nghỉ');
-    await forms.insert(typeId, 1, legacyVersion(core.formTemplate('leave')!, type.fields, core.formSpec('leave')), 'Hệ thống');
+  // Loại nghỉ chưa có phiên bản (loại có sẵn, loại HR tạo không kèm form) dùng form mặc định của đơn nghỉ.
+  async function addDefault(typeId: number) {
+    if (!(await forms.current(typeId))) await forms.insert(typeId, 1, defaultVersion(core.formTemplate('leave')!), 'Hệ thống');
   }
 
-  async function migrateAll() {
-    for (const type of await repo.listTypes()) await migrate(type.id);
+  async function ensureForms() {
+    for (const type of await repo.listTypes()) await addDefault(type.id);
   }
 
-  return { ...versioning, migrate, migrateAll, currentRow: forms.current, template: () => core.formTemplateOf('leave') };
+  return { ...versioning, addDefault, ensureForms, currentRow: forms.current, template: () => core.formTemplateOf('leave') };
 }
 
 export type LeaveFormService = ReturnType<typeof createLeaveFormService>;

@@ -21,6 +21,5 @@ export const leaveEffect: EffectDef = {
       f('reason', 'textarea', 'Lý do', true),
       f('files', 'file', 'Đính kèm', false),
     ],
-    { period: ['period', 'firstSession', 'lastSession'], reason: ['reason'], files: ['files'] },
   ),
 };

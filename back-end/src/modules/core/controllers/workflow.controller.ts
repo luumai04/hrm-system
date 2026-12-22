@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { controller, id, idParam, optionalText, parse, queryOf } from '../../../shared/http.ts';
-import { FIELD_TYPES } from '../models/request-fields.ts';
 import type { ApprovalType } from '../models/schema.ts';
 import { requestPeople, uploadRequestFiles } from '../services/request-form.ts';
 import { APPROVAL_TYPES } from '../services/approval.ts';
@@ -22,24 +21,7 @@ const workflowSchema = z.object({
     .min(1, `Quy trình duyệt có từ 1 đến ${MAX_LEVELS} cấp.`)
     .max(MAX_LEVELS, `Quy trình duyệt có từ 1 đến ${MAX_LEVELS} cấp.`),
 });
-export const layoutSchema = z
-  .array(
-    z.union([
-      z.object({ system: z.string().min(1).max(40) }),
-      z.object({
-        key: z.string().regex(/^[a-z0-9_]{1,40}$/i),
-        label: z.string().trim().min(1, 'Vui lòng nhập tên trường.').max(100),
-        type: z.enum(FIELD_TYPES),
-        required: z.boolean().default(false),
-        options: z.array(z.string().max(100)).optional(),
-      }),
-    ]),
-    'Cấu hình trường không hợp lệ.',
-  )
-  .max(40)
-  .optional();
 const typeSchema = z.object({
-  fields: layoutSchema,
   form: z.object({ form: z.unknown(), binding: z.record(z.string(), z.string()).default({}), effectConfig: z.record(z.string(), z.string()).default({}) }).optional(),
   code: z.string().trim().min(1, 'Vui lòng nhập mã loại đơn.').max(20).toUpperCase(),
   name: z.string().trim().min(1, 'Vui lòng nhập tên loại đơn.').max(100),

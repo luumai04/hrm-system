@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { controller, idParam, optionalId, optionalText, parse } from '../../../shared/http.ts';
-import { layoutSchema } from '../../core/index.ts';
 import type { LeaveFormService } from '../services/leave-form.service.ts';
 import type { LeaveTypeService } from '../services/leave-type.service.ts';
 
@@ -22,7 +21,6 @@ const typeSchema = z
     maxDays: z.coerce.number().min(0.5).max(365).nullish().transform((v) => v ?? null),
     requireAttachment: z.boolean().default(false),
     workflowId: optionalId,
-    fields: layoutSchema,
     form: formSchema.optional(),
     description: optionalText(500),
   })

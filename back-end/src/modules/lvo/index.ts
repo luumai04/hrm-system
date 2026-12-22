@@ -126,8 +126,8 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
       for (const type of SYSTEM_TYPES) {
         if (!(await leaveRepo.findTypeByCode(type.code))) await leaveRepo.insertType({ ...type, isSystem: true });
       }
-      // Loại nghỉ chưa có form (loại có sẵn, dữ liệu cũ) thì có form phiên bản 1.
-      await leaveForms.migrateAll();
+      // Loại nghỉ chưa có form thì dùng form mặc định của đơn nghỉ.
+      await leaveForms.ensureForms();
     },
     // MVC: controller nhận service, routes.ts nối URL vào controller.
     router: createLvoRoutes({

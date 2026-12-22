@@ -22,6 +22,5 @@ export const adjustmentEffect: EffectDef = {
       f('checkOut', 'time', 'Giờ ra', true, { visibleWhen: { in: [{ var: 'kind' }, ['OUT', 'BOTH']] } }),
       f('reason', 'textarea', 'Lý do', true),
     ],
-    { day: ['date', 'shiftId'], punch: ['kind', 'checkIn', 'checkOut'], reason: ['reason'] },
   ),
 };

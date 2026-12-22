@@ -7,7 +7,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { answersFromParams, assertInScope, assertNoRequiredFields, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, saveRequestFields, scopeWhere, typeLayout, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import type { CalendarService } from './calendar.service.ts';
 import type { PeriodService } from './period.service.ts';
 import { windowOf, type AdjustmentKind } from '../models/policy.ts';

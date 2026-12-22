@@ -36,7 +36,7 @@ const trail = async (id: number) => core().proposals.trail(await as('hr'), id);
 test('Có sẵn 3 loại đề xuất và quy trình từ 20 triệu thêm Ban giám đốc', async () => {
   const types = await core().workflows.activeTypes('proposal');
   assert.deepEqual(types.map((t) => t.name).sort(), ['Chi phí đào tạo', 'Công tác phí', 'Mua thiết bị']);
-  assert.ok(types.every((t) => t.groupLabel === 'Đơn đề xuất' && t.fields.some((x) => 'key' in x && x.type === 'money' && x.required) && t.fields.some((x) => 'key' in x && x.type === 'file')));
+  assert.ok(types.every((t) => t.groupLabel === 'Đơn đề xuất' && t.form!.fields.some((x) => x.type === 'money' && x.required) && t.form!.fields.some((x) => x.type === 'file')));
   const workflow = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'proposal')!;
   assert.deepEqual(workflow.summary, ['Quản lý trực tiếp', 'Ban giám đốc (khi số tiền từ 20.000.000 đ)']);
 });

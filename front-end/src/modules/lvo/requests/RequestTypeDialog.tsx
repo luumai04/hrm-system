@@ -4,9 +4,7 @@ import { FieldRow, type Field, type FormValues } from '@/components/data/form';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { REQUEST_BASES } from '@/lib/labels';
-import { customFields, previewFields, SYSTEM_ITEMS, type LayoutItem } from '@/lib/request-fields';
 import { cn } from '@/lib/utils';
-import { FieldsEditor } from './FieldsEditor';
 import { EffectBinding } from './form/EffectBinding';
 import { boundFields } from './form/effect-binding';
 import { FormDesigner } from './form/FormDesigner';
@@ -26,12 +24,11 @@ interface Props {
   typeId: number | null;
   fields: Field[];
   initial: FormValues;
-  initialLayout: LayoutItem[];
   workflows: Workflow[];
   busy?: boolean;
   onClose: () => void;
-  // design chỉ có với đơn gốc đã chuyển sang form HR tự dựng; khi đó layout cũ không dùng.
-  onSave: (values: FormValues, layout: LayoutItem[], design: Design | null) => void;
+  // design là form HR dựng; Cập nhật hồ sơ không có form nên là null.
+  onSave: (values: FormValues, design: Design | null) => void;
 }
 
 // Cấp duyệt của quy trình đang chọn, kèm cảnh báo khi điều kiện rẽ nhánh không tính được cho loại đơn này.
@@ -57,26 +54,22 @@ function Approvers({ workflow, base, hasMoney }: { workflow?: Workflow; base: st
 }
 
 // Tạo, sửa loại đơn theo 4 bước (chủ dự án chốt 18/12/2026): thông tin và đơn gốc, trường, quy trình, xem trước.
-export function RequestTypeDialog({ editing, typeId, fields, initial, initialLayout, workflows, busy, onClose, onSave }: Props) {
+export function RequestTypeDialog({ editing, typeId, fields, initial, workflows, busy, onClose, onSave }: Props) {
   const [values, setValues] = useState<FormValues>(initial);
-  const [layout, setLayout] = useState(initialLayout);
   const [index, setIndex] = useState(0);
   const [reached, setReached] = useState(0);
 
   const base = String(values.base ?? '');
   const { enabled: designed, design, setDesign, spec, loading, failed } = useDesign(base, typeId);
-  const hasMoney = designed ? Boolean(design?.form.fields.some((f) => f.type === 'money')) : customFields(layout).some((f) => f.type === 'money');
+  const hasMoney = Boolean(design?.form.fields.some((f) => f.type === 'money'));
   const formIssue = designed && design && spec ? checkFormVersion({ ...design }, spec)[0] : undefined;
   // Cập nhật hồ sơ gửi từ trang hồ sơ, không có form tạo đơn để thêm trường hay xem trước.
   const steps: Step[] = base === 'profile' ? ['info', 'flow'] : ['info', 'fields', 'flow', 'preview'];
   const step = steps[Math.min(index, steps.length - 1)]!;
   const last = index >= steps.length - 1;
-  const systemLabels = (SYSTEM_ITEMS[base] ?? []).map((s) => s.label).join(', ');
-  const systemNote = systemLabels ? `Trường hệ thống: ${systemLabels}.` : '';
 
   const visible = fields.filter((f) => !f.when || f.when(values));
-  const shown = (of: Step) =>
-    visible.filter((f) => (of === 'flow') === (f.name === 'workflowId')).map((f) => (f.name === 'base' && systemNote ? { ...f, help: systemNote } : f));
+  const shown = (of: Step) => visible.filter((f) => (of === 'flow') === (f.name === 'workflowId'));
   const workflow = workflows.find((w) => String(w.id) === String(values.workflowId ?? '')) ?? (base === 'leave' ? workflows.find((w) => w.defaultFor === 'leave') : undefined);
 
   const go = (next: number) => {
@@ -86,7 +79,6 @@ export function RequestTypeDialog({ editing, typeId, fields, initial, initialLay
   const advance = () => {
     const missing = step === 'info' || step === 'flow' ? shown(step).find((f) => f.required && isEmpty(values[f.name])) : undefined;
     if (missing) return toast.error(`Vui lòng nhập ${missing.label}.`);
-    if (step === 'fields' && !designed && customFields(layout).some((f) => !f.label.trim())) return toast.error('Vui lòng nhập tên trường.');
     if (step === 'fields' && formIssue) return toast.error(formIssue.message);
     go(index + 1);
   };
@@ -97,7 +89,7 @@ export function RequestTypeDialog({ editing, typeId, fields, initial, initialLay
   };
   const save = () => {
     if (formIssue) return toast.error(formIssue.message);
-    onSave(values, layout, designed ? design : null);
+    onSave(values, designed ? design : null);
   };
   // Đang gõ tên trường mà bấm Enter thì không lưu hay chuyển bước.
   const keepEnter = (event: KeyboardEvent) => {
@@ -114,7 +106,7 @@ export function RequestTypeDialog({ editing, typeId, fields, initial, initialLay
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className={cn('max-h-[90dvh] overflow-y-auto', designed && step === 'fields' ? 'sm:max-w-5xl' : 'sm:max-w-2xl')}>
+      <DialogContent className={cn('max-h-[90dvh] overflow-y-auto', step === 'fields' ? 'sm:max-w-5xl' : 'sm:max-w-2xl')}>
         <form onSubmit={submit} className="min-w-0 space-y-4">
           <DialogHeader>
             <DialogTitle>{editing ? 'Sửa loại đơn' : 'Thêm loại đơn'}</DialogTitle>
@@ -142,29 +134,23 @@ export function RequestTypeDialog({ editing, typeId, fields, initial, initialLay
             <>
               {editing && base ? (
                 <p className="bg-muted rounded-lg px-3 py-2 text-sm">
-                  Đơn gốc: <b>{REQUEST_BASES[base]}</b>. {systemNote}
+                  Đơn gốc: <b>{REQUEST_BASES[base]}</b>.
                 </p>
               ) : null}
               {controls('info')}
             </>
           ) : null}
           {step === 'fields' ? (
-            designed ? (
-              <div onKeyDown={keepEnter} className="space-y-6">
-                {loading ? <p className="text-muted-foreground text-sm">Đang tải form...</p> : null}
-                {failed ? <p role="alert" className="text-destructive text-sm">Không tải được form của loại đơn. Hãy đóng và thử lại.</p> : null}
-                {design && spec ? (
-                  <>
-                    <FormDesigner value={design.form} onChange={(form) => setDesign({ ...design, form })} bound={boundFields(spec, design.binding)} />
-                    <EffectBinding spec={spec} form={design.form} binding={design.binding} effectConfig={design.effectConfig} onChange={(next) => setDesign({ ...design, ...next })} />
-                  </>
-                ) : null}
-              </div>
-            ) : (
-              <div onKeyDown={keepEnter}>
-                <FieldsEditor key={base} base={base} value={layout} onChange={setLayout} />
-              </div>
-            )
+            <div onKeyDown={keepEnter} className="space-y-6">
+              {loading ? <p className="text-muted-foreground text-sm">Đang tải form...</p> : null}
+              {failed ? <p role="alert" className="text-destructive text-sm">Không tải được form của loại đơn. Hãy đóng và thử lại.</p> : null}
+              {design && spec ? (
+                <>
+                  <FormDesigner value={design.form} onChange={(form) => setDesign({ ...design, form })} bound={boundFields(spec, design.binding)} />
+                  <EffectBinding spec={spec} form={design.form} binding={design.binding} effectConfig={design.effectConfig} onChange={(next) => setDesign({ ...design, ...next })} />
+                </>
+              ) : null}
+            </div>
           ) : null}
           {step === 'flow' ? (
             <>
@@ -178,11 +164,7 @@ export function RequestTypeDialog({ editing, typeId, fields, initial, initialLay
                 <h3 className="font-semibold">{String(values.name ?? '') || 'Loại đơn'}</h3>
                 {values.description ? <p className="text-muted-foreground text-sm">{String(values.description)}</p> : null}
                 <div inert className="space-y-3">
-                  {designed && design ? (
-                    <SchemaForm form={design.form} values={{}} onChange={() => {}} />
-                  ) : (
-                    previewFields(base, layout).map((field) => <FieldRow key={field.name} field={field} value={undefined} onChange={() => {}} />)
-                  )}
+                  {design ? <SchemaForm form={design.form} values={{}} onChange={() => {}} /> : null}
                 </div>
               </section>
               <section className="space-y-2">

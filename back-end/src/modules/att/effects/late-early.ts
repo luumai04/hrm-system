@@ -19,6 +19,5 @@ export const lateEarlyEffect: EffectDef = {
       f('minutes', 'number', 'Số phút', true, { min: 1 }),
       f('reason', 'textarea', 'Lý do', true),
     ],
-    { day: ['date', 'shiftId'], lateKind: ['kind'], minutes: ['minutes'], reason: ['reason'] },
   ),
 };

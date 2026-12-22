@@ -185,9 +185,10 @@ test('Đăng xuất làm phiên hết hiệu lực; API không có thì trả 40
 test('Trường thêm của loại nghỉ thành trường của form; tải file cho trường cần đăng nhập', async () => {
   const hrCookie = await loginAs('hr@test.vn', 'Test@123');
   const staffCookie = await loginAs('staff@test.vn', 'Test@123');
+  const template = (await call('/lvo/types/form-template', { cookie: hrCookie })).body as unknown as { form: { fields: unknown[] }; binding: Record<string, string> };
   const created = await call('/lvo/types', {
     cookie: hrCookie,
-    body: { code: 'NR', name: 'Nghỉ có bàn giao', paid: false, deductAnnual: false, fields: [{ key: 'note', label: 'Công việc bàn giao', type: 'text', required: true }] },
+    body: { code: 'NR', name: 'Nghỉ có bàn giao', paid: false, deductAnnual: false, form: { form: { fields: [...template.form.fields, { key: 'note', label: 'Công việc bàn giao', type: 'text', required: true }] }, binding: template.binding } },
   });
   assert.equal(created.status, 201, JSON.stringify(created.body));
   const typeId = (created.body as unknown as { id: number }).id;

@@ -1,7 +1,6 @@
 import { boolean, doublePrecision, index, integer, jsonb, pgTable, primaryKey, serial, text, unique } from 'drizzle-orm/pg-core';
 import { at, day } from '../../../shared/schema.ts';
 import { approvalWorkflows, departments, employees, requestTypes, type ActiveStatus, type RequestStatus } from '../../core/models/schema.ts';
-import type { LayoutItem } from '../../core/models/request-fields.ts';
 import type { Binding, FormSchema } from '../../../shared/form/index.ts';
 import { attShifts } from '../../att/models/schema.ts';
 import type { DaySession, LedgerKind, OnsiteKind } from './policy.ts';
@@ -27,7 +26,6 @@ export const leaveTypes = pgTable('leave_types', {
   description: text('description'),
   status: text('status').$type<ActiveStatus>().notNull().default('ACTIVE'),
   isSystem: boolean('is_system').notNull().default(false),
-  fields: jsonb('fields').$type<LayoutItem[]>().notNull().default([]),
 });
 
 // Phiên bản form của loại nghỉ, cùng cách đánh số với phiên bản form của loại đơn ở CORE.

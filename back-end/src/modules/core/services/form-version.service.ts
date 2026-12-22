@@ -3,11 +3,10 @@ import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
-import { checkFormVersion, parseForm, suggestBinding, type Binding, type EffectSpec, type Field } from '../../../shared/form/index.ts';
+import { checkFormVersion, parseForm, type EffectSpec } from '../../../shared/form/index.ts';
 import type { EffectDef, FormTemplate } from '../effects/types.ts';
 import * as approvals from '../models/approval.repo.ts';
 import * as repo from '../models/form-version.repo.ts';
-import { customFields, type CustomField, type LayoutItem } from '../models/request-fields.ts';
 import type { ApprovalType } from '../models/schema.ts';
 
 const FN = 'core.approval';
@@ -90,13 +89,8 @@ export function createVersioning(store: VersionStore) {
   return { current, history, get, save, restore };
 }
 
-// Trường cũ của loại (cột fields) thành nội dung phiên bản 1 theo form mặc định của đơn gốc.
-export function legacyVersion(template: FormTemplate, layout: LayoutItem[], spec: EffectSpec): repo.VersionContent {
-  const content = fromLegacy(template, layout, spec);
-  const issues = checkFormVersion({ ...content, effectConfig: {} }, spec);
-  if (issues.length) fail('VALIDATION', issues[0]!.message);
-  return { ...content, effectConfig: {} };
-}
+// Form mặc định của đơn gốc thành nội dung phiên bản 1 của loại mới.
+export const defaultVersion = (template: FormTemplate): repo.VersionContent => ({ form: template.form, binding: template.binding, effectConfig: {} });
 
 // Phiên bản form của loại đơn.
 export function createFormVersionService() {
@@ -128,7 +122,7 @@ export function createFormVersionService() {
     return { base: type.base, ...specFor(type.base) };
   }
 
-  // Đơn gốc chưa chuyển sang form mới thì không có form mặc định.
+  // Cập nhật hồ sơ không có form tạo đơn nên không có form mặc định.
   function templateOf(base: ApprovalType) {
     const template = FORM_BASES.includes(base) ? templateFor(base) : undefined;
     return template ? { ...template, effectConfig: {}, spec: specFor(base) } : null;
@@ -143,65 +137,18 @@ export function createFormVersionService() {
     insert: repo.insert,
   });
 
-  // Chuyển trường cũ của loại đơn (request_types.fields) thành phiên bản 1; loại đã có phiên bản thì giữ nguyên.
-  async function migrateLegacy(base: ApprovalType) {
-    const template = templateFor(base);
-    if (!template) return 0;
-    let migrated = 0;
-    for (const type of (await approvals.listRequestTypes()).filter((t) => t.base === base)) {
-      if (await repo.current(type.id)) continue;
-      await repo.insert(type.id, 1, legacyVersion(template, type.fields, specFor(base)), 'Hệ thống');
-      migrated++;
-    }
-    return migrated;
+  // Loại đơn chưa có form (HR tạo không kèm form, hoặc loại có sẵn) dùng form mặc định của đơn gốc.
+  async function addDefault(typeId: number, base: ApprovalType) {
+    const template = FORM_BASES.includes(base) ? templateFor(base) : undefined;
+    if (template && !(await repo.current(typeId))) await repo.insert(typeId, 1, defaultVersion(template), 'Hệ thống');
   }
 
-  // Loại đơn của đơn gốc đã chuyển mà chưa có form (tạo mới, hoặc dữ liệu cũ) thì có form mặc định.
-  const migrateAll = async () => {
-    for (const base of FORM_BASES) await migrateLegacy(base);
+  // Chạy mỗi lần khởi động; loại đã có phiên bản thì giữ nguyên.
+  const ensureForms = async () => {
+    for (const type of await approvals.listRequestTypes()) await addDefault(type.id, type.base);
   };
 
-  return { registerSpec, registerEffect, templateFor, templateOf, migrateAll, specFor, effectOf, ...versioning, migrateLegacy };
-}
-
-// Trường hệ thống của form cũ thành trường của form mới, đúng thứ tự HR đã xếp; chưa xếp lần nào thì trường hệ thống đứng trước.
-function fromLegacy(template: FormTemplate, layout: LayoutItem[], spec: EffectSpec): { form: { fields: Field[] }; binding: Binding } {
-  const byKey = new Map(template.form.fields.map((f) => [f.key, f]));
-  const slotOrder = Object.keys(template.slots);
-  const placed = layout.flatMap((item) => ('system' in item && template.slots[item.system] ? [item.system] : []));
-  const slots = placed.length ? [...placed, ...slotOrder.filter((s) => !placed.includes(s))] : slotOrder;
-  const keys = new Set(byKey.keys());
-  const labels = new Set(template.form.fields.map((f) => f.label));
-  const unique = (value: string, taken: Set<string>, name: (n: number) => string) => {
-    let candidate = value;
-    for (let n = 2; taken.has(candidate); n++) candidate = name(n);
-    taken.add(candidate);
-    return candidate;
-  };
-  const custom = new Map(customFields(layout).map((f) => [f, toField(f, unique(f.key, keys, (n) => `${f.key}_${n}`), unique(f.label, labels, (n) => `${f.label} (${n})`))]));
-
-  const fields: Field[] = [];
-  const seen = new Set<string>();
-  const addSlot = (slot: string) => {
-    if (seen.has(slot)) return;
-    seen.add(slot);
-    for (const key of template.slots[slot] ?? []) fields.push(byKey.get(key)!);
-  };
-  if (!placed.length) slots.forEach(addSlot);
-  for (const item of layout) {
-    if ('system' in item) addSlot(item.system);
-    else fields.push(custom.get(item)!);
-  }
-  slots.forEach(addSlot);
-
-  const form = { fields };
-  return { form, binding: suggestBinding(form, spec, template.binding) };
-}
-
-function toField(f: CustomField, key: string, label: string): Field {
-  const field: Field = { key, type: f.type, label, required: f.required };
-  if (f.options) field.options = f.options.map((o) => ({ value: o, label: o }));
-  return field;
+  return { registerSpec, registerEffect, templateFor, templateOf, specFor, effectOf, ...versioning, addDefault, ensureForms };
 }
 
 export type FormVersionService = ReturnType<typeof createFormVersionService>;

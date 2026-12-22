@@ -21,6 +21,5 @@ export const onsiteEffect: EffectDef = {
       f('purpose', 'textarea', 'Mục đích', true),
       f('memberIds', 'employees', 'Nhân viên tham gia', false, { help: 'Bỏ trống là chỉ bạn tham gia. Nhân viên Team được duyệt ngay.' }),
     ],
-    { title: ['title'], kind: ['kind'], locationId: ['locationId'], period: ['period'], purpose: ['purpose'], memberIds: ['memberIds'] },
   ),
 };

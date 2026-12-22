@@ -9,5 +9,5 @@ export const shiftChangeEffect: EffectDef = {
       { name: 'reason', label: 'Lý do', types: ['text', 'textarea'], required: true },
     ],
   },
-  template: identityTemplate([f('dates', 'dates', 'Các ngày đổi', true), f('dayTemplateId', 'dayTemplate', 'Mẫu khung giờ mới', true), f('reason', 'textarea', 'Lý do', true)], { dates: ['dates'], dayTemplateId: ['dayTemplateId'], reason: ['reason'] }),
+  template: identityTemplate([f('dates', 'dates', 'Các ngày đổi', true), f('dayTemplateId', 'dayTemplate', 'Mẫu khung giờ mới', true), f('reason', 'textarea', 'Lý do', true)]),
 };

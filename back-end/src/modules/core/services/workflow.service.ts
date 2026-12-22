@@ -6,10 +6,10 @@ import * as repo from '../models/approval.repo.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as versions from '../models/form-version.repo.ts';
 import { defaultLevels, levelsFromSteps } from '../models/policy.ts';
-import { checkLayout, type LayoutItem } from '../models/request-fields.ts';
 import type { ActiveStatus, ApprovalType, WorkflowLevel } from '../models/schema.ts';
 import type { WorkflowUsagePort } from '../ports.ts';
-import { FORM_BASES, type FormVersionService, type VersionInput } from './form-version.service.ts';
+import type { Field } from '../../../shared/form/index.ts';
+import { defaultVersion, FORM_BASES, type FormVersionService, type VersionInput } from './form-version.service.ts';
 import { APPROVAL_TYPES, APPROVER_KINDS, GROUP_LABELS, GROUP_OF } from './approval.ts';
 
 const FN = 'core.approval';
@@ -29,9 +29,7 @@ const SYSTEM_TYPES: { base: Exclude<ApprovalType, 'leave'>; code: string; name: 
 ];
 
 // Đơn đề xuất: loại có sẵn đều hỏi số tiền (để chọn cấp duyệt) và cho đính kèm.
-const PROPOSAL_FIELDS: LayoutItem[] = [
-  { system: 'title' },
-  { system: 'reason' },
+const PROPOSAL_EXTRA_FIELDS: Field[] = [
   { key: 'amount', label: 'Số tiền dự kiến', type: 'money', required: true },
   { key: 'attachment', label: 'Tài liệu kèm theo', type: 'file', required: false },
 ];
@@ -53,8 +51,7 @@ export interface RequestTypeInput {
   workflowId: number;
   description: string | null;
   status: ActiveStatus;
-  fields?: LayoutItem[];
-  // Form của loại đơn thuộc đơn gốc đã chuyển sang form mới: không gửi thì loại mới dùng form mặc định, loại đang sửa giữ form cũ.
+  // Form của loại đơn: không gửi thì loại mới dùng form mặc định, loại đang sửa giữ form đang dùng.
   form?: VersionInput;
 }
 
@@ -82,15 +79,25 @@ export function createWorkflowService({ usage, formVersions }: { usage: Workflow
     for (const t of SYSTEM_TYPES) {
       if (await repo.findSystemType(t.base)) continue;
       const workflowId = (await repo.findDefaultWorkflow(t.base))!.id;
-      const fields = t.base === 'proposal' ? PROPOSAL_FIELDS : [];
-      await repo.insertRequestType({ code: t.code, name: t.name, base: t.base, workflowId, description: null, isSystem: true, fields });
+      const row = await repo.insertRequestType({ code: t.code, name: t.name, base: t.base, workflowId, description: null, isSystem: true });
       if (t.base !== 'proposal') continue;
+      await versions.insert(row.id, 1, proposalForm(), 'Hệ thống');
       // Tạo một lần cùng loại hệ thống; HR đổi tên hay ngừng dùng thì không tạo lại.
       for (const extra of PROPOSAL_EXTRA_TYPES) {
         if ((await repo.typeTaken('code', extra.code)) || (await repo.typeTaken('name', extra.name))) continue;
-        await repo.insertRequestType({ ...extra, base: t.base, workflowId, description: null, fields });
+        const added = await repo.insertRequestType({ ...extra, base: t.base, workflowId, description: null });
+        await versions.insert(added.id, 1, proposalForm(), 'Hệ thống');
       }
     }
+    // Loại có sẵn khác dùng form mặc định của đơn gốc.
+    await formVersions.ensureForms();
+  }
+
+  // Đơn đề xuất có sẵn: form mặc định thêm số tiền (gắn tham số số tiền để chọn cấp duyệt) và file đính kèm.
+  function proposalForm() {
+    const content = defaultVersion(formVersions.templateFor('proposal')!);
+    content.form.fields.push(...structuredClone(PROPOSAL_EXTRA_FIELDS));
+    return { ...content, binding: { ...content.binding, amount: 'amount' } };
   }
 
   async function assertLevels(levels: WorkflowLevel[]) {
@@ -171,7 +178,7 @@ export function createWorkflowService({ usage, formVersions }: { usage: Workflow
     return Promise.all(
       list.map(async (t) => {
         const row = await versions.current(t.id);
-        return { id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, fields: t.fields, isSystem: t.isSystem, groupLabel: GROUP_LABELS[GROUP_OF[t.base]], version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null };
+        return { id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, isSystem: t.isSystem, groupLabel: GROUP_LABELS[GROUP_OF[t.base]], version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null };
       }),
     );
   }
@@ -184,11 +191,7 @@ export function createWorkflowService({ usage, formVersions }: { usage: Workflow
     if (!(await repo.findWorkflow(input.workflowId))) fail('VALIDATION', 'Hãy chọn quy trình duyệt.');
     if (await repo.typeTaken('code', input.code, id ?? undefined)) fail('VALIDATION', 'Mã loại đơn đã có.');
     if (await repo.typeTaken('name', input.name, id ?? undefined)) fail('VALIDATION', 'Tên loại đơn đã có.');
-    // Đề nghị cập nhật hồ sơ gửi từ trang hồ sơ, không có form tạo đơn.
-    if (input.base === 'profile' && input.fields?.length) fail('VALIDATION', 'Cập nhật hồ sơ không thêm được trường.');
-    // Không gửi fields (vd. chỉ đổi trạng thái) thì giữ nguyên.
-    const fields = input.fields && checkLayout(input.fields);
-    const values = { code: input.code, name: input.name, workflowId: input.workflowId, description: input.description, status: input.status, ...(fields ? { fields } : {}) };
+    const values = { code: input.code, name: input.name, workflowId: input.workflowId, description: input.description, status: input.status };
     const withForm = FORM_BASES.includes(input.base);
     if (id === null) {
       return tx(async () => {
@@ -196,7 +199,7 @@ export function createWorkflowService({ usage, formVersions }: { usage: Workflow
         await audit(actor, 'Tạo loại đơn', FN, row.id, null, { ...values, base: input.base });
         if (withForm) {
           if (input.form) await formVersions.save(actor, row.id, input.form);
-          else await formVersions.migrateLegacy(input.base);
+          else await formVersions.addDefault(row.id, input.base);
         }
         return row;
       });

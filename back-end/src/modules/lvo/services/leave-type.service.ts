@@ -1,7 +1,7 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { tx } from '../../../shared/db.ts';
-import { assertWorkflow, checkLayout, type VersionInput } from '../../core/index.ts';
+import { assertWorkflow, type VersionInput } from '../../core/index.ts';
 import type { ActiveStatus } from '../../core/models/schema.ts';
 import * as forms from '../models/leave-form.repo.ts';
 import * as repo from '../models/leave.repo.ts';
@@ -22,23 +22,20 @@ export function createLeaveTypeService({ leaveForms }: { leaveForms: LeaveFormSe
     );
   }
 
-  async function create(actor: Actor, { form, ...data }: TypeInput) {
-    await assertWorkflow(data.workflowId);
-    const input = { ...data, fields: checkLayout(data.fields ?? []) };
+  async function create(actor: Actor, { form, ...input }: TypeInput) {
+    await assertWorkflow(input.workflowId);
     return tx(async () => {
       const row = await repo.insertType(input);
       await audit(actor, 'Tạo loại nghỉ', 'lvo.leave_type', row.id, null, input);
       if (form) await leaveForms.save(actor, row.id, form);
-      else await leaveForms.migrate(row.id);
-      // Form mặc định có Đính kèm nhưng trường cũ có thể xếp khác: kiểm tra lại sau khi có phiên bản.
+      else await leaveForms.addDefault(row.id);
       assertAttachable(input.requireAttachment ?? false, (await forms.current(row.id))!.binding);
       return row;
     });
   }
 
-  async function update(actor: Actor, id: number, { form, ...data }: TypeInput) {
-    await assertWorkflow(data.workflowId);
-    const input = { ...data, fields: data.fields && checkLayout(data.fields) };
+  async function update(actor: Actor, id: number, { form, ...input }: TypeInput) {
+    await assertWorkflow(input.workflowId);
     await tx(async () => {
       await repo.updateType(id, input);
       if (form) await leaveForms.save(actor, id, form);

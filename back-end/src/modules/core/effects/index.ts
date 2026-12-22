@@ -9,7 +9,7 @@ const resignationEffect: EffectDef = {
       { name: 'reason', label: 'Lý do', types: ['text', 'textarea'], required: true },
     ],
   },
-  template: identityTemplate([f('lastDate', 'date', 'Ngày nghỉ việc dự kiến', true, { help: 'Ngày làm việc cuối cùng của bạn' }), f('reason', 'textarea', 'Lý do', true)], { lastDate: ['lastDate'], reason: ['reason'] }),
+  template: identityTemplate([f('lastDate', 'date', 'Ngày nghỉ việc dự kiến', true, { help: 'Ngày làm việc cuối cùng của bạn' }), f('reason', 'textarea', 'Lý do', true)]),
 };
 
 // Đơn đề xuất chỉ duyệt, không tác động gì sau đó; số tiền dùng để chọn cấp duyệt.
@@ -22,7 +22,7 @@ const proposalEffect: EffectDef = {
       { name: 'amount', label: 'Số tiền dự kiến', types: ['money'], required: false },
     ],
   },
-  template: identityTemplate([f('title', 'text', 'Tiêu đề', true), f('reason', 'textarea', 'Nội dung', true)], { title: ['title'], reason: ['reason'] }),
+  template: identityTemplate([f('title', 'text', 'Tiêu đề', true), f('reason', 'textarea', 'Nội dung', true)]),
 };
 
 export const coreEffects: Partial<Record<ApprovalType, EffectDef>> = { resignation: resignationEffect, proposal: proposalEffect };

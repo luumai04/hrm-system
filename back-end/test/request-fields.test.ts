@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import type { Response } from 'express';
 import { setClock } from '../src/shared/clock.ts';
 import { sendFile } from '../src/shared/files.ts';
-import type { LayoutItem } from '../src/modules/core/models/request-fields.ts';
+import type { Field } from '../src/shared/form/index.ts';
 import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendLateEarly, sendOnsite, sendOt, sendResignation, SYSTEM_HR } from './helpers.ts';
 
 // Trường HR thêm cho từng loại đơn (chủ dự án chốt 18/12/2026).
@@ -31,24 +31,27 @@ after(async () => {
   await closeDb();
 });
 
-const FIELDS: LayoutItem[] = [
-  { system: 'title' },
+const FIELDS: Field[] = [
   { key: 'contact', label: 'Số điện thoại liên hệ', type: 'text', required: true },
   { key: 'budget', label: 'Số tiền dự kiến', type: 'money', required: false },
-  { key: 'vehicle', label: 'Phương tiện', type: 'select', required: false, options: ['Máy bay', 'Ô tô'] },
-  { system: 'purpose' },
+  { key: 'vehicle', label: 'Phương tiện', type: 'select', required: false, options: [{ value: 'Máy bay', label: 'Máy bay' }, { value: 'Ô tô', label: 'Ô tô' }] },
   { key: 'handover', label: 'Người bàn giao', type: 'employee', required: false },
   { key: 'proof', label: 'Kế hoạch đính kèm', type: 'file', required: false },
 ];
 
-const typeInput = (code: string, name: string, workflowId: number, fields?: LayoutItem[]) => ({ code, name, base: 'onsite' as const, workflowId, description: null, status: 'ACTIVE' as const, fields });
+// Form Onsite mặc định thêm các trường HR khai.
+const formWith = (fields: Field[]) => {
+  const template = core().formVersions.templateFor('onsite')!;
+  return { form: { fields: [...template.form.fields, ...fields] }, binding: template.binding };
+};
+const typeInput = (code: string, name: string, workflowId: number, fields?: Field[]) => ({ code, name, base: 'onsite' as const, workflowId, description: null, status: 'ACTIVE' as const, ...(fields ? { form: formWith(fields) } : {}) });
 
-async function onsiteType(code: string, name: string, fields: LayoutItem[] = FIELDS) {
+async function onsiteType(code: string, name: string, fields: Field[] = FIELDS) {
   const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'onsite')!.id;
   return core().workflows.saveType(await hr(), null, typeInput(code, name, workflowId, fields));
 }
+const customCount = async (typeId: number) => (await core().formVersions.current(typeId))!.form.fields.length - core().formVersions.templateFor('onsite')!.form.fields.length;
 
-// Trường cũ của loại đơn đã chuyển thành phiên bản form 1, giữ nguyên key trường.
 const trip = async (requestTypeId: number, date: string, extra?: Record<string, unknown>) =>
   (await sendOnsite(c, await staff(), { kind: 'CUSTOMER', title: 'Công tác', locationId, fromDate: date, toDate: date, purpose: 'Triển khai' }, requestTypeId, extra))[0];
 
@@ -61,22 +64,24 @@ const readFile = async (email: string, fileId: number) => sendFile(await actorOf
 
 test('HR khai trường cho loại đơn; cấu hình sai bị chặn, đổi trạng thái không làm mất trường', async () => {
   const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'onsite')!.id;
-  const save = async (fields: LayoutItem[]) => core().workflows.saveType(await hr(), null, typeInput('SAI', 'Loại sai', workflowId, fields));
-  const text = { key: 'a', label: 'Ghi chú', type: 'text' as const, required: false };
+  const save = async (fields: Field[]) => core().workflows.saveType(await hr(), null, typeInput('SAI', 'Loại sai', workflowId, fields));
+  const text: Field = { key: 'a', label: 'Ghi chú', type: 'text', required: false };
   await expectCode('VALIDATION', () => save([text, { ...text, key: 'b' }]));
   await expectCode('VALIDATION', () => save([{ ...text, type: 'select', options: [] }]));
   await expectCode('VALIDATION', () => save([{ ...text, type: 'money' }, { key: 'b', label: 'Tiền 2', type: 'money', required: false }]));
+  // Form sai thì không tạo loại đơn.
+  assert.equal((await core().workflows.listTypes()).some((t) => t.code === 'SAI'), false);
 
   const type = await onsiteType('CTA', 'Công tác A');
   await core().workflows.saveType(await hr(), type.id, { ...typeInput('CTA', 'Công tác A', workflowId), status: 'INACTIVE' });
   const saved = (await core().workflows.listTypes()).find((t) => t.id === type.id)!;
   assert.equal(saved.status, 'INACTIVE');
-  assert.equal(saved.fields.length, FIELDS.length);
+  assert.equal(await customCount(type.id), FIELDS.length);
 });
 
 test('Gửi đơn: kiểm tra trường bắt buộc, giữ nguyên nội dung lúc gửi dù HR đổi trường sau đó', async () => {
   const type = await onsiteType('CTB', 'Công tác B');
-  assert.equal((await core().workflows.activeTypes('onsite')).find((t) => t.id === type.id)!.fields.length, FIELDS.length);
+  assert.equal((await core().workflows.activeTypes('onsite')).find((t) => t.id === type.id)!.form!.fields.length, core().formVersions.templateFor('onsite')!.form.fields.length + FIELDS.length);
 
   await expectCode('VALIDATION', () => trip(type.id, '2026-12-21'));
   await expectCode('VALIDATION', () => trip(type.id, '2026-12-21', { contact: '0901', vehicle: 'Xe đạp' }));
@@ -153,14 +158,14 @@ test('Loại nghỉ cũng khai được trường riêng', async () => {
     requireAttachment: false,
     workflowId: null,
     description: null,
-    fields: [{ key: 'note', label: 'Công việc bàn giao', type: 'textarea', required: true }],
   });
+  const template = core().formVersions.templateFor('leave')!;
+  await lvo().leaveForms.save(await hr(), type.id, { form: { fields: [...template.form.fields, { key: 'note', label: 'Công việc bàn giao', type: 'textarea', required: true }] }, binding: template.binding });
   const input = { typeId: type.id, fromDate: '2027-01-05', toDate: '2027-01-05', firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason: 'Việc nhà' };
   await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await staff(), input));
   // Trợ lý AI không điền được trường riêng nên báo ngay khi kiểm tra.
   await expectCode('VALIDATION', async () => lvo().leaves.check(await staff(), input));
 
-  // Trường cũ của loại nghỉ thành trường của form phiên bản 1, giữ key note.
   const row = await lvo().leaves.create(await staff(), { typeId: type.id, answers: { period: { from: '2027-01-05', to: '2027-01-05' }, reason: 'Việc nhà', note: 'Giao cho Bình' } });
   assert.deepEqual((await lvo().leaves.trail(await manager(), row.id)).fields.map((v) => v.text), ['Giao cho Bình']);
 });
