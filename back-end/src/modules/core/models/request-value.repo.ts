@@ -9,6 +9,11 @@ export const insert = (requestType: ApprovalType, requestId: number, fields: Fie
 // Phần trường thêm hiển thị cho người xem: bỏ những giá trị nghiệp vụ của đơn đã tự hiển thị.
 export const shown = (fields: FieldValue[]) => fields.filter((f) => !f.param);
 
+// Bản chụp của một đơn kèm phiên bản form lúc gửi; xóa để thay khi người gửi sửa đơn đang chờ.
+const ofRequest = (type: ApprovalType, requestId: number) => and(eq(requestValues.requestType, type), eq(requestValues.requestId, requestId));
+export const rowOf = (type: ApprovalType, requestId: number) => first(db().select().from(requestValues).where(ofRequest(type, requestId)));
+export const remove = (type: ApprovalType, requestId: number) => db().delete(requestValues).where(ofRequest(type, requestId));
+
 export const valuesOf = async (type: ApprovalType, requestId: number) =>
   (await first(db().select({ fields: requestValues.fields }).from(requestValues).where(and(eq(requestValues.requestType, type), eq(requestValues.requestId, requestId)))))?.fields ?? [];
 

@@ -1,17 +1,10 @@
 import { z } from 'zod';
-import { controller, dateStr, id, idParam, parse, queryOf, sendExcel } from '../../../shared/http.ts';
+import { controller, id, idParam, parse, queryOf, sendExcel } from '../../../shared/http.ts';
 import type { RequestStatus } from '../../core/index.ts';
 import type { OnsiteService } from '../services/onsite.service.ts';
 
-const onsiteFields = z.object({
-  kind: z.enum(['CUSTOMER', 'CONFERENCE', 'TRAINING']),
-  title: z.string().trim().min(1, 'Vui lòng nhập tiêu đề.').max(200),
-  locationId: id,
-  fromDate: dateStr,
-  toDate: dateStr,
-  purpose: z.string().trim().min(1, 'Vui lòng nhập mục đích.').max(1000),
-});
-// Tạo yêu cầu: câu trả lời theo phiên bản form của loại đơn, service kiểm tra theo form.
+// Tạo và sửa yêu cầu: câu trả lời theo phiên bản form của loại đơn, service kiểm tra theo form.
+const answersSchema = z.object({ answers: z.record(z.string(), z.unknown()) });
 const onsiteSchema = z.object({ requestTypeId: id, answers: z.record(z.string(), z.unknown()) });
 const memberSchema = z.object({ employeeId: id, add: z.boolean() });
 
@@ -33,7 +26,10 @@ export function createOnsiteController({ onsite }: { onsite: OnsiteService }) {
       res.status(201).json(await onsite.create(req.user, parse(onsiteSchema, req.body)));
     },
     async update(req, res) {
-      res.json(await onsite.update(req.user, idParam(req), parse(onsiteFields, req.body)));
+      res.json(await onsite.update(req.user, idParam(req), parse(answersSchema, req.body).answers));
+    },
+    async editForm(req, res) {
+      res.json(await onsite.editForm(req.user, idParam(req)));
     },
     async changeMember(req, res) {
       const body = parse(memberSchema, req.body);

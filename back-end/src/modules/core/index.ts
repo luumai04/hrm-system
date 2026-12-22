@@ -74,7 +74,7 @@ export {
   seesEverything,
 } from './services/access.ts';
 export { APPROVAL_TYPES, assertWorkflow, createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, GROUP_LABELS, GROUP_OF, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
-export { answersFromParams, answersOf, prepareSubmission, submissionOf } from './services/form-submit.ts';
+export { answersFromParams, answersOf, editForm, prepareEdit, prepareSubmission, submissionOf } from './services/form-submit.ts';
 import * as requestValues from './models/request-value.repo.ts';
 export { createVersioning, defaultVersion, type VersionInput, type VersionRow, type VersionStore } from './services/form-version.service.ts';
 export type { VersionContent } from './models/form-version.repo.ts';

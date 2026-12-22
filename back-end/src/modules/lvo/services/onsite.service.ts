@@ -11,7 +11,7 @@ import { claimOnce } from '../../../shared/scheduler.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { windowOf, type AttApi } from '../../att/index.ts';
-import { answersFromParams, createApprovalFlow, employeeIdOf, actsAsHr, prepareSubmission, requestTypeFor, scopeIds, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { answersFromParams, createApprovalFlow, editForm as editFormOf, prepareEdit, employeeIdOf, actsAsHr, prepareSubmission, requestTypeFor, scopeIds, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import * as leaves from '../models/leave.repo.ts';
 import * as repo from '../models/onsite.repo.ts';
@@ -190,15 +190,32 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     return create(actor, { requestTypeId, answers: await answersFromParams(requestTypeId, { ...rest, period: { from: fromDate, to: toDate } }) });
   }
 
-  // F07.2.
-  async function update(actor: Actor, id: number, input: Omit<OnsiteInput, 'memberIds'>) {
+  // F07.2: người gửi sửa yêu cầu đang chờ theo form lúc gửi, kể cả trường HR thêm; người đi cùng đổi ở Người tham gia.
+  async function editable(actor: Actor, id: number) {
     const row = (await repo.findOnsite(id)) ?? notFound('Yêu cầu Onsite');
     if (row.employeeId !== actor.employeeId) forbidden();
     if (row.status !== 'PENDING') fail('VALIDATION', 'Chỉ sửa được yêu cầu đang chờ duyệt.');
+    const requestTypeId = (await requestTypeFor('onsite', row.requestTypeId)) ?? fail('VALIDATION', 'Chưa có loại đơn Onsite.');
+    return { row, requestTypeId };
+  }
+
+  async function editForm(actor: Actor, id: number) {
+    const { row, requestTypeId } = await editable(actor, id);
+    const native = { kind: row.kind, title: row.title, locationId: row.locationId, period: { from: row.fromDate, to: row.toDate }, purpose: row.purpose };
+    return editFormOf('onsite', id, requestTypeId, native, ['memberIds']);
+  }
+
+  async function update(actor: Actor, id: number, answers: Record<string, unknown>) {
+    const { row, requestTypeId } = await editable(actor, id);
+    const sent = await prepareEdit(actor, 'onsite', id, requestTypeId, answers, NATIVE, ['memberIds']);
+    const { memberIds: _members, ...input } = inputOf(sent.params);
     await assertInput(input);
-    await repo.updateOnsite(id, input);
-    await audit(actor, 'Sửa yêu cầu Onsite', 'lvo.onsite', id, row, input);
-    return repo.findOnsite(id);
+    return tx(async () => {
+      await repo.updateOnsite(id, input);
+      await sent.save('onsite', id);
+      await audit(actor, 'Sửa yêu cầu Onsite', 'lvo.onsite', id, row, input);
+      return repo.findOnsite(id);
+    });
   }
 
   // F08.1.
@@ -332,5 +349,5 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     }
   }
 
-  return { ...flow, runCheckinReminders, create, createDefault, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, leaveAfterResignation, runDailyJobs };
+  return { ...flow, runCheckinReminders, create, createDefault, editForm, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, leaveAfterResignation, runDailyJobs };
 }

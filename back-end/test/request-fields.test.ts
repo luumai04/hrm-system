@@ -230,3 +230,29 @@ test('Loại đi muộn do HR tạo: tên loại làm tiêu đề, loại và s�
   assert.match(pick(inbox, (r) => r.type, system.id).detail, /^18\/12\/2026, ca /);
   assert.match(pick(center, (r) => r.kind, system.id).when, /^18\/12\/2026, ca /);
 });
+
+test('Sửa yêu cầu Onsite đang chờ: form theo phiên bản lúc gửi, có giá trị cũ; sửa được cả trường HR thêm, kiểm tra như khi gửi', async () => {
+  const type = await onsiteType('CTS', 'Công tác sửa');
+  const request = await trip(type.id, '2027-01-06', { contact: '0901', vehicle: 'Ô tô' });
+  // HR đổi form sau khi gửi: hộp sửa vẫn theo phiên bản lúc gửi.
+  const workflowId = (await core().workflows.listTypes()).find((t) => t.id === type.id)!.workflowId;
+  await core().workflows.saveType(await hr(), type.id, typeInput('CTS', 'Công tác sửa', workflowId, [{ key: 'khac', label: 'Trường khác', type: 'text', required: false }]));
+
+  const editing = await lvo().onsite.editForm(await staff(), request.id);
+  assert.ok(editing.form.fields.some((f) => f.key === 'contact'));
+  assert.equal(editing.form.fields.some((f) => f.key === 'khac'), false);
+  // Người đi cùng đổi ở Người tham gia nên không có trong hộp sửa.
+  assert.equal(editing.form.fields.some((f) => f.key === editing.binding.memberIds), false);
+  assert.equal(editing.answers.contact, '0901');
+  assert.equal(editing.answers.title, 'Công tác');
+  assert.deepEqual(editing.answers.period, { from: '2027-01-06', to: '2027-01-06' });
+
+  const answers = { ...editing.answers, title: 'Công tác Đà Nẵng', contact: '0912', vehicle: 'Máy bay' };
+  await expectCode('VALIDATION', async () => lvo().onsite.update(await staff(), request.id, { ...answers, contact: '' }));
+  await expectCode('VALIDATION', async () => lvo().onsite.update(await staff(), request.id, { ...answers, vehicle: 'Xe đạp' }));
+  await expectCode('FORBIDDEN', async () => lvo().onsite.update(await manager(), request.id, answers));
+  const saved = await lvo().onsite.update(await staff(), request.id, answers);
+  assert.equal(saved!.title, 'Công tác Đà Nẵng');
+  const { fields } = await lvo().onsite.trail(await manager(), request.id);
+  assert.deepEqual(fields.map((v) => [v.label, v.text]), [['Số điện thoại liên hệ', '0912'], ['Phương tiện', 'Máy bay']]);
+});

@@ -29,3 +29,14 @@ export async function answersOf(form: FormSchema, values: FormValues) {
   if (issue) throw new Error(issue.message);
   return toAnswers(form, plain, uploadFiles);
 }
+
+// Hộp sửa đơn: ô File để trống thì giữ file đã gửi, các ô khác kiểm tra như khi gửi.
+export async function editedAnswersOf(form: FormSchema, values: FormValues, previous: Record<string, unknown>) {
+  const kept = form.fields.filter((f) => f.type === 'file' && previous[f.key] !== undefined && !(answerOf(values, f.key) as unknown[] | undefined)?.length).map((f) => f.key);
+  const answers = await answersOf({ ...form, fields: form.fields.filter((f) => !kept.includes(f.key)) }, values);
+  for (const key of kept) answers[key] = previous[key];
+  return answers;
+}
+
+// Giá trị ô nhập của hộp sửa từ câu trả lời đã lưu, đặt tiền tố như form Tạo đơn từ.
+export const editValues = (values: FormValues): FormValues => Object.fromEntries(Object.entries(values).map(([key, value]) => [PREFIX + key, value]));

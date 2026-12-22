@@ -11,7 +11,8 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, todayText } from '@/lib/format';
 import { useAction, useCreateDialog, useEmployeeOptions, useFetch } from '@/lib/hooks';
-import { ONSITE_KINDS, toOptions } from '@/lib/labels';
+import { ONSITE_KINDS } from '@/lib/labels';
+import { EditOnsite } from './EditOnsite';
 import { CreateRequest } from './requests/CreateRequest';
 
 interface OnsiteRow {
@@ -73,12 +74,10 @@ function Requests() {
   const [editing, setEditing] = useState<OnsiteRow | null>(null);
   const [memberOf, setMemberOf] = useState<OnsiteRow | null>(null);
   const query = useFetch<OnsiteRow[]>('/lvo/onsite');
-  const locations = useFetch<{ id: number; name: string; status: string }[]>(editing ? '/lvo/locations' : null);
   const team = useEmployeeOptions();
   const isManager = can('lvo.onsite', 'approve');
   const refresh = ['/lvo', '/home'];
   const cancel = useAction((id: number) => api.post(`/lvo/onsite/${id}/cancel`), { refresh, success: 'Đã hủy yêu cầu.' });
-  const update = useAction((v: FormValues) => api.put(`/lvo/onsite/${editing?.onsite.id}`, v), { refresh, success: 'Đã lưu yêu cầu.', onDone: () => setEditing(null) });
   const changeMember = useAction((v: FormValues) => api.post(`/lvo/onsite/${memberOf?.onsite.id}/members`, { employeeId: Number(v.employeeId), add: v.action === 'ADD' }), { refresh, success: 'Đã cập nhật người tham gia.', onDone: () => setMemberOf(null) });
   return (
     <Panel
@@ -111,23 +110,7 @@ function Requests() {
         )}
       </DataBlock>
       {creating ? <CreateRequest open title="Tạo yêu cầu Onsite" preset={ONSITE_PRESET} onOpenChange={setCreating} /> : null}
-      <FormDialog
-        open={Boolean(editing)}
-        onOpenChange={() => setEditing(null)}
-        title="Sửa yêu cầu Onsite"
-        wide
-        busy={update.isPending}
-        initial={editing ? { ...editing.onsite, locationId: String(editing.onsite.locationId) } : undefined}
-        fields={[
-          { name: 'title', label: 'Tiêu đề', required: true, full: true },
-          { name: 'kind', label: 'Loại', type: 'select', required: true, options: toOptions(ONSITE_KINDS) },
-          { name: 'locationId', label: 'Địa điểm', type: 'select', required: true, options: (locations.data ?? []).filter((l) => l.status === 'ACTIVE').map((l) => ({ value: String(l.id), label: l.name })) },
-          { name: 'fromDate', label: 'Từ ngày', type: 'date', required: true },
-          { name: 'toDate', label: 'Đến ngày', type: 'date', required: true },
-          { name: 'purpose', label: 'Mục đích', type: 'textarea', required: true, full: true },
-        ]}
-        onSubmit={({ kind, title, locationId, fromDate, toDate, purpose }) => update.mutate({ kind, title, locationId, fromDate, toDate, purpose })}
-      />
+      {editing ? <EditOnsite id={editing.onsite.id} onClose={() => setEditing(null)} /> : null}
       <FormDialog
         open={Boolean(memberOf)}
         onOpenChange={() => setMemberOf(null)}

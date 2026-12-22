@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FormSchema } from '@form';
-import { checkValues, lookupsNeeded, toAnswers, toFields, type Lookups } from './schema-fields';
+import { checkValues, lookupsNeeded, toAnswers, toFields, toValues, type Lookups } from './schema-fields';
 
 const lookups: Lookups = {
   people: [{ value: '7', label: 'Lê An (NV007)' }],
@@ -179,5 +179,20 @@ describe('Nhiều ngày và Mẫu khung giờ', () => {
 
   it('gửi lên: danh sách ngày giữ nguyên, mẫu khung giờ là số', async () => {
     expect(await toAnswers(swap, { days: ['2026-12-21'], tpl: '3' }, async () => [])).toEqual({ days: ['2026-12-21'], tpl: 3 });
+  });
+});
+
+describe('toValues', () => {
+  it('câu trả lời đã lưu thành giá trị ô nhập để mở hộp sửa; file đã gửi không nạp lại vào ô', () => {
+    const saved: FormSchema = {
+      fields: [
+        { key: 'who', type: 'employee', label: 'Người bàn giao', required: false },
+        { key: 'team', type: 'employees', label: 'Người đi cùng', required: false },
+        { key: 'where', type: 'location', label: 'Địa điểm', required: true },
+        { key: 'note', type: 'text', label: 'Ghi chú', required: false },
+        { key: 'proof', type: 'file', label: 'Đính kèm', required: false },
+      ],
+    };
+    expect(toValues(saved, { who: 7, team: [7, 8], where: 5, note: 'Gấp', proof: [12] })).toEqual({ who: '7', team: ['7', '8'], where: '5', note: 'Gấp' });
   });
 });

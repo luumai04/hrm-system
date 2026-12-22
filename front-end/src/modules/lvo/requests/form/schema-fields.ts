@@ -102,3 +102,23 @@ export async function toAnswers(form: FormSchema, values: FormValues, upload: (f
   }
   return answers;
 }
+
+// Ngược lại với toAnswers: câu trả lời đã lưu -> giá trị ô nhập, để mở hộp sửa đơn.
+// Ô chọn giữ mã dạng chữ; file đã gửi không nạp lại vào ô chọn file (hộp sửa để trống là giữ file cũ).
+const DISPLAY: Partial<Record<FieldType, (v: unknown) => unknown>> = {
+  employee: String,
+  shift: String,
+  dayTemplate: String,
+  location: String,
+  employees: (v) => (v as unknown[]).map(String),
+};
+
+export function toValues(form: FormSchema, answers: Record<string, unknown>): FormValues {
+  return Object.fromEntries(
+    form.fields.flatMap((f) => {
+      const value = answers[f.key];
+      if (value === undefined || value === null || f.type === 'file') return [];
+      return [[f.key, DISPLAY[f.type]?.(value) ?? value]];
+    }),
+  );
+}

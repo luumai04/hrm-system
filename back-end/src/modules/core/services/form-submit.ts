@@ -106,3 +106,33 @@ export async function submissionOf(actor: Actor, row: { id: number; version: num
     save: async (base, requestId) => void (await values.insert(base, requestId, Object.values(snapshot), linkVersion)),
   };
 }
+
+// Sửa đơn đang chờ (chủ dự án chốt 22/12/2026): dùng đúng phiên bản form lúc gửi, đơn gửi trước khi có phiên bản thì dùng bản hiện hành.
+// exclude: tham số đổi ở nơi khác (vd. người đi cùng Onsite đổi ở Người tham gia) nên bỏ trường đó khỏi hộp sửa.
+async function editableVersion(type: ApprovalType, requestId: number, requestTypeId: number, exclude: string[]) {
+  const stored = await values.rowOf(type, requestId);
+  const row = (stored?.versionId ? await versions.findById(stored.versionId) : undefined) ?? (await versions.current(requestTypeId)) ?? fail('VALIDATION', NO_FORM);
+  const hidden = exclude.map((param) => row.binding[param]);
+  return { row: { ...row, form: { ...row.form, fields: row.form.fields.filter((f) => !hidden.includes(f.key)) } }, fields: stored?.fields ?? [] };
+}
+
+// Form và câu trả lời hiện có để mở hộp sửa; native: giá trị cột riêng của đơn theo tên tham số, mới hơn bản chụp.
+export async function editForm(type: ApprovalType, requestId: number, requestTypeId: number, native: Record<string, unknown>, exclude: string[] = []) {
+  const { row, fields } = await editableVersion(type, requestId, requestTypeId, exclude);
+  const all = { ...Object.fromEntries(fields.map((v) => [v.key, v.value])), ...answersOf(row.binding, native) };
+  const answers = Object.fromEntries(row.form.fields.flatMap((f) => (all[f.key] === undefined ? [] : [[f.key, all[f.key]]])));
+  return { version: row.version, form: row.form, binding: row.binding, answers };
+}
+
+// Kiểm tra câu trả lời đã sửa như khi gửi; lưu thì thay bản chụp cũ của đơn.
+export async function prepareEdit(actor: Actor, type: ApprovalType, requestId: number, requestTypeId: number, answers: Record<string, unknown>, native: string[], exclude: string[] = []): Promise<Submission> {
+  const { row } = await editableVersion(type, requestId, requestTypeId, exclude);
+  const sent = await submissionOf(actor, row, answers, native, row.id);
+  return {
+    ...sent,
+    save: async () => {
+      await values.remove(type, requestId);
+      await sent.save(type, requestId);
+    },
+  };
+}

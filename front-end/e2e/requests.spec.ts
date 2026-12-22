@@ -42,7 +42,7 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
     await toast(page, 'Đã hủy đơn.');
   });
 
-  test('đơn vắng mặt: Onsite gửi ở trang Onsite bằng form Tạo đơn từ, hiện trong Đơn từ rồi hủy', async ({ page }) => {
+  test('đơn vắng mặt: Onsite gửi ở trang Onsite bằng form Tạo đơn từ, sửa khi đang chờ, hiện trong Đơn từ rồi hủy', async ({ page }) => {
     await login(page, ACCOUNTS.employee2);
     await page.goto('/onsite');
     await page.getByRole('button', { name: 'Tạo yêu cầu' }).click();
@@ -58,7 +58,16 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
     await toast(page, 'Đã gửi yêu cầu Onsite.');
     await expect(page.getByRole('cell', { name: 'Kiểm thử Onsite' }).first()).toBeVisible();
 
-    await openMine(page, 'Kiểm thử Onsite');
+    // Sửa yêu cầu đang chờ bằng form của đơn, giá trị cũ điền sẵn.
+    await page.getByRole('row').filter({ hasText: 'Kiểm thử Onsite' }).getByRole('button', { name: 'Sửa' }).click();
+    const edit = page.getByRole('dialog', { name: 'Sửa yêu cầu Onsite' });
+    await expect(edit.getByLabel(/^Mục đích/)).toHaveValue('Gặp khách hàng');
+    await edit.getByLabel(/^Tiêu đề/).fill('Kiểm thử Onsite đã sửa');
+    await edit.getByRole('button', { name: 'Lưu' }).click();
+    await toast(page, 'Đã lưu yêu cầu.');
+    await expect(page.getByRole('cell', { name: 'Kiểm thử Onsite đã sửa' })).toBeVisible();
+
+    await openMine(page, 'Kiểm thử Onsite đã sửa');
     await page.getByRole('button', { name: 'Hủy đơn' }).click();
     await page.getByRole('dialog').getByLabel('Lý do').fill('Đổi kế hoạch');
     await page.getByRole('dialog').getByRole('button', { name: 'Hủy đơn' }).click();

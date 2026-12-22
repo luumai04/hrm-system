@@ -71,6 +71,7 @@ export function createLvoRoutes(c: LvoControllers) {
 
   router.get('/lvo/onsite', can('lvo.onsite'), c.onsite.list);
   router.post('/lvo/onsite', can('lvo.onsite', 'create'), c.onsite.create);
+  router.get('/lvo/onsite/:id/form', can('lvo.onsite', 'create'), c.onsite.editForm);
   router.put('/lvo/onsite/:id', can('lvo.onsite', 'create'), c.onsite.update);
   router.post('/lvo/onsite/:id/members', can('lvo.onsite', 'approve'), c.onsite.changeMember);
   router.get('/lvo/onsite/:id/tracking', can('lvo.gps'), c.onsite.tracking);
