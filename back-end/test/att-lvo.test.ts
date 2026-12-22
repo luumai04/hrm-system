@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import { eq } from 'drizzle-orm';
 import { setClock } from '../src/shared/clock.ts';
+import { db } from '../src/shared/db.ts';
+import { notifications } from '../src/shared/schema.ts';
+import { findUserByEmail } from '../src/modules/core/index.ts';
 import { saveSetting, setting } from '../src/shared/settings.ts';
 import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendAdjustment, sendLateEarly, sendShiftChange, setDefaultLevels, SYSTEM_HR, sendOt, sendOnsite } from './helpers.ts';
 
@@ -234,6 +238,17 @@ test('BR-ATT-14: quá hạn, ngoài cửa sổ bị chặn; duyệt tạo lượ
   await att().adjustments.approve(await manager(), row.id);
   const results = await dayResults(date);
   assert.deepEqual([results[0].status, results[0].adjusted, results[0].checkOut], ['FULL', true, '12:00']);
+
+  // Hủy đơn đã duyệt (chủ dự án chốt 22/12/2026): người duyệt hoặc HR, kỳ công chưa chốt, bắt buộc lý do; giờ bổ sung bị gỡ và công tính lại.
+  await expectCode('FORBIDDEN', async () => att().adjustments.cancel(await staff(), row.id, 'Tự hủy'));
+  await expectCode('VALIDATION', async () => att().adjustments.cancel(await manager(), row.id));
+  const cancelled = await att().adjustments.cancel(await manager(), row.id, 'Duyệt nhầm ngày');
+  assert.equal(cancelled.status, 'CANCELLED');
+  const after = await dayResults(date);
+  assert.deepEqual([after[0].status, after[0].adjusted], ['MISSING_OUT', false]);
+  const user = (await findUserByEmail('staff@test.vn'))!;
+  const titles = (await db().select().from(notifications).where(eq(notifications.userId, user.id))).map((n) => n.title);
+  assert.ok(titles.includes('Yêu cầu điều chỉnh đã bị hủy'), titles.join(' | '));
   setClock(`${MONDAY} 19:00:00`);
 });
 

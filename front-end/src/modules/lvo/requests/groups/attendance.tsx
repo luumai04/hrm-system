@@ -21,7 +21,8 @@ const NOTES: Record<string, string> = {
 
 function Detail({ item, showImpact, children }: DetailProps) {
   return children({
-    cancelNeedsReason: false,
+    // Hủy đơn điều chỉnh đã duyệt phải ghi lý do vì công đã tính theo đơn.
+    cancelNeedsReason: item.kind === ADJUST && item.status === 'APPROVED',
     after:
       showImpact && item.kind === CHANGE ? (
         <Section title="Người còn làm nếu duyệt">

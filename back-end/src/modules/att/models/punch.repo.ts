@@ -21,6 +21,8 @@ export interface PunchInput {
 }
 
 export const insertPunch = (values: PunchInput) => db().insert(attPunches).values({ ...values, createdAt: nowStr() });
+// Lượt chấm do một đơn tạo ra (vd. đơn điều chỉnh bị hủy sau khi duyệt).
+export const deletePunchesOf = (refType: string, refId: number) => db().delete(attPunches).where(and(eq(attPunches.refType, refType), eq(attPunches.refId, refId)));
 
 export const punchesOfDay = (employeeId: number, date: string) =>
   db()

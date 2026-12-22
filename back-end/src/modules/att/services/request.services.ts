@@ -7,7 +7,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { actsAsHr, answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import type { CalendarService } from './calendar.service.ts';
 import type { PeriodService } from './period.service.ts';
 import { windowOf, type AdjustmentKind } from '../models/policy.ts';
@@ -139,7 +139,8 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     workflowOf: (r) => workflowOfType('adjustment', r.requestTypeId),
     setStatus: repo.setAdjustmentStatus,
     assertOpen: (r) => periods.assertOpen(r.date),
-    canCancel: (actor, r) => actor.employeeId === r.employeeId && r.status === 'PENDING',
+    // Đơn đã duyệt: người duyệt hoặc HR hủy khi kỳ công chưa chốt (assertOpen), bắt buộc lý do (chủ dự án chốt 22/12/2026).
+    canCancel: (actor, r) => (r.status === 'PENDING' ? actor.employeeId === r.employeeId : actsAsHr(actor) || (actor.employeeId !== null && actor.employeeId === r.deciderId)),
     pending: async (ids) =>
       (await repo.pendingAdjustmentsFor(ids)).map((r) => ({
         ...pick(r.request),
@@ -154,6 +155,13 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     },
     async afterReject(r, _actor, reason) {
       await notifier.toEmployees([r.employeeId], resultNotice('Yêu cầu điều chỉnh', false, reason));
+    },
+    async afterCancel(r, _actor, reason) {
+      if (r.status !== 'APPROVED') return;
+      if (!reason?.trim()) fail('VALIDATION', 'Hủy đơn điều chỉnh đã duyệt bắt buộc nhập lý do.');
+      await punches.deletePunchesOf('adjustment', r.id);
+      await processing.processDays(r.employeeId, [r.date]);
+      await notifier.toEmployees([r.employeeId], { code: NOTICE_RESULT, title: 'Yêu cầu điều chỉnh đã bị hủy', body: reason, link: '/don-tu' });
     },
   }, notifier);
 
