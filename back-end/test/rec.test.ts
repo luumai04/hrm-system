@@ -35,7 +35,7 @@ test('BR-REC-01: Manager chỉ tạo nhu cầu phòng ban mình; HR tạo thì d
   const other = (await c.modules.core.services.org.createDepartment(SYSTEM_HR, { code: 'KD', name: 'Kinh doanh', parentId: null, headEmployeeId: null, description: null }))!;
   await expectCode('VALIDATION', async () => rec().hiring.createRequest(await manager(), requestInput({ departmentId: other.id })));
   const row = await rec().hiring.createRequest(await manager(), requestInput());
-  assert.equal(row.status, 'DRAFTING');
+  assert.deepEqual([row.status, row.subStatus], ['PENDING', 'DRAFTING']);
   await expectCode('INVALID_STATE', async () => rec().hiring.approveRequest(await hr(), row.id));
   assert.equal((await rec().hiring.createRequest(await hr(), requestInput()))?.status, 'APPROVED');
 });

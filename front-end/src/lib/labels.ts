@@ -12,8 +12,6 @@ export const STATUS = {
   TEMP_LOCKED: pair('Khóa tạm', 'warn'),
 
   PENDING: pair('Chờ duyệt', 'warn'),
-  // Nhu cầu tuyển dụng đi qua hai bước trước khi chờ duyệt.
-  DRAFTING: pair('Chờ HR soạn JD', 'warn'),
   APPROVED: pair('Đã duyệt', 'good'),
   REJECTED: pair('Từ chối', 'bad'),
   CANCELLED: pair('Đã hủy', 'none'),
@@ -87,7 +85,9 @@ export const RECOMMENDATIONS: Record<string, string> = { PASS: 'Đạt', FAIL: '
 // Kết quả vòng phỏng vấn và tag kết quả của hồ sơ (tách khỏi giai đoạn, chốt 13/12/2026).
 export const OUTCOMES: Record<string, { label: string; tone: Tone }> = { PASS: { label: 'Đạt', tone: 'good' }, FAIL: { label: 'Không đạt', tone: 'bad' }, CONSIDER: { label: 'Cân nhắc', tone: 'warn' } };
 export const INTERVIEW_MODES: Record<string, string> = { ONSITE: 'Trực tiếp', ONLINE: 'Online' };
-export const REQUEST_STATUSES: Record<string, string> = { DRAFTING: 'Chờ HR soạn JD', CONFIRMING: 'Chờ xác nhận', PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy', COMPLETED: 'Hoàn thành' };
+// Trạng thái phụ của nhu cầu tuyển dụng đang Chờ duyệt.
+export const REQUEST_SUB_STATUSES: Record<string, string> = { DRAFTING: 'Chờ HR soạn JD', CONFIRMING: 'Chờ người tạo xác nhận', APPROVAL: 'Chờ người duyệt' };
+export const REQUEST_STATUSES: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy', COMPLETED: 'Hoàn thành' };
 export const CONTRACT_TYPES: Record<string, string> = { PROBATION: 'Thử việc', FIXED_TERM: 'Xác định thời hạn', INDEFINITE: 'Không xác định thời hạn' };
 
 export const CONTRACT_STATUSES: Record<string, { label: string; tone: Tone }> = {

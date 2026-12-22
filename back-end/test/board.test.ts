@@ -173,13 +173,13 @@ test('Nhu cầu tuyển dụng: sau khi người tạo xác nhận, HR và Ban g
   const criteria = [{ name: 'Node.js', groupName: 'Kỹ năng chuyên môn', level: 'Từ 2 năm', weight: 100, kind: 'REQUIRED' as const, interviewOnly: false }];
   const confirmed = async () => {
     const row = await rec().hiring.createRequest(await manager(), input);
-    assert.equal(row.status, 'DRAFTING');
+    assert.deepEqual([row.status, row.subStatus], ['PENDING', 'DRAFTING']);
     await rec().hiring.saveRequestCriteria(await hr(), row.id, criteria);
     await rec().hiring.submitRequest(await hr(), row.id);
     return rec().hiring.confirmRequest(await manager(), row.id);
   };
   const first = (await confirmed())!;
-  assert.equal(first.status, 'PENDING');
+  assert.deepEqual([first.status, first.subStatus], ['PENDING', 'APPROVAL']);
   assert.ok((await titlesFor('board@test.vn')).includes(`Nhu cầu ${first.code} chờ bạn duyệt`));
   assert.ok((await titlesFor('hr@test.vn')).includes(`Nhu cầu ${first.code} chờ bạn duyệt`));
   assert.ok((await c.modules.home.services.home.inbox(await board())).some((i) => i.type === 'hiring-request'));

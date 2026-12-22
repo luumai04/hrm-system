@@ -51,7 +51,9 @@ after(async () => {
 
 test('Trưởng phòng tạo nhu cầu kèm JD nháp: chờ HR soạn, HR nhận thông báo; HR tạo thì duyệt ngay', async () => {
   const row = await hiring().createRequest(await manager(), input(jd));
-  assert.equal(row.status, 'DRAFTING');
+  assert.deepEqual([row.status, row.subStatus], ['PENDING', 'DRAFTING']);
+  // Chưa xác nhận thì chưa vào hộp duyệt của Ban giám đốc.
+  assert.equal((await c.modules.home.services.home.inbox(await board())).filter((i) => i.type === 'hiring-request').length, 0);
   assert.equal(row.description, jd.description);
   assert.ok((await titlesFor('hr@test.vn')).some((t) => t.includes('soạn JD')));
   assert.equal((await hiring().createRequest(await hr(), input(jd))).status, 'APPROVED');
@@ -65,7 +67,7 @@ test('Chỉ gửi xác nhận khi đủ 3 phần JD và bộ tiêu chí hợp l�
   await expectCode('MSG-REC-01', async () => hiring().submitRequest(await hr(), row.id));
   await expectCode('MSG-REC-01', async () => hiring().saveRequestCriteria(await hr(), row.id, [{ ...criteria[0], weight: 50 }]));
   await hiring().saveRequestCriteria(await hr(), row.id, criteria);
-  assert.equal((await hiring().submitRequest(await hr(), row.id))?.status, 'CONFIRMING');
+  assert.equal((await hiring().submitRequest(await hr(), row.id))?.subStatus, 'CONFIRMING');
   assert.ok((await titlesFor('manager@test.vn')).some((t) => t.includes('xác nhận')));
 });
 
@@ -74,19 +76,19 @@ test('Trả lại: chỉ người tạo, bắt buộc lý do, nhu cầu quay v�
   await expectCode('FORBIDDEN', async () => hiring().returnRequest(await hr(), row.id, 'Thiếu kỹ năng'));
   await expectCode('VALIDATION', async () => hiring().returnRequest(await manager(), row.id, ''));
   const back = await hiring().returnRequest(await manager(), row.id, 'Cần thêm kỹ năng Docker');
-  assert.equal(back?.status, 'DRAFTING');
+  assert.deepEqual([back?.status, back?.subStatus], ['PENDING', 'DRAFTING']);
   assert.equal(back?.decisionReason, 'Cần thêm kỹ năng Docker');
   assert.ok((await titlesFor('hr@test.vn')).some((t) => t.includes('trả lại')));
   // Sau khi trả lại HR sửa được tiêu chí rồi gửi lại.
   await hiring().saveRequestCriteria(await hr(), row.id, criteria);
-  assert.equal((await hiring().submitRequest(await hr(), row.id))?.status, 'CONFIRMING');
+  assert.equal((await hiring().submitRequest(await hr(), row.id))?.subStatus, 'CONFIRMING');
 });
 
 test('Xác nhận: chỉ người tạo; xác nhận xong nhu cầu chờ duyệt và người duyệt nhận thông báo, chưa phải đã duyệt', async () => {
   const row = await request('CONFIRMING');
   await expectCode('FORBIDDEN', async () => hiring().confirmRequest(await hr(), row.id));
   const done = await hiring().confirmRequest(await manager(), row.id);
-  assert.equal(done?.status, 'PENDING');
+  assert.deepEqual([done?.status, done?.subStatus], ['PENDING', 'APPROVAL']);
   assert.ok(done?.confirmedAt);
   assert.ok((await titlesFor('board@test.vn')).some((t) => t.includes('chờ bạn duyệt')));
   await expectCode('INVALID_STATE', async () => hiring().confirmRequest(await manager(), row.id));

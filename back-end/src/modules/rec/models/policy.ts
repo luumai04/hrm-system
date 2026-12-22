@@ -1,28 +1,21 @@
 import { round2 } from '../../../shared/clock.ts';
 import { createStateMachine } from '../../../shared/state-machine.ts';
-import type { RequestStatus } from '../../core/models/schema.ts';
 
 export type RequestReason = 'REPLACE' | 'EXPAND' | 'NEW';
-// Nhu cầu đi qua hai bước trước khi vào bộ duyệt chung: HR soạn JD rồi người tạo xác nhận (chốt 22/12/2026).
-export type HiringRequestStatus = RequestStatus | 'DRAFTING' | 'CONFIRMING';
-export const HIRING_REQUEST_LABELS: Record<HiringRequestStatus, string> = {
+// Trạng thái phụ của nhu cầu đang Chờ duyệt: HR soạn JD, người tạo xác nhận, rồi mới tới người duyệt (chốt 22/12/2026).
+// Trạng thái chính vẫn là Chờ duyệt, Đã duyệt, Từ chối, Đã hủy, Hoàn thành của bộ duyệt chung; hết Chờ duyệt thì không còn trạng thái phụ.
+export type RequestSubStatus = 'DRAFTING' | 'CONFIRMING' | 'APPROVAL';
+export const REQUEST_SUB_LABELS: Record<RequestSubStatus, string> = {
   DRAFTING: 'Chờ HR soạn JD',
   CONFIRMING: 'Chờ người tạo xác nhận',
-  PENDING: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt',
-  REJECTED: 'Từ chối',
-  CANCELLED: 'Đã hủy',
-  EXPIRED: 'Hết hạn',
-  COMPLETED: 'Hoàn thành',
+  APPROVAL: 'Chờ người duyệt',
 };
-// Duyệt, từ chối đi qua bộ duyệt chung (core/approval.ts); ở đây là các bước trước đó và việc hủy, hoàn thành.
-export const hiringRequestMachine = createStateMachine<HiringRequestStatus, 'SUBMIT' | 'RETURN' | 'CONFIRM' | 'CANCEL' | 'COMPLETE'>('Nhu cầu', {
+// Duyệt, từ chối, hủy đi qua bộ duyệt chung (core/approval.ts); ở đây là các bước trước khi tới người duyệt.
+export const requestSubMachine = createStateMachine<RequestSubStatus, 'SUBMIT' | 'RETURN' | 'CONFIRM'>('Nhu cầu', {
   SUBMIT: { from: ['DRAFTING'], to: 'CONFIRMING' },
   RETURN: { from: ['CONFIRMING'], to: 'DRAFTING' },
-  CONFIRM: { from: ['CONFIRMING'], to: 'PENDING' },
-  CANCEL: { from: ['DRAFTING', 'CONFIRMING', 'PENDING', 'APPROVED'], to: 'CANCELLED' },
-  COMPLETE: { from: ['APPROVED'], to: 'COMPLETED' },
-}, HIRING_REQUEST_LABELS);
+  CONFIRM: { from: ['CONFIRMING'], to: 'APPROVAL' },
+}, REQUEST_SUB_LABELS);
 
 export type JobStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'CLOSED';
 export type ApplicationStage = 'CONFIRMING' | 'NEW' | 'SCREENING' | 'INTERVIEW' | 'OFFER' | 'HIRED' | 'REJECTED' | 'WITHDRAWN' | 'ANONYMIZED';

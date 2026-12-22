@@ -47,19 +47,19 @@ test('Nhu cầu đi hết luồng: Trưởng phòng tạo, HR lập tiêu chí, 
   await detail.getByRole('button', { name: 'Lưu tiêu chí' }).click();
   await expect(page.getByText('Đã lưu tiêu chí.')).toBeVisible();
   await detail.getByRole('button', { name: 'Gửi người tạo xác nhận' }).click();
-  await expect(page.getByRole('row', { name: /Kiểm thử viên.*Chờ xác nhận/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Kiểm thử viên.*Chờ người tạo xác nhận/ })).toBeVisible();
 
   // Người tạo xác nhận: nhu cầu sang Chờ duyệt, chưa phải Đã duyệt.
   page = await signIn(browser, ACCOUNTS.manager);
   await page.goto('/tuyen-dung/vi-tri');
-  await page.getByRole('row', { name: /Kiểm thử viên.*Chờ xác nhận/ }).click();
+  await page.getByRole('row', { name: /Kiểm thử viên.*Chờ người tạo xác nhận/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận', exact: true }).click();
-  await expect(page.getByRole('row', { name: /Kiểm thử viên.*Chờ duyệt/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Kiểm thử viên.*Chờ người duyệt/ })).toBeVisible();
 
   // Ban giám đốc duyệt theo quy trình mặc định (HR hoặc Ban giám đốc).
   page = await signIn(browser, ACCOUNTS.board);
   await page.goto('/tuyen-dung/vi-tri');
-  await page.getByRole('row', { name: /Kiểm thử viên.*Chờ duyệt/ }).click();
+  await page.getByRole('row', { name: /Kiểm thử viên.*Chờ người duyệt/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Duyệt', exact: true }).click();
   await expect(page.getByText('Đã duyệt nhu cầu.')).toBeVisible();
 });

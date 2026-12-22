@@ -1,7 +1,7 @@
 import { boolean, doublePrecision, index, integer, pgTable, primaryKey, serial, text, unique } from 'drizzle-orm/pg-core';
 import { at, day } from '../../../shared/schema.ts';
-import { departments, employees, positions, type EducationLevel, type WorkType } from '../../core/models/schema.ts';
-import type { ApplicationStage, HiringRequestStatus, CriterionKind, InterviewMode, InterviewResult, InterviewStatus, JobStatus, OfferContract, OfferStatus, Outcome, QuestionSection, QuestionSource, Recommendation, RequestReason, ScorecardStatus } from './policy.ts';
+import { departments, employees, positions, type EducationLevel, type RequestStatus, type WorkType } from '../../core/models/schema.ts';
+import type { ApplicationStage, CriterionKind, InterviewMode, InterviewResult, InterviewStatus, JobStatus, OfferContract, OfferStatus, Outcome, QuestionSection, QuestionSource, Recommendation, RequestReason, RequestSubStatus, ScorecardStatus } from './policy.ts';
 
 export const recRequests = pgTable('rec_requests', {
   id: serial('id').primaryKey(),
@@ -17,7 +17,9 @@ export const recRequests = pgTable('rec_requests', {
   description: text('description'),
   requirements: text('requirements'),
   benefits: text('benefits'),
-  status: text('status').$type<HiringRequestStatus>().notNull(),
+  status: text('status').$type<RequestStatus>().notNull(),
+  // Chỉ có giá trị khi status là PENDING.
+  subStatus: text('sub_status').$type<RequestSubStatus>(),
   // Lúc người tạo xác nhận JD và tiêu chí; để trống ở nhu cầu HR tạo hoặc nhu cầu cũ.
   confirmedAt: at('confirmed_at'),
   decisionReason: text('decision_reason'),

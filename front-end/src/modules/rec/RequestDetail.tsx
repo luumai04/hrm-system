@@ -1,7 +1,7 @@
 import { Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ReasonDialog } from '@/components/data/form';
-import { DataBlock, EmptyBlock, StatusBadge } from '@/components/data/page';
+import { DataBlock, EmptyBlock } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -13,7 +13,7 @@ import { REQUEST_REASONS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { SuggestCriteria } from '@/modules/aie/SuggestCriteria';
 import { CriteriaRows, totalWeight, withInterviewFlag, type Criterion } from './CriteriaRows';
-import { waitingForJob, type RequestRow } from './RequestsPanel';
+import { RequestStatus, waitingForJob, type RequestRow } from './RequestsPanel';
 
 interface Jd {
   description: string;
@@ -43,7 +43,7 @@ const JD_PARTS: { key: keyof Jd; label: string }[] = [
 const STEP_HINTS: Record<string, string> = {
   DRAFTING: 'HR làm rõ JD và lập tiêu chí, trọng số, rồi gửi người tạo nhu cầu xác nhận.',
   CONFIRMING: 'Người tạo nhu cầu xem JD, tiêu chí và trọng số rồi xác nhận hoặc trả lại HR.',
-  PENDING: 'JD và tiêu chí đã được xác nhận, đang chờ người duyệt theo quy trình.',
+  APPROVAL: 'JD và tiêu chí đã được xác nhận, đang chờ người duyệt theo quy trình.',
 };
 
 const jdOf = (row: RequestRow): Jd => ({ description: row.description ?? '', requirements: row.requirements ?? '', benefits: row.benefits ?? '' });
@@ -100,17 +100,17 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
       <DialogHeader>
         <DialogTitle className="flex flex-wrap items-center gap-2">
           {row.positionName}, {row.departmentName}
-          <StatusBadge code={row.status} />
+          <RequestStatus row={row} />
         </DialogTitle>
         <DialogDescription>
           {row.code} · {row.quantity} người · {REQUEST_REASONS[row.reason]} · cần trước {fmtDate(row.neededBy)} · Người tạo: {row.createdByName ?? 'HR'}
         </DialogDescription>
       </DialogHeader>
 
-      {STEP_HINTS[row.status] ? <p className="text-muted-foreground text-sm">{STEP_HINTS[row.status]}</p> : null}
+      {row.status === 'PENDING' && row.subStatus ? <p className="text-muted-foreground text-sm">{STEP_HINTS[row.subStatus]}</p> : null}
       {row.decisionReason ? (
         <p className="tone-warn rounded-lg px-3 py-2 text-sm">
-          <span className="font-medium">{row.status === 'DRAFTING' ? 'Người tạo trả lại: ' : 'Lý do: '}</span>
+          <span className="font-medium">{row.subStatus === 'DRAFTING' ? 'Người tạo trả lại: ' : 'Lý do: '}</span>
           {row.decisionReason}
         </p>
       ) : null}

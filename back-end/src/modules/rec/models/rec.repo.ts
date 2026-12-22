@@ -1,8 +1,8 @@
 import { and, asc, count, desc, eq, getTableColumns, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
-import { departments, employees, positions } from '../../core/models/schema.ts';
-import type { ApplicationStage, CriterionKind, HiringRequestStatus, Outcome, QuestionSection, QuestionSource, ScorecardStatus } from './policy.ts';
+import { departments, employees, positions, type RequestStatus } from '../../core/models/schema.ts';
+import type { ApplicationStage, CriterionKind, RequestSubStatus, Outcome, QuestionSection, QuestionSource, ScorecardStatus } from './policy.ts';
 import { recApplications, recCandidates, recCriteria, recCvs, recInterviewers, recInterviews, recJobQuestions, recJobs, recOffers, recRequestCriteria, recRequests, recScorecardItems, recScorecardQuestions, recScorecards, recStageHistory, type RecApplication, type RecJob } from './schema.ts';
 
 export type RequestInput = Pick<typeof recRequests.$inferInsert, 'departmentId' | 'positionId' | 'quantity' | 'reason' | 'replacedEmployeeId' | 'neededBy' | 'summary' | 'description' | 'requirements' | 'benefits'>;
@@ -21,7 +21,7 @@ export const listRequests = (scope: SQL | undefined) =>
     .leftJoin(employees, eq(employees.id, recRequests.createdById))
     .where(scope)
     .orderBy(desc(recRequests.id));
-export async function insertRequest(values: RequestInput & { code: string; status: HiringRequestStatus; createdById: number | null }) {
+export async function insertRequest(values: RequestInput & { code: string; status: RequestStatus; subStatus: RequestSubStatus | null; createdById: number | null }) {
   const [row] = await db().insert(recRequests).values({ ...values, createdAt: nowStr() }).returning();
   return row;
 }
@@ -37,7 +37,7 @@ export const pendingRequests = () =>
     .from(recRequests)
     .innerJoin(departments, eq(departments.id, recRequests.departmentId))
     .innerJoin(positions, eq(positions.id, recRequests.positionId))
-    .where(eq(recRequests.status, 'PENDING'))
+    .where(and(eq(recRequests.status, 'PENDING'), eq(recRequests.subStatus, 'APPROVAL')))
     .orderBy(asc(recRequests.id));
 export const allocatedQuantity = async (requestId: number, exceptJobId?: number) =>
   Number((await db().select({ n: sql<number>`coalesce(sum(${recJobs.quantity}), 0)::int` }).from(recJobs).where(and(eq(recJobs.requestId, requestId), ne(recJobs.status, 'CLOSED'), exceptJobId ? ne(recJobs.id, exceptJobId) : undefined)))[0].n);
