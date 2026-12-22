@@ -215,3 +215,10 @@ test('API: HR lưu, xem lịch sử và khôi phục; nhân viên không có quy
   assert.equal((await call(path, { method: 'PUT', cookie: staffCookie, body: { form: form() } })).status, 403);
   assert.equal((await call(path)).status, 401);
 });
+
+test('Hai người lưu form cùng lúc thì thành hai phiên bản liên tiếp, không báo lỗi hệ thống', async () => {
+  const type = await freshType('FSC');
+  const actor = await hr();
+  const saved = await Promise.all(['a', 'b', 'c', 'd', 'e'].map((key) => versions().save(actor, type.id, { form: form(field(key, 'text')) })));
+  assert.deepEqual(saved.map((s) => s.version).sort(), [1, 2, 3, 4, 5]);
+});

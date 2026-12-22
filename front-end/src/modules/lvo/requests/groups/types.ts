@@ -73,6 +73,8 @@ export interface Selection {
   lookups?: Partial<Lookups>;
   // Phần nhóm đơn tự vẽ dưới form (ví dụ số ngày nghỉ, số dư sau nghỉ).
   extra?: ReactNode;
+  // Giá trị mặc định theo key trường của loại đang chọn (dựng bằng byBinding); chỉ điền vào ô còn trống.
+  defaults?: Record<string, unknown>;
   submit(answers: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -87,3 +89,7 @@ export interface CreateForm {
 
 export const typeOption = (t: ActiveType): Option => ({ value: `rt:${t.id}`, label: t.name, group: t.groupLabel });
 export const typeIn = (types: ActiveType[], v: FormValues) => types.find((t) => `rt:${t.id}` === v.type);
+
+// Giá trị mặc định theo tên tham số effect -> theo key trường đã gắn, để form đặt key khác vẫn được điền sẵn.
+export const byBinding = (binding: Record<string, string> | null | undefined, values: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(values).flatMap(([param, value]) => (binding?.[param] ? [[binding[param], value]] : [])));

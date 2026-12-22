@@ -8,7 +8,7 @@ import { answerOf } from '../form/create-form';
 import { useTeamPeople } from '../form/SchemaForm';
 import { StaffingImpact } from '../StaffingImpact';
 import { Section } from './section';
-import { typeIn, typeOption, type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection } from './types';
+import { typeIn, typeOption, type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection, byBinding } from './types';
 
 // Đơn sửa công: điều chỉnh chấm công, đổi ca, OT, đi muộn về sớm.
 const ADJUST = 'adjustment';
@@ -64,14 +64,14 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
     selected = {
       form: hiddenKeys.length ? { ...designed.form, fields: designed.form.fields.filter((f) => !hiddenKeys.includes(f.key)) } : designed.form,
       note: designed.description ?? NOTES[base],
+      // Ngày mặc định hôm nay, các ngày đổi bắt đầu rỗng.
+      defaults: byBinding(designed.binding, { date: todayText(), dates: [] }),
       lookups: byDay ? { shifts, shiftHint: !pickedDate ? 'Chọn ngày trước' : day.data && !shifts.length ? 'Ngày này không có ca' : undefined } : teamKey ? { peopleOf: { [teamKey]: team } } : undefined,
       submit: (answers: Record<string, unknown>) => api.post(ENDPOINT[base]!, { requestTypeId: designed.id, answers }),
     };
 
   return {
     options: types.filter((t) => creatable[t.base]).map(typeOption),
-    // Ô của form có tiền tố f_: Ngày mặc định hôm nay, Các ngày đổi bắt đầu rỗng.
-    initial: { f_date: todayText(), f_dates: [] },
     fields: [],
     selected,
   };

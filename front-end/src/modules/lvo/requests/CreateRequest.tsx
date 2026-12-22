@@ -26,13 +26,24 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
   // Gọi hook của từng nhóm theo thứ tự cố định.
   const forms = [absenceGroup.useCreate(context), locationGroup.useCreate(context), attendanceGroup.useCreate(context), hrGroup.useCreate(context), proposalGroup.useCreate(context)];
   // Chọn sẵn loại hệ thống của đơn gốc và điền các ô theo tham số đã gắn của form.
-  const patch = useMemo(() => {
+  const presetPatch = useMemo(() => {
     const type = preset && data?.find((t) => t.base === preset.base && t.isSystem);
     if (!preset || !type?.binding) return undefined;
     const fill = Object.entries(preset.params).flatMap(([param, value]) => (value === undefined || value === null || !type.binding![param] ? [] : [[`f_${type.binding![param]}`, String(value)]]));
     return { type: `rt:${type.id}`, ...Object.fromEntries(fill) };
   }, [preset, data]);
   const selected = forms.map((f) => f.selected).find(Boolean) ?? null;
+  // Chọn loại đơn thì điền giá trị mặc định vào các ô còn trống của form loại đó; ô đã nhập giữ nguyên khi đổi loại.
+  const typeKey = String(draft.type ?? '');
+  const defaults = useMemo(() => {
+    const empty = ([key]: [string, unknown]) => draft[`f_${key}`] === undefined || draft[`f_${key}`] === '';
+    const fill = Object.entries(selected?.defaults ?? {}).filter(empty);
+    return fill.length ? Object.fromEntries(fill.map(([key, value]) => [`f_${key}`, value])) : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typeKey, Boolean(selected)]);
+  const patch = useMemo(() => (presetPatch || defaults ? { ...defaults, ...presetPatch } : undefined), [presetPatch, defaults]);
+  // Mở từ một ngày hay một trang riêng (vd. Công của tôi, OT) thì chỉ chọn được các loại của đơn gốc đó.
+  const allowed = preset ? new Set((data ?? []).filter((t) => t.base === preset.base).map((t) => `rt:${t.id}`)) : null;
   const shared = useLookups(selected?.form ?? NO_FORM);
   const lookups = { ...shared, ...selected?.lookups };
 
@@ -43,7 +54,7 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
   });
 
   const fields: Field[] = [
-    { name: 'type', label: 'Loại đơn', type: 'select', required: true, options: forms.flatMap((f) => f.options), placeholder: 'Chọn loại đơn' },
+    { name: 'type', label: 'Loại đơn', type: 'select', required: true, options: forms.flatMap((f) => f.options).filter((o) => !allowed || allowed.has(o.value)), placeholder: 'Chọn loại đơn' },
     ...forms.flatMap((f) => f.fields),
     ...(selected ? formFields(selected.form, lookups) : []),
   ];

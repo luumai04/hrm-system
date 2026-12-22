@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import type { Binding, FormSchema } from '../../../shared/form/index.ts';
@@ -9,6 +9,9 @@ export interface VersionContent {
   binding: Binding;
   effectConfig: Record<string, string>;
 }
+
+// Khóa đến hết transaction để hai lần lưu cùng lúc của một loại đơn (hay loại nghỉ) lấy số phiên bản lần lượt.
+export const lockVersions = (scope: string, typeId: number) => db().execute(sql`SELECT pg_advisory_xact_lock(hashtext(${scope}), ${typeId})`);
 
 export const current = (requestTypeId: number) =>
   first(db().select().from(requestTypeVersions).where(eq(requestTypeVersions.requestTypeId, requestTypeId)).orderBy(desc(requestTypeVersions.version)).limit(1));

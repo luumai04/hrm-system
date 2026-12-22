@@ -9,7 +9,7 @@ import { TeamAbsenceHint } from '../../AbsenceCalendarPage';
 import { answerOf } from '../form/create-form';
 import { StaffingImpact } from '../StaffingImpact';
 import { Section } from './section';
-import { type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection } from './types';
+import { type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection, byBinding } from './types';
 
 // Đơn vắng mặt: đơn nghỉ theo loại nghỉ.
 interface LeaveDetail {
@@ -127,6 +127,8 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
     selected = {
       form: leaveForm(leaveType, Boolean(fromDate) && fromDate === toDate),
       note: leaveType.description,
+      // Mặc định nghỉ cả ngày mai; đổi loại nghỉ thì ngày đã nhập vẫn giữ.
+      defaults: byBinding(binding, { period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, firstSession: 'ALL', lastSession: 'ALL' }),
       success: autoApprove ? 'Đã tạo và duyệt đơn nghỉ.' : undefined,
       extra: (
         <>
@@ -148,8 +150,7 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
       // Người đã chấm Online không cần đơn làm từ xa; HR vẫn thấy để tạo hộ người khác, tạo cho mình thì API chặn.
       ...(leaveTypes ?? []).filter((t) => t.status === 'ACTIVE' && t.form && !(t.remoteWork && me?.punch.alwaysOnline && !canProxy)).map((t) => ({ value: `leave:${t.id}`, label: t.name, group: 'Đơn vắng mặt' })),
     ],
-    // f_period là ô của form mặc định, mặc định nghỉ ngày mai; đổi loại đơn thì ngày vẫn giữ, người gửi sửa lại.
-    initial: { employeeId: me?.employeeId ? SELF : undefined, f_period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, f_firstSession: 'ALL', f_lastSession: 'ALL' },
+    initial: { employeeId: me?.employeeId ? SELF : undefined },
     fields,
     selected,
   };

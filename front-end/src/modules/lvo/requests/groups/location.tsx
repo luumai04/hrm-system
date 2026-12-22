@@ -5,7 +5,7 @@ import { shiftDate, todayText } from '@/lib/format';
 import { useTeamPeople } from '../form/SchemaForm';
 import { StaffingImpact } from '../StaffingImpact';
 import { Section } from './section';
-import { typeIn, typeOption, type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection } from './types';
+import { typeIn, typeOption, type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection, byBinding } from './types';
 
 // Địa điểm làm việc: Onsite là đi làm ở nơi khác, không phải vắng mặt (chủ dự án chốt 13/12/2026).
 function Detail({ item, showImpact, children }: DetailProps) {
@@ -33,6 +33,8 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
       form: canTeam ? onsite.form : { ...onsite.form, fields: onsite.form.fields.filter((f) => f.key !== members) },
       lookups: members ? { peopleOf: { [members]: team } } : undefined,
       note: onsite.description,
+      // Onsite đi từ ngày mai (phải tạo trước ít nhất một ngày), loại Onsite khách hàng.
+      defaults: byBinding(onsite.binding, { period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, kind: 'CUSTOMER' }),
       success: 'Đã gửi yêu cầu Onsite.',
       // Người vướng lịch bị loại riêng, đơn vẫn tạo cho người còn lại: báo rõ ai bị loại và vì sao.
       submit: async (answers: Record<string, unknown>) => {
@@ -44,8 +46,6 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
   }
   return {
     options: types.filter((t) => t.base === 'onsite' && can('lvo.onsite', 'create')).map(typeOption),
-    // f_period, f_kind là ô của form mặc định: Onsite đi từ ngày mai (phải tạo trước ít nhất một ngày), loại Onsite khách hàng.
-    initial: { f_period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, f_kind: 'CUSTOMER' },
     fields: [],
     selected,
   };

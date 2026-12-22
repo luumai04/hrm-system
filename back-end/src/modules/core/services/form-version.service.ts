@@ -71,6 +71,7 @@ export function createVersioning(store: VersionStore) {
     await store.check?.(typeId, content);
 
     return tx(async () => {
+      await repo.lockVersions(store.fn, typeId);
       const latest = await store.current(typeId);
       // Lưu y hệt bản đang dùng thì không tạo thêm phiên bản.
       if (latest && isDeepStrictEqual({ form: latest.form, binding: latest.binding, effectConfig: latest.effectConfig }, content)) return { ...present(latest), changed: false };
