@@ -21,10 +21,21 @@ export function infoFields(leave: boolean): Field[] {
   ];
 }
 
-export const workflowField = (leave: boolean, workflows: Option[], defaultLeave: string): Field =>
-  leave
-    ? { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', options: workflows, placeholder: defaultLeave, help: 'Bỏ trống là dùng quy trình mặc định của đơn nghỉ' }
-    : { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', required: true, options: workflows, placeholder: 'Chọn quy trình' };
+interface WorkflowOption {
+  id: number;
+  name: string;
+  defaultFor: string | null;
+}
+
+// Loại nghỉ để trống là dùng quy trình mặc định của đơn nghỉ: mục để trống mang đúng tên quy trình đó như ở danh sách,
+// nên quy trình đó không lặp lại trong ô, trừ khi loại đã chọn đích danh nó.
+export function workflowField(leave: boolean, workflows: WorkflowOption[], current: unknown): Field {
+  const options = (rows: WorkflowOption[]): Option[] => rows.map((w) => ({ value: String(w.id), label: w.name }));
+  if (!leave) return { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', required: true, options: options(workflows), placeholder: 'Chọn quy trình' };
+  const fallback = workflows.find((w) => w.defaultFor === 'leave');
+  const shown = workflows.filter((w) => w !== fallback || String(w.id) === String(current ?? ''));
+  return { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', options: options(shown), noneLabel: fallback?.name ?? 'Quy trình mặc định', help: 'Để mục đầu là dùng quy trình mặc định của đơn nghỉ' };
+}
 
 // Loại nghỉ mới: có lương, không trừ phép, cho nửa ngày, báo trước 1 ngày; HR chỉnh ở trang chi tiết.
 export const LEAVE_DEFAULTS = { paid: true, deductAnnual: false, countsAsWork: false, remoteWork: false, requirePunch: false, allowHalfDay: true, noticeDays: 1, backdateDays: 0, maxDays: null, requireAttachment: false, workflowId: null, description: null };

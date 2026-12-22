@@ -26,6 +26,8 @@ export interface Field {
   required?: boolean;
   help?: string;
   placeholder?: string;
+  // Chữ của mục để trống ở ô chọn không bắt buộc, khi để trống có nghĩa riêng (vd. dùng quy trình mặc định).
+  noneLabel?: string;
   full?: boolean;
   // Ẩn trường theo giá trị hiện tại của form.
   when?: (values: FormValues) => boolean;
@@ -59,7 +61,7 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
           <SelectValue placeholder={field.placeholder ?? 'Chọn'} />
         </SelectTrigger>
         <SelectContent>
-          {!field.required ? <SelectItem value={NONE}>Không chọn</SelectItem> : null}
+          {!field.required ? <SelectItem value={NONE}>{field.noneLabel ?? 'Không chọn'}</SelectItem> : null}
           {[...new Set(field.options?.map((o) => o.group))].map((group) => (
             <SelectGroup key={group ?? ''}>
               {group ? <SelectLabel className="text-muted-foreground text-xs">{group}</SelectLabel> : null}

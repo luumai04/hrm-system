@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { workflowField } from './type-form';
 import { filterRows, tagOf, typePath, typeRows, type LeaveType, type RequestType } from './types-admin';
 
 const GROUPS = [
@@ -47,5 +48,27 @@ describe('filterRows', () => {
     expect(filterRows(rows, { status: 'INACTIVE' }).map((r) => r.code)).toEqual(['OTC']);
     expect(filterRows(rows, { q: 'ngày lễ' }).map((r) => r.code)).toEqual(['OTL']);
     expect(filterRows(rows, { q: 'om' }).map((r) => r.code)).toEqual(['OM']);
+  });
+});
+
+describe('ô Quy trình duyệt ở trang chi tiết', () => {
+  const flows = [
+    { id: 1, name: 'Mặc định: Đơn nghỉ', defaultFor: 'leave' },
+    { id: 2, name: 'Nghỉ dài ngày', defaultFor: null },
+    { id: 3, name: 'Mặc định: Yêu cầu OT', defaultFor: 'ot' },
+  ];
+  it('loại nghỉ để trống thì ghi đúng tên quy trình mặc định như ở danh sách, không lặp lại quy trình đó', () => {
+    const field = workflowField(true, flows, undefined);
+    expect(field.noneLabel).toBe('Mặc định: Đơn nghỉ');
+    expect(field.options?.map((o) => o.label)).toEqual(['Nghỉ dài ngày', 'Mặc định: Yêu cầu OT']);
+  });
+  it('loại nghỉ đã chọn đích danh quy trình mặc định thì vẫn hiện quy trình đó', () => {
+    expect(workflowField(true, flows, '1').options?.map((o) => o.value)).toEqual(['1', '2', '3']);
+  });
+  it('loại khác bắt buộc chọn, đủ mọi quy trình', () => {
+    const field = workflowField(false, flows, '3');
+    expect(field.required).toBe(true);
+    expect(field.noneLabel).toBeUndefined();
+    expect(field.options).toHaveLength(3);
   });
 });

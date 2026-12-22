@@ -76,9 +76,8 @@ function Detail({ type, leave, workflows }: { type: LeaveType | RequestType; lea
   );
   const remove = useAction(() => api.delete(path), { refresh, success: 'Đã xóa loại đơn.', onDone: () => navigate(LIST) });
 
-  const defaultLeave = workflows.find((w) => w.defaultFor === 'leave')?.name ?? 'Quy trình mặc định';
   const workflow = workflows.find((w) => String(w.id) === String(values.workflowId ?? '')) ?? (leave ? workflows.find((w) => w.defaultFor === 'leave') : undefined);
-  const flowField = workflowField(leave, workflows.map((w) => ({ value: String(w.id), label: w.name })), defaultLeave);
+  const flowField = workflowField(leave, workflows, values.workflowId);
   const hasForm = designed.enabled;
 
   return (
