@@ -1,0 +1,56 @@
+import { Plus, Trash2 } from 'lucide-react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
+import { FilterSelect } from '@/components/data/form';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { useFetch } from '@/lib/hooks';
+import { CRITERION_KINDS, toOptions } from '@/lib/labels';
+
+export interface Criterion {
+  name: string;
+  groupName: string;
+  level: string;
+  weight: number;
+  kind: 'REQUIRED' | 'PREFERRED';
+  // Chỉ đánh giá khi phỏng vấn, AI bỏ qua khi chấm CV (chốt 13/12/2026).
+  interviewOnly: boolean;
+}
+
+export const totalWeight = (rows: Criterion[]) => rows.reduce((sum, r) => sum + Number(r.weight), 0);
+// Gợi ý của AI không có cờ "Chỉ PV".
+export const withInterviewFlag = (picked: Omit<Criterion, 'interviewOnly'>[]): Criterion[] => picked.map((p) => ({ ...p, interviewOnly: false }));
+
+// Bảng sửa tiêu chí và trọng số, dùng chung cho vị trí và nhu cầu tuyển dụng.
+export function CriteriaRows({ rows, setRows, canEdit, actions }: { rows: Criterion[]; setRows: Dispatch<SetStateAction<Criterion[]>>; canEdit: boolean; actions?: ReactNode }) {
+  const { data: groups } = useFetch<{ key: string; value: string[] }[]>(canEdit ? '/settings/rec' : null);
+  const groupOptions = (groups?.find((g) => g.key === 'rec.criteria_groups')?.value ?? []).map((value) => ({ value, label: value }));
+  const change = (index: number, patch: Partial<Criterion>) => setRows((list) => list.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  return (
+    <>
+      <div className="space-y-2">
+        {rows.map((row, index) => (
+          <div key={index} className="grid gap-2 sm:grid-cols-[2fr_1fr_2fr_70px_110px_80px_auto] sm:items-center">
+            <Input aria-label="Tên tiêu chí" placeholder="Tên tiêu chí" disabled={!canEdit} value={row.name} onChange={(e) => change(index, { name: e.target.value })} />
+            <FilterSelect value={row.groupName} onChange={(groupName) => change(index, { groupName })} options={groupOptions} placeholder="Nhóm" className="w-full" />
+            <Input aria-label="Mức yêu cầu" placeholder="Mức yêu cầu" disabled={!canEdit} value={row.level} onChange={(e) => change(index, { level: e.target.value })} />
+            <Input aria-label="Trọng số" type="number" disabled={!canEdit} value={row.weight} onChange={(e) => change(index, { weight: Number(e.target.value) })} />
+            <FilterSelect value={row.kind} onChange={(kind) => change(index, { kind: (kind || 'PREFERRED') as Criterion['kind'] })} options={toOptions(CRITERION_KINDS)} placeholder="Loại" className="w-full" />
+            <label className="flex items-center gap-1.5 text-sm" title="Chỉ đánh giá khi phỏng vấn, AI không chấm tiêu chí này từ CV">
+              <Checkbox disabled={!canEdit} checked={row.interviewOnly} onCheckedChange={(v) => change(index, { interviewOnly: v === true })} />
+              Chỉ PV
+            </label>
+            {canEdit ? <Button variant="ghost" size="icon" aria-label="Xóa tiêu chí" onClick={() => setRows((list) => list.filter((_, i) => i !== index))}><Trash2 /></Button> : null}
+          </div>
+        ))}
+      </div>
+      {canEdit ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setRows([...rows, { name: '', groupName: '', level: '', weight: 0, kind: 'PREFERRED', interviewOnly: false }])}><Plus />Thêm tiêu chí</Button>
+          {actions}
+        </div>
+      ) : null}
+      {rows.length ? <p className="text-muted-foreground mt-3 text-xs">Tiêu chí "Chỉ PV" (giao tiếp, thái độ...) chỉ chấm trong phiếu phỏng vấn; AI chấm CV trên các tiêu chí còn lại.</p> : null}
+    </>
+  );
+}

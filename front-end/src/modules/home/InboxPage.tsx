@@ -10,7 +10,7 @@ import { useAction, useFetch } from '@/lib/hooks';
 import type { FieldValue } from '@/lib/request-fields';
 
 export interface InboxItem {
-  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'recruit' | 'profile' | 'offer' | 'proposal' | 'hr-service';
+  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'hiring-request' | 'profile' | 'offer' | 'proposal' | 'hr-service';
   id: number;
   code: string;
   employeeName: string;
@@ -42,13 +42,13 @@ export const INBOX_ENDPOINTS: Record<InboxItem['type'], string> = {
   resignation: '/resignations',
   proposal: '/proposals',
   'hr-service': '/hr-services',
-  recruit: '/rec/requests',
+  'hiring-request': '/rec/requests',
   profile: '/profile-requests',
   offer: '/rec/offers',
 };
 
 // Việc duyệt của Tuyển dụng không thuộc trang Đơn từ (và số trên menu Đơn từ).
-export const isRequestItem = (item: { type: string }) => item.type !== 'recruit' && item.type !== 'offer';
+export const isRequestItem = (item: { type: string }) => item.type !== 'hiring-request' && item.type !== 'offer';
 
 export function InboxList({ items }: { items: InboxItem[] }) {
   const [rejecting, setRejecting] = useState<InboxItem | null>(null);
@@ -79,7 +79,7 @@ export function InboxList({ items }: { items: InboxItem[] }) {
               ) : null}
               {item.link ? (
                 <Link to={item.link} className="text-primary text-xs font-medium hover:underline">
-                  Xem hồ sơ và file đính kèm
+                  {item.type === 'hiring-request' ? 'Xem JD và tiêu chí' : 'Xem hồ sơ và file đính kèm'}
                 </Link>
               ) : null}
             </div>

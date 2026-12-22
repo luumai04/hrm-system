@@ -128,7 +128,7 @@ function JobCard({ job, onOpen }: { job: JobRow; onOpen: () => void }) {
 }
 
 const NEW_JOB: FormValues = { quantity: 1, workType: 'FULL_TIME' };
-const fromRequest = (r: RequestRow): FormValues => ({ ...NEW_JOB, title: r.positionName, requestId: String(r.id), departmentId: String(r.departmentId), positionId: String(r.positionId), quantity: r.quantity - r.allocated });
+const fromRequest = (r: RequestRow): FormValues => ({ ...NEW_JOB, title: r.positionName, requestId: String(r.id), departmentId: String(r.departmentId), positionId: String(r.positionId), quantity: r.quantity - r.allocated, description: r.description ?? '', requirements: r.requirements ?? '', benefits: r.benefits ?? '' });
 
 // Chọn "Từ nhu cầu" trong form thì điền sẵn phòng ban, chức danh, số người còn lại, khỏi nhập lại.
 function useRequestPrefill() {

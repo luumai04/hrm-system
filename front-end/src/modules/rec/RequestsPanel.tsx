@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { FormDialog, ReasonDialog, type FormValues } from '@/components/data/form';
+import { useSearchParams } from 'react-router-dom';
+import { FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
@@ -9,6 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtDate } from '@/lib/format';
 import { useAction, useFetch, useOptions } from '@/lib/hooks';
 import { REQUEST_REASONS, toOptions } from '@/lib/labels';
+import { RequestDetail } from './RequestDetail';
 
 export interface RequestRow {
   id: number;
@@ -25,26 +27,37 @@ export interface RequestRow {
   reason: string;
   status: string;
   summary: string;
+  description: string | null;
+  requirements: string | null;
+  benefits: string | null;
 }
 
 // Nhu cầu còn việc phải làm: chờ duyệt, hoặc đã duyệt mà chưa mở đủ vị trí.
 export const waitingForJob = (r: RequestRow) => r.status === 'APPROVED' && r.allocated < r.quantity;
-const isOpen = (r: RequestRow) => r.status === 'PENDING' || waitingForJob(r);
+// Nhu cầu chưa xong: đang soạn JD, chờ xác nhận, chờ duyệt, hoặc đã duyệt mà chưa mở đủ vị trí.
+const isOpen = (r: RequestRow) => ['DRAFTING', 'CONFIRMING', 'PENDING'].includes(r.status) || waitingForJob(r);
 
 // F01: nhu cầu tuyển dụng nằm ở đầu trang Vị trí (chốt 15/12/2026), duyệt xong mở vị trí ngay trên dòng đó.
 export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) => void }) {
   const { can } = useAuth();
   const [creating, setCreating] = useState(false);
-  const [rejecting, setRejecting] = useState<RequestRow | null>(null);
+  const [params, setParams] = useSearchParams();
+  // Thông báo và hộp duyệt mở thẳng một nhu cầu qua ?nhucau=.
+  const viewing = Number(params.get('nhucau')) || null;
+  const view = (id: number | null) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (id) next.set('nhucau', String(id));
+      else next.delete('nhucau');
+      return next;
+    }, { replace: true });
   const [showAll, setShowAll] = useState(false);
   const query = useFetch<RequestRow[]>('/rec/requests');
   const canCreate = can('rec.request', 'create');
   const departments = useOptions('/departments', { status: 'ACTIVE' });
   const positions = useOptions('/positions', { status: 'ACTIVE' });
   const refresh = ['/rec', '/home'];
-  const create = useAction((v: FormValues) => api.post('/rec/requests', v), { refresh, success: 'Đã gửi nhu cầu.', onDone: () => setCreating(false) });
-  const approve = useAction((id: number) => api.post(`/rec/requests/${id}/approve`), { refresh, success: 'Đã duyệt nhu cầu.' });
-  const reject = useAction((reason: string) => api.post(`/rec/requests/${rejecting?.id}/reject`, { reason }), { refresh, success: 'Đã từ chối.', onDone: () => setRejecting(null) });
+  const create = useAction((v: FormValues) => api.post('/rec/requests', v), { refresh, success: 'Đã tạo nhu cầu, HR sẽ làm rõ JD và lập tiêu chí.', onDone: () => setCreating(false) });
   const all = query.data ?? [];
   const open = all.filter(isOpen);
   const closed = all.length - open.length;
@@ -74,6 +87,7 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
             <DataTable
               rows={showAll ? all : open}
               rowKey={(r) => r.id}
+              onRowClick={(r) => view(r.id)}
               empty="Không có nhu cầu chờ duyệt hoặc chờ mở vị trí."
               columns={[
                 {
@@ -93,17 +107,7 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
                 { header: 'Hạn cần', cell: (r) => <span className="num">{fmtDate(r.neededBy)}</span> },
                 { header: 'Trạng thái', cell: (r) => (waitingForJob(r) ? <StatusBadge tone="warn" label={r.allocated ? `Còn ${r.quantity - r.allocated} người chưa mở vị trí` : 'Chờ mở vị trí'} /> : <StatusBadge code={r.status} />) },
               ]}
-              actions={(r) => (
-                <>
-                  {r.status === 'PENDING' && can('rec.request', 'approve') ? (
-                    <>
-                      <Button size="sm" variant="outline" onClick={() => setRejecting(r)}>Từ chối</Button>
-                      <Button size="sm" disabled={approve.isPending} onClick={() => approve.mutate(r.id)}>Duyệt</Button>
-                    </>
-                  ) : null}
-                  {waitingForJob(r) && can('rec.job', 'create') ? <Button size="sm" onClick={() => onOpenJob(r)}>Mở vị trí</Button> : null}
-                </>
-              )}
+              actions={(r) => (waitingForJob(r) && can('rec.job', 'create') ? <Button size="sm" onClick={() => onOpenJob(r)}>Mở vị trí</Button> : null)}
             />
           )
         }
@@ -123,10 +127,13 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
           { name: 'reason', label: 'Lý do', type: 'select', required: true, options: toOptions(REQUEST_REASONS) },
           { name: 'neededBy', label: 'Hạn cần người', type: 'date', required: true },
           { name: 'summary', label: 'Yêu cầu tóm tắt', type: 'textarea', required: true, full: true },
+          { name: 'description', label: 'Mô tả công việc (JD nháp)', type: 'textarea', full: true, help: 'Viết nháp việc cần làm, yêu cầu và quyền lợi. HR sẽ làm rõ và lập tiêu chí, rồi nhờ bạn xác nhận.' },
+          { name: 'requirements', label: 'Yêu cầu ứng viên', type: 'textarea', full: true },
+          { name: 'benefits', label: 'Quyền lợi', type: 'textarea', full: true },
         ]}
         onSubmit={(v) => create.mutate(v)}
       />
-      <ReasonDialog open={Boolean(rejecting)} onOpenChange={() => setRejecting(null)} title="Từ chối nhu cầu" submitLabel="Từ chối" busy={reject.isPending} onSubmit={(reason) => reject.mutate(reason)} />
+      {viewing ? <RequestDetail id={viewing} onClose={() => view(null)} onOpenJob={onOpenJob} /> : null}
     </Panel>
   );
 }

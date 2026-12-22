@@ -17,10 +17,10 @@ export interface SuggestedCriterion {
 }
 
 // F02.1: chỉ là gợi ý; dòng được chọn đưa vào ô soạn tiêu chí, HR sửa rồi mới lưu (BR-AIE-04).
-export function SuggestCriteria({ jobId, onPick }: { jobId: number; onPick: (rows: SuggestedCriterion[]) => void }) {
+export function SuggestCriteria({ url, onPick }: { url: string; onPick: (rows: SuggestedCriterion[]) => void }) {
   const [items, setItems] = useState<SuggestedCriterion[] | null>(null);
   const [skipped, setSkipped] = useState<string[]>([]);
-  const suggest = useAction(() => api.post<SuggestedCriterion[]>(`/aie/jobs/${jobId}/suggest-criteria`), {
+  const suggest = useAction(() => api.post<SuggestedCriterion[]>(url), {
     onDone: (rows: SuggestedCriterion[]) => {
       setSkipped([]);
       setItems(rows);
@@ -30,7 +30,7 @@ export function SuggestCriteria({ jobId, onPick }: { jobId: number; onPick: (row
   const toggle = (name: string) => setSkipped((list) => (list.includes(name) ? list.filter((x) => x !== name) : [...list, name]));
   return (
     <>
-      <Button variant="outline" size="sm" className="mt-3 ml-2" disabled={suggest.isPending} onClick={() => suggest.mutate()}>
+      <Button variant="outline" size="sm" disabled={suggest.isPending} onClick={() => suggest.mutate()}>
         <Sparkles />{suggest.isPending ? 'Đang phân tích JD...' : 'Gợi ý từ JD'}
       </Button>
       <Dialog open={Boolean(items)} onOpenChange={() => setItems(null)}>

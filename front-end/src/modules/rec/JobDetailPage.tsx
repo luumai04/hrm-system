@@ -20,18 +20,9 @@ import { AiRanking } from '@/modules/aie/AiRanking';
 import { TalentPool } from '@/modules/aie/TalentPool';
 import { SuggestCriteria } from '@/modules/aie/SuggestCriteria';
 import { AddCandidate } from './AddCandidate';
+import { CriteriaRows, totalWeight, withInterviewFlag, type Criterion } from './CriteriaRows';
 import { Deadline, jobStatusLabel, useJobFields, type JobRow } from './JobsPage';
 import { PipelineBoard, type BoardCard } from './PipelineBoard';
-
-interface Criterion {
-  name: string;
-  groupName: string;
-  level: string;
-  weight: number;
-  kind: 'REQUIRED' | 'PREFERRED';
-  // Chỉ đánh giá khi phỏng vấn, AI bỏ qua khi chấm CV (chốt 13/12/2026).
-  interviewOnly: boolean;
-}
 
 interface JobQuestion {
   question: string;
@@ -129,15 +120,12 @@ function CriteriaEditor({ job }: { job: JobDetail }) {
   const { can } = useAuth();
   const canEdit = can('rec.criteria', 'update');
   const [rows, setRows] = useState<Criterion[]>(job.criteria);
-  const { data: groups } = useFetch<{ key: string; value: string[] }[]>(canEdit ? '/settings/rec' : null);
   const { data: jobs } = useFetch<JobRow[]>('/rec/jobs');
   const [copyFrom, setCopyFrom] = useState('');
   useEffect(() => setRows(job.criteria), [job.criteria]);
-  const groupOptions = (groups?.find((g) => g.key === 'rec.criteria_groups')?.value ?? []).map((value) => ({ value, label: value }));
   const save = useAction(() => api.put(`/rec/jobs/${job.id}/criteria`, rows), { refresh: `/rec/jobs/${job.id}`, success: 'Đã lưu bộ tiêu chí.' });
   const copy = useAction(() => api.post(`/rec/jobs/${job.id}/criteria/copy`, { fromJobId: Number(copyFrom) }), { refresh: `/rec/jobs/${job.id}`, success: 'Đã sao chép bộ tiêu chí.' });
-  const total = rows.reduce((sum, r) => sum + Number(r.weight), 0);
-  const change = (index: number, patch: Partial<Criterion>) => setRows((list) => list.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  const total = totalWeight(rows);
   return (
     <Panel
       title={<span>Bộ tiêu chí <span className={cn('num text-sm font-normal', total === 100 ? 'text-muted-foreground' : 'text-destructive')}>tổng {total}%</span></span>}
@@ -149,25 +137,12 @@ function CriteriaEditor({ job }: { job: JobDetail }) {
           <Button size="sm" variant="outline" disabled={!copyFrom} onClick={() => copy.mutate()}>Sao chép</Button>
         </div>
       ) : null}
-      <div className="space-y-2">
-        {rows.map((row, index) => (
-          <div key={index} className="grid gap-2 sm:grid-cols-[2fr_1fr_2fr_70px_110px_80px_auto] sm:items-center">
-            <Input aria-label="Tên tiêu chí" placeholder="Tên tiêu chí" disabled={!canEdit} value={row.name} onChange={(e) => change(index, { name: e.target.value })} />
-            <FilterSelect value={row.groupName} onChange={(groupName) => change(index, { groupName })} options={groupOptions} placeholder="Nhóm" className="w-full" />
-            <Input aria-label="Mức yêu cầu" placeholder="Mức yêu cầu" disabled={!canEdit} value={row.level} onChange={(e) => change(index, { level: e.target.value })} />
-            <Input aria-label="Trọng số" type="number" disabled={!canEdit} value={row.weight} onChange={(e) => change(index, { weight: Number(e.target.value) })} />
-            <FilterSelect value={row.kind} onChange={(kind) => change(index, { kind: (kind || 'PREFERRED') as Criterion['kind'] })} options={toOptions(CRITERION_KINDS)} placeholder="Loại" className="w-full" />
-            <label className="flex items-center gap-1.5 text-sm" title="Chỉ đánh giá khi phỏng vấn, AI không chấm tiêu chí này từ CV">
-              <Checkbox disabled={!canEdit} checked={row.interviewOnly} onCheckedChange={(v) => change(index, { interviewOnly: v === true })} />
-              Chỉ PV
-            </label>
-            {canEdit ? <Button variant="ghost" size="icon" aria-label="Xóa tiêu chí" onClick={() => setRows((list) => list.filter((_, i) => i !== index))}><Trash2 /></Button> : null}
-          </div>
-        ))}
-      </div>
-      {canEdit ? <Button variant="outline" size="sm" className="mt-3" onClick={() => setRows([...rows, { name: '', groupName: '', level: '', weight: 0, kind: 'PREFERRED', interviewOnly: false }])}><Plus />Thêm tiêu chí</Button> : null}
-      {canEdit && can('aie.result', 'update') ? <SuggestCriteria jobId={job.id} onPick={(picked) => setRows((list) => [...list, ...picked.map((p) => ({ ...p, interviewOnly: false }))])} /> : null}
-      {rows.length ? <p className="text-muted-foreground mt-3 text-xs">Tiêu chí "Chỉ PV" (giao tiếp, thái độ...) chỉ chấm trong phiếu phỏng vấn; AI chấm CV trên các tiêu chí còn lại.</p> : null}
+      <CriteriaRows
+        rows={rows}
+        setRows={setRows}
+        canEdit={canEdit}
+        actions={canEdit && can('aie.result', 'update') ? <SuggestCriteria url={`/aie/jobs/${job.id}/suggest-criteria`} onPick={(picked) => setRows((list) => [...list, ...withInterviewFlag(picked)])} /> : null}
+      />
       {!rows.length && !canEdit ? <EmptyBlock>Chưa có bộ tiêu chí.</EmptyBlock> : null}
     </Panel>
   );
