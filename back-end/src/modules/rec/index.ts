@@ -88,7 +88,6 @@ export function createRecModule({ core, events, notifier, availability, question
     tools: createRecTools({ hiring, candidates, pipeline, interviews }),
     services: { hiring, candidates, interviews, pipeline, offers },
     api: {
-      pendingRequests: repo.pendingRequests,
       // Trang Tổng quan: phiếu đánh giá chưa nộp (HOME-02) và thư mời nhận việc chờ ứng viên trả lời.
       pendingScorecards: (employeeId: number) => repo.pendingScorecardsOf(employeeId, nowStr()),
       sentOffersCount: repo.sentOffersCount,

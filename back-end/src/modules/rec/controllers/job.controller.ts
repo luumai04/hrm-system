@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { blankToNull, controller, dateStr, id, idParam, optionalId, optionalText, parse } from '../../../shared/http.ts';
 import type { HiringService } from '../services/hiring.service.ts';
-import { educationLevel } from './schemas.ts';
+import { criterionSchema, educationLevel } from './schemas.ts';
 
 const jobSchema = z.object({
   title: z.string().trim().min(1, 'Vui lòng nhập tiêu đề.').max(200),
@@ -20,15 +20,6 @@ const jobSchema = z.object({
   salaryMax: blankToNull(z.coerce.number().int().min(0, 'Mức lương không âm.')),
   experience: optionalText(100),
   educationLevel: blankToNull(educationLevel),
-});
-
-const criterionSchema = z.object({
-  name: z.string().trim().min(1, 'Vui lòng nhập tên tiêu chí.').max(100),
-  groupName: z.string().trim().min(1, 'Vui lòng chọn nhóm.'),
-  level: z.string().trim().min(1, 'Vui lòng nhập mức yêu cầu.').max(200),
-  weight: z.coerce.number().int().min(1).max(100),
-  kind: z.enum(['REQUIRED', 'PREFERRED']).default('PREFERRED'),
-  interviewOnly: z.boolean().default(false),
 });
 
 const questionSchema = z.object({

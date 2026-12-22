@@ -18,7 +18,7 @@ const cv = () => ({ buffer: Buffer.from('%PDF'), originalname: 'cv.pdf', mimetyp
 
 const candidate = (overrides = {}) => ({ fullName: 'Phạm Gia Hân', email: 'han@ungvien.vn', phone: '0912345678', source: 'LinkedIn', referrerId: null, consent: true, note: 'Ghi chú nội bộ', birthDate: '1998-04-12', expectedSalary: 25_000_000, currentCompany: 'Công ty ABC', ...overrides });
 
-const requestInput = (overrides = {}) => ({ departmentId: f.department.id, positionId: f.position.id, quantity: 1, reason: 'NEW' as const, replacedEmployeeId: null, neededBy: '2026-12-31', summary: 'Cần 1 lập trình viên', ...overrides });
+const requestInput = (overrides = {}) => ({ departmentId: f.department.id, positionId: f.position.id, quantity: 1, reason: 'NEW' as const, replacedEmployeeId: null, neededBy: '2026-12-31', summary: 'Cần 1 lập trình viên', description: null, requirements: null, benefits: null, ...overrides });
 
 before(async () => {
   setClock('2026-11-02 09:00:00');
@@ -31,13 +31,12 @@ after(async () => {
   await closeDb();
 });
 
-test('BR-REC-01: Manager chỉ tạo nhu cầu phòng ban mình, chờ HR duyệt; HR tạo thì duyệt ngay', async () => {
+test('BR-REC-01: Manager chỉ tạo nhu cầu phòng ban mình; HR tạo thì duyệt ngay (luồng đủ bước ở rec-request-flow)', async () => {
   const other = (await c.modules.core.services.org.createDepartment(SYSTEM_HR, { code: 'KD', name: 'Kinh doanh', parentId: null, headEmployeeId: null, description: null }))!;
   await expectCode('VALIDATION', async () => rec().hiring.createRequest(await manager(), requestInput({ departmentId: other.id })));
   const row = await rec().hiring.createRequest(await manager(), requestInput());
-  assert.equal(row.status, 'PENDING');
-  await expectCode('VALIDATION', async () => rec().hiring.decideRequest(await hr(), row.id, 'REJECT'));
-  assert.equal((await rec().hiring.decideRequest(await hr(), row.id, 'APPROVE'))?.status, 'APPROVED');
+  assert.equal(row.status, 'DRAFTING');
+  await expectCode('INVALID_STATE', async () => rec().hiring.approveRequest(await hr(), row.id));
   assert.equal((await rec().hiring.createRequest(await hr(), requestInput()))?.status, 'APPROVED');
 });
 

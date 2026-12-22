@@ -56,21 +56,7 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
       const warning = item.type === 'leave' || item.type === 'onsite' || item.type === 'shift-change' ? await lvo.staffingWarning(item.type, item.id) : null;
       items.push({ ...item, ...(await core.approvalSummary(item.type as ApprovalType, request)), warning });
     }
-    if (!has(actor, 'rec.request', 'approve')) return items;
-    const recruit = await rec.pendingRequests();
-    return [
-      ...items,
-      ...recruit.map((r) => ({
-        type: 'recruit' as const,
-        id: r.id,
-        code: r.code,
-        employeeName: r.departmentName,
-        title: `Nhu cầu tuyển ${r.quantity} ${r.positionName}`,
-        detail: `Hạn cần người ${dmy(r.neededBy)}`,
-        reason: r.summary,
-        createdAt: r.createdAt,
-      })),
-    ];
+    return items;
   }
 
   // Trang đầu theo vai trò: mỗi khối chỉ có mặt khi người dùng có quyền tương ứng.
@@ -114,7 +100,7 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     const openJobs = (await rec.listJobs(actor)).filter((j) => j.status === 'OPEN');
     const expiring = (await core.expiringContracts(actor)).filter((c) => c.status !== 'EXPIRED');
     const overdue = await overdueItems();
-    const pending = (await collect((await core.activeEmployees()).map((e) => e.id))).length + (await rec.pendingRequests()).length;
+    const pending = (await collect((await core.activeEmployees()).map((e) => e.id))).length;
 
     // Chỉ số của một phạm vi (cả công ty hoặc một phòng ban).
     const snapshot = (department?: string) => ({

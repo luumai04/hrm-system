@@ -21,7 +21,7 @@ const proposal = (code: string, name: string): SeedType => ({
 });
 
 // Loại hệ thống của từng đơn gốc ngoài loại nghỉ (mã trùng tiền tố mã đơn), kèm loại tạo thêm một lần cùng loại hệ thống.
-export const SEED_TYPES: { base: Exclude<ApprovalType, 'leave' | 'offer'>; system: SeedType; extras?: SeedType[] }[] = [
+export const SEED_TYPES: { base: Exclude<ApprovalType, 'leave' | 'offer' | 'hiring-request'>; system: SeedType; extras?: SeedType[] }[] = [
   { base: 'onsite', system: { code: 'OS', name: 'Onsite' } },
   { base: 'ot', system: { code: 'OT', name: 'Làm thêm giờ' } },
   { base: 'adjustment', system: { code: 'DCC', name: 'Điều chỉnh chấm công' } },

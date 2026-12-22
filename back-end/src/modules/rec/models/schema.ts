@@ -1,7 +1,7 @@
 import { boolean, doublePrecision, index, integer, pgTable, primaryKey, serial, text, unique } from 'drizzle-orm/pg-core';
 import { at, day } from '../../../shared/schema.ts';
-import { departments, employees, positions, type EducationLevel, type RequestStatus, type WorkType } from '../../core/models/schema.ts';
-import type { ApplicationStage, CriterionKind, InterviewMode, InterviewResult, InterviewStatus, JobStatus, OfferContract, OfferStatus, Outcome, QuestionSection, QuestionSource, Recommendation, RequestReason, ScorecardStatus } from './policy.ts';
+import { departments, employees, positions, type EducationLevel, type WorkType } from '../../core/models/schema.ts';
+import type { ApplicationStage, HiringRequestStatus, CriterionKind, InterviewMode, InterviewResult, InterviewStatus, JobStatus, OfferContract, OfferStatus, Outcome, QuestionSection, QuestionSource, Recommendation, RequestReason, ScorecardStatus } from './policy.ts';
 
 export const recRequests = pgTable('rec_requests', {
   id: serial('id').primaryKey(),
@@ -13,11 +13,29 @@ export const recRequests = pgTable('rec_requests', {
   replacedEmployeeId: integer('replaced_employee_id').references(() => employees.id),
   neededBy: day('needed_by').notNull(),
   summary: text('summary').notNull(),
-  status: text('status').$type<RequestStatus>().notNull(),
+  // Ba phần JD người tạo viết nháp, HR làm rõ; chép sang vị trí khi mở (chốt 22/12/2026).
+  description: text('description'),
+  requirements: text('requirements'),
+  benefits: text('benefits'),
+  status: text('status').$type<HiringRequestStatus>().notNull(),
+  // Lúc người tạo xác nhận JD và tiêu chí; để trống ở nhu cầu HR tạo hoặc nhu cầu cũ.
+  confirmedAt: at('confirmed_at'),
   decisionReason: text('decision_reason'),
   decidedAt: at('decided_at'),
   createdById: integer('created_by_id'),
   createdAt: at('created_at').notNull(),
+});
+
+// Tiêu chí HR sinh từ JD của nhu cầu; chép sang vị trí khi mở, cùng dạng với rec_criteria.
+export const recRequestCriteria = pgTable('rec_request_criteria', {
+  id: serial('id').primaryKey(),
+  requestId: integer('request_id').notNull().references(() => recRequests.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  groupName: text('group_name').notNull(),
+  level: text('level').notNull(),
+  weight: integer('weight').notNull(),
+  kind: text('kind').$type<CriterionKind>().notNull().default('PREFERRED'),
+  interviewOnly: boolean('interview_only').notNull().default(false),
 });
 
 export const recJobs = pgTable('rec_jobs', {

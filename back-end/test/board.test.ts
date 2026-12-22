@@ -168,16 +168,24 @@ test('Duyệt đơn của người mình quản lý trực tiếp như một Man
   assert.equal((await lvo().leaves.approve(await board(), leave.id))?.status, 'APPROVED');
 });
 
-test('Nhu cầu tuyển dụng: HR và Ban giám đốc cùng được báo, ai duyệt trước cũng được', async () => {
-  const input = { departmentId: f.department.id, positionId: f.position.id, quantity: 2, reason: 'NEW' as const, replacedEmployeeId: null, neededBy: '2027-01-15', summary: 'Tuyển thêm lập trình viên' };
-  const first = await rec().hiring.createRequest(await manager(), input);
+test('Nhu cầu tuyển dụng: sau khi người tạo xác nhận, HR và Ban giám đốc cùng được báo, ai duyệt trước cũng được', async () => {
+  const input = { departmentId: f.department.id, positionId: f.position.id, quantity: 2, reason: 'NEW' as const, replacedEmployeeId: null, neededBy: '2027-01-15', summary: 'Tuyển thêm lập trình viên', description: 'Viết API', requirements: 'Biết Node.js', benefits: 'Thưởng quý' };
+  const criteria = [{ name: 'Node.js', groupName: 'Kỹ năng chuyên môn', level: 'Từ 2 năm', weight: 100, kind: 'REQUIRED' as const, interviewOnly: false }];
+  const confirmed = async () => {
+    const row = await rec().hiring.createRequest(await manager(), input);
+    assert.equal(row.status, 'DRAFTING');
+    await rec().hiring.saveRequestCriteria(await hr(), row.id, criteria);
+    await rec().hiring.submitRequest(await hr(), row.id);
+    return rec().hiring.confirmRequest(await manager(), row.id);
+  };
+  const first = (await confirmed())!;
   assert.equal(first.status, 'PENDING');
-  assert.ok((await titlesFor('board@test.vn')).includes('Có nhu cầu tuyển dụng chờ duyệt'));
-  assert.ok((await titlesFor('hr@test.vn')).includes('Có nhu cầu tuyển dụng chờ duyệt'));
-  assert.ok((await c.modules.home.services.home.inbox(await board())).some((i) => i.type === 'recruit'));
-  assert.equal((await rec().hiring.decideRequest(await board(), first.id, 'APPROVE'))?.status, 'APPROVED');
-  const second = await rec().hiring.createRequest(await manager(), input);
-  assert.equal((await rec().hiring.decideRequest(await hr(), second.id, 'APPROVE'))?.status, 'APPROVED');
+  assert.ok((await titlesFor('board@test.vn')).includes(`Nhu cầu ${first.code} chờ bạn duyệt`));
+  assert.ok((await titlesFor('hr@test.vn')).includes(`Nhu cầu ${first.code} chờ bạn duyệt`));
+  assert.ok((await c.modules.home.services.home.inbox(await board())).some((i) => i.type === 'hiring-request'));
+  assert.equal((await rec().hiring.approveRequest(await board(), first.id))?.status, 'APPROVED');
+  const second = (await confirmed())!;
+  assert.equal((await rec().hiring.approveRequest(await hr(), second.id))?.status, 'APPROVED');
 });
 
 test('Tổng quan điều hành: chỉ số khớp bảng công, quân số và hợp đồng; so với kỳ trước; phòng ban cộng lại bằng toàn công ty', async () => {

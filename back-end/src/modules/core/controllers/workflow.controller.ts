@@ -6,7 +6,7 @@ import { APPROVAL_TYPES } from '../services/approval.ts';
 import { MAX_LEVELS, type WorkflowService } from '../services/workflow.service.ts';
 
 // Offer duyệt theo quy trình mặc định của nó, không phải loại đơn nhân viên tạo.
-const baseSchema = z.enum(Object.keys(APPROVAL_TYPES).filter((t) => t !== 'offer') as [ApprovalType, ...ApprovalType[]]);
+const baseSchema = z.enum(Object.keys(APPROVAL_TYPES).filter((t) => t !== 'offer' && t !== 'hiring-request') as [ApprovalType, ...ApprovalType[]]);
 const approverSchema = z.object({
   kind: z.enum(['MANAGER', 'UPPER_MANAGER', 'HEAD', 'ROLE', 'EMPLOYEE']),
   roleId: id.nullish(),

@@ -1,7 +1,29 @@
 import { round2 } from '../../../shared/clock.ts';
 import { createStateMachine } from '../../../shared/state-machine.ts';
+import type { RequestStatus } from '../../core/models/schema.ts';
 
 export type RequestReason = 'REPLACE' | 'EXPAND' | 'NEW';
+// Nhu cầu đi qua hai bước trước khi vào bộ duyệt chung: HR soạn JD rồi người tạo xác nhận (chốt 22/12/2026).
+export type HiringRequestStatus = RequestStatus | 'DRAFTING' | 'CONFIRMING';
+export const HIRING_REQUEST_LABELS: Record<HiringRequestStatus, string> = {
+  DRAFTING: 'Chờ HR soạn JD',
+  CONFIRMING: 'Chờ người tạo xác nhận',
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+  CANCELLED: 'Đã hủy',
+  EXPIRED: 'Hết hạn',
+  COMPLETED: 'Hoàn thành',
+};
+// Duyệt, từ chối đi qua bộ duyệt chung (core/approval.ts); ở đây là các bước trước đó và việc hủy, hoàn thành.
+export const hiringRequestMachine = createStateMachine<HiringRequestStatus, 'SUBMIT' | 'RETURN' | 'CONFIRM' | 'CANCEL' | 'COMPLETE'>('Nhu cầu', {
+  SUBMIT: { from: ['DRAFTING'], to: 'CONFIRMING' },
+  RETURN: { from: ['CONFIRMING'], to: 'DRAFTING' },
+  CONFIRM: { from: ['CONFIRMING'], to: 'PENDING' },
+  CANCEL: { from: ['DRAFTING', 'CONFIRMING', 'PENDING', 'APPROVED'], to: 'CANCELLED' },
+  COMPLETE: { from: ['APPROVED'], to: 'COMPLETED' },
+}, HIRING_REQUEST_LABELS);
+
 export type JobStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'CLOSED';
 export type ApplicationStage = 'CONFIRMING' | 'NEW' | 'SCREENING' | 'INTERVIEW' | 'OFFER' | 'HIRED' | 'REJECTED' | 'WITHDRAWN' | 'ANONYMIZED';
 export type CriterionKind = 'REQUIRED' | 'PREFERRED';

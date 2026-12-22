@@ -14,7 +14,7 @@ export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'OTHER';
 export type EducationLevel = 'HIGH_SCHOOL' | 'VOCATIONAL' | 'COLLEGE' | 'BACHELOR' | 'MASTER' | 'DOCTOR' | 'OTHER';
 export type AccountStatus = 'ACTIVE' | 'TEMP_LOCKED' | 'LOCKED';
 // Loại gốc của đơn: mỗi loại gốc có cách xử lý riêng viết trong code; HR tạo loại đơn dựa trên một loại gốc.
-export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'profile' | 'offer' | 'proposal' | 'hr-service';
+export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'profile' | 'offer' | 'hiring-request' | 'proposal' | 'hr-service';
 // Ba nhóm đơn (chủ dự án chốt 13/12/2026).
 export type RequestGroup = 'ABSENCE' | 'LOCATION' | 'ATTENDANCE' | 'HR' | 'PROPOSAL';
 // Trạng thái chung của mọi yêu cầu cần duyệt; bảng của ATT, LVO, REC dùng chung.

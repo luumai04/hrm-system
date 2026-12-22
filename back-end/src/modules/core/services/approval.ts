@@ -27,9 +27,9 @@ export const REQUEST_LABELS: Record<RequestStatus, string> = {
 
 const RESIGNED_REASON = 'Nhân viên đã nghỉ việc';
 
-export const APPROVAL_TYPES: Record<ApprovalType, string> = { leave: 'Đơn nghỉ', ot: 'Yêu cầu OT', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', 'late-early': 'Đi muộn, về sớm', onsite: 'Onsite', resignation: 'Xin nghỉ việc', profile: 'Cập nhật hồ sơ', offer: 'Thư mời nhận việc', proposal: 'Đơn đề xuất', 'hr-service': 'Dịch vụ nhân sự' };
+export const APPROVAL_TYPES: Record<ApprovalType, string> = { leave: 'Đơn nghỉ', ot: 'Yêu cầu OT', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', 'late-early': 'Đi muộn, về sớm', onsite: 'Onsite', resignation: 'Xin nghỉ việc', profile: 'Cập nhật hồ sơ', offer: 'Thư mời nhận việc', 'hiring-request': 'Nhu cầu tuyển dụng', proposal: 'Đơn đề xuất', 'hr-service': 'Dịch vụ nhân sự' };
 // Nhóm của từng loại gốc (chủ dự án chốt 13/12/2026).
-export const GROUP_OF: Record<ApprovalType, RequestGroup> = { leave: 'ABSENCE', onsite: 'LOCATION', ot: 'ATTENDANCE', adjustment: 'ATTENDANCE', 'shift-change': 'ATTENDANCE', 'late-early': 'ATTENDANCE', resignation: 'HR', profile: 'HR', offer: 'HR', proposal: 'PROPOSAL', 'hr-service': 'HR' };
+export const GROUP_OF: Record<ApprovalType, RequestGroup> = { leave: 'ABSENCE', onsite: 'LOCATION', ot: 'ATTENDANCE', adjustment: 'ATTENDANCE', 'shift-change': 'ATTENDANCE', 'late-early': 'ATTENDANCE', resignation: 'HR', profile: 'HR', offer: 'HR', 'hiring-request': 'HR', proposal: 'PROPOSAL', 'hr-service': 'HR' };
 export const GROUP_LABELS: Record<RequestGroup, string> = { ABSENCE: 'Đơn vắng mặt', LOCATION: 'Địa điểm làm việc', ATTENDANCE: 'Đơn sửa công', HR: 'Đơn nhân sự', PROPOSAL: 'Đơn đề xuất' };
 export const APPROVER_KINDS: Record<ApproverKind, string> = { MANAGER: 'Quản lý trực tiếp', UPPER_MANAGER: 'Quản lý cấp trên', HEAD: 'Trưởng phòng', ROLE: 'Vai trò', EMPLOYEE: 'Người cụ thể' };
 export const LEVEL_MODES: Record<LevelMode, string> = { ANY: 'Một người duyệt là đủ', ALL: 'Tất cả cùng duyệt' };

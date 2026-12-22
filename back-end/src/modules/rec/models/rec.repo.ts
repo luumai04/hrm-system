@@ -1,11 +1,11 @@
 import { and, asc, count, desc, eq, getTableColumns, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
-import { departments, employees, positions, type RequestStatus } from '../../core/models/schema.ts';
-import type { ApplicationStage, CriterionKind, Outcome, QuestionSection, QuestionSource, ScorecardStatus } from './policy.ts';
-import { recApplications, recCandidates, recCriteria, recCvs, recInterviewers, recInterviews, recJobQuestions, recJobs, recOffers, recRequests, recScorecardItems, recScorecardQuestions, recScorecards, recStageHistory, type RecApplication, type RecJob } from './schema.ts';
+import { departments, employees, positions } from '../../core/models/schema.ts';
+import type { ApplicationStage, CriterionKind, HiringRequestStatus, Outcome, QuestionSection, QuestionSource, ScorecardStatus } from './policy.ts';
+import { recApplications, recCandidates, recCriteria, recCvs, recInterviewers, recInterviews, recJobQuestions, recJobs, recOffers, recRequestCriteria, recRequests, recScorecardItems, recScorecardQuestions, recScorecards, recStageHistory, type RecApplication, type RecJob } from './schema.ts';
 
-export type RequestInput = Pick<typeof recRequests.$inferInsert, 'departmentId' | 'positionId' | 'quantity' | 'reason' | 'replacedEmployeeId' | 'neededBy' | 'summary'>;
+export type RequestInput = Pick<typeof recRequests.$inferInsert, 'departmentId' | 'positionId' | 'quantity' | 'reason' | 'replacedEmployeeId' | 'neededBy' | 'summary' | 'description' | 'requirements' | 'benefits'>;
 
 const hiredOfRequest = sql<number>`(SELECT count(*)::int FROM ${recApplications} a JOIN ${recJobs} j ON j.id = a.job_id WHERE j.request_id = ${recRequests.id} AND a.stage = 'HIRED')`;
 // Số người đã mở thành vị trí (vị trí chưa đóng), để biết nhu cầu đã duyệt còn chờ mở vị trí không (BR-REC-02).
@@ -20,9 +20,14 @@ export const listRequests = (scope: SQL | undefined) =>
     .innerJoin(positions, eq(positions.id, recRequests.positionId))
     .where(scope)
     .orderBy(desc(recRequests.id));
-export async function insertRequest(values: RequestInput & { code: string; status: RequestStatus; createdById: number | null }) {
+export async function insertRequest(values: RequestInput & { code: string; status: HiringRequestStatus; createdById: number | null }) {
   const [row] = await db().insert(recRequests).values({ ...values, createdAt: nowStr() }).returning();
   return row;
+}
+export const requestCriteriaOf = (requestId: number) => db().select().from(recRequestCriteria).where(eq(recRequestCriteria.requestId, requestId)).orderBy(asc(recRequestCriteria.id));
+export async function replaceRequestCriteria(requestId: number, items: { name: string; groupName: string; level: string; weight: number; kind: CriterionKind; interviewOnly?: boolean }[]) {
+  await db().delete(recRequestCriteria).where(eq(recRequestCriteria.requestId, requestId));
+  if (items.length) await db().insert(recRequestCriteria).values(items.map((i) => ({ ...i, requestId })));
 }
 export const updateRequest = (id: number, data: Partial<typeof recRequests.$inferInsert>) => db().update(recRequests).set(data).where(eq(recRequests.id, id));
 export const pendingRequests = () =>

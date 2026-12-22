@@ -25,9 +25,15 @@ export function createRecRoutes(c: RecControllers) {
 
   router.get('/rec/requests', can('rec.request'), c.request.list);
   router.post('/rec/requests', can('rec.request', 'create'), c.request.create);
+  router.get('/rec/requests/:id', can('rec.request'), c.request.detail);
   router.put('/rec/requests/:id', can('rec.request', 'update'), c.request.update);
-  router.post('/rec/requests/:id/approve', can('rec.request', 'approve'), c.request.approve);
-  router.post('/rec/requests/:id/reject', can('rec.request', 'approve'), c.request.reject);
+  router.put('/rec/requests/:id/criteria', can('rec.request', 'update'), c.request.saveCriteria);
+  router.post('/rec/requests/:id/submit', can('rec.request', 'update'), c.request.submit);
+  router.post('/rec/requests/:id/return', can('rec.request', 'update'), c.request.giveBack);
+  router.post('/rec/requests/:id/confirm', can('rec.request', 'update'), c.request.confirm);
+  // Người duyệt do quy trình quyết định (core/approval.ts), không theo quyền chức năng.
+  router.post('/rec/requests/:id/approve', c.request.approve);
+  router.post('/rec/requests/:id/reject', c.request.reject);
   router.post('/rec/requests/:id/cancel', can('rec.request', 'update'), c.request.cancel);
 
   router.get('/rec/jobs', can('rec.job'), c.job.list);

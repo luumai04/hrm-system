@@ -63,6 +63,8 @@ export function defaultLevels(type: ApprovalType, hrRoleId: number, boardRoleId:
   // Đề xuất từ 20 triệu thêm Ban giám đốc (chủ dự án chốt 18/12/2026).
   if (type === 'proposal') return [manager, { mode: 'ANY', approvers: [{ kind: 'ROLE', roleId: boardRoleId }], when: { field: 'amount', min: PROPOSAL_BOARD_FROM } }];
   if (type === 'offer') return [{ mode: 'ANY', approvers: [{ kind: 'HEAD' }] }];
+  // Nhu cầu tuyển dụng: HR hoặc Ban giám đốc, ai duyệt trước cũng được như trước đây (chủ dự án chốt 22/12/2026).
+  if (type === 'hiring-request') return [{ mode: 'ANY', approvers: [{ kind: 'ROLE', roleId: hrRoleId }, { kind: 'ROLE', roleId: boardRoleId }] }];
   // Dịch vụ nhân sự do HR xử lý nên HR duyệt (chủ dự án chốt 22/12/2026).
   return type === 'resignation' ? [manager, hr] : type === 'profile' || type === 'hr-service' ? [hr] : [manager];
 }

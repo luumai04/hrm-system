@@ -185,27 +185,41 @@ const { created: [current] } = await onsite.createDefault(yen, { kind: 'TRAINING
 await onsite.approve(bao, current.id);
 setClock(null);
 
-const request = await hiring.createRequest(bao, { departmentId: engineering.id, positionId: developer.id, quantity: 2, reason: 'EXPAND', replacedEmployeeId: null, neededBy: addDays(today(), 60), summary: 'Cần 2 lập trình viên backend cho dự án mới' });
-await hiring.decideRequest(ha, request.id, 'APPROVE');
+// Nhu cầu đi hết luồng: Trưởng phòng viết JD nháp, HR soạn tiêu chí, người tạo xác nhận, HR duyệt; vị trí mở ra có sẵn JD và tiêu chí.
+const request = await hiring.createRequest(bao, {
+  departmentId: engineering.id,
+  positionId: developer.id,
+  quantity: 2,
+  reason: 'EXPAND',
+  replacedEmployeeId: null,
+  neededBy: addDays(today(), 60),
+  summary: 'Cần 2 lập trình viên backend cho dự án mới',
+  description: 'Xây dựng API cho sản phẩm nhân sự, phối hợp với đội giao diện.',
+  requirements: 'Tối thiểu 2 năm kinh nghiệm backend, thành thạo SQL và REST API.',
+  benefits: 'Lương cạnh tranh, 12 ngày phép năm, thưởng dự án.',
+});
+await hiring.saveRequestCriteria(ha, request.id, [
+  { name: 'Kinh nghiệm Backend', groupName: 'Kinh nghiệm', level: 'Tối thiểu 2 năm', weight: 35, kind: 'REQUIRED', interviewOnly: false },
+  { name: 'SQL', groupName: 'Kỹ năng chuyên môn', level: 'Khá', weight: 25, kind: 'REQUIRED', interviewOnly: false },
+  { name: 'REST API', groupName: 'Kỹ năng chuyên môn', level: 'Có kinh nghiệm', weight: 15, kind: 'PREFERRED', interviewOnly: false },
+  { name: 'Tiếng Anh', groupName: 'Ngoại ngữ', level: 'Đọc hiểu tài liệu', weight: 10, kind: 'PREFERRED', interviewOnly: false },
+  { name: 'Giao tiếp, làm việc nhóm', groupName: 'Kỹ năng mềm', level: 'Trình bày rõ, phối hợp tốt', weight: 15, kind: 'PREFERRED', interviewOnly: true },
+]);
+await hiring.submitRequest(ha, request.id);
+await hiring.confirmRequest(bao, request.id);
+await hiring.approveRequest(ha, request.id);
 const job = await hiring.createJob(ha, {
   title: 'Lập trình viên Backend',
   departmentId: engineering.id,
   positionId: developer.id,
   quantity: 2,
-  description: 'Xây dựng API cho sản phẩm nhân sự, phối hợp với đội giao diện.',
-  requirements: 'Tối thiểu 2 năm kinh nghiệm backend, thành thạo SQL và REST API.',
-  benefits: 'Lương cạnh tranh, 12 ngày phép năm, thưởng dự án.',
+  description: null,
+  requirements: null,
+  benefits: null,
   deadline: addDays(today(), 30),
   ownerId: hr.id,
   requestId: request.id,
 });
-await hiring.saveCriteria(ha, job.id, [
-  { name: 'Kinh nghiệm Backend', groupName: 'Kinh nghiệm', level: 'Tối thiểu 2 năm', weight: 35, kind: 'REQUIRED' },
-  { name: 'SQL', groupName: 'Kỹ năng chuyên môn', level: 'Khá', weight: 25, kind: 'REQUIRED' },
-  { name: 'REST API', groupName: 'Kỹ năng chuyên môn', level: 'Có kinh nghiệm', weight: 15, kind: 'PREFERRED' },
-  { name: 'Tiếng Anh', groupName: 'Ngoại ngữ', level: 'Đọc hiểu tài liệu', weight: 10, kind: 'PREFERRED' },
-  { name: 'Giao tiếp, làm việc nhóm', groupName: 'Kỹ năng mềm', level: 'Trình bày rõ, phối hợp tốt', weight: 15, kind: 'PREFERRED', interviewOnly: true },
-]);
 await hiring.saveQuestions(ha, job.id, [
   { question: 'Hãy kể về một API bạn thiết kế gần đây và cách bạn xử lý phân trang, lỗi.', expected: 'Nêu được cấu trúc tài nguyên, mã lỗi, phân trang.' },
   { question: 'Khi một truy vấn SQL chạy chậm, bạn kiểm tra theo các bước nào?', expected: 'EXPLAIN, chỉ mục, giảm dữ liệu trả về.' },
