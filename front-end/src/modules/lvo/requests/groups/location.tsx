@@ -1,6 +1,8 @@
+import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { shiftDate, todayText } from '@/lib/format';
+import { useTeamPeople } from '../form/SchemaForm';
 import { StaffingImpact } from '../StaffingImpact';
 import { Section } from './section';
 import { typeIn, typeOption, type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection } from './types';
@@ -21,15 +23,23 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
   const { can } = useAuth();
   const requestType = typeIn(types, draft);
   const onsite = requestType?.base === 'onsite' && requestType.form && can('lvo.onsite', 'create') ? requestType : null;
+  const canTeam = can('lvo.onsite', 'approve');
+  const team = useTeamPeople(Boolean(onsite && canTeam));
   let selected: Selection | null = null;
   if (onsite?.form) {
     const members = onsite.binding?.memberIds;
     selected = {
       // Chỉ người duyệt được chọn nhân viên trong Team đi cùng; người khác không thấy trường này.
-      form: can('lvo.onsite', 'approve') ? onsite.form : { ...onsite.form, fields: onsite.form.fields.filter((f) => f.key !== members) },
+      form: canTeam ? onsite.form : { ...onsite.form, fields: onsite.form.fields.filter((f) => f.key !== members) },
+      lookups: members ? { peopleOf: { [members]: team } } : undefined,
       note: onsite.description,
       success: 'Đã gửi yêu cầu Onsite.',
-      submit: (answers: Record<string, unknown>) => api.post('/lvo/onsite', { requestTypeId: onsite.id, answers }),
+      // Người vướng lịch bị loại riêng, đơn vẫn tạo cho người còn lại: báo rõ ai bị loại và vì sao.
+      submit: async (answers: Record<string, unknown>) => {
+        const result = await api.post<{ skipped: { employeeId: number; name: string; reason: string }[] }>('/lvo/onsite', { requestTypeId: onsite.id, answers });
+        for (const s of result.skipped) toast.warning(`Không thêm ${s.name}: ${s.reason}`, { duration: 10000 });
+        return result;
+      },
     };
   }
   return {

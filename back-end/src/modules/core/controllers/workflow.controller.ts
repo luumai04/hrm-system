@@ -59,7 +59,7 @@ export function createWorkflowController({ workflows }: { workflows: WorkflowSer
       res.json(await workflows.roles());
     },
     async people(req, res) {
-      res.json(await requestPeople(req.user));
+      res.json(await requestPeople(req.user, queryOf(req).team === '1'));
     },
     async uploadFiles(req, res) {
       res.status(201).json(await uploadRequestFiles(req.user, (req.files ?? []) as Express.Multer.File[]));

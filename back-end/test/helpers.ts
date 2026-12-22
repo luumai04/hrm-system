@@ -174,5 +174,5 @@ export async function sendOnsite(
 ) {
   const id = requestTypeId ?? (await c.modules.core.services.workflows.listTypes()).find((t) => t.base === 'onsite' && t.isSystem)!.id;
   const { fromDate, toDate, ...rest } = input;
-  return c.modules.lvo.services.onsite.create(actor, { requestTypeId: id, answers: { ...rest, period: { from: fromDate, to: toDate }, ...extra } });
+  return (await c.modules.lvo.services.onsite.create(actor, { requestTypeId: id, answers: { ...rest, period: { from: fromDate, to: toDate }, ...extra } })).created;
 }

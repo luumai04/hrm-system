@@ -22,6 +22,12 @@ export function useLookups(form: FormSchema): Lookups {
   );
 }
 
+// Bản thân và nhân viên trực tiếp: cho trường chọn người làm thêm, người đi Onsite cùng.
+export function useTeamPeople(enabled: boolean): Option[] {
+  const { data } = useFetch<Person[]>(enabled ? '/request-people' : null, { team: '1' });
+  return useMemo(() => (data ?? []).map((p) => ({ value: String(p.id), label: `${p.fullName} (${p.code})` })), [data]);
+}
+
 interface Props {
   form: FormSchema;
   values: FormValues;

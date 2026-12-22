@@ -8,7 +8,13 @@ import { scopeIds } from './access.ts';
 import { canSeeRequestFields } from './approval.ts';
 
 // Người chọn được ở trường "Chọn nhân viên": đồng nghiệp cùng phòng và người trong phạm vi dữ liệu (như lịch nghỉ, F06.2).
-export async function requestPeople(actor: Actor) {
+// team: chỉ bản thân và nhân viên trực tiếp, cho trường chọn người làm thêm, người đi Onsite cùng.
+export async function requestPeople(actor: Actor, team = false) {
+  if (team) {
+    if (!actor.employeeId) return [];
+    const ids = [actor.employeeId, ...(await employees.directReports(actor.employeeId)).map((e) => e.id)];
+    return (await employees.activeAmong(ids)).map((r) => ({ id: r.id, code: r.code, fullName: r.fullName }));
+  }
   const scope = await scopeIds(actor, 'core.employee');
   const department = actor.departmentId ? await employees.activeIdsInDepartments([actor.departmentId]) : [];
   const rows = await employees.activeAmong(scope && [...new Set([...scope, ...department])]);

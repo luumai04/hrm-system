@@ -175,13 +175,13 @@ if (missing) await adjustments.createDefault(anh, { date: missing.date, shiftId:
 
 const office = await locations.create(bao, { name: 'Văn phòng khách hàng Hòa Phát', address: '39 Nguyễn Đình Chiểu, Hai Bà Trưng, Hà Nội', lat: 21.0129, lng: 105.8497, radius: 200 });
 const trip = nextWorkday(2);
-const [visit] = await onsite.createDefault(long, { kind: 'CUSTOMER', title: 'Triển khai hệ thống cho khách hàng', locationId: office.id, fromDate: trip, toDate: trip, purpose: 'Cài đặt và hướng dẫn sử dụng', memberIds: [] });
+const { created: [visit] } = await onsite.createDefault(long, { kind: 'CUSTOMER', title: 'Triển khai hệ thống cho khách hàng', locationId: office.id, fromDate: trip, toDate: trip, purpose: 'Cài đặt và hướng dẫn sử dụng', memberIds: [] });
 await onsite.approve(bao, visit.id);
 
 // Onsite phải tạo trước ít nhất 1 ngày, nên lùi đồng hồ để có một chuyến đúng hôm nay cho màn GPS.
 const realToday = today();
 setClock(`${addDays(realToday, -2)} 09:00:00`);
-const [current] = await onsite.createDefault(yen, { kind: 'TRAINING', title: 'Tập huấn kiểm thử tự động', locationId: office.id, fromDate: realToday, toDate: realToday, purpose: 'Tham gia khóa tập huấn', memberIds: [] });
+const { created: [current] } = await onsite.createDefault(yen, { kind: 'TRAINING', title: 'Tập huấn kiểm thử tự động', locationId: office.id, fromDate: realToday, toDate: realToday, purpose: 'Tham gia khóa tập huấn', memberIds: [] });
 await onsite.approve(bao, current.id);
 setClock(null);
 

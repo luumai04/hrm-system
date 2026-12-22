@@ -3,7 +3,7 @@ import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addDays, dm, dmy, eachDay, fromMin, nowStr, nowTime, toMin, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
-import { fail, forbidden, notFound } from '../../../shared/errors.ts';
+import { AppError, fail, forbidden, notFound } from '../../../shared/errors.ts';
 import type { EventBus } from '../../../shared/events.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { firstViolation, type Rule, type Violation } from '../../../shared/rules.ts';
@@ -132,6 +132,23 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     await att.assertOpen(days);
   }
 
+  // Người vướng lịch (BR-LVO-11) bị loại riêng, đơn vẫn tạo cho người còn lại (chủ dự án chốt); ai cũng vướng thì báo lỗi đầu tiên.
+  async function splitMembers(memberIds: number[], fromDate: string, toDate: string) {
+    const kept: number[] = [];
+    const skipped: { employeeId: number; name: string; reason: string; error: unknown }[] = [];
+    for (const id of memberIds) {
+      try {
+        await assertMember(id, fromDate, toDate);
+        kept.push(id);
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+        skipped.push({ employeeId: id, name: (await core.employee(id))?.fullName ?? '', reason: error.message, error });
+      }
+    }
+    if (!kept.length) throw skipped[0]!.error;
+    return { kept, skipped: skipped.map(({ error: _error, ...s }) => s) };
+  }
+
   // F07.1 và LVO mục 2.3: phần nhân viên Team duyệt ngay, phần Manager tự đi vẫn chờ cấp trên duyệt,
   // nên tách làm hai yêu cầu riêng.
   async function create(actor: Actor, form: { requestTypeId: number; answers: Record<string, unknown> }) {
@@ -140,10 +157,10 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     const sent = await prepareSubmission(actor, requestTypeId, form.answers, NATIVE);
     const input = inputOf(sent.params);
     await assertInput(input);
-    const memberIds = [...new Set(input.memberIds.length ? input.memberIds : [self])];
+    const chosen = [...new Set(input.memberIds.length ? input.memberIds : [self])];
+    for (const id of chosen) if (id !== self && (await core.employee(id))?.managerId !== self) forbidden('Chỉ chọn nhân viên trong Team của bạn.');
+    const { kept: memberIds, skipped } = await splitMembers(chosen, input.fromDate, input.toDate);
     const team = memberIds.filter((id) => id !== self);
-    for (const id of team) if ((await core.employee(id))?.managerId !== self) forbidden('Chỉ chọn nhân viên trong Team của bạn.');
-    for (const id of memberIds) await assertMember(id, input.fromDate, input.toDate);
     const { memberIds: _ignored, ...rest } = input;
     const fields = { ...rest, requestTypeId };
     return tx(async () => {
@@ -161,8 +178,8 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
         await sent.save('onsite', row.id);
         await flow.notifySubmitted(row, { code: 'NTF-LVO-05', title: 'Có yêu cầu Onsite chờ duyệt', body: `${actor.name}: ${row.code}`, link: '/don-tu', email: true });
       }
-      await audit(actor, 'Tạo yêu cầu Onsite', 'lvo.onsite', created[0].id, null, input);
-      return created;
+      await audit(actor, 'Tạo yêu cầu Onsite', 'lvo.onsite', created[0].id, null, { ...input, memberIds, skipped: skipped.map((s) => s.employeeId) });
+      return { created, skipped };
     });
   }
 

@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { notifications } from '../src/shared/schema.ts';
+import * as onsiteRepo from '../src/modules/lvo/models/onsite.repo.ts';
 import { findUserByEmail } from '../src/modules/core/index.ts';
 import { saveSetting, setting } from '../src/shared/settings.ts';
 import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendAdjustment, sendLateEarly, sendShiftChange, setDefaultLevels, SYSTEM_HR, sendOt, sendOnsite } from './helpers.ts';
@@ -12,6 +13,7 @@ let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
 const att = () => c.modules.att.services;
 const lvo = () => c.modules.lvo.services;
+const core = () => c.modules.core.services;
 
 const MONDAY = '2026-11-02';
 const OFFICE = { lat: 21.0285, lng: 105.8542, accuracy: 20 };
@@ -361,6 +363,18 @@ test('BR-LVO-11, F07.1: Manager tạo cho Team duyệt ngay, phần tự đi v�
   const created = await sendOnsite(c, await manager(), { kind: 'TRAINING', title: 'Tập huấn', locationId: location.id, fromDate: date, toDate: date, purpose: 'Học', memberIds: [f.staff.id, f.manager.id] });
   assert.deepEqual(created.map((r) => r.status).sort(), ['APPROVED', 'PENDING']);
   await expectCode('MSG-LVO-03', async () => sendOnsite(c, await staff(), { kind: 'CUSTOMER', title: 'Trùng', locationId: location.id, fromDate: date, toDate: date, purpose: 'x' }));
+
+  // Quy tắc từng người (chủ dự án chốt): người vướng lịch bị loại riêng, đơn vẫn tạo cho người còn lại và báo ai bị loại.
+  const teammate = await f.person('teammate@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
+  const system = (await core().workflows.listTypes()).find((t) => t.base === 'onsite' && t.isSystem)!;
+  const answers = (memberIds: number[]) => ({ kind: 'TRAINING', title: 'Tập huấn lần 2', locationId: location.id, period: { from: date, to: date }, purpose: 'Học', memberIds });
+  const result = await lvo().onsite.create(await manager(), { requestTypeId: system.id, answers: answers([f.staff.id, teammate.id]) });
+  assert.equal(result.created.length, 1);
+  assert.deepEqual(await onsiteRepo.memberIds(result.created[0].id), [teammate.id]);
+  assert.deepEqual(result.skipped.map((s) => s.employeeId), [f.staff.id]);
+  assert.match(result.skipped[0].reason, /đã có Onsite/);
+  // Ai cũng vướng thì báo lỗi như trước.
+  await expectCode('MSG-LVO-03', async () => lvo().onsite.create(await manager(), { requestTypeId: system.id, answers: answers([f.staff.id, teammate.id]) }));
 });
 
 test('Theo dõi Onsite: chỉ người liên quan và HR mở được đơn, người khác bị chặn cả khi xuất Excel', async () => {
@@ -530,7 +544,7 @@ test('Yêu cầu Onsite tạo bằng câu trả lời theo form: thiếu trườ
   const answers = { title: 'Gặp khách', kind: 'CUSTOMER', locationId: location.id, period: { from: '2026-11-26', to: '2026-11-27' }, purpose: 'Chốt hợp đồng' };
   // Loại đơn của đơn gốc khác thì không dùng được.
   await expectCode('VALIDATION', async () => lvo().onsite.create(await staff(), { requestTypeId: ot.id, answers }));
-  const [request] = await lvo().onsite.create(await staff(), { requestTypeId: system.id, answers });
+  const [request] = (await lvo().onsite.create(await staff(), { requestTypeId: system.id, answers })).created;
   assert.deepEqual([request.status, request.fromDate, request.toDate, request.requestTypeId], ['PENDING', '2026-11-26', '2026-11-27', system.id]);
   // Trường gốc lưu ở cột riêng nên không hiện lặp ở phần trường của đơn.
   assert.deepEqual((await lvo().onsite.trail(await manager(), request.id)).fields, []);

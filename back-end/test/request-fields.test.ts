@@ -10,6 +10,7 @@ import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, sendLa
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
 let locationId: number;
+let otherId: number;
 
 const core = () => c.modules.core.services;
 const lvo = () => c.modules.lvo.services;
@@ -22,7 +23,7 @@ before(async () => {
   setClock('2026-12-14 09:00:00');
   c = await boot();
   f = await orgFixture(c);
-  await f.person('other@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
+  otherId = (await f.person('other@test.vn', 'EMPLOYEE', { managerId: f.manager.id })).id;
   locationId = (await lvo().locations.create(await manager(), { name: 'Chi nhánh Đà Nẵng', address: 'Đà Nẵng', lat: 16.05, lng: 108.2, radius: 200 })).id;
 });
 
@@ -110,6 +111,11 @@ test('Trường chọn nhân viên chỉ gồm đồng nghiệp cùng phòng và
   assert.ok((await people('staff@test.vn')).includes(f.manager.id));
   assert.ok(!(await people('staff@test.vn')).includes(outsider.id));
   assert.ok((await people('hr@test.vn')).includes(outsider.id));
+  // Trường chọn người trong Team (OT, Onsite) chỉ gồm bản thân và nhân viên trực tiếp.
+  const team = async (email: string) => (await core().requestForms.people(await actorOf(email), true)).map((p) => p.id).sort();
+  const reports = [f.manager.id, f.staff.id, otherId].sort();
+  assert.deepEqual(await team('manager@test.vn'), reports);
+  assert.deepEqual(await team('hr@test.vn'), [f.hr.id]);
   const type = await onsiteType('CTE', 'Công tác E');
   await expectCode('VALIDATION', () => trip(type.id, '2026-12-29', { contact: '0901', handover: outsider.id }));
 });

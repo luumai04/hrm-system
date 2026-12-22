@@ -5,6 +5,7 @@ import { todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import type { DayDetail } from '@/modules/att/shared';
 import { answerOf } from '../form/create-form';
+import { useTeamPeople } from '../form/SchemaForm';
 import { StaffingImpact } from '../StaffingImpact';
 import { Section } from './section';
 import { typeIn, typeOption, type CreateContext, type CreateForm, type DetailProps, type RequestGroup, type Selection } from './types';
@@ -51,13 +52,16 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
       : (day.data?.shifts ?? []).map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` }));
   const ENDPOINT: Record<string, string> = { [ADJUST]: '/att/adjustments', [CHANGE]: '/att/shift-changes', [LATE_EARLY]: '/att/late-early', ot: '/att/ot' };
 
+  const teamKey = base === 'ot' && canTeam ? designed?.binding?.employeeIds : undefined;
+  const team = useTeamPeople(Boolean(teamKey));
+
   let selected: Selection | null = null;
   if (designed?.form)
     selected = {
       // Chỉ người duyệt được tạo OT cho nhân viên trong Team; người khác không thấy trường chọn nhân viên.
       form: base === 'ot' && !canTeam ? { ...designed.form, fields: designed.form.fields.filter((f) => f.key !== designed.binding?.employeeIds) } : designed.form,
       note: designed.description ?? NOTES[base],
-      lookups: byDay ? { shifts, shiftHint: !pickedDate ? 'Chọn ngày trước' : day.data && !shifts.length ? 'Ngày này không có ca' : undefined } : undefined,
+      lookups: byDay ? { shifts, shiftHint: !pickedDate ? 'Chọn ngày trước' : day.data && !shifts.length ? 'Ngày này không có ca' : undefined } : teamKey ? { peopleOf: { [teamKey]: team } } : undefined,
       submit: (answers: Record<string, unknown>) => api.post(ENDPOINT[base]!, { requestTypeId: designed.id, answers }),
     };
 
