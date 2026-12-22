@@ -25,4 +25,15 @@ const proposalEffect: EffectDef = {
   template: identityTemplate([f('title', 'text', 'Tiêu đề', true), f('reason', 'textarea', 'Nội dung', true)]),
 };
 
-export const coreEffects: Partial<Record<ApprovalType, EffectDef>> = { resignation: resignationEffect, proposal: proposalEffect };
+// Yêu cầu dịch vụ nhân sự chỉ duyệt; chi tiết từng việc là trường HR dựng cho từng loại.
+const hrServiceEffect: EffectDef = {
+  spec: {
+    params: [
+      { name: 'title', label: 'Tiêu đề', types: ['text'], required: true },
+      { name: 'reason', label: 'Nội dung', types: ['text', 'textarea'], required: true },
+    ],
+  },
+  template: identityTemplate([f('title', 'text', 'Tiêu đề', true), f('reason', 'textarea', 'Nội dung', true)]),
+};
+
+export const coreEffects: Partial<Record<ApprovalType, EffectDef>> = { resignation: resignationEffect, proposal: proposalEffect, 'hr-service': hrServiceEffect };

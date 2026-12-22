@@ -14,7 +14,7 @@ export type MaritalStatus = 'SINGLE' | 'MARRIED' | 'OTHER';
 export type EducationLevel = 'HIGH_SCHOOL' | 'VOCATIONAL' | 'COLLEGE' | 'BACHELOR' | 'MASTER' | 'DOCTOR' | 'OTHER';
 export type AccountStatus = 'ACTIVE' | 'TEMP_LOCKED' | 'LOCKED';
 // Loại gốc của đơn: mỗi loại gốc có cách xử lý riêng viết trong code; HR tạo loại đơn dựa trên một loại gốc.
-export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'profile' | 'offer' | 'proposal';
+export type ApprovalType = 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'profile' | 'offer' | 'proposal' | 'hr-service';
 // Ba nhóm đơn (chủ dự án chốt 13/12/2026).
 export type RequestGroup = 'ABSENCE' | 'LOCATION' | 'ATTENDANCE' | 'HR' | 'PROPOSAL';
 // Trạng thái chung của mọi yêu cầu cần duyệt; bảng của ATT, LVO, REC dùng chung.
@@ -57,6 +57,7 @@ export type TransferStatus = 'PENDING' | 'APPLIED' | 'CANCELLED' | 'FAILED';
 export type ContractType = 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE';
 export type ResignationRequest = typeof resignationRequests.$inferSelect;
 export type ProposalRequest = typeof proposalRequests.$inferSelect;
+export type HrServiceRequest = typeof hrServiceRequests.$inferSelect;
 export type ProfileRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 export interface ProfileChange {
   field: string;
@@ -364,6 +365,21 @@ export const approvalActions = pgTable(
 
 // Đơn đề xuất (chủ dự án chốt 18/12/2026): chỉ duyệt, không tác động gì sau đó. Số tiền, file là trường của loại đơn.
 export const proposalRequests = pgTable('proposal_requests', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  employeeId: integer('employee_id').notNull().references(() => employees.id),
+  requestTypeId: integer('request_type_id').references(() => requestTypes.id),
+  title: text('title').notNull(),
+  reason: text('reason').notNull(),
+  status: text('status').$type<RequestStatus>().notNull().default('PENDING'),
+  deciderId: integer('decider_id'),
+  decidedAt: at('decided_at'),
+  decisionReason: text('decision_reason'),
+  createdAt: at('created_at').notNull(),
+});
+
+// Yêu cầu dịch vụ nhân sự (chủ dự án chốt 22/12/2026): giấy xác nhận, thiết bị, tài khoản...; HR duyệt là xong. Chi tiết là trường của loại đơn.
+export const hrServiceRequests = pgTable('hr_service_requests', {
   id: serial('id').primaryKey(),
   code: text('code').notNull().unique(),
   employeeId: integer('employee_id').notNull().references(() => employees.id),

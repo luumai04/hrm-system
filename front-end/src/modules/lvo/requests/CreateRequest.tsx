@@ -37,7 +37,7 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
   const lookups = { ...shared, ...selected?.lookups };
 
   const create = useAction(async (v: FormValues) => selected!.submit(await answersOf(selected!.form, v)), {
-    refresh: ['/lvo', '/att', '/home', '/resignations', '/proposals'],
+    refresh: ['/lvo', '/att', '/home', '/resignations', '/proposals', '/hr-services'],
     success: selected?.success ?? 'Đã gửi đơn, người duyệt sẽ nhận thông báo.',
     onDone: () => onOpenChange(false),
   });

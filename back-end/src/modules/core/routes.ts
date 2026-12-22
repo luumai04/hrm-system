@@ -9,6 +9,7 @@ import type { WorkforceReportController } from './controllers/workforce-report.c
 import type { EmployeeController } from './controllers/employee.controller.ts';
 import type { OrgController } from './controllers/org.controller.ts';
 import type { ProposalController } from './controllers/proposal.controller.ts';
+import type { HrServiceController } from './controllers/hr-service.controller.ts';
 import type { ProfileRequestController } from './controllers/profile-request.controller.ts';
 import type { ResignationController } from './controllers/resignation.controller.ts';
 import type { RoleController } from './controllers/role.controller.ts';
@@ -24,6 +25,7 @@ export interface CoreControllers {
   profileRequest: ProfileRequestController;
   resignation: ResignationController;
   proposal: ProposalController;
+  hrService: HrServiceController;
   announcement: AnnouncementController;
   document: DocumentController;
   contract: ContractController;
@@ -33,7 +35,7 @@ export interface CoreControllers {
   system: SystemController;
   workflow: WorkflowController;
   formVersion: FormVersionController;
-  approvals: Record<'resignations' | 'profile-requests' | 'proposals', ApprovalController>;
+  approvals: Record<'resignations' | 'profile-requests' | 'proposals' | 'hr-services', ApprovalController>;
 }
 
 // /api/auth: đăng nhập, phiên, mật khẩu; chưa đăng nhập vẫn gọi được.
@@ -95,6 +97,8 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/resignations', can('core.resignation', 'create'), c.resignation.create);
   router.get('/proposals', can('core.proposal'), c.proposal.list);
   router.post('/proposals', can('core.proposal', 'create'), c.proposal.create);
+  router.get('/hr-services', can('core.hr_service'), c.hrService.list);
+  router.post('/hr-services', can('core.hr_service', 'create'), c.hrService.create);
   // Quyền duyệt kiểm tra trong service theo quy trình duyệt của từng đơn.
   for (const [path, approval] of Object.entries(c.approvals)) {
     router.post(`/${path}/:id/approve`, approval.approve);

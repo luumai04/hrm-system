@@ -3,7 +3,7 @@ import { dmy, eachDay } from '../../../shared/clock.ts';
 import type { RequestGroup } from '../../core/index.ts';
 
 // Một dạng chung cho mọi đơn ở màn Đơn từ, để giao diện không phải biết bảng của từng loại.
-export type RequestKind = 'leave' | 'onsite' | 'adjustment' | 'shift-change' | 'ot' | 'late-early' | 'resignation' | 'profile' | 'proposal';
+export type RequestKind = 'leave' | 'onsite' | 'adjustment' | 'shift-change' | 'ot' | 'late-early' | 'resignation' | 'profile' | 'proposal' | 'hr-service';
 
 export interface RequestRow {
   kind: RequestKind;

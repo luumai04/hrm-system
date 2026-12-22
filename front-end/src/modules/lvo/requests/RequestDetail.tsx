@@ -52,7 +52,7 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
   const trail = useTrail(item);
   const { path } = item;
   const { Detail } = groupOf(item.kind);
-  const refresh = ['/lvo', '/att', '/home', '/resignations', '/proposals', '/profile-requests', '/employees'];
+  const refresh = ['/lvo', '/att', '/home', '/resignations', '/proposals', '/hr-services', '/profile-requests', '/employees'];
   const close = { refresh, onDone: () => setMode(null) };
   const approve = useAction(() => api.post(`${path}/approve`), { refresh, success: 'Đã duyệt đơn.' });
   const reject = useAction((reason: string) => api.post(`${path}/reject`, { reason }), { ...close, success: 'Đã từ chối đơn.' });

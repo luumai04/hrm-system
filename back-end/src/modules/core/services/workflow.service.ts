@@ -7,36 +7,14 @@ import * as employees from '../models/employee.repo.ts';
 import * as versions from '../models/form-version.repo.ts';
 import { defaultLevels, levelsFromSteps } from '../models/policy.ts';
 import type { ActiveStatus, ApprovalType, WorkflowLevel } from '../models/schema.ts';
+import { SEED_TYPES, type SeedType } from '../models/seed-types.ts';
 import type { WorkflowUsagePort } from '../ports.ts';
-import type { Field } from '../../../shared/form/index.ts';
 import { defaultVersion, FORM_BASES, type FormVersionService, type VersionInput } from './form-version.service.ts';
 import { APPROVAL_TYPES, APPROVER_KINDS, GROUP_LABELS, GROUP_OF } from './approval.ts';
 
 const FN = 'core.approval';
 export const MAX_LEVELS = 5;
 const MAX_APPROVERS = 10;
-
-// Loại hệ thống của từng loại gốc ngoài loại nghỉ; mã trùng tiền tố mã đơn.
-const SYSTEM_TYPES: { base: Exclude<ApprovalType, 'leave'>; code: string; name: string }[] = [
-  { base: 'onsite', code: 'OS', name: 'Onsite' },
-  { base: 'ot', code: 'OT', name: 'Làm thêm giờ' },
-  { base: 'adjustment', code: 'DCC', name: 'Điều chỉnh chấm công' },
-  { base: 'shift-change', code: 'DC', name: 'Đổi ca' },
-  { base: 'late-early', code: 'MS', name: 'Đi muộn, về sớm' },
-  { base: 'resignation', code: 'NV', name: 'Xin nghỉ việc' },
-  { base: 'profile', code: 'HS', name: 'Cập nhật hồ sơ' },
-  { base: 'proposal', code: 'DXTB', name: 'Mua thiết bị' },
-];
-
-// Đơn đề xuất: loại có sẵn đều hỏi số tiền (để chọn cấp duyệt) và cho đính kèm.
-const PROPOSAL_EXTRA_FIELDS: Field[] = [
-  { key: 'amount', label: 'Số tiền dự kiến', type: 'money', required: true },
-  { key: 'attachment', label: 'Tài liệu kèm theo', type: 'file', required: false },
-];
-const PROPOSAL_EXTRA_TYPES = [
-  { code: 'DXCTP', name: 'Công tác phí' },
-  { code: 'DXDT', name: 'Chi phí đào tạo' },
-];
 
 export interface WorkflowInput {
   name: string;
@@ -76,28 +54,27 @@ export function createWorkflowService({ usage, formVersions }: { usage: Workflow
       const levels = steps ? levelsFromSteps(steps, roleIdOf) : defaultLevels(type, roleIdOf('HR'), roleIdOf('BOARD'));
       await repo.insertWorkflow({ name: `Mặc định: ${APPROVAL_TYPES[type]}`, description: null, levels, defaultFor: type });
     }
-    for (const t of SYSTEM_TYPES) {
-      if (await repo.findSystemType(t.base)) continue;
-      const workflowId = (await repo.findDefaultWorkflow(t.base))!.id;
-      const row = await repo.insertRequestType({ code: t.code, name: t.name, base: t.base, workflowId, description: null, isSystem: true });
-      if (t.base !== 'proposal') continue;
-      await versions.insert(row.id, 1, proposalForm(), 'Hệ thống');
+    for (const { base, system, extras = [] } of SEED_TYPES) {
+      if (await repo.findSystemType(base)) continue;
+      const workflowId = (await repo.findDefaultWorkflow(base))!.id;
+      await addSeedType(base, system, workflowId, true);
       // Tạo một lần cùng loại hệ thống; HR đổi tên hay ngừng dùng thì không tạo lại.
-      for (const extra of PROPOSAL_EXTRA_TYPES) {
+      for (const extra of extras) {
         if ((await repo.typeTaken('code', extra.code)) || (await repo.typeTaken('name', extra.name))) continue;
-        const added = await repo.insertRequestType({ ...extra, base: t.base, workflowId, description: null });
-        await versions.insert(added.id, 1, proposalForm(), 'Hệ thống');
+        await addSeedType(base, extra, workflowId, false);
       }
     }
-    // Loại có sẵn khác dùng form mặc định của đơn gốc.
+    // Loại có sẵn không có trường thêm dùng form mặc định của đơn gốc.
     await formVersions.ensureForms();
   }
 
-  // Đơn đề xuất có sẵn: form mặc định thêm số tiền (gắn tham số số tiền để chọn cấp duyệt) và file đính kèm.
-  function proposalForm() {
-    const content = defaultVersion(formVersions.templateFor('proposal')!);
-    content.form.fields.push(...structuredClone(PROPOSAL_EXTRA_FIELDS));
-    return { ...content, binding: { ...content.binding, amount: 'amount' } };
+  // Loại có sẵn có trường thêm: form mặc định của đơn gốc nối thêm các trường đó thành phiên bản 1.
+  async function addSeedType(base: ApprovalType, t: SeedType, workflowId: number, isSystem: boolean) {
+    const row = await repo.insertRequestType({ code: t.code, name: t.name, base, workflowId, description: null, isSystem });
+    if (!t.fields) return;
+    const content = defaultVersion(formVersions.templateFor(base)!);
+    content.form.fields.push(...structuredClone(t.fields));
+    await versions.insert(row.id, 1, { ...content, binding: { ...content.binding, ...t.binding } }, 'Hệ thống');
   }
 
   async function assertLevels(levels: WorkflowLevel[]) {

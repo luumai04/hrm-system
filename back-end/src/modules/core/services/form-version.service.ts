@@ -13,7 +13,7 @@ const FN = 'core.approval';
 const NO_PARAMS: EffectSpec = { params: [] };
 
 // Đơn gốc tạo đơn bằng form mới (chủ dự án chốt 18/12/2026, bước 7). Đơn nghỉ lưu phiên bản ở bảng của LVO.
-export const FORM_BASES: ApprovalType[] = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite', 'leave'];
+export const FORM_BASES: ApprovalType[] = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite', 'leave', 'hr-service'];
 
 export interface VersionInput {
   form: unknown;

@@ -3,7 +3,7 @@ import { useFetch } from '@/lib/hooks';
 import type { Binding, EffectSpec, FormSchema } from '@form';
 
 // Đơn gốc đã chuyển sang form HR tự dựng (khớp FORM_BASES ở back-end); thêm dần từng đơn gốc.
-export const FORM_BASES = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite', 'leave'];
+export const FORM_BASES = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite', 'leave', 'hr-service'];
 
 // Loại nghỉ là bảng riêng của LVO nên form của nó đọc ở API của LVO.
 const templatePath = (base: string) => (base === 'leave' ? '/lvo/types/form-template' : `/request-types/form-template/${base}`);

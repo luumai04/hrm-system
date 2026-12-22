@@ -10,7 +10,7 @@ import { useAction, useFetch } from '@/lib/hooks';
 import type { FieldValue } from '@/lib/request-fields';
 
 export interface InboxItem {
-  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'recruit' | 'profile' | 'offer' | 'proposal';
+  type: 'leave' | 'onsite' | 'ot' | 'adjustment' | 'shift-change' | 'late-early' | 'resignation' | 'recruit' | 'profile' | 'offer' | 'proposal' | 'hr-service';
   id: number;
   code: string;
   employeeName: string;
@@ -41,6 +41,7 @@ export const INBOX_ENDPOINTS: Record<InboxItem['type'], string> = {
   'late-early': '/att/late-early',
   resignation: '/resignations',
   proposal: '/proposals',
+  'hr-service': '/hr-services',
   recruit: '/rec/requests',
   profile: '/profile-requests',
   offer: '/rec/offers',
@@ -51,7 +52,7 @@ export const isRequestItem = (item: { type: string }) => item.type !== 'recruit'
 
 export function InboxList({ items }: { items: InboxItem[] }) {
   const [rejecting, setRejecting] = useState<InboxItem | null>(null);
-  const refresh = ['/home', '/lvo', '/att', '/rec', '/profile-requests', '/resignations', '/proposals', '/employees'];
+  const refresh = ['/home', '/lvo', '/att', '/rec', '/profile-requests', '/resignations', '/proposals', '/hr-services', '/employees'];
   const approve = useAction((item: InboxItem) => api.post(`${INBOX_ENDPOINTS[item.type]}/${item.id}/approve`), { refresh, success: 'Đã duyệt.' });
   const reject = useAction(({ item, reason }: { item: InboxItem; reason: string }) => api.post(`${INBOX_ENDPOINTS[item.type]}/${item.id}/reject`, { reason }), {
     refresh,

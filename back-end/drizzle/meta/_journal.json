@@ -253,6 +253,13 @@
       "when": 1797912568995,
       "tag": "0035_grey_khan",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797915492039,
+      "tag": "0036_cynical_norrin_radd",
+      "breakpoints": true
     }
   ]
 }

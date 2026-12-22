@@ -21,6 +21,7 @@ import { createEmployeeController } from './controllers/employee.controller.ts';
 import { createOrgController } from './controllers/org.controller.ts';
 import { createProfileRequestController } from './controllers/profile-request.controller.ts';
 import { createProposalController } from './controllers/proposal.controller.ts';
+import { createHrServiceController } from './controllers/hr-service.controller.ts';
 import { createResignationController } from './controllers/resignation.controller.ts';
 import { createRoleController } from './controllers/role.controller.ts';
 import { createSystemController } from './controllers/system.controller.ts';
@@ -50,6 +51,7 @@ import { createEmployeeService } from './services/employee.service.ts';
 import { createOrgService } from './services/org.service.ts';
 import { createProfileRequestService } from './services/profile-request.service.ts';
 import { createProposalService } from './services/proposal.service.ts';
+import { createHrServiceService } from './services/hr-service.service.ts';
 import { createResignationService } from './services/resignation.service.ts';
 
 // Phần ổn định dùng cho mọi module: middleware HTTP, phân quyền và khung duyệt yêu cầu.
@@ -171,6 +173,8 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
   const resignations = createResignationService({ notifier });
   const proposals = createProposalService({ notifier });
   events.on('employee.resigned', ({ employeeId }) => proposals.cancelAfterResignation(employeeId));
+  const hrServices = createHrServiceService({ notifier });
+  events.on('employee.resigned', ({ employeeId }) => hrServices.cancelAfterResignation(employeeId));
   const imports = createEmployeeImportService({ employeeService: employees, accounts });
   const announcements = createAnnouncementService({ notifier });
   const documents = createDocumentService({ announcements });
@@ -189,6 +193,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     profileRequest: createProfileRequestController({ requests: profileRequests }),
     resignation: createResignationController({ resignations }),
     proposal: createProposalController({ proposals }),
+    hrService: createHrServiceController({ hrServices }),
     announcement: createAnnouncementController({ announcements }),
     document: createDocumentController({ documents }),
     contract: createContractController({ contracts }),
@@ -198,7 +203,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     system: createSystemController({ accounts }),
     workflow: createWorkflowController({ workflows }),
     formVersion: createFormVersionController({ formVersions }),
-    approvals: { resignations: createApprovalController(resignations), proposals: createApprovalController(proposals), 'profile-requests': createApprovalController(profileRequests) },
+    approvals: { resignations: createApprovalController(resignations), proposals: createApprovalController(proposals), 'hr-services': createApprovalController(hrServices), 'profile-requests': createApprovalController(profileRequests) },
   });
 
   const jobs: Job[] = [
@@ -216,7 +221,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     jobs,
     // CORE mục 9.1: tool cho AI HR Agent.
     tools: createCoreTools({ employees, org }),
-    services: { formSubmit: { prepare: prepareSubmission }, requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, formVersions, employees, accounts, contracts, profileRequests, resignations, proposals, imports, announcements, documents, workforceReport },
+    services: { formSubmit: { prepare: prepareSubmission }, requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, formVersions, employees, accounts, contracts, profileRequests, resignations, proposals, hrServices, imports, announcements, documents, workforceReport },
     api: {
       // Module sở hữu đơn gốc đăng ký tham số effect của mình để form biết trường nào gắn vào đâu.
       registerEffect: formVersions.registerEffect,
@@ -227,7 +232,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
       // Giá trị đã gửi theo form của một đơn (gồm cả trường gốc), cho module sở hữu đơn đọc lại.
       requestValues: requestValues.valuesOf,
       // LVO gom đơn nhân sự cho màn Đơn từ.
-      requestLists: { resignations: resignations.list, profiles: profileRequests.list, proposals: proposals.list },
+      requestLists: { resignations: resignations.list, profiles: profileRequests.list, proposals: proposals.list, hrServices: hrServices.list },
       // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.
       currentDocuments: documents.currentDocuments,
       setupGaps: employees.setupGaps,
