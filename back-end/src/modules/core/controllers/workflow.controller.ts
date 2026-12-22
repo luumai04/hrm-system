@@ -67,6 +67,10 @@ export function createWorkflowController({ workflows }: { workflows: WorkflowSer
     async createType(req, res) {
       res.status(201).json(await workflows.saveType(req.user, null, parse(typeSchema, req.body)));
     },
+    async deleteType(req, res) {
+      await workflows.deleteType(req.user, idParam(req));
+      res.json({ ok: true });
+    },
     async updateType(req, res) {
       res.json(await workflows.saveType(req.user, idParam(req), parse(typeSchema, req.body)));
     },

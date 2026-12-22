@@ -5,7 +5,11 @@ import {
   approvalActions,
   approvalPolicies,
   approvalWorkflows,
+  hrServiceRequests,
+  profileRequests,
+  proposalRequests,
   requestTypes,
+  resignationRequests,
   roles,
   userRoles,
   users,
@@ -43,6 +47,15 @@ export async function insertRequestType(values: { code: string; name: string; ba
   const [row] = await db().insert(requestTypes).values(values).returning();
   return row;
 }
+// Đơn của CORE đã dùng loại đơn này (đề nghị cập nhật hồ sơ, đề xuất, dịch vụ nhân sự, xin nghỉ việc).
+export async function typeUsedInCore(id: number) {
+  for (const table of [profileRequests, proposalRequests, hrServiceRequests, resignationRequests]) {
+    if (await first(db().select({ id: table.id }).from(table).where(eq(table.requestTypeId, id)).limit(1))) return true;
+  }
+  return false;
+}
+export const deleteRequestType = (id: number) => db().delete(requestTypes).where(eq(requestTypes.id, id));
+
 export const updateRequestType = (id: number, values: { code: string; name: string; workflowId: number; description: string | null; status: ActiveStatus }) =>
   db().update(requestTypes).set(values).where(eq(requestTypes.id, id));
 

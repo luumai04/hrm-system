@@ -16,6 +16,8 @@ export const lockVersions = (scope: string, typeId: number) => db().execute(sql`
 export const current = (requestTypeId: number) =>
   first(db().select().from(requestTypeVersions).where(eq(requestTypeVersions.requestTypeId, requestTypeId)).orderBy(desc(requestTypeVersions.version)).limit(1));
 
+export const removeAll = (requestTypeId: number) => db().delete(requestTypeVersions).where(eq(requestTypeVersions.requestTypeId, requestTypeId));
+
 export const findById = (id: number) => first(db().select().from(requestTypeVersions).where(eq(requestTypeVersions.id, id)));
 
 export const find = (requestTypeId: number, version: number) =>

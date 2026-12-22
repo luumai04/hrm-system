@@ -41,6 +41,9 @@ export const toLeaveAfterResignation = async (employeeId: number, resignDate: st
       .innerJoin(onsiteMembers, eq(onsiteMembers.requestId, onsiteRequests.id))
       .where(and(eq(onsiteMembers.employeeId, employeeId), or(eq(onsiteRequests.status, 'PENDING'), and(eq(onsiteRequests.status, 'APPROVED'), gt(onsiteRequests.fromDate, resignDate)))))
   ).map((r) => r.request);
+// Yêu cầu Onsite đã dùng loại đơn này, để CORE không xóa loại đang có lịch sử.
+export const typeUsed = async (requestTypeId: number) => Boolean(await first(db().select({ id: onsiteRequests.id }).from(onsiteRequests).where(eq(onsiteRequests.requestTypeId, requestTypeId)).limit(1)));
+
 export const findOnsite = (id: number) => first(db().select().from(onsiteRequests).where(eq(onsiteRequests.id, id)));
 export interface OnsiteInsert {
   code: string;

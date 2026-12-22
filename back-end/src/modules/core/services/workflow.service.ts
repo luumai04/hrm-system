@@ -143,9 +143,38 @@ export function createWorkflowService({ usage, formVersions }: { usage: Workflow
     await audit(actor, 'Xóa quy trình duyệt', FN, id, row, null);
   }
 
+  // Loại đơn đã có đơn dùng: CORE tự kiểm bảng của mình, ATT và LVO đăng ký cách kiểm bảng đơn của module đó.
+  const usageChecks: ((typeId: number) => Promise<boolean>)[] = [repo.typeUsedInCore];
+  const registerTypeUsage = (check: (typeId: number) => Promise<boolean>) => void usageChecks.push(check);
+  async function typeUsed(id: number) {
+    for (const check of usageChecks) if (await check(id)) return true;
+    return false;
+  }
+
   async function listTypes() {
     const workflows = new Map((await repo.listWorkflows()).map((w) => [w.id, w.name]));
-    return (await repo.listRequestTypes()).map((t) => ({ ...t, group: GROUP_OF[t.base], groupLabel: GROUP_LABELS[GROUP_OF[t.base]], baseLabel: APPROVAL_TYPES[t.base], workflowName: workflows.get(t.workflowId) ?? '' }));
+    return Promise.all(
+      (await repo.listRequestTypes()).map(async (t) => ({
+        ...t,
+        group: GROUP_OF[t.base],
+        groupLabel: GROUP_LABELS[GROUP_OF[t.base]],
+        baseLabel: APPROVAL_TYPES[t.base],
+        workflowName: workflows.get(t.workflowId) ?? '',
+        deletable: !t.isSystem && !(await typeUsed(t.id)),
+      })),
+    );
+  }
+
+  // Chủ dự án chốt 22/12/2026: loại gốc không xóa; loại đã có đơn chỉ ngừng dùng để giữ lịch sử.
+  async function deleteType(actor: Actor, id: number) {
+    const row = (await repo.findRequestType(id)) ?? notFound('Loại đơn');
+    if (row.isSystem) fail('VALIDATION', 'Loại gốc của đơn gốc không xóa được.');
+    if (await typeUsed(id)) fail('VALIDATION', 'Loại đơn đã có đơn sử dụng, chỉ ngừng dùng được.');
+    await tx(async () => {
+      await versions.removeAll(id);
+      await repo.deleteRequestType(id);
+      await audit(actor, 'Xóa loại đơn', FN, id, row, null);
+    });
   }
 
   // Loại đơn đang dùng, cho form tạo đơn.
@@ -192,5 +221,5 @@ export function createWorkflowService({ usage, formVersions }: { usage: Workflow
     return (await repo.findRequestType(id))!;
   }
 
-  return { seed, listWorkflows, saveWorkflow, deleteWorkflow, listTypes, activeTypes, roles, saveType };
+  return { seed, listWorkflows, saveWorkflow, deleteWorkflow, listTypes, activeTypes, roles, saveType, deleteType, registerTypeUsage };
 }

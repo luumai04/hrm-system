@@ -44,6 +44,10 @@ export function createLeaveTypeController({ types, leaveForms }: { types: LeaveT
     async update(req, res) {
       res.json(await types.update(req.user, idParam(req), parse(typeSchema, req.body)));
     },
+    async remove(req, res) {
+      await types.remove(req.user, idParam(req));
+      res.json({ ok: true });
+    },
     async setStatus(req, res) {
       res.json(await types.setStatus(req.user, idParam(req), parse(statusSchema, req.body).status));
     },

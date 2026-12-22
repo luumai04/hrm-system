@@ -2,10 +2,18 @@ import { and, asc, between, count, desc, eq, gt, inArray, lte, ne, gte, or, sql,
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import { employees, type Decision, type RequestStatus } from '../../core/models/schema.ts';
-import { attAdjustments, attOtActuals, attOtRequests, attShiftChangeDays, attShiftChanges, attShifts } from './schema.ts';
+import { attAdjustments, attLateEarly, attOtActuals, attOtRequests, attShiftChangeDays, attShiftChanges, attShifts } from './schema.ts';
 import type { AdjustmentKind } from './policy.ts';
 
 const decisionColumns = (status: RequestStatus, d: Decision) => ({ status, deciderId: d.deciderId, decidedAt: d.decidedAt, decisionReason: d.reason });
+
+// Đơn của ATT đã dùng loại đơn này, để CORE không xóa loại đang có lịch sử.
+export async function typeUsed(requestTypeId: number) {
+  for (const table of [attOtRequests, attAdjustments, attShiftChanges, attLateEarly]) {
+    if (await first(db().select({ id: table.id }).from(table).where(eq(table.requestTypeId, requestTypeId)).limit(1))) return true;
+  }
+  return false;
+}
 
 export const findOt = (id: number) => first(db().select().from(attOtRequests).where(eq(attOtRequests.id, id)));
 export const setOtStatus = (id: number, status: RequestStatus, d: Decision) => db().update(attOtRequests).set(decisionColumns(status, d)).where(eq(attOtRequests.id, id));

@@ -51,6 +51,8 @@ defineSettings('lvo', [
   { key: 'lvo.onsite_deadline', label: 'Hạn tạo yêu cầu Onsite', type: 'number', group: ONSITE, min: 0, max: 30, default: 1, unit: 'ngày trước' },
 ]);
 
+// Nghỉ phép năm là loại gốc của đơn nghỉ: không ngừng, không xóa.
+const ANNUAL_CODE = 'P';
 const SYSTEM_TYPES = [
   { code: 'P', name: 'Nghỉ phép năm', paid: true, deductAnnual: true, requireAttachment: false, backdateDays: 0, description: null },
   { code: 'KL', name: 'Nghỉ không lương', paid: false, deductAnnual: false, requireAttachment: false, backdateDays: 0, description: null },
@@ -74,6 +76,7 @@ export type LvoApi = ReturnType<typeof createLvoModule>['api'];
 
 export function createLvoModule({ core, att, events, notifier, geocoder }: Deps) {
   for (const [base, spec] of Object.entries(lvoEffects)) core.registerEffect(base as ApprovalType, spec);
+  core.registerTypeUsage(onsiteRepo.typeUsed);
   const balance = createBalanceService({ core, notifier });
   const leaves = createLeaveService({ core, att, balance, events, notifier });
   const onsite = createOnsiteService({ core, att, events, notifier });
@@ -125,8 +128,9 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   return {
     seed: async () => {
       for (const type of SYSTEM_TYPES) {
-        if (!(await leaveRepo.findTypeByCode(type.code))) await leaveRepo.insertType({ ...type, isSystem: true });
+        if (!(await leaveRepo.findTypeByCode(type.code))) await leaveRepo.insertType(type);
       }
+      await leaveRepo.markSystemType(ANNUAL_CODE);
       // Loại nghỉ chưa có form thì dùng form mặc định của đơn nghỉ.
       await leaveForms.ensureForms();
     },

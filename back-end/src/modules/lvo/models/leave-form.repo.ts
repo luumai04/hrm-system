@@ -4,6 +4,8 @@ import { db, first } from '../../../shared/db.ts';
 import type { VersionContent } from '../../core/index.ts';
 import { leaveTypeVersions } from './schema.ts';
 
+export const removeAll = (typeId: number) => db().delete(leaveTypeVersions).where(eq(leaveTypeVersions.typeId, typeId));
+
 export const current = (typeId: number) =>
   first(db().select().from(leaveTypeVersions).where(eq(leaveTypeVersions.typeId, typeId)).orderBy(desc(leaveTypeVersions.version)).limit(1));
 

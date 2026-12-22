@@ -1,6 +1,7 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { tx } from '../../../shared/db.ts';
+import { fail, notFound } from '../../../shared/errors.ts';
 import { assertWorkflow, type VersionInput } from '../../core/index.ts';
 import type { ActiveStatus } from '../../core/models/schema.ts';
 import * as forms from '../models/leave-form.repo.ts';
@@ -17,7 +18,7 @@ export function createLeaveTypeService({ leaveForms }: { leaveForms: LeaveFormSe
     return Promise.all(
       types.map(async (t) => {
         const row = await forms.current(t.id);
-        return { ...t, version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null };
+        return { ...t, version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null, deletable: !t.isSystem && !(await repo.typeUsed(t.id)) };
       }),
     );
   }
@@ -46,12 +47,26 @@ export function createLeaveTypeService({ leaveForms }: { leaveForms: LeaveFormSe
   }
 
   async function setStatus(actor: Actor, id: number, status: ActiveStatus) {
+    const row = (await repo.findType(id)) ?? notFound('Loại nghỉ');
+    if (row.isSystem && status !== 'ACTIVE') fail('VALIDATION', 'Nghỉ phép năm là loại gốc của đơn nghỉ, không ngừng dùng được.');
     await repo.updateType(id, { status });
     await audit(actor, 'Đổi trạng thái loại nghỉ', 'lvo.leave_type', id, null, status);
     return repo.findType(id);
   }
 
-  return { list, create, update, setStatus };
+  // Chủ dự án chốt 22/12/2026: loại gốc không xóa; loại đã có đơn chỉ ngừng dùng để giữ lịch sử.
+  async function remove(actor: Actor, id: number) {
+    const row = (await repo.findType(id)) ?? notFound('Loại nghỉ');
+    if (row.isSystem) fail('VALIDATION', 'Nghỉ phép năm là loại gốc của đơn nghỉ, không xóa được.');
+    if (await repo.typeUsed(id)) fail('VALIDATION', 'Loại đơn đã có đơn sử dụng, chỉ ngừng dùng được.');
+    await tx(async () => {
+      await forms.removeAll(id);
+      await repo.deleteType(id);
+      await audit(actor, 'Xóa loại nghỉ', 'lvo.leave_type', id, row, null);
+    });
+  }
+
+  return { list, create, update, setStatus, remove };
 }
 
 export type LeaveTypeService = ReturnType<typeof createLeaveTypeService>;

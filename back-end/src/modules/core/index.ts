@@ -225,6 +225,8 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     api: {
       // Module sở hữu đơn gốc đăng ký tham số effect của mình để form biết trường nào gắn vào đâu.
       registerEffect: formVersions.registerEffect,
+      // Module có bảng đơn đăng ký cách kiểm loại đơn đã có đơn dùng chưa, để không xóa loại đang có lịch sử.
+      registerTypeUsage: workflows.registerTypeUsage,
       // Loại nghỉ lưu phiên bản form ở LVO nhưng dùng form mặc định và tham số effect đăng ký ở đây.
       formTemplate: formVersions.templateFor,
       formTemplateOf: formVersions.templateOf,

@@ -110,6 +110,7 @@ export type AttApi = ReturnType<typeof createAttModule>['api'];
 
 export function createAttModule({ core, absence, location, events, notifier }: Deps) {
   for (const [base, spec] of Object.entries(attEffects)) core.registerEffect(base as ApprovalType, spec);
+  core.registerTypeUsage(requestRepo.typeUsed);
   const activeEmployeeIds = async () => (await core.activeEmployees()).map((e) => e.id);
   const calendar = createCalendarService({ events });
   const periods = createPeriodService({ absence, notifier, activeEmployeeIds });
