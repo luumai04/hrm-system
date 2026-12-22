@@ -179,7 +179,7 @@ test('Nhu cầu tuyển dụng: sau khi người tạo xác nhận, HR và Ban g
     return rec().hiring.confirmRequest(await manager(), row.id);
   };
   const first = (await confirmed())!;
-  assert.deepEqual([first.status, first.subStatus], ['PENDING', 'APPROVAL']);
+  assert.deepEqual([first.status, first.subStatus], ['PENDING', null]);
   assert.ok((await titlesFor('board@test.vn')).includes(`Nhu cầu ${first.code} chờ bạn duyệt`));
   assert.ok((await titlesFor('hr@test.vn')).includes(`Nhu cầu ${first.code} chờ bạn duyệt`));
   assert.ok((await c.modules.home.services.home.inbox(await board())).some((i) => i.type === 'hiring-request'));

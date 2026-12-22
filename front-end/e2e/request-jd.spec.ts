@@ -54,12 +54,14 @@ test('Nhu cầu đi hết luồng: Trưởng phòng tạo, HR lập tiêu chí, 
   await page.goto('/tuyen-dung/vi-tri');
   await page.getByRole('row', { name: /Kiểm thử viên.*Chờ người tạo xác nhận/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Xác nhận', exact: true }).click();
-  await expect(page.getByRole('row', { name: /Kiểm thử viên.*Chờ người duyệt/ })).toBeVisible();
+  const waiting = page.getByRole('row', { name: /Kiểm thử viên/ });
+  await expect(waiting).not.toContainText('xác nhận');
+  await expect(waiting).toContainText('Chờ duyệt');
 
   // Ban giám đốc duyệt theo quy trình mặc định (HR hoặc Ban giám đốc).
   page = await signIn(browser, ACCOUNTS.board);
   await page.goto('/tuyen-dung/vi-tri');
-  await page.getByRole('row', { name: /Kiểm thử viên.*Chờ người duyệt/ }).click();
+  await page.getByRole('row', { name: /Kiểm thử viên.*Chờ duyệt/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Duyệt', exact: true }).click();
   await expect(page.getByText('Đã duyệt nhu cầu.')).toBeVisible();
 });

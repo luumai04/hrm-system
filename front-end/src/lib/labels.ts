@@ -86,7 +86,9 @@ export const RECOMMENDATIONS: Record<string, string> = { PASS: 'Đạt', FAIL: '
 export const OUTCOMES: Record<string, { label: string; tone: Tone }> = { PASS: { label: 'Đạt', tone: 'good' }, FAIL: { label: 'Không đạt', tone: 'bad' }, CONSIDER: { label: 'Cân nhắc', tone: 'warn' } };
 export const INTERVIEW_MODES: Record<string, string> = { ONSITE: 'Trực tiếp', ONLINE: 'Online' };
 // Trạng thái phụ của nhu cầu tuyển dụng đang Chờ duyệt.
-export const REQUEST_SUB_STATUSES: Record<string, string> = { DRAFTING: 'Chờ HR soạn JD', CONFIRMING: 'Chờ người tạo xác nhận', APPROVAL: 'Chờ người duyệt' };
+export const JOB_STATUSES: Record<string, string> = { DRAFT: 'Nháp', OPEN: 'Đang tuyển', PAUSED: 'Tạm dừng', CLOSED: 'Đã đóng' };
+export const jobStatusLabel = (status: string) => JOB_STATUSES[status] ?? status;
+export const REQUEST_SUB_STATUSES: Record<string, string> ={ DRAFTING: 'Chờ HR soạn JD', CONFIRMING: 'Chờ người tạo xác nhận' };
 export const REQUEST_STATUSES: Record<string, string> = { PENDING: 'Chờ duyệt', APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CANCELLED: 'Đã hủy', COMPLETED: 'Hoàn thành' };
 export const CONTRACT_TYPES: Record<string, string> = { PROBATION: 'Thử việc', FIXED_TERM: 'Xác định thời hạn', INDEFINITE: 'Không xác định thời hạn' };
 

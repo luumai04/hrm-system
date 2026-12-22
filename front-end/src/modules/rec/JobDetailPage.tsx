@@ -14,14 +14,14 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtSalaryRange } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
-import { CRITERION_KINDS, EDUCATION_LEVELS, toOptions, WORK_TYPES } from '@/lib/labels';
+import { CRITERION_KINDS, EDUCATION_LEVELS, jobStatusLabel, toOptions, WORK_TYPES } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { AiRanking } from '@/modules/aie/AiRanking';
 import { TalentPool } from '@/modules/aie/TalentPool';
 import { SuggestCriteria } from '@/modules/aie/SuggestCriteria';
 import { AddCandidate } from './AddCandidate';
 import { CriteriaRows, totalWeight, withInterviewFlag, type Criterion } from './CriteriaRows';
-import { Deadline, jobStatusLabel, useJobFields, type JobRow } from './JobsPage';
+import { Deadline, useJobFields, type JobRow } from './JobsPage';
 import { PipelineBoard, type BoardCard } from './PipelineBoard';
 
 interface JobQuestion {

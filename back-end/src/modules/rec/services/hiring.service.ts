@@ -169,24 +169,24 @@ export function createHiringService({ core, events, notifier, jdAssist, closeOpe
   async function confirmRequest(actor: Actor, id: number) {
     const row = await loadRequest(id);
     if (!isCreator(actor, row)) forbidden('Chỉ người tạo nhu cầu được xác nhận.');
-    const subStatus = stepOf(row, 'CONFIRM');
+    if (row.status !== 'PENDING' || row.subStatus !== 'CONFIRMING') fail('INVALID_STATE', 'Nhu cầu không ở bước chờ người tạo xác nhận.');
     return tx(async () => {
-      await repo.updateRequest(id, { subStatus, confirmedAt: nowStr(), decisionReason: null });
+      await repo.updateRequest(id, { subStatus: null, confirmedAt: nowStr(), decisionReason: null });
       const request = asApproval((await repo.findRequest(id))!);
       if (!(await core.currentApprovers('hiring-request', request)).length) fail('VALIDATION', 'Chưa có ai duyệt được nhu cầu này. Hãy sửa quy trình duyệt nhu cầu tuyển dụng.');
-      await audit(actor, 'Xác nhận JD và tiêu chí', 'rec.request', id, row.subStatus, { subStatus });
+      await audit(actor, 'Xác nhận JD và tiêu chí', 'rec.request', id, row.subStatus, { subStatus: null });
       await flow.notifySubmitted(request, { code: 'NTF-REC-01', title: `Nhu cầu ${row.code} chờ bạn duyệt`, body: row.summary, link: requestLink(id), email: true });
       return repo.findRequest(id);
     });
   }
 
   // Chuyển trạng thái phụ; nhu cầu đã duyệt, từ chối, hủy không còn trạng thái phụ nên báo sai bước.
-  function stepOf(row: RecRequest, action: 'SUBMIT' | 'RETURN' | 'CONFIRM') {
+  function stepOf(row: RecRequest, action: 'SUBMIT' | 'RETURN') {
     if (row.status !== 'PENDING' || !row.subStatus) fail('INVALID_STATE', 'Nhu cầu không còn ở bước chờ duyệt.');
     return requestSubMachine.next(row.subStatus, action);
   }
   function assertApproving(row: RecRequest) {
-    if (row.status !== 'PENDING' || row.subStatus !== 'APPROVAL') fail('INVALID_STATE', row.subStatus ? `Nhu cầu đang ở bước "${REQUEST_SUB_LABELS[row.subStatus]}", chưa tới người duyệt.` : 'Nhu cầu không còn chờ duyệt.');
+    if (row.status !== 'PENDING' || row.subStatus) fail('INVALID_STATE', row.subStatus ? `Nhu cầu đang ở bước "${REQUEST_SUB_LABELS[row.subStatus]}", chưa tới người duyệt.` : 'Nhu cầu không còn chờ duyệt.');
   }
   async function approveRequest(actor: Actor, id: number) {
     assertApproving(await loadRequest(id));
@@ -238,7 +238,7 @@ export function createHiringService({ core, events, notifier, jdAssist, closeOpe
       clarify: editable && hr,
       submit: row.subStatus === 'DRAFTING' && hr,
       confirm: row.subStatus === 'CONFIRMING' && isCreator(actor, row),
-      decide: row.subStatus === 'APPROVAL' && (await flow.isCurrentApprover(actor, asApproval(row))),
+      decide: row.status === 'PENDING' && !row.subStatus && (await flow.isCurrentApprover(actor, asApproval(row))),
       cancel: canCancel(actor, row),
     };
     return { ...row, criteria: await repo.requestCriteriaOf(id), can };

@@ -10,11 +10,14 @@ export type RequestInput = Pick<typeof recRequests.$inferInsert, 'departmentId' 
 const hiredOfRequest = sql<number>`(SELECT count(*)::int FROM ${recApplications} a JOIN ${recJobs} j ON j.id = a.job_id WHERE j.request_id = ${recRequests.id} AND a.stage = 'HIRED')`;
 // Số người đã mở thành vị trí (vị trí chưa đóng), để biết nhu cầu đã duyệt còn chờ mở vị trí không (BR-REC-02).
 const allocatedOfRequest = sql<number>`(SELECT coalesce(sum(j.quantity), 0)::int FROM ${recJobs} j WHERE j.request_id = ${recRequests.id} AND j.status <> 'CLOSED')`;
+// Các vị trí mở từ nhu cầu: nhìn nhu cầu là biết đang tuyển tới đâu, không thêm trạng thái cho nhu cầu (chốt 22/12/2026).
+export type RequestJob = { id: number; title: string; status: RecJob['status']; quantity: number };
+const jobsOfRequest = sql<RequestJob[]>`(SELECT coalesce(json_agg(json_build_object('id', j.id, 'title', j.title, 'status', j.status, 'quantity', j.quantity) ORDER BY j.id), '[]'::json) FROM ${recJobs} j WHERE j.request_id = ${recRequests.id})`;
 
 export const findRequest = (id: number) => first(db().select().from(recRequests).where(eq(recRequests.id, id)));
 export const listRequests = (scope: SQL | undefined) =>
   db()
-    .select({ ...getTableColumns(recRequests), departmentName: departments.name, positionName: positions.name, createdByName: employees.fullName, hired: hiredOfRequest, allocated: allocatedOfRequest })
+    .select({ ...getTableColumns(recRequests), departmentName: departments.name, positionName: positions.name, createdByName: employees.fullName, hired: hiredOfRequest, allocated: allocatedOfRequest, jobs: jobsOfRequest })
     .from(recRequests)
     .innerJoin(departments, eq(departments.id, recRequests.departmentId))
     .innerJoin(positions, eq(positions.id, recRequests.positionId))
@@ -37,7 +40,7 @@ export const pendingRequests = () =>
     .from(recRequests)
     .innerJoin(departments, eq(departments.id, recRequests.departmentId))
     .innerJoin(positions, eq(positions.id, recRequests.positionId))
-    .where(and(eq(recRequests.status, 'PENDING'), eq(recRequests.subStatus, 'APPROVAL')))
+    .where(and(eq(recRequests.status, 'PENDING'), isNull(recRequests.subStatus)))
     .orderBy(asc(recRequests.id));
 export const allocatedQuantity = async (requestId: number, exceptJobId?: number) =>
   Number((await db().select({ n: sql<number>`coalesce(sum(${recJobs.quantity}), 0)::int` }).from(recJobs).where(and(eq(recJobs.requestId, requestId), ne(recJobs.status, 'CLOSED'), exceptJobId ? ne(recJobs.id, exceptJobId) : undefined)))[0].n);

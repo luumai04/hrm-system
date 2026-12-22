@@ -88,7 +88,7 @@ test('Xác nhận: chỉ người tạo; xác nhận xong nhu cầu chờ duyệ
   const row = await request('CONFIRMING');
   await expectCode('FORBIDDEN', async () => hiring().confirmRequest(await hr(), row.id));
   const done = await hiring().confirmRequest(await manager(), row.id);
-  assert.deepEqual([done?.status, done?.subStatus], ['PENDING', 'APPROVAL']);
+  assert.deepEqual([done?.status, done?.subStatus], ['PENDING', null]);
   assert.ok(done?.confirmedAt);
   assert.ok((await titlesFor('board@test.vn')).some((t) => t.includes('chờ bạn duyệt')));
   await expectCode('INVALID_STATE', async () => hiring().confirmRequest(await manager(), row.id));
@@ -142,6 +142,19 @@ test('Mở vị trí từ nhu cầu đã duyệt: JD và tiêu chí chép sang s
   const old = await hiring().createJob(await hr(), { ...job, requestId: legacy.id });
   assert.equal(old.description, null);
   assert.equal((await hiring().detail(await hr(), old.id)).criteria.length, 0);
+});
+
+test('Nhu cầu cho biết các vị trí đã mở từ nó và trạng thái từng vị trí, để nhìn nhu cầu là biết đang tuyển tới đâu', async () => {
+  const row = await request('APPROVED');
+  assert.deepEqual((await hiring().requestDetail(await hr(), row.id)).jobs, []);
+  const job = { departmentId: f.department.id, positionId: f.position.id, quantity: 1, description: null, requirements: null, benefits: null, deadline: null, ownerId: f.hr.id, requestId: row.id };
+  const a = await hiring().createJob(await hr(), { ...job, title: 'Backend A' });
+  const b = await hiring().createJob(await hr(), { ...job, title: 'Backend B' });
+  await hiring().changeJobStatus(await hr(), a.id, 'OPEN');
+  const detail = await hiring().requestDetail(await hr(), row.id);
+  assert.deepEqual(detail.jobs, [{ id: a.id, title: 'Backend A', status: 'OPEN', quantity: 1 }, { id: b.id, title: 'Backend B', status: 'DRAFT', quantity: 1 }]);
+  const listed = (await hiring().listRequests(await hr())).find((r) => r.id === row.id)!;
+  assert.deepEqual(listed.jobs.map((j) => j.status), ['OPEN', 'DRAFT']);
 });
 
 test('Sửa JD hoặc tiêu chí của vị trí đã mở từ nhu cầu: người tạo nhu cầu được báo, không cần duyệt lại', async () => {

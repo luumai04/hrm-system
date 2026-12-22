@@ -1,7 +1,8 @@
 import { Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ReasonDialog } from '@/components/data/form';
-import { DataBlock, EmptyBlock } from '@/components/data/page';
+import { DataBlock, EmptyBlock, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
@@ -9,7 +10,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
-import { REQUEST_REASONS } from '@/lib/labels';
+import { jobStatusLabel, REQUEST_REASONS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { SuggestCriteria } from '@/modules/aie/SuggestCriteria';
 import { CriteriaRows, totalWeight, withInterviewFlag, type Criterion } from './CriteriaRows';
@@ -43,7 +44,6 @@ const JD_PARTS: { key: keyof Jd; label: string }[] = [
 const STEP_HINTS: Record<string, string> = {
   DRAFTING: 'HR làm rõ JD và lập tiêu chí, trọng số, rồi gửi người tạo nhu cầu xác nhận.',
   CONFIRMING: 'Người tạo nhu cầu xem JD, tiêu chí và trọng số rồi xác nhận hoặc trả lại HR.',
-  APPROVAL: 'JD và tiêu chí đã được xác nhận, đang chờ người duyệt theo quy trình.',
 };
 
 const jdOf = (row: RequestRow): Jd => ({ description: row.description ?? '', requirements: row.requirements ?? '', benefits: row.benefits ?? '' });
@@ -107,7 +107,7 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
         </DialogDescription>
       </DialogHeader>
 
-      {row.status === 'PENDING' && row.subStatus ? <p className="text-muted-foreground text-sm">{STEP_HINTS[row.subStatus]}</p> : null}
+      {row.status === 'PENDING' ? <p className="text-muted-foreground text-sm">{row.subStatus ? STEP_HINTS[row.subStatus] : 'Đang chờ người duyệt theo quy trình.'}</p> : null}
       {row.decisionReason ? (
         <p className="tone-warn rounded-lg px-3 py-2 text-sm">
           <span className="font-medium">{row.subStatus === 'DRAFTING' ? 'Người tạo trả lại: ' : 'Lý do: '}</span>
@@ -118,6 +118,24 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
         <span className="text-muted-foreground">Yêu cầu tóm tắt: </span>
         {row.summary}
       </p>
+      {row.jobs.length ? (
+        <section>
+          <h3 className="mb-2">Vị trí đã mở</h3>
+          <ul className="divide-y rounded-lg border">
+            {row.jobs.map((job) => (
+              <li key={job.id}>
+                <Link to={`/tuyen-dung/vi-tri/${job.id}`} className="hover:bg-muted/50 flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-sm">
+                  <span className="min-w-0 truncate font-medium">{job.title}</span>
+                  <span className="flex shrink-0 items-center gap-3">
+                    <span className="num text-muted-foreground">{job.quantity} người</span>
+                    <StatusBadge code={job.status} label={jobStatusLabel(job.status)} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

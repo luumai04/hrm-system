@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDate } from '@/lib/format';
 import { useAction, useFetch, useOptions } from '@/lib/hooks';
-import { REQUEST_REASONS, REQUEST_SUB_STATUSES, toOptions } from '@/lib/labels';
+import { jobStatusLabel, REQUEST_REASONS, REQUEST_SUB_STATUSES, toOptions } from '@/lib/labels';
 import { RequestDetail } from './RequestDetail';
 
 export interface RequestRow {
@@ -26,12 +26,14 @@ export interface RequestRow {
   neededBy: string;
   reason: string;
   status: string;
-  // Bước của nhu cầu đang Chờ duyệt: HR soạn JD, người tạo xác nhận, người duyệt.
+  // Bước của nhu cầu đang Chờ duyệt: HR soạn JD, người tạo xác nhận; trống là đang chờ người duyệt.
   subStatus: string | null;
   summary: string;
   description: string | null;
   requirements: string | null;
   benefits: string | null;
+  // Các vị trí mở từ nhu cầu, kể cả đã đóng.
+  jobs: { id: number; title: string; status: string; quantity: number }[];
 }
 
 // Nhu cầu còn việc phải làm: chờ duyệt, hoặc đã duyệt mà chưa mở đủ vị trí.
@@ -39,12 +41,23 @@ export const waitingForJob = (r: RequestRow) => r.status === 'APPROVED' && r.all
 // Nhu cầu còn việc phải làm: chờ duyệt (kể cả đang soạn JD, chờ xác nhận), hoặc đã duyệt mà chưa mở đủ vị trí.
 const isOpen = (r: RequestRow) => r.status === 'PENDING' || waitingForJob(r);
 
-// Chờ duyệt kèm bước hiện tại (trạng thái phụ) để thấy nhu cầu đang chờ ai.
+// Đã duyệt: đếm vị trí chưa đóng theo trạng thái, ví dụ "1 vị trí Đang tuyển · 1 vị trí Nháp".
+function jobsSummary(row: RequestRow) {
+  const counts = new Map<string, number>();
+  for (const job of row.jobs) if (job.status !== 'CLOSED') counts.set(job.status, (counts.get(job.status) ?? 0) + 1);
+  return ['OPEN', 'PAUSED', 'DRAFT']
+    .filter((status) => counts.has(status))
+    .map((status) => `${counts.get(status)} vị trí ${jobStatusLabel(status)}`)
+    .join(' · ');
+}
+
+// Trạng thái nhu cầu kèm dòng phụ: đang Chờ duyệt thì chờ ai, đã duyệt thì vị trí đang tới đâu. Không thêm trạng thái mới (chốt 22/12/2026).
 export function RequestStatus({ row }: { row: RequestRow }) {
+  const note = row.status === 'PENDING' ? (row.subStatus ? REQUEST_SUB_STATUSES[row.subStatus] : '') : row.status === 'APPROVED' ? jobsSummary(row) : '';
   return (
     <span className="flex flex-col items-start gap-0.5">
-      <StatusBadge code={row.status} />
-      {row.status === 'PENDING' && row.subStatus ? <span className="text-muted-foreground text-xs">{REQUEST_SUB_STATUSES[row.subStatus]}</span> : null}
+      {waitingForJob(row) ? <StatusBadge tone="warn" label={row.allocated ? `Còn ${row.quantity - row.allocated} người chưa mở vị trí` : 'Chờ mở vị trí'} /> : <StatusBadge code={row.status} />}
+      {note ? <span className="text-muted-foreground text-xs">{note}</span> : null}
     </span>
   );
 }
@@ -117,7 +130,7 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
                 { header: 'Đã tuyển', cell: (r) => <span className="num">{r.hired}/{r.quantity}</span>, align: 'right' },
                 { header: 'Lý do', cell: (r) => REQUEST_REASONS[r.reason], hideOnMobile: true },
                 { header: 'Hạn cần', cell: (r) => <span className="num">{fmtDate(r.neededBy)}</span> },
-                { header: 'Trạng thái', cell: (r) => (waitingForJob(r) ? <StatusBadge tone="warn" label={r.allocated ? `Còn ${r.quantity - r.allocated} người chưa mở vị trí` : 'Chờ mở vị trí'} /> : <RequestStatus row={r} />) },
+                { header: 'Trạng thái', cell: (r) => <RequestStatus row={r} /> },
               ]}
               actions={(r) => (waitingForJob(r) && can('rec.job', 'create') ? <Button size="sm" onClick={() => onOpenJob(r)}>Mở vị trí</Button> : null)}
             />

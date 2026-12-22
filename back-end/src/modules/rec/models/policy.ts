@@ -4,17 +4,16 @@ import { createStateMachine } from '../../../shared/state-machine.ts';
 export type RequestReason = 'REPLACE' | 'EXPAND' | 'NEW';
 // Trạng thái phụ của nhu cầu đang Chờ duyệt: HR soạn JD, người tạo xác nhận, rồi mới tới người duyệt (chốt 22/12/2026).
 // Trạng thái chính vẫn là Chờ duyệt, Đã duyệt, Từ chối, Đã hủy, Hoàn thành của bộ duyệt chung; hết Chờ duyệt thì không còn trạng thái phụ.
-export type RequestSubStatus = 'DRAFTING' | 'CONFIRMING' | 'APPROVAL';
+// Đã xác nhận thì hết trạng thái phụ: chỉ còn Chờ duyệt như mọi đơn khác (hạn chế thêm trạng thái, chốt 22/12/2026).
+export type RequestSubStatus = 'DRAFTING' | 'CONFIRMING';
 export const REQUEST_SUB_LABELS: Record<RequestSubStatus, string> = {
   DRAFTING: 'Chờ HR soạn JD',
   CONFIRMING: 'Chờ người tạo xác nhận',
-  APPROVAL: 'Chờ người duyệt',
 };
 // Duyệt, từ chối, hủy đi qua bộ duyệt chung (core/approval.ts); ở đây là các bước trước khi tới người duyệt.
-export const requestSubMachine = createStateMachine<RequestSubStatus, 'SUBMIT' | 'RETURN' | 'CONFIRM'>('Nhu cầu', {
+export const requestSubMachine = createStateMachine<RequestSubStatus, 'SUBMIT' | 'RETURN'>('Nhu cầu', {
   SUBMIT: { from: ['DRAFTING'], to: 'CONFIRMING' },
   RETURN: { from: ['CONFIRMING'], to: 'DRAFTING' },
-  CONFIRM: { from: ['CONFIRMING'], to: 'APPROVAL' },
 }, REQUEST_SUB_LABELS);
 
 export type JobStatus = 'DRAFT' | 'OPEN' | 'PAUSED' | 'CLOSED';

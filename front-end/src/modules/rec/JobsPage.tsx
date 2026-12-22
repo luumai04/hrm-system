@@ -9,7 +9,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { daysBetween, fmtDate, fmtSalaryRange, todayText } from '@/lib/format';
 import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
-import { EDUCATION_LEVELS, stageLabel, toOptions, WORK_TYPES } from '@/lib/labels';
+import { EDUCATION_LEVELS, JOB_STATUSES, jobStatusLabel, stageLabel, toOptions, WORK_TYPES } from '@/lib/labels';
 import { RequestsPanel, waitingForJob, type RequestRow } from './RequestsPanel';
 
 export interface JobRow {
@@ -38,14 +38,12 @@ export interface JobRow {
   stageCounts: Record<string, number>;
 }
 
-const JOB_STATUSES = { DRAFT: 'Nháp', OPEN: 'Đang tuyển', PAUSED: 'Tạm dừng', CLOSED: 'Đã đóng' };
 const ACTIVE_STAGES = ['NEW', 'SCREENING', 'INTERVIEW', 'OFFER'];
 const VIEWS = [
   { value: 'cards', label: 'Thẻ', icon: LayoutGrid },
   { value: 'list', label: 'Danh sách', icon: List },
 ];
 
-export const jobStatusLabel = (status: string) => JOB_STATUSES[status as keyof typeof JOB_STATUSES] ?? status;
 const totalOf = (job: JobRow) => Object.values(job.stageCounts).reduce((sum, n) => sum + n, 0);
 
 export function useJobFields(): Field[] {
