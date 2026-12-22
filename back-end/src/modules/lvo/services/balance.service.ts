@@ -3,6 +3,7 @@ import { audit } from '../../../shared/audit.ts';
 import { addDays, dmy, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
+import { notFound } from '../../../shared/errors.ts';
 import { setting } from '../../../shared/settings.ts';
 import { assertInScope, scopeWhere, type CoreApi } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
@@ -34,7 +35,7 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
   async function ensureBalance(employeeId: number, year: number) {
     const existing = await repo.findBalance(employeeId, year);
     if (existing) return existing;
-    const employee = (await core.employee(employeeId))!;
+    const employee = (await core.employee(employeeId)) ?? notFound('Nhân viên');
     const base = setting('lvo.annual_days');
     const fullYear = fullYearGrant(employee.joinDate, year, base, setting('lvo.seniority_days'), setting('lvo.seniority_years'));
     // Bán thời gian không được cấp phép năm.

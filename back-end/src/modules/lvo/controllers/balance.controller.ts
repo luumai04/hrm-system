@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { today } from '../../../shared/clock.ts';
 import { controller, id, parse, queryOf, reason, type Query } from '../../../shared/http.ts';
+import { employeeIdOf } from '../../core/index.ts';
 import type { BalanceService } from '../services/balance.service.ts';
 
 const adjustSchema = z.object({
@@ -17,7 +18,7 @@ export function createBalanceController({ balance }: { balance: BalanceService }
   return controller({
     async mine(req, res) {
       const q = queryOf(req);
-      res.json(await balance.myBalance(req.user, Number(q.employeeId) || req.user.employeeId!, yearOf(q)));
+      res.json(await balance.myBalance(req.user, Number(q.employeeId) || employeeIdOf(req.user), yearOf(q)));
     },
     async listAll(req, res) {
       res.json(await balance.listAll(req.user, yearOf(queryOf(req))));

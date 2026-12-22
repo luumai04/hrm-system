@@ -153,6 +153,15 @@ test('Admin toàn quyền: gọi được API của HR; không chấm công khi 
   assert.equal(punch.body?.error.message, 'Tài khoản này không gắn với nhân viên.');
 });
 
+test('Số dư phép: Admin không gắn nhân viên thì 403 có lời nhắn; HR hỏi mã nhân viên không có thì 404', async () => {
+  const admin = await loginAs('admin@hrm.local', 'Moi@12345');
+  const mine = await call('/lvo/balance?year=2026', { cookie: admin });
+  assert.equal(mine.status, 403);
+  assert.equal(mine.body?.error.message, 'Tài khoản này không gắn với nhân viên.');
+  const hr = await loginAs('hr@test.vn', 'Test@123');
+  assert.equal((await call('/lvo/balance?year=2026&employeeId=999999', { cookie: hr })).status, 404);
+});
+
 test('Employee không gọi được API của HR dù biết đường dẫn', async () => {
   const cookie = await loginAs('staff@test.vn', 'Test@123');
   for (const path of ['/accounts', '/audit', '/att/imports', '/rec/candidates', '/lvo/balances?year=2026']) {
