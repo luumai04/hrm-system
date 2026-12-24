@@ -650,7 +650,7 @@ test('Bảng tổng hợp ứng viên: mỗi tiêu chí một cột, so sánh ng
 });
 
 test('F02, BR-AIE-04: gợi ý tối đa 10 tiêu chí, tổng 100%, không lưu gì khi chưa chọn; JD đổi thì phân tích lại', async () => {
-  fake.state.suggestion = Array.from({ length: 12 }, (_, i) => ({ name: `Tiêu chí ${i}`, groupName: i === 0 ? 'Nhóm lạ' : 'Kỹ năng chuyên môn', level: 'Khá', kind: 'PREFERRED', weight: 15 }));
+  fake.state.suggestion = Array.from({ length: 12 }, (_, i) => ({ name: `Tiêu chí ${i}`, groupName: i === 0 ? 'Nhóm lạ' : 'Kỹ năng chuyên môn', level: 'Khá', kind: 'PREFERRED', weight: 15, source: 'Node.js' }));
   fake.state.suggestion.push({ ...fake.state.suggestion[0] });
   const before_ = await rec().hiring.detail(await hr(), jobId);
   const items = await aie().pipeline.suggestCriteria(jobId);

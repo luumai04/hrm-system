@@ -33,7 +33,7 @@ export const extractionSchema = profileSchema.extend({ summary: z.string().nulla
 export const summarySchema = z.object({ summary: z.string() });
 
 export const suggestionSchema = z.object({
-  criteria: z.array(z.object({ name: z.string(), groupName: z.string(), level: z.string(), kind: z.enum(['REQUIRED', 'PREFERRED']), weight: z.number() })),
+  criteria: z.array(z.object({ name: z.string(), groupName: z.string(), level: z.string(), kind: z.enum(['REQUIRED', 'PREFERRED']), weight: z.number(), source: z.string() })),
 });
 
 // HR bấm Làm rõ JD ở nhu cầu: bản viết lại và các điểm còn mơ hồ để hỏi lại Trưởng phòng (chốt 22/12/2026).
@@ -66,8 +66,11 @@ export const analyzePrompt = (job: RecJob): ChatPrompt => ({
 export const clarifyPrompt = (jd: JdText & { benefits: string | null }): ChatPrompt => ({
   system: `Bạn giúp HR làm rõ mô tả công việc do Trưởng phòng viết nháp, để sau đó lập được tiêu chí đánh giá ứng viên. ${DATA_RULE}
 Viết lại ba phần Mô tả công việc, Yêu cầu ứng viên, Quyền lợi cho cụ thể, mạch lạc, mỗi ý một dòng bắt đầu bằng dấu gạch đầu dòng.
-Chỉ dùng thông tin có trong bản nháp: không bịa số năm, mức lương, công nghệ, chứng chỉ hay quyền lợi mà bản nháp không nêu. Chỗ bản nháp mơ hồ (ví dụ "giỏi tiếng Anh", "có kinh nghiệm") thì giữ nguyên ý và ghi vào issues dưới dạng câu hỏi ngắn để HR hỏi lại Trưởng phòng, nêu rõ mơ hồ ở đâu.
-Không thêm yêu cầu về tuổi, giới tính, hôn nhân, quê quán, ngoại hình. Phần nháp để trống thì trả chuỗi rỗng. Viết bằng tiếng Việt, không viết bài đăng tuyển dụng.`,
+Chỉ dùng thông tin có trong bản nháp: không bịa số năm, mức lương, công nghệ, chứng chỉ hay quyền lợi mà bản nháp không nêu, không thêm việc bản nháp không nói.
+Giữ đủ mọi ý của bản nháp. Chỗ bản nháp mơ hồ (ví dụ "giỏi tiếng Anh", "có kinh nghiệm") thì vẫn giữ dòng đó trong phần tương ứng, không xóa dòng đó, đồng thời ghi vào issues một câu hỏi ngắn để HR hỏi lại Trưởng phòng, nêu rõ mơ hồ ở đâu.
+Yêu cầu về tuổi, giới tính, hôn nhân, quê quán, ngoại hình thì bỏ khỏi JD và luôn ghi vào issues đã bỏ dòng nào, vì không được dùng để chọn ứng viên.
+Phần yêu cầu không nói rõ dòng nào bắt buộc, dòng nào chỉ là ưu tiên thì ghi một câu hỏi vào issues; không tự thêm chữ "bắt buộc" hay "ưu tiên".
+Phần nháp để trống thì trả chuỗi rỗng. Viết bằng tiếng Việt, không viết bài đăng tuyển dụng.`,
   user: `Vị trí: ${jd.title}\n<jd>\nMô tả công việc:\n${jd.description ?? ''}\n\nYêu cầu ứng viên:\n${jd.requirements ?? ''}\n\nQuyền lợi:\n${jd.benefits ?? ''}\n</jd>`,
 });
 
@@ -77,6 +80,7 @@ Tối đa 10 tiêu chí, chỉ dựa trên yêu cầu nghề nghiệp, không d�
 groupName chọn một trong: ${groups.join(', ')}. Mỗi tiêu chí chỉ đo một điều, không gộp nhiều kỹ năng khác nhau.
 level là mức yêu cầu kiểm tra được trên CV: ghi rõ số năm (dạng "Tối thiểu 1 năm", không ghi khoảng), loại công việc, công cụ, lĩnh vực, bằng cấp hoặc chứng chỉ mà JD nêu (ví dụ "1 năm làm BA trong dự án phần mềm" thay vì "có kinh nghiệm BA"). Không thêm mức JD không nêu.
 kind: mục có chữ "ưu tiên", "là lợi thế", "là điểm cộng", "nice to have", "preferred", "plus" luôn là PREFERRED, kể cả khi nằm trong phần yêu cầu. REQUIRED chỉ khi JD ghi "bắt buộc", "phải", "tối thiểu", "ít nhất", "must", "required". Phân vân thì chọn PREFERRED.
+source chép nguyên văn dòng JD mà tiêu chí lấy ra.
 weight là trọng số, tổng bằng 100; tiêu chí REQUIRED có trọng số cao hơn tiêu chí PREFERRED.
 Viết bằng tiếng Việt.`,
   user: `Vị trí: ${job.title}\n${jdOf(job)}`,

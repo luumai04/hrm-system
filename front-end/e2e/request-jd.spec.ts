@@ -65,3 +65,56 @@ test('Nhu cầu đi hết luồng: Trưởng phòng tạo, HR lập tiêu chí, 
   await page.getByRole('dialog').getByRole('button', { name: 'Duyệt', exact: true }).click();
   await expect(page.getByText('Đã duyệt nhu cầu.')).toBeVisible();
 });
+
+// AI làm rõ JD chỉ là gợi ý (chốt 23/12/2026): HR tick từng dòng, phần không tick giữ bản nháp, rồi vẫn sửa tay trước khi lưu.
+// Máy e2e không cấu hình AI nên trả lời của API làm rõ được giả lập; phần AI thật đã thử bằng back-end/scripts/try-jd.ts.
+test('HR chọn từng dòng AI gợi ý, sửa tay rồi lưu JD', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const summary = `Cần kiểm thử viên cho AI gợi ý JD ${Date.now()}`;
+  let page = await signIn(browser, ACCOUNTS.manager);
+  await page.goto('/tuyen-dung/vi-tri');
+  await page.getByRole('button', { name: 'Tạo nhu cầu' }).click();
+  const create = page.getByRole('dialog');
+  await create.getByRole('combobox', { name: /^Phòng ban/ }).click();
+  await page.getByRole('option', { name: 'Kỹ thuật', exact: true }).click();
+  await create.getByRole('combobox', { name: /^Chức danh/ }).click();
+  await page.getByRole('option', { name: 'Kiểm thử viên', exact: true }).click();
+  await create.getByLabel(/^Hạn cần người/).fill(workday(30));
+  await create.getByLabel(/^Yêu cầu tóm tắt/).fill(summary);
+  await create.getByLabel(/^Mô tả công việc/).fill('Kiểm thử phần mềm.');
+  await create.getByLabel(/^Yêu cầu ứng viên/).fill('Giỏi tiếng Anh. Có kinh nghiệm.');
+  await create.getByLabel(/^Quyền lợi/).fill('Thưởng dự án.');
+  await create.getByRole('button', { name: 'Gửi' }).click();
+  await expect(page.getByRole('row', { name: new RegExp(summary) })).toBeVisible();
+
+  page = await signIn(browser, ACCOUNTS.hr);
+  await page.route('**/rec/requests/*/clarify-jd', (route) =>
+    route.fulfill({
+      json: {
+        description: '- Viết và chạy kịch bản kiểm thử phần mềm\n- Báo lỗi cho lập trình viên',
+        requirements: '- Giỏi tiếng Anh\n- Có kinh nghiệm kiểm thử',
+        benefits: '',
+        issues: ['"Giỏi tiếng Anh" ở mức nào?'],
+      },
+    }),
+  );
+  await page.goto('/tuyen-dung/vi-tri');
+  await page.getByRole('row', { name: new RegExp(summary) }).click();
+  const detail = page.getByRole('dialog');
+  await detail.getByRole('button', { name: 'Làm rõ bằng AI' }).click();
+  await expect(detail.getByText('"Giỏi tiếng Anh" ở mức nào?')).toBeVisible();
+  await expect(detail.getByText('(giống bản nháp)')).toHaveCount(1);
+  await detail.getByRole('checkbox', { name: '- Báo lỗi cho lập trình viên' }).click();
+  await detail.getByRole('checkbox', { name: '- Giỏi tiếng Anh' }).click();
+  await detail.getByRole('checkbox', { name: '- Có kinh nghiệm kiểm thử' }).click();
+  await detail.getByRole('button', { name: 'Dùng các dòng đã chọn' }).click();
+
+  const description = detail.getByRole('textbox', { name: 'Mô tả công việc', exact: true });
+  const requirements = detail.getByRole('textbox', { name: 'Yêu cầu ứng viên', exact: true });
+  await expect(description).toHaveValue('- Viết và chạy kịch bản kiểm thử phần mềm');
+  await expect(requirements).toHaveValue('Giỏi tiếng Anh. Có kinh nghiệm.');
+  await expect(detail.getByRole('textbox', { name: 'Quyền lợi', exact: true })).toHaveValue('Thưởng dự án.');
+  await requirements.fill('- Tiếng Anh đọc hiểu tài liệu\n- Tối thiểu 1 năm kiểm thử phần mềm');
+  await detail.getByRole('button', { name: 'Lưu JD' }).click();
+  await expect(page.getByText('Đã lưu JD.')).toBeVisible();
+});

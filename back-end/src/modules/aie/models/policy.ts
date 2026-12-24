@@ -245,6 +245,43 @@ export function normalizeWeights(weights: number[]) {
   return result;
 }
 
+// Thử Gemini thật 23/12/2026: mô hình đánh Bắt buộc cả dòng JD không ghi rõ ("Thành thạo TypeScript", "Có xe máy").
+// Bắt buộc chỉ khi dòng JD mà tiêu chí lấy ra có chữ bắt buộc và không có chữ ưu tiên; phân vân thì Ưu tiên.
+const REQUIRED_MARKS = /bắt buộc|(^|[^\p{L}])phải([^\p{L}]|$)|tối thiểu|ít nhất|\bmust\b|\brequired\b/iu;
+const PREFERRED_MARKS = /ưu tiên|lợi thế|điểm cộng|nice to have|\bpreferred\b|\bplus\b/iu;
+export const explicitKind = (kind: 'REQUIRED' | 'PREFERRED', source: string): 'REQUIRED' | 'PREFERRED' =>
+  kind === 'REQUIRED' && REQUIRED_MARKS.test(source) && !PREFERRED_MARKS.test(source) ? 'REQUIRED' : 'PREFERRED';
+
+// Thử Gemini thật 23/12/2026: AI báo đã bỏ yêu cầu phân biệt mà vẫn để dòng đó trong JD, nên code bỏ thêm một lần.
+// "Nam" chỉ tính là giới tính khi đứng đầu dòng và theo sau là dấu câu hoặc dưới/trên/từ/tuổi/cao, để không bắt miền Nam, Việt Nam, Nam Định.
+const BIASED = /(?<!\p{L})(tuổi|năm sinh|giới tính|nữ|phụ nữ|nam giới|ngoại hình|ưa nhìn|chiều cao|cân nặng|hôn nhân|độc thân|kết hôn|lập gia đình|sinh con|quê quán|quê ở|tôn giáo)(?!\p{L})/iu;
+const MALE = /^nam(?=\s*[,.;:/]|\s+(dưới|trên|từ|tuổi|cao)(?!\p{L})|$)/iu;
+const unbullet = (line: string) => line.trim().replace(/^[-–•*]\s*/, '');
+export const isBiased = (text: string) => BIASED.test(text) || MALE.test(unbullet(text));
+export function dropBiased(text: string) {
+  const lines = text.split('\n');
+  const removed = lines.filter((l) => l.trim() && isBiased(l)).map(unbullet);
+  return { text: lines.filter((l) => !(l.trim() && isBiased(l))).join('\n'), removed };
+}
+// Câu phân biệt trong bản nháp (Trưởng phòng hay viết liền một đoạn) để báo đúng câu đã bỏ.
+export const biasedSentences = (text: string) => text.split(/\n|(?<=[.;])\s+/).map(unbullet).filter((s) => s && isBiased(s));
+
+// Trọng số gợi ý tổng 100 và mọi tiêu chí Bắt buộc nặng hơn mọi tiêu chí Ưu tiên: chuyển dần từng điểm từ Ưu tiên nặng nhất sang Bắt buộc nhẹ nhất.
+export function requiredFirst(weights: number[], kinds: ('REQUIRED' | 'PREFERRED')[]) {
+  const result = normalizeWeights(weights);
+  const indexes = (kind: 'REQUIRED' | 'PREFERRED') => result.map((_, i) => i).filter((i) => kinds[i] === kind);
+  const required = indexes('REQUIRED');
+  const preferred = indexes('PREFERRED');
+  if (!required.length || !preferred.length) return result;
+  for (;;) {
+    const lightest = required.reduce((a, b) => (result[b] < result[a] ? b : a));
+    const heaviest = preferred.reduce((a, b) => (result[b] > result[a] ? b : a));
+    if (result[lightest] > result[heaviest] || result[heaviest] <= 1) return result;
+    result[heaviest] -= 1;
+    result[lightest] += 1;
+  }
+}
+
 // Chốt 13/12/2026: tiêu chí "Chỉ PV" không chấm từ CV; trọng số các tiêu chí còn lại chia lại cho đủ 100.
 export function cvCriteria<C extends { weight: number; interviewOnly: boolean }>(criteria: C[]): C[] {
   const kept = criteria.filter((c) => !c.interviewOnly);

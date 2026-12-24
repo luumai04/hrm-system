@@ -7,12 +7,15 @@ import {
   cvCriteria,
   detectLanguage,
   divergences,
+  dropBiased,
   evaluationMachine,
   experienceLevel,
   experienceMonths,
   experienceDecision,
   experienceResult,
   explain,
+  explicitKind,
+  requiredFirst,
   findContacts,
   isLocalUrl,
   maskContacts,
@@ -191,6 +194,47 @@ test('BR-AIE-04: trọng số đề xuất luôn tổng 100, mỗi tiêu chí í
     assert.ok(result.every((w) => Number.isInteger(w) && w >= 1), String(result));
   }
   assert.deepEqual(normalizeWeights([30, 30, 40]), [30, 30, 40]);
+});
+
+// Thử Gemini thật 23/12/2026: mô hình đánh Bắt buộc cả dòng JD không ghi rõ, và có lần cho tiêu chí Ưu tiên nặng hơn Bắt buộc.
+test('Gợi ý tiêu chí: Bắt buộc chỉ khi dòng JD ghi rõ; dòng có chữ ưu tiên, lợi thế luôn là Ưu tiên', () => {
+  assert.equal(explicitKind('REQUIRED', '- Tối thiểu 2 năm kinh nghiệm lập trình back-end với Node.js.'), 'REQUIRED');
+  assert.equal(explicitKind('REQUIRED', 'Bắt buộc có chứng chỉ kế toán trưởng'), 'REQUIRED');
+  assert.equal(explicitKind('REQUIRED', 'Must have 3 years of experience'), 'REQUIRED');
+  assert.equal(explicitKind('REQUIRED', '- Thành thạo TypeScript, SQL, PostgreSQL.'), 'PREFERRED');
+  assert.equal(explicitKind('REQUIRED', 'Có xe máy'), 'PREFERRED');
+  assert.equal(explicitKind('REQUIRED', 'Ưu tiên tối thiểu 1 năm làm việc với Docker'), 'PREFERRED');
+  assert.equal(explicitKind('REQUIRED', 'Có IELTS 6.0 là lợi thế'), 'PREFERRED');
+  assert.equal(explicitKind('PREFERRED', 'Tối thiểu 2 năm kinh nghiệm'), 'PREFERRED');
+  assert.equal(explicitKind('REQUIRED', ''), 'PREFERRED');
+});
+
+test('Gợi ý tiêu chí: mọi tiêu chí Bắt buộc nặng hơn mọi tiêu chí Ưu tiên, tổng vẫn 100', () => {
+  const check = (weights: number[], kinds: ('REQUIRED' | 'PREFERRED')[]) => {
+    const result = requiredFirst(weights, kinds);
+    assert.equal(result.reduce((sum, w) => sum + w, 0), 100, String(result));
+    const required = result.filter((_, i) => kinds[i] === 'REQUIRED');
+    const preferred = result.filter((_, i) => kinds[i] === 'PREFERRED');
+    if (required.length && preferred.length) assert.ok(Math.min(...required) > Math.max(...preferred), String(result));
+    return result;
+  };
+  // Lần chạy thật: Ưu tiên 35, Bắt buộc 40 và 25.
+  assert.deepEqual(check([35, 40, 25], ['PREFERRED', 'REQUIRED', 'REQUIRED']), [29, 40, 31]);
+  // Đã đúng thứ tự thì giữ nguyên như normalizeWeights.
+  assert.deepEqual(check([40, 30, 20, 10], ['REQUIRED', 'REQUIRED', 'PREFERRED', 'PREFERRED']), [40, 30, 20, 10]);
+  check([10, 10, 10, 10, 10, 10, 10, 10, 10, 10], ['REQUIRED', 'PREFERRED', 'PREFERRED', 'PREFERRED', 'PREFERRED', 'PREFERRED', 'PREFERRED', 'PREFERRED', 'PREFERRED', 'PREFERRED']);
+  check([1, 90, 9], ['REQUIRED', 'PREFERRED', 'REQUIRED']);
+  assert.deepEqual(check([50, 50], ['PREFERRED', 'PREFERRED']), [50, 50]);
+});
+
+// Thử Gemini thật 23/12/2026: AI báo đã bỏ "Nữ dưới 28 tuổi, ngoại hình ưa nhìn" mà vẫn để dòng đó trong JD.
+test('Làm rõ JD: code bỏ dòng yêu cầu tuổi, giới tính, ngoại hình, hôn nhân, quê quán; dòng nghề nghiệp giữ nguyên', () => {
+  for (const line of ['- Nữ dưới 28 tuổi, ngoại hình ưa nhìn', 'Nam, cao từ 1m70', '- Ưu tiên ứng viên độc thân', 'Độ tuổi 22 - 30', '- Giới tính: không yêu cầu', 'Ưu tiên người có quê quán Hà Nội', 'Chưa lập gia đình', 'Phụ nữ chưa có con']) {
+    assert.deepEqual(dropBiased(line), { text: '', removed: [line.replace(/^[-–•*]\s*/, '')] }, line);
+  }
+  const ok = ['- Tối thiểu 2 năm kinh nghiệm lập trình', '- Làm việc tại văn phòng Hà Nội, đi công tác miền Nam', '- Khách hàng là doanh nghiệp Việt Nam', '- Nam Định, Hải Phòng là khu vực phụ trách', '- Thưởng tháng 13'];
+  for (const line of ok) assert.deepEqual(dropBiased(line), { text: line, removed: [] }, line);
+  assert.deepEqual(dropBiased('- Giỏi tiếng Anh\n- Nữ dưới 28 tuổi\n- Có xe máy'), { text: '- Giỏi tiếng Anh\n- Có xe máy', removed: ['Nữ dưới 28 tuổi'] });
 });
 
 test('BR-AIE-15: phân biệt máy chủ nội bộ và dịch vụ bên ngoài', () => {

@@ -71,7 +71,7 @@ test('Làm rõ JD: chỉ HR, chỉ khi đang soạn JD, và JD phải có nội 
 
 test('Sinh tiêu chí từ JD của nhu cầu: tối đa 10, tổng trọng số 100, chưa lưu; HR chọn rồi lưu mới thành tiêu chí', async () => {
   const row = await hiring().createRequest(await manager(), input());
-  fake.state.suggestion = Array.from({ length: 12 }, (_, i) => ({ name: `Tiêu chí ${i}`, groupName: 'Kỹ năng chuyên môn', level: 'Khá', kind: 'PREFERRED', weight: 15 }));
+  fake.state.suggestion = Array.from({ length: 12 }, (_, i) => ({ name: `Tiêu chí ${i}`, groupName: 'Kỹ năng chuyên môn', level: 'Khá', kind: 'PREFERRED', weight: 15, source: 'Có kinh nghiệm Node.js' }));
   const items = await hiring().suggestRequestCriteria(await hr(), row.id);
   assert.equal(items.length, 10);
   assert.equal(items.reduce((sum, i) => sum + i.weight, 0), 100);
@@ -79,6 +79,50 @@ test('Sinh tiêu chí từ JD của nhu cầu: tối đa 10, tổng trọng số
   await expectCode('FORBIDDEN', async () => hiring().suggestRequestCriteria(await manager(), row.id));
   await hiring().saveRequestCriteria(await hr(), row.id, items.map((i) => ({ ...i, interviewOnly: false })));
   assert.equal((await hiring().requestDetail(await hr(), row.id)).criteria.length, 10);
+});
+
+// Thử Gemini thật 23/12/2026: mô hình xóa dòng mơ hồ khỏi JD và có lần bỏ yêu cầu phân biệt mà không báo.
+test('Lời nhắc Làm rõ JD: giữ dòng mơ hồ trong JD, báo dòng đã bỏ vì phân biệt, hỏi dòng nào bắt buộc', async () => {
+  const row = await hiring().createRequest(await manager(), input());
+  await hiring().clarifyRequestJd(await hr(), row.id);
+  const { system } = fake.state.requests.find((r) => r.system.includes('làm rõ mô tả công việc'))!;
+  assert.ok(system.includes('không xóa dòng đó'));
+  assert.ok(system.includes('đã bỏ dòng nào'));
+  assert.ok(system.includes('bắt buộc'));
+});
+
+test('Làm rõ JD: AI để sót yêu cầu phân biệt thì code bỏ dòng đó và báo HR; AI đã bỏ và đã báo thì không báo lặp', async () => {
+  const draft = { requirements: 'Nữ dưới 28 tuổi, ngoại hình ưa nhìn. Giỏi tiếng Anh. Có xe máy.' };
+  const row = await hiring().createRequest(await manager(), input(draft));
+  fake.state.clarified = { description: '- Bán phần mềm', requirements: '- Nữ dưới 28 tuổi, ngoại hình ưa nhìn\n- Giỏi tiếng Anh\n- Có xe máy', benefits: '', issues: ['"Giỏi tiếng Anh" ở mức nào?'] };
+  const kept = await hiring().clarifyRequestJd(await hr(), row.id);
+  assert.equal(kept.requirements, '- Giỏi tiếng Anh\n- Có xe máy');
+  assert.equal(kept.issues.length, 2);
+  assert.ok(kept.issues[1].includes('Nữ dưới 28 tuổi, ngoại hình ưa nhìn'));
+  // AI bỏ mà không báo: vẫn báo theo câu của bản nháp.
+  fake.state.clarified = { ...fake.state.clarified, requirements: '- Giỏi tiếng Anh\n- Có xe máy', issues: [] };
+  const silent = await hiring().clarifyRequestJd(await hr(), row.id);
+  assert.equal(silent.issues.length, 1);
+  assert.ok(silent.issues[0].includes('Nữ dưới 28 tuổi, ngoại hình ưa nhìn'));
+  // AI đã bỏ và tự báo: giữ câu của AI, không thêm.
+  fake.state.clarified = { ...fake.state.clarified, issues: ['Đã bỏ yêu cầu giới tính, tuổi, ngoại hình.'] };
+  assert.deepEqual((await hiring().clarifyRequestJd(await hr(), row.id)).issues, ['Đã bỏ yêu cầu giới tính, tuổi, ngoại hình.']);
+});
+
+test('Gợi ý tiêu chí: mô hình đánh Bắt buộc mà dòng JD không ghi rõ thì thành Ưu tiên; Bắt buộc luôn nặng hơn Ưu tiên', async () => {
+  const row = await hiring().createRequest(await manager(), input());
+  fake.state.suggestion = [
+    { name: 'Kinh nghiệm Node.js', groupName: 'Kinh nghiệm', level: 'Tối thiểu 2 năm', kind: 'REQUIRED', weight: 25, source: 'Tối thiểu 2 năm kinh nghiệm Node.js' },
+    { name: 'TypeScript', groupName: 'Kỹ năng chuyên môn', level: 'Thành thạo', kind: 'REQUIRED', weight: 30, source: 'Thành thạo TypeScript' },
+    { name: 'Docker', groupName: 'Kỹ năng chuyên môn', level: 'Đã dùng', kind: 'REQUIRED', weight: 45, source: 'Ưu tiên tối thiểu 1 năm làm với Docker' },
+  ];
+  const items = await hiring().suggestRequestCriteria(await hr(), row.id);
+  assert.deepEqual(items.map((i) => i.kind), ['REQUIRED', 'PREFERRED', 'PREFERRED']);
+  assert.ok(items[0].weight > Math.max(items[1].weight, items[2].weight));
+  assert.equal(items.reduce((sum, i) => sum + i.weight, 0), 100);
+  assert.ok(!('source' in items[0]));
+  const { system } = fake.state.requests.find((r) => r.system.includes('lập bộ tiêu chí'))!;
+  assert.ok(system.includes('source'));
 });
 
 test('Mô hình lỗi thì báo MSG-AIE-04, nhu cầu giữ nguyên để HR tự soạn tay', async () => {

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ReasonDialog } from '@/components/data/form';
 import { DataBlock, EmptyBlock, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
@@ -13,6 +14,7 @@ import { useAction, useFetch } from '@/lib/hooks';
 import { jobStatusLabel, REQUEST_REASONS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { SuggestCriteria } from '@/modules/aie/SuggestCriteria';
+import { allPicked, jdLines, pickedJd, sameAsDraft, type Picked } from './jd-lines';
 import { CriteriaRows, totalWeight, withInterviewFlag, type Criterion } from './CriteriaRows';
 import { RequestStatus, waitingForJob, type RequestRow } from './RequestsPanel';
 
@@ -67,6 +69,7 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
   const [jd, setJd] = useState<Jd>(jdOf(row));
   const [rows, setRows] = useState<Criterion[]>(row.criteria);
   const [clarified, setClarified] = useState<Clarified | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
   const [asking, setAsking] = useState<'return' | 'reject' | 'cancel' | null>(null);
   useEffect(() => setJd(jdOf(row)), [row.description, row.requirements, row.benefits]);
   useEffect(() => setRows(row.criteria), [row.criteria]);
@@ -76,7 +79,12 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
   const done = (success: string, onDone?: () => void) => ({ refresh, success, onDone });
   const saveJd = useAction(() => api.put(path, { departmentId: row.departmentId, positionId: row.positionId, quantity: row.quantity, reason: row.reason, replacedEmployeeId: row.replacedEmployeeId, neededBy: row.neededBy, summary: row.summary, ...jd }), done('Đã lưu JD.'));
   const saveCriteria = useAction(() => api.put(`${path}/criteria`, rows), done('Đã lưu tiêu chí.'));
-  const clarify = useAction(() => api.post<Clarified>(`${path}/clarify-jd`), { onDone: (result: Clarified) => setClarified(result) });
+  const clarify = useAction(() => api.post<Clarified>(`${path}/clarify-jd`), {
+    onDone: (result: Clarified) => {
+      setClarified(result);
+      setPicked(allPicked(result));
+    },
+  });
   const submit = useAction(() => api.post(`${path}/submit`), done('Đã gửi người tạo xác nhận.', onClose));
   const confirm = useAction(() => api.post(`${path}/confirm`), done('Đã xác nhận, nhu cầu chờ duyệt.', onClose));
   const approve = useAction(() => api.post(`${path}/approve`), done('Đã duyệt nhu cầu.', onClose));
@@ -165,13 +173,42 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
         </div>
         {clarified ? (
           <div className="bg-muted mt-3 space-y-3 rounded-lg p-3">
-            <p className="text-sm font-medium">Bản AI làm rõ (chưa lưu)</p>
-            {JD_PARTS.map(({ key, label }) => (
-              <div key={key}>
-                <span className="text-muted-foreground text-xs">{label}</span>
-                <p className="whitespace-pre-line">{clarified[key] || <span className="text-muted-foreground">Không đổi.</span>}</p>
-              </div>
-            ))}
+            <div>
+              <p className="text-sm font-medium">Bản AI làm rõ (chưa lưu)</p>
+              <p className="text-muted-foreground text-xs">Chỉ là gợi ý: bỏ tick dòng không dùng. Phần không tick dòng nào giữ nguyên bản nháp; sau khi dùng vẫn sửa tay được trước khi lưu.</p>
+            </div>
+            {picked
+              ? JD_PARTS.map(({ key, label }) => {
+                  const lines = jdLines(clarified[key]);
+                  return (
+                    <div key={key}>
+                      <span className="text-muted-foreground text-xs">{label}</span>
+                      {lines.length ? (
+                        <ul className="space-y-0.5">
+                          {lines.map((line, i) => (
+                            <li key={`${key}-${i}`}>
+                              <label className="hover:bg-background flex cursor-pointer items-start gap-2 rounded p-1">
+                                <Checkbox
+                                  className="mt-0.5"
+                                  aria-label={line}
+                                  checked={picked[key][i]}
+                                  onCheckedChange={(on) => setPicked({ ...picked, [key]: picked[key].map((v, n) => (n === i ? on === true : v)) })}
+                                />
+                                <span className="min-w-0 flex-1">
+                                  {line}
+                                  {sameAsDraft(line, jd[key]) ? <span className="text-muted-foreground ml-1 text-xs">(giống bản nháp)</span> : null}
+                                </span>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-muted-foreground">Không đổi.</p>
+                      )}
+                    </div>
+                  );
+                })
+              : null}
             {clarified.issues.length ? (
               <div>
                 <span className="text-muted-foreground text-xs">Cần hỏi lại người tạo nhu cầu</span>
@@ -184,12 +221,13 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
               <Button variant="outline" size="sm" onClick={() => setClarified(null)}>Bỏ qua</Button>
               <Button
                 size="sm"
+                disabled={!picked}
                 onClick={() => {
-                  setJd({ description: clarified.description || jd.description, requirements: clarified.requirements || jd.requirements, benefits: clarified.benefits || jd.benefits });
+                  if (picked) setJd(pickedJd(jd, clarified, picked));
                   setClarified(null);
                 }}
               >
-                Dùng bản này
+                Dùng các dòng đã chọn
               </Button>
             </div>
           </div>
