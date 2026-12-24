@@ -1,6 +1,6 @@
-# HRM – Phạm vi hệ thống hiện tại
+# Onroll – Phạm vi hệ thống hiện tại
 
-Tài liệu này mô tả phạm vi của hệ thống HRM sau các điều chỉnh so với bộ tài liệu ban đầu (Đề cương dự án và đặc tả các module CORE, ATT, LVO, REC, AIE). Mục nào khác tài liệu ban đầu đều được đánh dấu **[Thay đổi]** hoặc **[Bổ sung]**. Cập nhật ngày 18/11/2026, gồm cả các chức năng nhóm E (CORE-05, CORE-06, ATT-06, LVO-05, LVO-06, REC-04, REC-06, REC-07, HOME-01 đến HOME-04, SHR-04) và AIE-03, AIE-04, AIE-05.
+Tài liệu này mô tả phạm vi của hệ thống Onroll (tên sản phẩm chốt 22/12/2026; tên mã nguồn, thư mục và cơ sở dữ liệu vẫn là HRM) sau các điều chỉnh so với bộ tài liệu ban đầu (Đề cương dự án và đặc tả các module CORE, ATT, LVO, REC, AIE). Mục nào khác tài liệu ban đầu đều được đánh dấu **[Thay đổi]** hoặc **[Bổ sung]**; phần còn đang làm đánh dấu **[Đang làm]**. Cập nhật ngày 22/12/2026, gồm cả các chức năng nhóm E (CORE-05, CORE-06, ATT-06, LVO-05, LVO-06, REC-04, REC-06, REC-07, HOME-01 đến HOME-04, SHR-04), AIE-03, AIE-04, AIE-05, và các thay đổi từ 17/12 đến 22/12/2026: chấm công làm từ xa và Hybrid, luồng thư mời nhận việc có duyệt và có lương, đơn từ cấu hình được (rẽ nhánh cấp duyệt, Đơn đề xuất, trình dựng form có phiên bản, mọi loại đơn dùng form HR dựng), nhóm Địa điểm làm việc, Dịch vụ nhân sự, OT làm bù, hủy điều chỉnh công đã duyệt, màn quản lý loại đơn mới, giới hạn phạm vi của Trợ lý AI, nhu cầu tuyển dụng có JD và tiêu chí.
 
 ---
 
@@ -14,7 +14,7 @@ Hệ thống quản lý nhân sự cho doanh nghiệp vừa và nhỏ tại Vi�
 | --- | --- |
 | System Admin | Tài khoản, vai trò, phân quyền, cấu hình hệ thống, mô hình AI. **[Bổ sung]** Xem toàn bộ dữ liệu chấm công của công ty ở chế độ chỉ đọc (bảng công, lượt chấm kèm vị trí và ảnh, xuất Excel); không sửa, không chốt kỳ, không import, không chấm công |
 | HR | Hồ sơ nhân viên, tổ chức, chấm công, nghỉ phép, tuyển dụng, báo cáo. **[Bổ sung]** Hợp đồng lao động, danh mục loại đơn và quy trình duyệt, tạo hộ đơn nghỉ cho nhân viên |
-| Manager | Quản lý nhân viên trong team: duyệt đơn, xem tình hình đội, tạo nhu cầu tuyển dụng |
+| Manager | Quản lý nhân viên trong team: duyệt đơn, xem tình hình đội, tạo nhu cầu tuyển dụng. **[Bổ sung]** Trưởng phòng đang tuyển chốt kết quả vòng phỏng vấn cùng HR và mặc định là người duyệt thư mời nhận việc. Tạo nhu cầu tuyển dụng kèm JD nháp rồi xác nhận JD và tiêu chí do HR lập |
 | Employee | Hồ sơ cá nhân, chấm công, công, tạo đơn. **[Bổ sung]** Quỹ phép của tôi; xem hợp đồng của mình |
 | Interviewer | Xem hồ sơ ứng viên được phân công, nhận phiếu phỏng vấn HR giao, sửa câu hỏi, chấm và nộp phiếu |
 | **Ban giám đốc** **[Bổ sung]** | Vai trò hệ thống thứ 6 (thay quy định "5 vai trò hệ thống"). Xem toàn công ty, chỉ đọc, đọc đủ dữ liệu nhạy cảm như HR. Duyệt đơn của người mình quản lý, là người duyệt khi quy trình chọn vai trò Ban giám đốc, duyệt nhu cầu tuyển dụng cùng HR. Có trang đầu riêng với số liệu theo kỳ công. Chỉ Admin gán được vai trò này |
@@ -28,12 +28,17 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 | CORE – Core HR & Organization | Đã làm, gồm hợp đồng, tự cập nhật hồ sơ (CORE-05), import hồ sơ (CORE-06), Tài liệu công ty |
 | ATT – Attendance & Workforce | Đã làm, gồm API thiết bị chấm công và xác nhận bảng công (ATT-06) |
 | LVO – Leave & Onsite | Đã làm, gồm cảnh báo thiếu người khi duyệt (LVO-05) và lịch vắng mặt của team (LVO-06) |
-| REC – Recruitment | Đã làm, gồm gợi ý lịch phỏng vấn (REC-04), thư mời và offer (REC-06), báo cáo hiệu quả tuyển dụng (REC-07) |
-| AIE – AI Candidate Evaluation | Đã làm AIE-01 đến AIE-05 và báo cáo Chất lượng AI; chưa có báo cáo Vận hành, chưa đo hiệu năng và chất lượng với mô hình thật |
-| HOME, SHR | Đã làm: Tổng quan điều hành của Ban giám đốc, báo cáo Nhân sự, Chấm công và OT, Phép và vắng mặt, Tổng quan theo vai trò, Bảng tin, việc cần làm, ai vắng hôm nay, sinh nhật và kỷ niệm, cảnh báo quá tải (SHR-04) |
-| AGT – AI HR Agent | Đã làm AGT-01 đến AGT-03: trang Trợ lý AI, thẻ xác nhận khi tạo đơn, hỏi đáp nội quy có trích dẫn, nhật ký trợ lý cho Admin; chưa thử với mô hình thật |
+| Đơn từ cấu hình được **[Bổ sung]** | Đã làm rẽ nhánh cấp duyệt, Đơn đề xuất, trình dựng form có điều kiện hiện/ẩn, phiên bản form, liên kết trường với nghiệp vụ. Mọi đơn gốc đã chuyển sang form HR dựng (trừ Cập nhật hồ sơ và Thư mời nhận việc không có form); cột trường cũ đã bỏ. 22/12 thêm nhóm Địa điểm làm việc cho Onsite, đơn gốc Dịch vụ nhân sự, OT làm bù, hủy điều chỉnh công đã duyệt, Onsite cho Team xét từng người, màn quản lý loại đơn mới, sửa Onsite đang chờ theo form |
+| REC – Recruitment | Đã làm, gồm gợi ý lịch phỏng vấn (REC-04), thư mời và offer có duyệt (REC-06), email từ chối, báo cáo hiệu quả tuyển dụng (REC-07), nhu cầu tuyển dụng có JD và tiêu chí (22/12). **[Đang làm]** đổi bước của nhu cầu thành trạng thái phụ (xem bên dưới) |
+| AIE – AI Candidate Evaluation | Đã làm AIE-01 đến AIE-05 và báo cáo Chất lượng AI; chưa có báo cáo Vận hành. Đã đo chất lượng chấm với Gemini trên bộ 10 CV có đáp án, chưa đo hiệu năng (thời gian xử lý, số lượt gọi) |
+| HOME, SHR | Đã làm: Tổng quan điều hành của Ban giám đốc, báo cáo Nhân sự, Chấm công và OT, Phép và vắng mặt (có mục Làm việc ngoài văn phòng, ba chế độ xem Bảng, Biểu đồ, Pivot), Tổng quan theo vai trò, Bảng tin, việc cần làm, ai vắng hôm nay, sinh nhật và kỷ niệm, cảnh báo quá tải (SHR-04) |
+| AGT – AI HR Agent | Đã làm AGT-01 đến AGT-03: trang Trợ lý AI, thẻ xác nhận khi tạo đơn, hỏi đáp nội quy có trích dẫn, nhật ký trợ lý cho Admin. Đã chạy với Gemini (16/12: 16/16 câu nội quy đúng; bộ 33 câu đánh giá đạt 29/33 ở bản lời nhắc agt-3) |
 
-**Chưa làm:** báo cáo Vận hành AI của Admin; định dạng JD và xuất PDF.
+**Đang làm (22/12/2026):**
+- **Trạng thái của nhu cầu tuyển dụng.** Luồng JD mới thêm hai bước trước khi tới người duyệt. Đang đổi từ chỗ thêm trạng thái chính (soạn JD, chờ xác nhận) sang giữ nguyên các trạng thái chung của bộ duyệt (Chờ duyệt, Đã duyệt, Từ chối, Đã hủy, Hoàn thành) và đưa ba bước vào trạng thái phụ của Chờ duyệt: Chờ HR soạn JD, Chờ người tạo xác nhận, Chờ người duyệt. Đã sửa back-end, front-end, test và có migration 0039 chuyển nhu cầu cũ (Chờ duyệt của bản cũ thành Chờ người duyệt); chưa commit.
+- **Làm rõ JD bằng AI** mới được thử với mô hình giả lập, chưa thử với Gemini thật.
+
+**Chưa làm:** báo cáo Vận hành AI của Admin; định dạng JD và xuất PDF; trang công khai cho ứng viên tự nộp CV, xác nhận lịch, thương lượng offer (để hướng phát triển).
 
 ---
 
@@ -50,6 +55,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 - Hồ sơ, tìm kiếm, lọc, hiển thị dạng danh sách, thẻ, cây phòng ban và sơ đồ tổ chức.
 - **[Bổ sung]** Các trường thêm vào hồ sơ, đều không bắt buộc: ngày chính thức, Toàn thời gian / Bán thời gian, nơi sinh, quê quán, quốc tịch, dân tộc, tình trạng hôn nhân, ngày và nơi cấp CCCD, địa chỉ thường trú, liên hệ khẩn cấp, trình độ, chuyên ngành, trường.
 - **[Bổ sung]** Thâm niên (từ ngày vào làm đến hôm nay hoặc ngày nghỉ việc) và mức hoàn thiện hồ sơ (chỉ HR thấy).
+- **[Bổ sung]** Chế độ làm việc của nhân viên (17/12/2026): Tại văn phòng (mặc định), Từ xa, Hybrid; HR sửa trên hồ sơ hoặc nhập bằng file Excel. Cách chấm công của từng chế độ xem mục 2.2.
 - Điều chuyển phòng ban, chức danh, quản lý trực tiếp: áp dụng ngay hoặc hẹn ngày hiệu lực, hủy điều chuyển chờ hiệu lực, gán quản lý hàng loạt.
 - Đổi trạng thái: Đang làm việc, Tạm nghỉ, Đã nghỉ việc.
 - **[Bổ sung]** Vòng đời nhân viên khép kín (chủ dự án chốt 19/11/2026):
@@ -103,6 +109,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 
 **Nguồn dữ liệu chấm công**
 - **[Thay đổi]** Chấm công hằng ngày bắt buộc GPS: lấy tọa độ lúc bấm, tính khoảng cách tới các địa điểm đã đánh dấu "Dùng để chấm công hằng ngày"; ngoài bán kính thì báo lỗi và không lưu lượt. Giới hạn IP vẫn áp dụng nếu HR cấu hình.
+- **[Bổ sung] Chấm công Online (17/12/2026):** không xét bán kính, dùng cho người chế độ Từ xa (luôn chấm Online), người Hybrid (khi bật "Nhân viên Hybrid được chấm Online không cần đơn", mặc định bật) và ngày có đơn Làm việc từ xa đã duyệt. Người Từ xa và Hybrid không cần đơn Làm việc từ xa: Tạo đơn từ không hiện loại đó, HR tạo hộ bị chặn kèm giải thích.
 - **[Thay đổi]** Admin chọn một trong hai cách thu thập chấm công ở Cấu hình chung: chấm công trên hệ thống (nhân viên có trang Chấm công, ẩn tab Import file) hoặc máy chấm công, thiết bị bên thứ 3 (ẩn trang Chấm công, dữ liệu vào bằng File Import hoặc API thiết bị). Onsite vẫn chấm GPS ở cả hai cách.
 - **[Bổ sung]** API thiết bị chấm công: máy hoặc phần mềm bên thứ 3 gửi lượt chấm bằng khóa API do Admin tạo, thu hồi; lượt lỗi bị bỏ qua từng dòng.
 - **[Bổ sung]** Camera do từng doanh nghiệp bật hoặc tắt (mặc định tắt). Bật thì phải có ảnh JPG tối đa 2 MB mới chấm được; ảnh chỉ để đối chiếu, không nhận diện khuôn mặt; chỉ áp dụng trang Chấm công.
@@ -115,11 +122,13 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 - Ghép lượt chấm vào ca, tính phút muộn và sớm, công ca, công ngày, trạng thái (đúng giờ, đi muộn, về sớm, thiếu chấm công, vắng mặt).
 - **[Thay đổi]** Chưa đủ số lần chấm cấu hình thì tính thiếu chấm công, 0 công.
 - Điều chỉnh chấm công: nhân viên tạo yêu cầu, người duyệt xử lý, HR điều chỉnh trực tiếp, lưu lịch sử điều chỉnh.
+- **[Bổ sung] Hủy đơn điều chỉnh đã duyệt (22/12/2026):** người đã duyệt hoặc HR hủy được khi kỳ công chưa chốt, bắt buộc nhập lý do; hệ thống gỡ giờ đã bổ sung, tính lại công của ngày đó và báo người gửi. Đơn đang chờ vẫn do người gửi hủy.
 
 **Đổi ca và OT**
 - Đổi ca: chọn 1 đến 31 ngày trong một yêu cầu, duyệt hoặc từ chối, tự áp dụng lịch ghi đè mà không đổi lịch gốc.
 - OT: cấu hình (duyệt trước, thời lượng tối thiểu, làm tròn, giới hạn theo ngày, tháng, năm), tạo yêu cầu, duyệt, hủy, đối chiếu giờ duyệt với giờ thực tế. Không tính tiền OT.
 - **[Thay đổi]** Chế độ không duyệt trước OT thì không tính giờ nghỉ giữa hai ca.
+- **[Bổ sung] OT làm bù đi muộn, về sớm (22/12/2026):** không có nghỉ bù. Công ty bật ở Cấu hình chấm công (mặc định tắt), từng loại đơn OT bật hoặc tắt riêng ở màn liên kết (bỏ trống là theo công ty). Đơn OT có thêm ô Làm bù cho ngày: chỉ cho chính người tạo, một ngày đã qua có phút đi muộn hoặc về sớm, cùng kỳ công với ngày làm thêm. Duyệt xong, phút OT thực tế bù vào phút muộn rồi sớm của ngày đó; phần đã bù không tính OT, phần còn lại vẫn là OT.
 
 **Bảng công**
 - List View và Calendar View; bấm vào ô để xem ca, lượt chấm, yêu cầu đã áp dụng; HR sửa ô công ngày hoặc OT kèm lý do; xuất Excel.
@@ -134,6 +143,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 
 **Loại đơn và chính sách**
 - **[Thay đổi]** Loại nghỉ gọi chung là **Loại đơn**. **[Bổ sung]** Thêm tùy chọn "Tính là đi làm": luôn có lương, không trừ phép; đơn được duyệt thì ca đó đủ công như ngày đi làm, không cần chấm công, cộng vào công đi làm; ô bảng công hiện mã loại đơn. Có sẵn WFH (Làm việc từ xa), DT (Đào tạo), HN (Hội nghị, hội thảo); HR thêm được loại khác. Onsite giữ cho trường hợp cần xác thực GPS tại địa điểm.
+- **[Bổ sung]** (17/12/2026) Mỗi loại đơn có công tắc "Duyệt xong vẫn phải chấm công": Làm việc từ xa mặc định bật (chấm Online, không chấm thì vắng), Đào tạo và Hội nghị mặc định tắt. Công tắc "Là đơn làm việc từ xa" đánh dấu loại đơn làm từ xa. Đơn tạo trước khi đổi công tắc giữ cách tính cũ.
 - Chính sách phép năm: số ngày cơ bản, cộng theo thâm niên, cách cấp, dùng phép khi thử việc, dùng vượt số dư, chuyển phép sang năm và hạn dùng. Phần lẻ khi cộng dồn vào tháng 12.
 
 **Quỹ phép**
@@ -155,12 +165,21 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 
 **Onsite và GPS**
 - Yêu cầu Onsite (thời gian, địa điểm, mục đích, nhiều người tham gia), sửa, hủy, thêm bớt người, duyệt hoặc từ chối.
+- **[Bổ sung] Onsite cho Team (22/12/2026):** xét từng người; người vướng lịch (trùng nghỉ, Onsite khác...) bị loại riêng kèm lý do, đơn vẫn tạo cho người còn lại. Ô chọn người đi cùng chỉ gồm bản thân và nhân viên trực tiếp.
+- **[Bổ sung]** Sửa yêu cầu đang chờ theo đúng phiên bản form lúc gửi, gồm cả trường HR thêm, kiểm tra như khi gửi; ô File để trống là giữ file đã gửi. Người đi cùng vẫn đổi ở nút Người tham gia.
 - GPS Check-in / Check-out tại địa điểm Onsite đã duyệt; xác thực tọa độ, khoảng cách, thời gian, độ chính xác; lưu bằng chứng GPS cả khi không hợp lệ; nhắc check-in trước giờ vào ca.
 - Theo dõi tham gia Onsite của từng người theo ngày, xuất Excel.
 
 ### 2.4. REC – Recruitment
 
 - Nhu cầu tuyển dụng: tạo, sửa, hủy, duyệt hoặc từ chối. **[Bổ sung]** Ban giám đốc duyệt cùng HR, ai duyệt trước cũng được.
+- **[Thay đổi] Nhu cầu có JD và tiêu chí (chủ dự án chốt 22/12/2026):**
+  - **Luồng:** Trưởng phòng tạo nhu cầu kèm JD nháp, HR làm rõ JD bằng AI rồi lập tiêu chí và trọng số, gửi người tạo xác nhận; người tạo xác nhận hoặc trả lại HR kèm lý do; sau đó người duyệt duyệt. Xác nhận trọng số không thay bước duyệt. HR hoặc Ban giám đốc tạo thì duyệt ngay, HR soạn JD và tiêu chí trên nhu cầu đó đến khi mở vị trí đầu tiên.
+  - **Trạng thái:** giữ các trạng thái chung (Chờ duyệt, Đã duyệt, Từ chối, Đã hủy, Hoàn thành). Ba bước trước khi tới người duyệt (Chờ HR soạn JD, Chờ người tạo xác nhận, Chờ người duyệt) là trạng thái phụ, chỉ có khi nhu cầu đang Chờ duyệt và hiện dưới nhãn trạng thái. **[Đang làm]** xem mục Tiến độ.
+  - **Duyệt:** dùng bộ duyệt chung của Đơn từ (loại "Nhu cầu tuyển dụng"), mặc định HR hoặc Ban giám đốc, cấu hình ở Quy trình duyệt.
+  - **AI:** Làm rõ JD và gợi ý tiêu chí chỉ trả bản gợi ý, HR chọn mới lưu; dùng chung mô hình và cờ gửi ra ngoài của AIE.
+  - **Mở vị trí:** JD và tiêu chí chép sang vị trí, phần HR nhập riêng ở vị trí được giữ. HR sửa JD hoặc tiêu chí của vị trí đã mở thì báo người tạo nhu cầu, không duyệt lại. Nhu cầu cũ chưa có JD mở vị trí như trước.
+  - JD ở đây là tài liệu nội bộ để sinh tiêu chí; viết bài đăng tuyển trên mạng xã hội nằm ngoài phạm vi.
 - Vị trí tuyển dụng: mở từ nhu cầu đã duyệt hoặc mở mới, soạn JD, hạn nhận hồ sơ, người phụ trách, trạng thái Nháp, Đang tuyển, Tạm dừng, Đã đóng. **[Bổ sung]** Hình thức Toàn thời gian / Bán thời gian, nơi làm việc, mức lương từ đến (trống là Thỏa thuận), kinh nghiệm, trình độ tối thiểu. JD là văn bản thường, không có định dạng.
 - Bộ tiêu chí của vị trí (mức yêu cầu, loại Bắt buộc / Ưu tiên, trọng số), sao chép từ vị trí khác.
 - Ứng viên và hồ sơ ứng tuyển: thêm mới, thêm vào vị trí khác, sửa, tìm kiếm và lọc, ẩn danh sau thời hạn lưu dữ liệu. **[Thay đổi]** Hai ô đồng ý: xử lý cho đợt tuyển này (bắt buộc) và lưu hồ sơ cho cơ hội sau (tùy chọn); không đồng ý lưu thì ẩn danh, xóa CV và dữ liệu AI 30 ngày sau khi Loại/Rút (Luật 91/2025/QH15); kho hồ sơ AIE-04 chỉ gồm người đồng ý lưu. **[Bổ sung]** Thêm các trường không bắt buộc: ngày sinh, giới tính, địa chỉ, công ty và chức danh hiện tại, số năm kinh nghiệm, trình độ, trường, chuyên ngành, lương mong muốn, ngày có thể đi làm, link hồ sơ. Ngày sinh, địa chỉ, lương mong muốn, link chỉ HR thấy.
@@ -171,13 +190,15 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 - **[Bổ sung]** Tag kết quả Đạt / Không đạt / Cân nhắc tách khỏi giai đoạn hồ sơ: ở Phỏng vấn lấy theo kết quả vòng HR chốt, ở Sàng lọc HR tự đặt; chuyển giai đoạn thì xóa; lọc được ở trang Ứng viên.
 - Pipeline dạng Kanban hoặc bảng, chuyển giai đoạn, kết luận Loại hoặc Rút, mở lại hồ sơ, chuyển thành nhân viên CORE.
 - **[Bổ sung] Gợi ý lịch phỏng vấn (REC-04):** form tạo hoặc đổi lịch gợi ý khung giờ trong 7 ngày tới mà mọi người phỏng vấn cùng rảnh (theo ca, đơn nghỉ, Onsite, các vòng đã lên lịch).
-- **[Bổ sung] Thư mời phỏng vấn và thư mời nhận việc (REC-06):** HR xem và sửa từng thư trước khi gửi; thư mời phỏng vấn kèm lịch .ics; thư nhận việc không có lương. Ứng viên mở link không cần đăng nhập để Nhận việc hoặc Từ chối; nhận thì hồ sơ tự sang Đã tuyển.
+- **[Bổ sung] Thư mời phỏng vấn và thư mời nhận việc (REC-06):** HR xem và sửa từng thư trước khi gửi; thư mời phỏng vấn kèm lịch .ics. Ứng viên mở link không cần đăng nhập để Nhận việc hoặc Từ chối; nhận thì hồ sơ tự sang Đã tuyển.
+- **[Thay đổi] Thư mời nhận việc có duyệt và có lương (17/12/2026):** HR soạn rồi Gửi duyệt, duyệt xong mới gửi ứng viên. Dùng chung bộ duyệt của Đơn từ, quy trình mặc định là Trưởng phòng của phòng đang tuyển, sửa được ở Quy trình duyệt; không ai duyệt thư do mình soạn; trả lại phải có lý do. Thư bắt buộc ghi lương chính thức, thêm lương thử việc khi hợp đồng đầu là Thử việc (gross theo tháng); người phỏng vấn không thấy lương; lương không lưu vào hồ sơ nhân viên hay hợp đồng. Hồ sơ rời giai đoạn Đề nghị thì thư còn chờ tự hủy.
+- **[Bổ sung] Chốt vòng, từ chối, không đến nhận việc (17/12/2026):** HR hoặc Trưởng phòng đang tuyển chốt kết quả vòng. Sang Đề nghị xét vòng hoàn thành mới nhất: Đạt thì chuyển, Cân nhắc hỏi lại, Không đạt thì chặn. Hồ sơ đã Loại thì HR gửi email từ chối theo mẫu (xem và sửa trước, không kèm điểm AI, không gửi tự động). Hồ sơ Đã tuyển chưa chuyển thành nhân viên mà không đến thì HR Loại hoặc ghi Rút, chỉ tiêu được trả lại.
 - **[Bổ sung] Báo cáo hiệu quả tuyển dụng (REC-07):** cho HR và Ban giám đốc, lọc theo khoảng ngày và vị trí: phễu 5 giai đoạn, thời gian tuyển trung bình, tỷ lệ nhận offer, nguồn ứng viên, lý do loại hoặc rút, điểm AI theo kết quả tuyển.
 
 ### 2.5. AIE – AI Candidate Evaluation
 
 - **Đọc và trích xuất CV:** PDF, DOCX sang văn bản, OCR trang scan (tiếng Việt, tiếng Anh) chạy trong máy chủ, trích xuất hồ sơ có cấu trúc (học vấn, kinh nghiệm, kỹ năng, chứng chỉ, ngôn ngữ). **[Thay đổi]** OCR không khai báo như một mô hình riêng; chỉ khai báo mô hình LLM và Embedding.
-- **Phân tích JD:** gợi ý bộ tiêu chí từ JD, HR chọn dòng đưa vào bộ tiêu chí. **[Thay đổi]** Vị trí chưa có bộ tiêu chí thì HR tạo từ JD, sửa trọng số rồi Lưu và phân tích.
+- **Phân tích JD:** gợi ý bộ tiêu chí từ JD, HR chọn dòng đưa vào bộ tiêu chí. **[Bổ sung]** Dùng cả cho vị trí lẫn nhu cầu tuyển dụng; thêm bước Làm rõ JD (AI viết lại ba phần mô tả công việc, yêu cầu, quyền lợi cho rõ và liệt kê điểm còn thiếu hoặc mơ hồ; HR xem rồi mới lưu). REC gọi AIE qua cổng riêng, không phụ thuộc trực tiếp. **[Thay đổi]** Vị trí chưa có bộ tiêu chí thì HR tạo từ JD, sửa trọng số rồi Lưu và phân tích.
 - **[Bổ sung] Tóm tắt ứng viên:** mỗi CV có bản tóm tắt 3 đến 5 dòng; email, số điện thoại, công ty và chức danh hiện tại, số năm kinh nghiệm, trình độ, trường, chuyên ngành đọc từ CV điền vào ô còn trống của hồ sơ, không ghi đè điều HR đã nhập.
 - **[Thay đổi] Thêm ứng viên có AI đọc CV:** một nút Thêm ứng viên; HR chọn CV, AI đọc và điền sẵn form, HR kiểm tra, tích đồng ý rồi lưu, hồ sơ vào cột Mới và AI tự chấm. HR vẫn tự nhập được toàn bộ. Hủy sau khi AI đã đọc thì xóa hẳn hồ sơ tạm và file CV.
 - **[Thay đổi] Tự động đánh giá:** mặc định bật, Admin tắt được; khi tắt, HR bấm Phân tích.
@@ -190,8 +211,9 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 - **[Bổ sung] Tổng hợp phiếu phỏng vấn (AIE-05):** HR bấm Tổng hợp theo một vòng hoặc mọi vòng; mô hình chỉ viết đoạn tóm tắt, người phỏng vấn được gọi bằng chữ cái. Tiêu chí chấm lệch nhau và so sánh với điểm AI chấm CV do code tính. Chỉ HR và Ban giám đốc xem.
 - **Cấu hình mô hình (Admin):** khai báo mô hình LLM, Embedding theo chuẩn OpenAI (Ollama, vLLM hoặc dịch vụ thương mại), kiểm tra kết nối, chọn mô hình đang dùng, nhật ký xử lý.
 - **Bảo vệ dữ liệu:** ẩn thông tin cá nhân trước khi chấm; chỉ gửi CV ra dịch vụ bên ngoài khi Admin cho phép. **[Thay đổi]** Với dịch vụ bên ngoài, code che thông tin cá nhân (cả CCCD) ngay sau khi đọc file, trước bước trích xuất. Xóa dữ liệu AIE khi ứng viên bị ẩn danh.
-- **Vận hành:** tự đánh giá khi có CV mới, hàng đợi, số lượt song song, thử lại khi lỗi, thời gian tối đa mỗi lượt, bảng quy đổi mức đáp ứng sang điểm, đều cấu hình được. **[Thay đổi]** Tự đánh giá mặc định tắt: thêm CV chỉ lưu CV, HR bấm Phân tích ở hồ sơ hoặc ở bảng xếp hạng.
+- **Vận hành:** tự đánh giá khi có CV mới, hàng đợi, số lượt song song, thử lại khi lỗi, thời gian tối đa mỗi lượt, bảng quy đổi mức đáp ứng sang điểm, đều cấu hình được. **[Thay đổi]** Tự đánh giá mặc định bật và tắt được trong cấu hình; khi tắt, thêm CV chỉ lưu CV, HR bấm Phân tích ở hồ sơ hoặc ở bảng xếp hạng.
 - **Báo cáo:** Chất lượng AI (tỷ lệ tiêu chí bị HR điều chỉnh, tỷ lệ "Không đủ thông tin", theo vị trí và theo tiêu chí) cho HR và Ban giám đốc đã có. Báo cáo Vận hành cho Admin chưa làm.
+- **[Bổ sung] Tinh chỉnh chấm điểm (15/12 đến 16/12/2026), sau khi chạy thật với Gemini và so với bộ đáp án 10 CV:** ngành hoặc vai trò gần tối đa "Một phần"; kỹ năng mềm phải có việc làm cụ thể làm bằng chứng; số năm kinh nghiệm do code cộng từ các mục đúng vai trò, không tính thực tập trừ khi tiêu chí ghi rõ; tiêu chí bắt buộc hoặc trọng số từ 15% chấm riêng, tiêu chí ưu tiên còn lại gộp tối đa 4 tiêu chí một lượt gọi để giảm số lượt; bảng quy đổi mặc định Vượt 100, Đáp ứng 80, Một phần 40; cảnh báo HR khi CV có câu lệnh nhắm vào AI, CV dạng ảnh scan, không thấy họ tên.
 
 ### 2.6. AGT – AI HR Agent
 
@@ -211,6 +233,9 @@ Tính chất chung:
 - Kiểm tra quyền chức năng và phạm vi dữ liệu trước khi truy vấn hoặc thực hiện.
 - Duy trì ngữ cảnh hội thoại.
 - Không xây dựng agent tự xử lý mọi nghiệp vụ HRM.
+- **[Bổ sung]** Chỉ 3 công cụ ghi: tạo đơn nghỉ, OT, điều chỉnh chấm công; mọi lần ghi phải qua thẻ xác nhận (hết hạn sau 30 phút). Loại đơn có trường bắt buộc mà trợ lý không điền được thì thẻ báo ngay, người dùng tạo ở Đơn từ.
+- **[Thay đổi] Phạm vi câu hỏi (18/12/2026):** chỉ hỏi đáp, tổng hợp, báo cáo nhanh trong hệ thống và tạo đơn; câu ngoài nghiệp vụ nhân sự (viết code, thời tiết, kiến thức chung) thì từ chối. Câu hỏi về quy định công ty ở mọi chủ đề (CNTT, bảo mật...) vẫn trả lời.
+- Hội thoại lưu 90 ngày (Admin đổi được). Nhật ký trợ lý cho Admin ghi người dùng, công cụ, đọc hay ghi, quyền và phạm vi, kết quả, mã đơn; không lộ nội dung chat và tham số. Dùng chung mô hình và cờ "Cho phép gửi dữ liệu ra dịch vụ AI bên ngoài" với AIE.
 
 ---
 
@@ -218,16 +243,28 @@ Tính chất chung:
 
 **[Thay đổi]** Tài liệu ban đầu: một cấp duyệt (Quản lý trực tiếp, không có thì HR), không có Workflow Builder.
 
-- **Loại đơn (13/12/2026):** chia 3 nhóm: Đơn vắng mặt (nghỉ phép, Onsite), Đơn sửa công (điều chỉnh chấm công, đổi ca, OT, đi muộn / về sớm), Đơn nhân sự (xin nghỉ việc, cập nhật hồ sơ). HR tạo loại đơn mới ở cả 3 nhóm; mỗi loại dựa trên một loại gốc (khi duyệt xử lý như loại gốc) và chọn một quy trình duyệt. Loại nghỉ vẫn có thuộc tính riêng (có lương, trừ phép...). Mỗi loại gốc có một loại hệ thống luôn dùng được.
+- **Loại đơn (13/12/2026, thêm nhóm Đơn đề xuất 18/12/2026, tách Địa điểm làm việc 22/12/2026):** chia 5 nhóm: Đơn vắng mặt (nghỉ phép), Địa điểm làm việc (Onsite, vì người đi Onsite vẫn làm việc), Đơn sửa công (điều chỉnh chấm công, đổi ca, OT, đi muộn / về sớm), Đơn nhân sự (xin nghỉ việc, cập nhật hồ sơ, dịch vụ nhân sự), Đơn đề xuất. HR tạo loại đơn mới ở mọi nhóm; mỗi loại dựa trên một loại gốc (khi duyệt xử lý như loại gốc) và chọn một quy trình duyệt. Loại nghỉ vẫn có thuộc tính riêng (có lương, trừ phép...). Mỗi loại gốc có một loại hệ thống luôn dùng được. Màn tạo loại đơn đi 4 bước: tên, khi duyệt thì làm gì, trường của form, quy trình duyệt kèm xem trước.
+- **[Bổ sung] Đơn đề xuất (18/12/2026):** đơn chỉ để duyệt, có sẵn Mua thiết bị, Công tác phí, Chi phí đào tạo; duyệt xong không theo dõi thanh toán hay tài sản. Mặc định Quản lý trực tiếp, từ 20.000.000 đ thêm cấp Ban giám đốc. Mọi nhân viên tự gửi, chỉ hủy khi còn chờ; nghỉ việc thì đơn còn chờ tự hủy.
+- **[Bổ sung] Form của loại đơn do HR dựng (18/12 đến 22/12/2026):**
+  - Trình dựng form kéo thả, xem trước cạnh bên. Kiểu trường: chữ ngắn, đoạn văn, số, số tiền, ngày, khoảng ngày, nhiều ngày, giờ, chọn một, chọn nhiều, chọn một / nhiều nhân viên, ca, mẫu khung giờ, địa điểm, có/không, file. Trường chọn nhân viên chỉ gồm người cùng phòng và người trong phạm vi dữ liệu.
+  - Điều kiện hiện/ẩn: một trường chỉ hiện khi trường chọn, có/không, số hoặc số tiền khác thỏa điều kiện (nối "và"/"hoặc"); trường bị ẩn không bị đòi nhập.
+  - Phiên bản: mỗi lần HR lưu form là một phiên bản mới, xem lịch sử và khôi phục bản cũ (khôi phục cũng là phiên bản mới). Đơn ghi lại phiên bản và bản chụp câu trả lời lúc gửi, nên HR sửa form không làm đổi đơn đã gửi.
+  - Liên kết với nghiệp vụ: màn riêng gắn trường của form vào tham số mà đơn gốc cần (ví dụ ngày, ca, số phút của đơn đi muộn), có gợi ý tự gắn. Thiếu tham số bắt buộc thì không lưu được phiên bản; trường gắn với nghiệp vụ bị khóa kiểu trong trình dựng. Mọi kiểm tra nghiệp vụ cũ (hạn tạo, trùng đơn, giới hạn OT, số dư phép...) vẫn chạy sau khi form hợp lệ.
+  - Mọi đơn gốc dùng form dựng: Đơn đề xuất, Xin nghỉ việc, Đi muộn / về sớm, Điều chỉnh chấm công, Đổi ca (mỗi ngày đổi sang một mẫu khung giờ), OT (quản lý chọn nhiều nhân viên trong Team, mỗi người một đơn), Onsite, Nghỉ (đính kèm là trường File, phiên bản form của loại nghỉ lưu ở bảng riêng của LVO), Dịch vụ nhân sự. Cập nhật hồ sơ và Thư mời nhận việc không có form. HR điều chỉnh chấm công trực tiếp không đi qua form.
+  - Loại chưa có form riêng dùng form mặc định của đơn gốc; 3 loại đề xuất có sẵn thêm Số tiền dự kiến (bắt buộc) và Tài liệu kèm theo. Loại nghỉ bắt buộc đính kèm phải có trường File gắn với Đính kèm mới lưu được form.
+  - Cách khai trường cũ (cột fields) đã bỏ hẳn. Nâng cấp từ bản cài trước khi có phiên bản form (chưa tới migration 0032): phải khởi động một lần bằng bản `4e3cd1c` để trường HR đã thêm ở loại đơn, loại nghỉ được chuyển thành phiên bản form 1, rồi mới lên bản mới. Nâng thẳng thì migration 0035 xóa cột `fields` cũ, các loại đó nhận form mặc định và trường HR đã thêm bị mất.
+- **[Bổ sung] Dịch vụ nhân sự (22/12/2026):** đơn gốc ở nhóm Đơn nhân sự, HR duyệt là xong (không có bước Hoàn tất hay theo dõi xử lý). Có sẵn 6 loại, mỗi loại một form riêng: giấy xác nhận (đang công tác, thu nhập, bản sao hợp đồng), cấp hoặc trả thiết bị, cấp tài khoản và thẻ ra vào, đăng ký đào tạo, hỗ trợ giấy tờ bảo hiểm, hỗ trợ hành chính khác (đặt xe, phòng họp). Công ty ngừng dùng loại nào cũng được.
+- **[Bổ sung] Rẽ nhánh cấp duyệt (18/12/2026):** từ cấp 2, mỗi cấp đặt được "chỉ áp dụng khi số ngày nghỉ hoặc số tiền từ X"; cấp 1 luôn áp dụng. Chỉ là một ngưỡng số, không có biểu thức; đơn không có số liệu đó thì vẫn qua cấp ấy.
 - **Quy trình duyệt (13/12/2026):** danh mục quy trình có tên do HR tạo, từ 1 đến 5 cấp đi lần lượt. Mỗi cấp có một hoặc nhiều người duyệt: Quản lý trực tiếp, Quản lý cấp trên, Trưởng phòng, một vai trò (ai có vai trò đó duyệt cũng được) hoặc một người cụ thể; cấp nhiều người chọn "Một người duyệt là đủ" hoặc "Tất cả cùng duyệt" (một người từ chối là đơn bị từ chối ngay). Mỗi loại gốc có quy trình mặc định: 1 cấp Quản lý trực tiếp; riêng xin nghỉ việc 2 cấp Quản lý trực tiếp, HR; cập nhật hồ sơ 1 cấp HR.
-- Người duyệt là chính người gửi thì bỏ qua; thiếu quản lý hoặc trưởng phòng, người cụ thể đã nghỉ việc, vai trò chưa ai giữ thì HR duyệt.
+- Người duyệt là chính người gửi thì bỏ qua; thiếu quản lý hoặc trưởng phòng, người cụ thể đã nghỉ việc, vai trò chưa ai giữ thì HR duyệt. **[Bổ sung]** Không còn ai duyệt được (ví dụ công ty chỉ có một HR và chính người đó gửi đơn) thì chuyển Ban giám đốc.
 - **Yêu cầu bổ sung:** đơn vẫn ở trạng thái Chờ duyệt, gắn nhãn "Chờ bổ sung" cho tới khi người gửi bổ sung.
 - Từ chối bắt buộc có lý do. Đơn chờ duyệt quá 2 ngày làm việc thì nhắc người duyệt.
 - **Đơn đi muộn, về sớm [Bổ sung] (13/12/2026):** nhân viên chọn ngày, ca, đi muộn hoặc về sớm và số phút; tạo trước được, tạo sau theo hạn tạo yêu cầu điều chỉnh. HR cấu hình số đơn tối đa mỗi kỳ (mặc định 3) và số phút tối đa mỗi đơn (mặc định 60). Đơn được duyệt thì số phút đăng ký không bị tính muộn / sớm, không trừ công; muộn hơn số phút đăng ký thì phần dư vẫn tính.
-- Mọi loại đơn đi qua cùng một bộ duyệt: đơn quản lý tạo OT cho nhân viên, HR điều chỉnh chấm công trực tiếp, HR tạo đơn nghỉ hộ được duyệt luôn và ghi vào lịch sử duyệt. Nút Hủy đơn theo chính sách hủy của từng loại gốc. Chốt kỳ công thì mọi đơn còn chờ duyệt trong kỳ chuyển Hết hạn.
+- **[Thay đổi] Màn quản lý loại đơn (22/12/2026):** chỉ HR và Admin. Danh sách là một bảng gồm loại gốc và loại HR tạo theo đơn gốc, phân biệt bằng tag "Đơn gốc" hoặc "Theo đơn gốc: …", lọc theo nhóm, đơn gốc, trạng thái và tìm theo mã, tên. Thêm loại: chọn đơn gốc, nhập mã và tên rồi vào thẳng trang chi tiết (bỏ hộp 4 bước). Trang chi tiết có 4 tab: Thông tin, Form (kèm lịch sử phiên bản và khôi phục), Liên kết, Quy trình duyệt. Nghỉ phép năm là loại gốc của đơn nghỉ. Loại gốc không ngừng dùng và không xóa; loại HR tạo xóa được khi chưa có đơn nào (xóa kèm các phiên bản form), đã có đơn thì chỉ ngừng dùng.
+- Mọi loại đơn đi qua cùng một bộ duyệt: đơn quản lý tạo OT cho nhân viên, HR điều chỉnh chấm công trực tiếp, HR tạo đơn nghỉ hộ được duyệt luôn và ghi vào lịch sử duyệt. Nút Hủy đơn theo chính sách hủy của từng loại gốc (đơn điều chỉnh công đã duyệt hủy được theo mục 2.2). Chốt kỳ công thì mọi đơn còn chờ duyệt trong kỳ chuyển Hết hạn.
 - **Phép năm:** tạo đơn nghỉ trừ phép năm thì số ngày được tạm giữ ngay; duyệt thì trừ hẳn, từ chối hoặc hủy thì hoàn lại. Phép khả dụng đã trừ phần tạm giữ, nên khi các đơn chờ duyệt đã giữ hết phép thì không gửi được đơn mới.
-- **Giao diện [Thay đổi]:** một module **Đơn từ** gồm Đơn từ (mọi loại đơn của 3 nhóm chung một danh sách và một nút Tạo đơn từ), OT, Onsite, Quỹ phép; Loại đơn và Quy trình duyệt nằm ở Cấu hình. Duyệt đơn ở tab "Cần tôi duyệt". Chỉ gộp ở giao diện; dữ liệu và quy tắc vẫn thuộc LVO và ATT.
-- Không làm: rẽ nhánh theo điều kiện, SLA, người theo dõi, thảo luận.
+- **Giao diện [Thay đổi]:** một module **Đơn từ** gồm Đơn từ (mọi loại đơn của các nhóm chung một danh sách và một nút Tạo đơn từ), OT, Onsite, Quỹ phép; Loại đơn (trang chi tiết 4 tab) và Quy trình duyệt nằm ở Cấu hình. Duyệt đơn ở tab "Cần tôi duyệt". Trang OT chỉ còn danh sách, nút tạo mở form Tạo đơn từ chọn sẵn loại OT; Công của tôi mở form điều chỉnh điền sẵn ngày đang xem. Chỉ gộp ở giao diện; dữ liệu và quy tắc vẫn thuộc LVO và ATT.
+- Không làm: rẽ nhánh theo biểu thức tùy ý, ghép nhiều tác động trong một đơn, công thức tính giữa các trường, ủy quyền duyệt, lưu nháp, SLA, người theo dõi, thảo luận.
 
 ---
 
@@ -242,7 +279,7 @@ Tính chất chung:
 
 | Tính năng | Phạm vi |
 | --- | --- |
-| Thông báo | Trong ứng dụng và email, theo các mã NTF của từng module. **[Bổ sung]** Thông báo của chuỗi duyệt (NTF-APPROVAL). Không cấu hình SMTP thì thư lưu ở bảng `email_outbox` và in ra console. NTF-REC-07 gốc được thay bằng NTF-AIE-01 và NTF-AIE-02; mã NTF-REC-07 và NTF-REC-08 nay dùng cho thư offer (ứng viên phản hồi, hết hạn). Các mã mới của nhóm E: NTF-CORE-06 đến NTF-CORE-08, NTF-ATT-07 đến NTF-ATT-09, NTF-SHR-04. NTF-REC-09: được giao phiếu phỏng vấn hoặc phiếu được HR mở lại |
+| Thông báo | Trong ứng dụng và email, theo các mã NTF của từng module. **[Bổ sung]** Thông báo của chuỗi duyệt (NTF-APPROVAL). Không cấu hình SMTP thì thư lưu ở bảng `email_outbox` và in ra console. NTF-REC-07 gốc được thay bằng NTF-AIE-01 và NTF-AIE-02; mã NTF-REC-07 và NTF-REC-08 nay dùng cho thư offer (ứng viên phản hồi, hết hạn). Các mã mới của nhóm E: NTF-CORE-06 đến NTF-CORE-08, NTF-ATT-07 đến NTF-ATT-09, NTF-SHR-04. NTF-REC-09: được giao phiếu phỏng vấn hoặc phiếu được HR mở lại. NTF-REC-10 đến NTF-REC-12: duyệt thư mời nhận việc, kết quả duyệt, đủ phiếu chờ chốt vòng. NTF-REC-13 đến NTF-REC-15: nhu cầu cần người tạo xác nhận JD, nhu cầu bị trả lại, vị trí đã sửa JD hoặc tiêu chí |
 | Nhật ký thao tác | Ghi người thực hiện, thời điểm, IP, đối tượng, giá trị cũ và mới cho các thao tác quan trọng; có màn hình xem |
 | Quản lý file | Ảnh đại diện, logo, CV nhiều phiên bản, file import và kết quả, file scan hợp đồng, ảnh chấm công, đính kèm đơn nghỉ |
 | Cấu hình chung | Trang Cấu hình chung theo nhóm cho từng module |
@@ -251,7 +288,7 @@ Tính chất chung:
 | Việc cần làm, ai vắng hôm nay, sinh nhật (HOME-02, 03, 04) **[Bổ sung]** | Việc cần làm của chính mình (ngày thiếu chấm công, đơn bị yêu cầu bổ sung, bảng công chờ xác nhận, phiếu phỏng vấn chưa nộp). Ai vắng hôm nay theo phạm vi quyền. Sinh nhật, kỷ niệm năm làm việc, người mới 30 ngày, toàn công ty. Đều chạy bằng quy tắc, không dùng AI |
 | Cảnh báo quá tải (SHR-04) **[Bổ sung]** | OT gần chạm giới hạn, làm liên tục nhiều ngày, phép năm trước sắp hết hạn; ngưỡng HR cấu hình. Hiện trên Tổng quan và báo nhân viên, quản lý trực tiếp một lần mỗi lần chạm ngưỡng |
 | Hộp việc cần duyệt **[Bổ sung]** | Gom đơn chờ duyệt và nhu cầu tuyển dụng theo đúng người duyệt, hiện số đơn cạnh tên mục menu |
-| Báo cáo **[Bổ sung]** | Mục Báo cáo trên menu có 3 tab, tính theo kỳ công (Phép theo năm), phạm vi theo quyền: **Nhân sự** (HR, Ban giám đốc): quân số đầu kỳ, cuối kỳ, vào, nghỉ, điều chuyển, tỷ lệ nghỉ việc theo phòng, cơ cấu phòng ban, Toàn thời gian / Bán thời gian, thâm niên, danh sách người vào và nghỉ, hợp đồng và thử việc hết hạn trong 90 ngày. **Chấm công và OT** (HR, Ban giám đốc, Manager team): mỗi người một dòng gồm công định mức, thực tế, muộn, sớm, thiếu chấm công, vắng, công theo loại đơn, OT đã duyệt và thực tế, OT lũy kế so với giới hạn, tô màu người gần chạm giới hạn, dòng tổng theo phòng, xuất Excel. **Phép và vắng mặt** (như trên): số dư từng người, phép chuyển năm sắp hết hạn, biểu đồ ngày nghỉ theo tháng và loại đơn kể cả Onsite. Báo cáo tuyển dụng (REC-07) và Chất lượng AI nằm ở menu Tuyển dụng. Chưa có báo cáo vận hành AI |
+| Báo cáo **[Bổ sung]** | Mục Báo cáo trên menu có 3 tab, tính theo kỳ công (Phép theo năm), phạm vi theo quyền: **Nhân sự** (HR, Ban giám đốc): quân số đầu kỳ, cuối kỳ, vào, nghỉ, điều chuyển, tỷ lệ nghỉ việc theo phòng, cơ cấu phòng ban, Toàn thời gian / Bán thời gian, thâm niên, danh sách người vào và nghỉ, hợp đồng và thử việc hết hạn trong 90 ngày. **Chấm công và OT** (HR, Ban giám đốc, Manager team): mỗi người một dòng gồm công định mức, thực tế, muộn, sớm, thiếu chấm công, vắng, công theo loại đơn, OT đã duyệt và thực tế, OT lũy kế so với giới hạn, tô màu người gần chạm giới hạn, dòng tổng theo phòng, xuất Excel. **Phép và vắng mặt** (như trên): số dư từng người, phép chuyển năm sắp hết hạn, biểu đồ ngày nghỉ theo tháng và loại đơn. **[Thay đổi 22/12/2026]** Loại đơn tính là đi làm (làm từ xa, đào tạo, hội nghị) và Onsite không cộng vào số ngày nghỉ mà có mục riêng Làm việc ngoài văn phòng (biểu đồ và bảng theo tháng, theo loại). Ba báo cáo và Tổng quan điều hành có chế độ xem: Bảng, Biểu đồ (cột, cột chồng, đường, thanh ngang; không có biểu đồ tròn) và Pivot tự viết (chọn dòng, cột, chỉ số, Tổng hoặc Trung bình, xuất Excel đúng bảng đang xem; Tổng quan điều hành chỉ có Bảng và Biểu đồ). Báo cáo tuyển dụng (REC-07) và Chất lượng AI nằm ở menu Tuyển dụng. Chưa có báo cáo vận hành AI |
 
 ---
 
@@ -268,9 +305,12 @@ Tính chất chung:
 | Lương, thuế, bảo hiểm, phiếu lương, tiền OT | Đề cương mục 3.3. Hồ sơ nhân viên và hợp đồng đều không có lương |
 | Phần cứng chấm công, nhận diện khuôn mặt, vân tay, tích hợp trực tiếp nhiều dòng máy | Máy chấm công vào hệ thống qua File Import |
 | Theo dõi vị trí liên tục | Chỉ xác thực lúc bấm Check-in hoặc Check-out |
-| Workflow Builder, Rule Engine tổng quát | Chỉ có danh mục quy trình duyệt nhiều cấp, mỗi loại đơn chọn một quy trình; không rẽ nhánh theo điều kiện |
+| Workflow Builder, Rule Engine tổng quát | Chỉ có danh mục quy trình duyệt nhiều cấp, mỗi loại đơn chọn một quy trình, rẽ nhánh chỉ bằng một ngưỡng số ngày hoặc số tiền; trình dựng form chỉ thêm trường và điều kiện hiện/ẩn, không tự định nghĩa tác động mới khi duyệt |
+| Theo dõi thanh toán, tài sản sau Đơn đề xuất; theo dõi xử lý Dịch vụ nhân sự | Đơn đề xuất và Dịch vụ nhân sự chỉ để duyệt, duyệt xong là xong |
+| Nghỉ bù cho giờ OT | OT làm bù chỉ bù vào phút đi muộn, về sớm của một ngày đã qua, không tạo số dư nghỉ bù |
+| Viết và đăng JD lên mạng xã hội, trang tin tuyển dụng công khai | JD trong hệ thống là tài liệu nội bộ để sinh tiêu chí chấm |
 | AI tự quyết định tuyển dụng | AIE chỉ tham khảo; AGT chỉ làm các nghiệp vụ và nhóm dữ liệu xác định trước |
-| Chấm công Online ngoài bán kính, quỹ phép Online theo thâm niên, nhóm phép, làm bù, nghỉ theo giờ | Có trong "Tài liệu nghiệp vụ HRM" nhưng không lấy |
+| Quỹ phép Online theo thâm niên, nhóm phép, làm bù, nghỉ theo giờ | Có trong "Tài liệu nghiệp vụ HRM" nhưng không lấy. Chấm công Online ngoài bán kính đã làm cho người Từ xa, Hybrid và ngày làm việc từ xa (mục 2.2) |
 | Người theo dõi, thảo luận, SLA trên đơn | Như trên |
 | Bảng công: lọc theo văn phòng, khu vực; nút Đổi, Chuyển, Trả ca; xuất Excel theo ngày; cuộn ảo | Như trên |
 | Xác nhận đã đọc văn bản và tin, gửi tin Bảng tin riêng từng người | Bảng tin chỉ gửi cả công ty hoặc theo phòng ban; HR chỉ xem ai chưa đọc tin |
@@ -283,10 +323,34 @@ Tính chất chung:
 - Tọa độ chấm công do trình duyệt gửi lên nên không phát hiện được ứng dụng giả vị trí; muốn chặt hơn thì HR bật thêm giới hạn IP.
 - Trình duyệt chỉ cấp vị trí cho trang HTTPS hoặc `localhost`, nên khi vận hành thật phải đặt hệ thống sau HTTPS.
 - Sửa cấu hình ca (giờ, số lần chấm) không lưu theo lịch sử: ngày đã tính giữ kết quả cũ, nhưng nếu ngày đó bị tính lại thì dùng cấu hình mới. Nên chốt kỳ công trước khi đổi cấu hình lớn.
-- Chất lượng đánh giá của AIE và trả lời của AGT phụ thuộc mô hình AI do quản trị viên cấu hình.
+- Chất lượng đánh giá của AIE và trả lời của AGT phụ thuộc mô hình AI do quản trị viên cấu hình. Khi thử với gói Gemini miễn phí, số lượt gọi mỗi phút bị giới hạn nên AIE chạy một lượt một lúc; kết quả kỹ năng mềm còn dao động giữa các lần chạy.
+- Chấm công Online không xét vị trí, nên với người Từ xa và Hybrid hệ thống chỉ ghi nhận giờ bấm.
+- Đơn đã gửi giữ bản chụp form lúc gửi; HR đổi form hay liên kết chỉ ảnh hưởng đơn gửi sau.
+- Loại OT có sẵn của bản cài cũ chưa có ô Làm bù cho ngày; muốn dùng thì HR thêm trường Ngày và gắn với Làm bù cho ngày.
+- Làm rõ JD và gợi ý tiêu chí cho nhu cầu mới được kiểm thử với mô hình giả lập, chưa chạy với mô hình thật.
 
 ---
 
 ## 8. Kiến trúc tóm tắt
 
 Monolith TypeScript: một repo, một process, một database PostgreSQL. Back-end Express 5, Drizzle ORM; front-end React 19, Vite, shadcn/ui. Các module `core`, `att`, `lvo`, `rec`, `aie`, `home` phụ thuộc một chiều (`shared ← core ← att ← lvo`, `core ← rec ← aie`, `home` đọc từ tất cả); chiều ngược lại đi qua port và event trong process. AGT là module tầng trên: mỗi module khai báo công cụ của mình, AGT gọi các công cụ đó với quyền của người đang chat.
+
+**Bên trong mỗi module (back-end):** chia theo MVC: `models` (bảng Drizzle và repository), `services` (nghiệp vụ, kiểm tra quyền và phạm vi dữ liệu), `controllers` (kiểm tra dữ liệu vào bằng zod, gọi service). Module khác chỉ dùng phần module đó xuất ra ở `index.ts`. Lược đồ CSDL đổi qua migration của drizzle-kit (hiện tới 0039). Thông báo và email đi qua bộ notifier chung; chưa cấu hình SMTP (nodemailer) thì thư lưu ở `email_outbox`. CV, file scan hợp đồng và ảnh chấm công lưu trên S3 khi cấu hình trong `.env`, file khác lưu ở ổ đĩa. Xuất Excel bằng exceljs.
+
+**Đơn từ cấu hình được:**
+- Schema form và bộ kiểm tra câu trả lời nằm ở `back-end/src/shared/form/`, front-end dùng lại đúng mã này, nên trình duyệt và máy chủ kiểm tra cùng một luật. Điều kiện hiện/ẩn là một tập con nhỏ của json-logic do dự án tự viết, chỉ cho phép 11 phép so sánh, không chạy mã tùy ý.
+- Phiên bản form lưu ở bảng `request_type_versions` (loại nghỉ của LVO có bảng riêng `leave_type_versions`, dùng chung cách lưu, khôi phục); mỗi đơn ghi mã phiên bản và bản chụp câu trả lời. Khóa theo loại đơn khi lưu để số phiên bản không trùng khi hai người lưu cùng lúc.
+- Mỗi module sở hữu đơn gốc tự đăng ký "effect" của mình qua CORE (ATT: đi muộn, điều chỉnh, đổi ca, OT; LVO: nghỉ, Onsite; CORE: xin nghỉ việc, đề xuất): danh sách tham số nghiệp vụ, form mặc định và cách áp dụng khi duyệt. Khi gửi đơn, CORE kiểm tra câu trả lời theo phiên bản form, rút ra giá trị tham số theo liên kết rồi chuyển cho service của module; trường HR thêm chỉ nằm trong bản chụp. Nhờ vậy CORE không cần biết nghiệp vụ của ATT, LVO, đúng chiều phụ thuộc ở trên.
+- Mỗi đơn gốc có form mặc định; lúc khởi động loại đơn nào chưa có phiên bản thì được tạo phiên bản 1 từ form mặc định. Cột `fields` cũ của loại đơn và loại nghỉ đã bỏ (migration 0035).
+- Trình dựng form ở front-end dùng dnd-kit để kéo thả; form Tạo đơn từ vẽ từ schema (SchemaForm).
+
+**Nhu cầu tuyển dụng:** bảng `rec_requests` có cột `status` (trạng thái chung của bộ duyệt) và `sub_status` (HR soạn JD, chờ xác nhận, chờ người duyệt; chỉ có giá trị khi `status` là PENDING). Duyệt, từ chối, hủy đi qua bộ duyệt chung của CORE; REC chỉ quản lý các bước trước khi tới người duyệt bằng một máy trạng thái nhỏ. Loại duyệt `hiring-request` giống `offer`: không tạo quy trình theo loại, chỉ sửa quy trình mặc định.
+
+**AI:**
+- AIE và AGT gọi mô hình theo chuẩn API của OpenAI, nên đổi được giữa Ollama, vLLM và dịch vụ thương mại; bản thử dùng Gemini (gemini-3.5-flash-lite, gemini-embedding-001) qua cổng tương thích OpenAI.
+- Đọc CV: pdfjs-dist cho PDF, mammoth cho Word, tesseract.js cho trang scan, đều chạy trong máy chủ. Thông tin cá nhân được che bằng code trước khi gửi ra dịch vụ bên ngoài.
+- REC không gọi thẳng AIE: nhu cầu tuyển dụng gọi Làm rõ JD và gợi ý tiêu chí qua cổng `JdAssistPort`, phần gọi mô hình gợi ý tiêu chí dùng chung giữa vị trí và nhu cầu.
+- Vector lưu bằng pgvector. AGT-03 tìm đoạn nội quy kiểu lai: kết hợp tìm theo vector và theo từ khóa (BM25), gộp thứ hạng bằng RRF.
+- Lời nhắc có đánh số phiên bản (AIE tới aie-7, AGT tới agt-5) để so kết quả giữa các lần sửa. Có script đánh giá chạy với mô hình thật trên CSDL tạm PGlite: `back-end/scripts/eval-cv.ts` so điểm 10 CV với file đáp án, `back-end/scripts/eval-agt.ts` chạy bộ 33 câu hỏi trong `docs/agt-eval.json`.
+
+**Kiểm thử:** back-end dùng `node --test` trên PGlite (PostgreSQL chạy trong bộ nhớ) và một máy chủ LLM giả có kịch bản; front-end dùng vitest cho các hàm thuần (schema form, trình dựng, điều kiện) và Playwright cho kiểm thử giao diện đầu cuối. Tính năng mới viết test trước rồi mới code.

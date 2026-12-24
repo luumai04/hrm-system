@@ -17,7 +17,7 @@ Ai dùng:      vai trò, thiết bị, bao lâu dùng một lần
 Spec:         mã F / BR / MSG / NTF trong docs (hoặc: chưa có, người dùng đã chốt là ...)
 Thay đổi:     file nào, thay đổi nhỏ nhất đủ đúng spec
 Dùng lại:     hàm / component đã có
-Kiểm chứng:   test nào hoặc chạy gì để biết nó đúng
+Kiểm chứng:   test nào sẽ viết trước (mục 7), hoặc chạy gì để biết nó đúng
 ```
 
 Đọc spec trước khi đoán. Tài liệu `.docx` trong `docs/` đọc qua `python -I -X utf8 .claude/skills/hrm-code/scripts/docx2txt.py docs <thư-mục-tạm>`. Thứ tự ưu tiên: tài liệu module (`CORE`, `ATT`, `LVO`, `REC`, `AIE`) > đề cương > "Tài liệu nghiệp vụ HRM" (chỉ để tham khảo ý tưởng, có quy định riêng của một công ty khác đã bị bỏ ở ATT v1.2).
@@ -182,11 +182,40 @@ Không tiêm những thứ ổn định và chỉ có một cài đặt: `clock`
 
 Trước khi làm giao diện, đọc `DESIGN.md` ở gốc repo. Đó là bản chốt rút từ skill `ui-ux-pro-max` (style Minimalism & Swiss, palette Professional blue, mật độ dày). Khi cần tra quy tắc UX cụ thể, dùng skill `ui-ux-pro-max` (`.claude/skills/ui-ux-pro-max`, ví dụ `python -X utf8 .claude/skills/ui-ux-pro-max/scripts/search.py "focus modal" --domain ux`) và đọc `references/quick-reference.md` của skill đó. Kết quả tra là gợi ý, DESIGN.md là bản chốt.
 
-## 7. Xong nghĩa là gì
+## 7. TDD và tiết kiệm quota
+
+Mục đích: bắt lỗi nghiệp vụ sớm với chi phí thấp nhất, và không đốt quota vào việc đọc, chạy, kể lể thừa.
+
+**Khi nào viết test trước (Red → Green → Refactor)**
+
+- Có: BR có công thức hoặc nhánh chặn, hàm trong `policy.ts`, state machine, `assertInScope`/`scopeSql`, sửa bug.
+- Không: màn hình front-end (kiểm bằng build và bấm thử, mục 8), migration, seed, `routes.ts`, nối `container.ts`. Viết test cho các phần này là tốn mà không bắt được lỗi nghiệp vụ.
+
+**Vòng lặp, mỗi lần một hành vi nhỏ**
+
+1. Red: viết MỘT test trong `back-end/test/`, chạy riêng test đó, xác nhận fail đúng lý do (kiểm đúng mã `MSG-...` hoặc giá trị, không phải lỗi import hay cú pháp).
+2. Green: code ít nhất có thể cho test qua. Chạy lại test đó.
+3. Refactor: chỉ khi đang xanh, giữ trong phạm vi mục 2. Chạy lại file test của module.
+4. Sang hành vi kế tiếp. Không viết nhiều test cùng lúc.
+
+Quy tắc test: kiểm hành vi nhìn từ ngoài (kết quả, mã lỗi, trạng thái), không kiểm cách cài đặt. Đặt giờ bằng `shared/clock.ts`, không dùng giờ thật. Hàm thuần ở `policy.ts` test trực tiếp không cần database; service test trên PGlite. Dữ liệu test tự dựng trong từng test, không dùng dữ liệu `seed-demo.ts`. Test sai thì nói rõ vì sao rồi mới sửa test; không sửa test hay nới điều kiện chỉ để cho qua. Sửa bug: viết test tái hiện (phải fail) trước rồi mới sửa.
+
+**Tiết kiệm quota**
+
+- Spec: chuyển `.docx` sang text một lần vào thư mục tạm, lần sau dùng lại bản đã chuyển nếu còn. Chỉ `grep` đúng mã F/BR/MSG/NTF cần rồi đọc đoạn quanh nó, không đọc cả tài liệu.
+- Code: dùng grep/glob tìm đúng chỗ, đọc đúng đoạn cần (offset/limit). Không đọc lại file vừa đọc hoặc vừa sửa.
+- Test trong vòng lặp: chỉ chạy một test hoặc một file test (lấy cú pháp từ `back-end/package.json` một lần). `npm run typecheck && npm test` đầy đủ và `npm run build` chỉ chạy một lần ở mục 8.
+- Output: lọc ngắn (ví dụ `| tail -30`), không in log đầy đủ khi test qua.
+- Gom lệnh độc lập vào cùng một lượt gọi công cụ. Không gọi công cụ chỉ để xác nhận điều đã hiển nhiên.
+- Một test vẫn fail sau 3 lần sửa: dừng, nói nghi ngờ nguyên nhân và hỏi người dùng, không đoán mò.
+- Ảnh chụp giao diện: chỉ chụp màn hình vừa đổi, ở 1440px và 390px.
+- Lời lẽ: không kể từng bước, không nhắc lại code đã viết.
+
+## 8. Xong nghĩa là gì
 
 Chỉ báo xong khi đã làm hết, và nói thật cái nào chưa chạy được:
 
 1. `cd back-end && npm run typecheck && npm test` xanh. Mỗi BR có công thức hoặc nhánh chặn có ít nhất một test.
 2. `cd front-end && npm run build` qua, đã mở màn hình mới và bấm thử luồng chính đúng vai trò, ở cả 1440px và 390px.
 3. Nhìn ảnh chụp, không chỉ đọc log: tràn ngang trong vùng cuộn và ngày hiển thị sai định dạng không tạo ra lỗi nào trong console.
-4. Báo cáo cuối ghi: mã F đã làm, điều người dùng đã chốt, phần lệch tài liệu (ghi vào bảng trong `README.md`), phần chưa làm kèm lý do.
+4. Báo cáo cuối ngắn gọn (tối đa 8 dòng), ghi: mã F đã làm, điều người dùng đã chốt, phần lệch tài liệu (ghi vào bảng trong `README.md`), phần chưa làm kèm lý do.
