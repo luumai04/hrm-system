@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, LogOut, Menu } from 'lucide-react';
+import { Bell, ChevronDown, ChevronsUpDown, LogOut, Menu } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -57,7 +57,7 @@ function SectionTabs({ tree }: { tree: Visible[] }) {
   const section = find(tree);
   if (!section?.tabs || section.tabs.length < 2) return null;
   return (
-    <nav aria-label={section.label} className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b">
+    <nav aria-label={section.label} className="mb-5 flex print:hidden gap-1 overflow-x-auto overflow-y-hidden border-b">
       {section.tabs.map((t) => (
         <NavLink
           key={t.to}
@@ -88,80 +88,97 @@ function useOpen() {
 function Brand() {
   const { me } = useAuth();
   return (
-    <Link to="/" className="flex h-14 flex-none items-center gap-2.5 border-b px-4">
+    <Link to="/" className="flex h-16 flex-none items-center gap-2.5 pr-12 pl-5 md:pr-5">
       {me?.company.logoFileId ? (
-        <img src={fileUrl(me.company.logoFileId)} alt="" className="size-8 rounded-md object-contain" />
+        <img src={fileUrl(me.company.logoFileId)} alt="" className="size-8 rounded-md bg-white object-contain" />
       ) : (
-        <span className="bg-primary flex size-8 flex-none items-center justify-center rounded-md text-xs font-bold text-white">On</span>
+        <span className="text-rail flex size-8 flex-none items-center justify-center rounded-md bg-white text-xs font-bold">On</span>
       )}
       <span className="min-w-0">
-        <span className="block leading-tight font-semibold">Onroll</span>
-        <span className="text-muted-foreground block truncate text-xs leading-tight">{me?.company.name}</span>
+        <span className="block leading-tight font-semibold text-white">Onroll</span>
+        <span className="text-rail-muted block truncate text-xs leading-tight">{me?.company.name}</span>
       </span>
     </Link>
   );
 }
 
-const ROW = 'relative flex w-full items-center gap-2.5 rounded-md px-2.5 text-left transition-colors duration-150';
-const ROW_ON = 'bg-primary-soft text-primary font-medium';
-const ROW_OFF = 'hover:bg-muted text-foreground/80 hover:text-foreground';
-const BAR = 'before:bg-primary before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full';
+const ROW = 'relative flex items-center gap-2.5 text-left transition-colors duration-150';
+const ROW_OFF = 'text-rail-foreground hover:bg-rail-raised hover:text-white';
 
-function NavList({ onPick }: { onPick?: () => void }) {
+function Count({ value }: { value: number }) {
+  return value ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-center text-xs font-medium text-white">{value}</span> : null;
+}
+
+// joined: viên sáng của mục đang chọn chạy tới mép phải, nối vào khung trang. Ngăn kéo trên điện thoại không có khung để nối.
+function NavList({ joined, onPick }: { joined?: boolean; onPick?: () => void }) {
   const { tree } = useVisibleNav();
   const { pathname } = useLocation();
   const { open, toggle } = useOpen();
   const { data: allInbox } = useFetch<{ type: string }[]>('/home/inbox');
   // Nhu cầu tuyển dụng, đề nghị cập nhật hồ sơ không tính vào số đơn chờ duyệt của Đơn từ.
-  const inbox = allInbox?.filter(isRequestItem);
+  const inboxCount = allInbox?.filter(isRequestItem).length ?? 0;
+  const groups = [...new Set(tree.map((i) => i.group))].map((label) => ({ label, items: tree.filter((i) => i.group === label) }));
+
+  const row = (active: boolean) =>
+    cn(ROW, 'h-11 px-3 md:h-10', active ? 'bg-background text-primary z-10 font-medium' : ROW_OFF, active && joined ? 'rail-tab w-full rounded-l-full' : 'w-[calc(100%-1rem)] rounded-full');
+
+  const renderItem = (item: Visible) => {
+    const active = isActive(item, pathname);
+    const Icon = item.icon!;
+    if (!item.children) {
+      return (
+        <li key={item.label}>
+          <Link to={item.to} onClick={onPick} aria-current={active ? 'page' : undefined} className={row(active)}>
+            <Icon aria-hidden className="size-[18px] flex-none" />
+            <span className="flex-1 truncate">{item.label}</span>
+          </Link>
+        </li>
+      );
+    }
+    const expanded = open[item.label] ?? active;
+    const hasInbox = item.children.some((c) => c.badge === 'inbox');
+    return (
+      <li key={item.label}>
+        <button type="button" aria-expanded={expanded} onClick={() => toggle(item.label, expanded)} className={row(active)}>
+          <Icon aria-hidden className="size-[18px] flex-none" />
+          <span className="flex-1 truncate">{item.label}</span>
+          {hasInbox && !expanded ? <Count value={inboxCount} /> : null}
+          <ChevronDown aria-hidden className={cn('size-4 transition-transform duration-200', active && joined && 'mr-4', !expanded && '-rotate-90')} />
+        </button>
+        {expanded ? (
+          <ul className="bg-rail-raised mt-2 mr-4 mb-2 space-y-0.5 rounded-xl p-1.5">
+            {item.children.map((child) => {
+              const on = isActive(child, pathname);
+              return (
+                <li key={child.label}>
+                  <Link
+                    to={child.to}
+                    onClick={onPick}
+                    aria-current={on ? 'page' : undefined}
+                    className={cn(ROW, 'h-10 rounded-lg px-3 text-[13px] md:h-8', on ? 'bg-rail-on font-medium text-white' : 'text-rail-foreground hover:bg-rail-on/60 hover:text-white')}
+                  >
+                    <span className="flex-1 truncate">{child.label}</span>
+                    {child.badge === 'inbox' ? <Count value={inboxCount} /> : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </li>
+    );
+  };
+
   return (
-    <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Điều hướng chính">
-      <ul className="space-y-0.5">
-        {tree.map((item) => {
-          const active = isActive(item, pathname);
-          const Icon = item.icon!;
-          if (!item.children) {
-            const count = item.badge === 'inbox' ? (inbox?.length ?? 0) : 0;
-            if (item.badge === 'inbox' && !count) return null;
-            return (
-              <li key={item.label}>
-                <Link to={item.to} onClick={onPick} aria-current={active ? 'page' : undefined} className={cn(ROW, 'h-11 md:h-10', active ? cn(ROW_ON, BAR) : ROW_OFF)}>
-                  <Icon aria-hidden className={cn('size-[18px] flex-none', active ? 'text-primary' : 'text-muted-foreground')} />
-                  <span className="flex-1 truncate">{item.label}</span>
-                  {count ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-center text-xs font-medium text-white">{count}</span> : null}
-                </Link>
-              </li>
-            );
-          }
-          const expanded = open[item.label] ?? active;
-          const childCount = item.children.some((c) => c.badge === 'inbox') ? (inbox?.length ?? 0) : 0;
-          return (
-            <li key={item.label}>
-              <button type="button" aria-expanded={expanded} onClick={() => toggle(item.label, expanded)} className={cn(ROW, 'h-11 md:h-10', active && !expanded ? cn(ROW_ON, BAR) : ROW_OFF, active && 'text-primary font-medium')}>
-                <Icon aria-hidden className={cn('size-[18px] flex-none', active ? 'text-primary' : 'text-muted-foreground')} />
-                <span className="flex-1 truncate">{item.label}</span>
-                {childCount && !expanded ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-center text-xs font-medium text-white">{childCount}</span> : null}
-                <ChevronDown aria-hidden className={cn('text-muted-foreground size-4 transition-transform duration-200', !expanded && '-rotate-90')} />
-              </button>
-              {expanded ? (
-                <ul className="border-border mt-0.5 mb-1 ml-[21px] space-y-0.5 border-l pl-2">
-                  {item.children.map((child) => {
-                    const on = isActive(child, pathname);
-                    return (
-                      <li key={child.label}>
-                        <Link to={child.to} onClick={onPick} aria-current={on ? 'page' : undefined} className={cn(ROW, 'h-10 text-[13px] md:h-8', on ? ROW_ON : ROW_OFF)}>
-                          <span className="flex-1 truncate">{child.label}</span>
-                          {child.badge === 'inbox' && childCount ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-center text-[11px] font-medium text-white">{childCount}</span> : null}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+    <nav className="rail-scroll min-h-0 flex-1 overflow-y-auto pt-4 pb-6 pl-4" aria-label="Điều hướng chính">
+      {groups.map(({ label, items }) => (
+        <div key={label ?? ''} className="mb-4">
+          {label ? <p className="text-rail-muted mb-1.5 px-3 text-xs font-medium">{label}</p> : null}
+          <ul aria-label={label} className="space-y-0.5">
+            {items.map(renderItem)}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }
@@ -215,9 +232,14 @@ function Notifications() {
   );
 }
 
-function UserMenu() {
+// Tài khoản nằm ở chân thanh menu, cả trên máy tính lẫn trong ngăn kéo điện thoại.
+function UserMenu({ onPick }: { onPick?: () => void }) {
   const { me, refresh } = useAuth();
   const navigate = useNavigate();
+  const go = (to: string) => {
+    onPick?.();
+    navigate(to);
+  };
   const logout = useAction(() => api.post('/auth/logout'), {
     onDone: async () => {
       await refresh();
@@ -225,31 +247,33 @@ function UserMenu() {
     },
   });
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-10 gap-2 px-1.5">
-          <span className="bg-primary flex size-8 items-center justify-center rounded-full text-xs font-semibold text-white">{initials(me?.name)}</span>
-          <span className="hidden max-w-40 text-left leading-tight sm:block">
-            <span className="block truncate text-sm font-medium">{me?.name}</span>
-            <span className="text-muted-foreground block truncate text-xs font-normal">{me?.email}</span>
-          </span>
-          <ChevronDown aria-hidden className="text-muted-foreground hidden size-4 sm:block" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="font-normal">
-          <span className="block truncate font-medium">{me?.name}</span>
-          <span className="text-muted-foreground block truncate text-xs">{me?.email}</span>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {me?.employeeId ? <DropdownMenuItem onSelect={() => navigate('/ho-so')}>Hồ sơ của tôi</DropdownMenuItem> : null}
-        <DropdownMenuItem onSelect={() => navigate('/doi-mat-khau')}>Đổi mật khẩu</DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => logout.mutate()}>
-          <LogOut className="size-4" />
-          Đăng xuất
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="flex-none px-4 pt-2 pb-4">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" aria-label={`Tài khoản ${me?.name ?? ''}`} className="bg-rail-raised hover:bg-rail-on flex h-13 w-full items-center gap-2.5 rounded-full pr-4 pl-2 text-left transition-colors duration-150">
+            <span className="text-rail flex size-9 flex-none items-center justify-center rounded-full bg-white text-xs font-semibold">{initials(me?.name)}</span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block truncate text-sm font-medium text-white">{me?.name}</span>
+              <span className="text-rail-muted block truncate text-xs">{me?.email}</span>
+            </span>
+            <ChevronsUpDown aria-hidden className="text-rail-muted size-4 flex-none" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" className="w-56">
+          <DropdownMenuLabel className="font-normal">
+            <span className="block truncate font-medium">{me?.name}</span>
+            <span className="text-muted-foreground block truncate text-xs">{me?.email}</span>
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {me?.employeeId ? <DropdownMenuItem onSelect={() => go('/ho-so')}>Hồ sơ của tôi</DropdownMenuItem> : null}
+          <DropdownMenuItem onSelect={() => go('/doi-mat-khau')}>Đổi mật khẩu</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => logout.mutate()}>
+            <LogOut className="size-4" />
+            Đăng xuất
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
@@ -257,7 +281,7 @@ function MobileBar() {
   const { mobile } = useVisibleNav();
   if (mobile.length < 2) return null;
   return (
-    <nav className="bg-card fixed inset-x-0 bottom-0 z-30 flex border-t pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Lối tắt">
+    <nav className="bg-card fixed inset-x-0 bottom-0 z-30 flex border-t print:hidden pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Lối tắt">
       {mobile.map((item) => (
         <NavLink
           key={item.to}
@@ -278,24 +302,26 @@ export function AppShell() {
   const { tree } = useVisibleNav();
   const trail = useTrail(tree);
   return (
-    <div className="flex h-dvh">
-      <aside className="bg-card hidden w-[248px] flex-none flex-col border-r md:flex">
+    <div className="md:bg-rail flex h-dvh print:block print:h-auto print:bg-transparent">
+      <aside className="hidden w-[256px] flex-none flex-col [--ring:#fff] md:flex print:hidden">
         <Brand />
-        <NavList />
+        <NavList joined />
+        <UserMenu />
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="bg-card flex h-14 flex-none items-center gap-2 border-b px-2 md:px-6">
+      <div className="bg-background flex min-w-0 flex-1 flex-col md:my-3 md:mr-3 md:overflow-hidden md:rounded-3xl print:m-0 print:overflow-visible print:rounded-none">
+        <header className="flex h-14 flex-none items-center gap-2 border-b px-2 md:px-6 print:hidden">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Mở menu" className="md:hidden">
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="left" className="bg-card flex w-72 flex-col gap-0 p-0">
+            <SheetContent side="left" className="bg-rail flex w-72 flex-col gap-0 border-r-0 p-0 [--ring:#fff] [&>button]:bg-transparent! [&>button]:text-white">
               <SheetTitle className="sr-only">Menu</SheetTitle>
               <SheetDescription className="sr-only">Điều hướng chính</SheetDescription>
               <Brand />
               <NavList onPick={() => setOpen(false)} />
+              <UserMenu onPick={() => setOpen(false)} />
             </SheetContent>
           </Sheet>
           <div className="min-w-0 flex-1 truncate text-sm">
@@ -311,10 +337,9 @@ export function AppShell() {
             )}
           </div>
           <Notifications />
-          <UserMenu />
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto pb-16 md:pb-0">
-          <div className="mx-auto w-full max-w-[1360px] p-4 md:p-6">
+        <main className="min-h-0 flex-1 overflow-y-auto pb-16 md:pb-0 print:overflow-visible print:pb-0">
+          <div className="mx-auto w-full max-w-[1360px] p-4 md:p-6 print:max-w-none print:p-0">
             <SectionTabs tree={tree} />
             <Outlet />
           </div>

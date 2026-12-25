@@ -35,6 +35,13 @@
   --active: #eff6ff;
   --accent-data: #2563eb;
 
+  /* Thanh menu nền xanh đậm; chữ trên cả ba nền đều đạt trên 4.5:1. */
+  --rail: #1e3a8a;
+  --rail-raised: #2a4899;
+  --rail-on: #3b5bb0;
+  --rail-foreground: #e4edff;
+  --rail-muted: #bfd3fb;
+
   --good-bg: #dcfae5;
   --good-ink: #04250e;
   --warn-bg: #fff4cc;
@@ -85,6 +92,11 @@
   --color-ring: var(--ring);
   --color-active: var(--active);
   --color-data: var(--accent-data);
+  --color-rail: var(--rail);
+  --color-rail-raised: var(--rail-raised);
+  --color-rail-on: var(--rail-on);
+  --color-rail-foreground: var(--rail-foreground);
+  --color-rail-muted: var(--rail-muted);
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
@@ -157,6 +169,30 @@
     min-height: 44px;
     font-size: 16px;
   }
+}
+
+/* Mục menu đang chọn nối liền vào khung trang: hai góc lõm ở mép phải, trên và dưới viên sáng. */
+.rail-tab::before,
+.rail-tab::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+.rail-tab::before {
+  bottom: 100%;
+  background: radial-gradient(circle at 0 0, transparent 15.5px, var(--background) 16px);
+}
+.rail-tab::after {
+  top: 100%;
+  background: radial-gradient(circle at 0 100%, transparent 15.5px, var(--background) 16px);
+}
+/* Ẩn thanh cuộn để viên sáng chạm được khung trang; mép dưới mờ dần báo còn mục bên dưới. */
+.rail-scroll {
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
 }
 
 .leaflet-container {

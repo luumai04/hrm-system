@@ -107,7 +107,7 @@ export function AssistantPage() {
 
   return (
     // Trang chat chiếm trọn chiều cao còn lại: trừ thanh trên 56px, lề trang và thanh đáy trên điện thoại.
-    <div className="flex h-[calc(100dvh-3.5rem-2rem-4rem)] min-h-[420px] gap-4 md:h-[calc(100dvh-3.5rem-3rem)]">
+    <div className="flex h-[calc(100dvh-3.5rem-2rem-4rem)] min-h-[420px] gap-4 md:h-[calc(100dvh-3.5rem-3rem-1.5rem)]">
       <aside className="bg-card hidden w-64 flex-none flex-col overflow-hidden rounded-xl border shadow-xs lg:flex">
         <div className="border-b p-3">
           <Button className="w-full" onClick={() => select(null)}><MessageSquarePlus />Hội thoại mới</Button>

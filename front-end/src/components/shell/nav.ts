@@ -21,6 +21,8 @@ export type NavAction = 'view' | 'create' | 'update' | 'approve';
 export interface NavItem {
   label: string;
   icon?: LucideIcon;
+  // Nhãn nhóm trên thanh menu; các mục cùng nhóm phải đứng liền nhau.
+  group?: 'Cá nhân' | 'Quản lý' | 'Hệ thống';
   to?: string;
   // Đủ một trong các quyền là thấy (vd. HR xem cả công ty, Manager xem team); không khai báo là ai cũng thấy.
   // Ban giám đốc chỉ đọc nên không có quyền sửa; trang quản lý nào cần cho họ xem thì thêm ['home.board'].
@@ -41,6 +43,7 @@ export const NAV: NavItem[] = [
   { label: 'Trợ lý AI', icon: BotMessageSquare, to: '/tro-ly', access: [['agt.chat']] },
   {
     label: 'Của tôi',
+    group: 'Cá nhân',
     icon: UserRound,
     children: [
       { label: 'Chấm công', to: '/cham-cong', access: [['att.punch', 'create']], needsEmployee: true, needsAppPunch: true },
@@ -52,6 +55,7 @@ export const NAV: NavItem[] = [
   {
     // Module Đơn từ: nghỉ phép, điều chỉnh chấm công, đổi ca là các loại đơn trong mục Đơn từ.
     label: 'Đơn từ',
+    group: 'Cá nhân',
     icon: FileText,
     children: [
       // Duyệt đơn cũng ở đây (tab Cần tôi duyệt), số đơn chờ duyệt hiện cạnh tên mục.
@@ -64,9 +68,10 @@ export const NAV: NavItem[] = [
     ],
   },
   // Nội quy, quy chế của công ty: mọi người xem, HR đăng.
-  { label: 'Tài liệu', icon: BookOpen, to: '/tai-lieu' },
+  { label: 'Tài liệu', group: 'Cá nhân', icon: BookOpen, to: '/tai-lieu' },
   {
     label: 'Nhân sự',
+    group: 'Quản lý',
     icon: Users,
     children: [
       // Gồm danh sách, thẻ và sơ đồ tổ chức. HR thấy cả công ty, Manager thấy team.
@@ -79,6 +84,7 @@ export const NAV: NavItem[] = [
   {
     // Quản lý thông tin chấm công. Việc tự chấm của từng người nằm ở Của tôi.
     label: 'Chấm công',
+    group: 'Quản lý',
     icon: Fingerprint,
     children: [
       { label: 'Phân ca', to: '/cham-cong/phan-ca', access: [['att.assign', 'create'], ['home.board']] },
@@ -94,6 +100,7 @@ export const NAV: NavItem[] = [
   },
   {
     label: 'Tuyển dụng',
+    group: 'Quản lý',
     icon: BriefcaseBusiness,
     prefix: '/tuyen-dung',
     tabs: [
@@ -106,6 +113,7 @@ export const NAV: NavItem[] = [
   {
     // Báo cáo theo kỳ: Nhân sự, Tuyển dụng, Chất lượng AI (HR, Ban giám đốc); Chấm công và OT, Phép và vắng mặt (thêm Manager, phạm vi team).
     label: 'Báo cáo',
+    group: 'Quản lý',
     icon: BarChart3,
     prefix: '/bao-cao',
     tabs: [
@@ -119,6 +127,7 @@ export const NAV: NavItem[] = [
   },
   {
     label: 'Cấu hình',
+    group: 'Hệ thống',
     icon: Settings,
     children: [
       { label: 'Tổ chức', to: '/to-chuc', access: [['core.org', 'update']] },

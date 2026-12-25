@@ -64,7 +64,7 @@ export function TimesheetMatrix({ data, mode, onPick }: { data: MatrixData; mode
   const colored = mode !== 'SHIFT';
   return (
     <>
-      <div ref={frame} className="max-h-[calc(100dvh-19rem)] min-h-64 overflow-auto rounded-t-xl">
+      <div ref={frame} className="max-h-[calc(100dvh-19rem)] min-h-64 md:max-h-[calc(100dvh-20.5rem)] overflow-auto rounded-t-xl">
         <table className="border-separate border-spacing-0 text-sm">
           <thead>
             <tr>

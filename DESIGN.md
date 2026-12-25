@@ -13,7 +13,7 @@ Công cụ làm việc hằng ngày cho doanh nghiệp vừa và nhỏ: sáng, s
 | Token | Giá trị | Dùng cho |
 | --- | --- | --- |
 | `--background` | `#f8fafc` | Nền ứng dụng |
-| `--card` | `#ffffff` | Thẻ, sidebar, top bar, dialog |
+| `--card` | `#ffffff` | Thẻ, dialog |
 | `--foreground` | `#0f172a` | Chữ chính |
 | `--muted-foreground` | `#475569` | Chữ phụ, đạt 7:1 trên trắng |
 | `--muted` | `#f1f5f9` | Vùng phụ, đầu bảng, ô KPI |
@@ -24,6 +24,10 @@ Công cụ làm việc hằng ngày cho doanh nghiệp vừa và nhỏ: sáng, s
 | `--primary-soft` | `#eff6ff` | Nền mục đang chọn, hàng hover, ô icon |
 | `--accent-data` | `#2563eb` | Dữ liệu chính, hôm nay, gạch chân tab |
 | `--destructive` | `#dc2626` | Xóa, lỗi, số thông báo |
+| `--rail` | `#1e3a8a` | Nền thanh menu và viền quanh khung trang |
+| `--rail-raised` | `#2a4899` | Hộp mục con, ô tài khoản, mục hover trên thanh menu |
+| `--rail-on` | `#3b5bb0` | Mục con đang chọn |
+| `--rail-foreground` / `--rail-muted` | `#e4edff` / `#bfd3fb` | Chữ menu / nhãn nhóm, chữ phụ trên thanh menu |
 
 Trạng thái ngày công theo spec F17.2, cặp nền nhạt và chữ đậm (giữ nguyên):
 
@@ -46,9 +50,11 @@ Không gradient trang trí, không glass, không chế độ tối. Không đặ
 
 ## Bố cục
 
-- Sidebar trắng 248px, viền phải, menu dạng cây drill-down: mục cấp 1 có icon, bấm để mở mục con (thụt vào, có đường kẻ dẫn); mục chứa trang đang xem mở sẵn, đóng/mở được nhớ lại. Mục đang chọn: nền `--primary-soft`, chữ xanh.
+- Thanh menu 256px nền xanh đậm một màu (`--rail`, không gradient); cả trang gồm top bar là một khung sáng bo 24px, cách mép màn hình 12px (chốt 25/12/2026, lấy ý tưởng từ Midone Rubick).
+- Menu dạng cây drill-down, chia nhóm Cá nhân, Quản lý, Hệ thống (`group` trong `nav.ts`): mục cấp 1 có icon, bấm để mở mục con trong hộp `--rail-raised`; mục chứa trang đang xem mở sẵn, đóng/mở được nhớ lại. Mục cấp 1 đang chọn là viên sáng nối liền vào khung trang, chữ xanh; mục con đang chọn nền `--rail-on`, chữ trắng.
+- Tài khoản (hồ sơ, đổi mật khẩu, đăng xuất) ở chân thanh menu.
 - Các trang cùng chủ đề gộp vào một mục menu (khai báo `tabs` trong `nav.ts`) và hiện thanh tab gạch chân phía trên trang; không thêm mục menu mới cho trang chỉ là một góc nhìn khác của cùng dữ liệu.
-- Top bar trắng 56px, viền dưới: đường dẫn Mục cha / Mục / Tab, thông báo, người dùng.
+- Top bar 56px cùng nền khung trang, viền dưới: đường dẫn Mục cha / Mục / Tab, thông báo.
 - Sơ đồ tổ chức drill-down: mỗi lần một cấp, thẻ phòng ban bấm để đi sâu, breadcrumb để quay lên.
 - Lề trang 24px (16px trên điện thoại), khoảng cách khối 16–24px theo nhịp 4/8px.
 - Bo: thẻ 12px, nút và ô nhập 8px, nhãn trạng thái tròn hẳn.
@@ -59,7 +65,7 @@ Không gradient trang trí, không glass, không chế độ tối. Không đặ
 
 ## Trên điện thoại
 
-- Dưới 768px: sidebar thành ngăn kéo, thanh đáy 4 mục cho Employee, mục đang chọn màu xanh.
+- Dưới 768px: thanh menu thành ngăn kéo cùng màu (có cả ô tài khoản), trang tràn hết màn hình, thanh đáy 4 mục cho Employee, mục đang chọn màu xanh.
 - Vùng bấm tối thiểu 44px, chữ ô nhập 16px để iOS không phóng to.
 - Bảng dưới 640px thành danh sách hai dòng; ma trận phân ca, Kanban, sơ đồ tổ chức cuộn ngang trong khung riêng.
 

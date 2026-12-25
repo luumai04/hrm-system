@@ -100,7 +100,7 @@ function TemplatePanel({ templates, shifts, onDragStart, onTrash }: { templates:
   const activeShifts = shifts.filter((s) => s.status === 'ACTIVE' && (match(s.name) || match(s.code) || match(timeOf(s))));
   const card = 'bg-card hover:border-primary/50 group flex cursor-grab items-start gap-2 rounded-lg border p-2.5 shadow-xs transition-[border-color,box-shadow] duration-150 hover:shadow-md active:cursor-grabbing';
   return (
-    <aside className="bg-card hidden flex-col rounded-xl border shadow-xs lg:flex lg:max-h-[calc(100dvh-13rem)]" aria-label="Ca mẫu để kéo vào lịch">
+    <aside className="bg-card hidden flex-col rounded-xl border shadow-xs lg:flex lg:max-h-[calc(100dvh-14.5rem)]" aria-label="Ca mẫu để kéo vào lịch">
       <div className="border-b p-3">
         <div className="mb-2 flex items-baseline justify-between">
           <h2>Ca mẫu</h2>
@@ -277,7 +277,7 @@ export function SchedulePage() {
           {(matrix) => {
             const groups = [...new Set(matrix.employees.map((e) => e.departmentName))].map((name) => ({ name, people: matrix.employees.filter((e) => e.departmentName === name) }));
             return (
-              <div className="bg-card max-h-[calc(100dvh-13rem)] overflow-auto rounded-xl border shadow-xs">
+              <div className="bg-card max-h-[calc(100dvh-13rem)] overflow-auto md:max-h-[calc(100dvh-14.5rem)] rounded-xl border shadow-xs">
                 <table className="w-full border-separate border-spacing-0 text-sm">
                   <thead>
                     <tr>
