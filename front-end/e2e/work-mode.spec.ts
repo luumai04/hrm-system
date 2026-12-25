@@ -68,7 +68,7 @@ test.describe('Chế độ làm việc', () => {
 
   test('loại đơn Làm việc từ xa có hai tùy chọn chấm công', async ({ page }) => {
     await login(page, ACCOUNTS.hr);
-    await page.goto('/don-tu/loai-don');
+    await page.goto('/cau-hinh/loai-don');
     await page.getByRole('row').filter({ has: page.getByRole('cell', { name: 'Làm việc từ xa', exact: true }) }).click();
     await expect(page.getByLabel('Là đơn làm việc từ xa')).toBeChecked();
     await expect(page.getByLabel('Duyệt xong vẫn phải chấm công')).toBeChecked();

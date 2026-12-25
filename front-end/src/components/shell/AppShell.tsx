@@ -12,6 +12,7 @@ import { useAction, useFetch } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 import { isRequestItem } from '@/modules/home/inbox';
 import { MOBILE_NAV, NAV, type NavItem } from './nav';
+import { settingsItemOf } from './settings-nav';
 
 // Mục đã lọc theo quyền; `to` là trang đầu tiên người dùng được vào.
 type Visible = Omit<NavItem, 'to' | 'tabs' | 'children'> & { to: string; tabs?: Visible[]; children?: Visible[] };
@@ -43,6 +44,8 @@ function useTrail(tree: Visible[]) {
     const hit = items.find((i) => isActive(i, pathname));
     if (!hit) return [];
     if (hit.children) return [hit.label, ...walk(hit.children)];
+    const setting = hit.to === '/cau-hinh' ? settingsItemOf(pathname) : undefined;
+    if (setting) return [hit.label, setting.label];
     const tab = hit.tabs?.find((t) => matches(pathname, t.to));
     return tab && hit.tabs!.length > 1 && tab.label !== hit.label ? [hit.label, tab.label] : [hit.label];
   };

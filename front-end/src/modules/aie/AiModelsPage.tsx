@@ -1,8 +1,8 @@
 import { AlertTriangle, CheckCircle2, Clock, Plus, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { FormDialog, type FormValues } from '@/components/data/form';
+import { FormDialog, useRemoveDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
@@ -50,13 +50,14 @@ export function AiModelsPage() {
   const update = useAction((v: FormValues) => api.put(`/aie/models/${editing?.id}`, v), { refresh, success: 'Đã lưu, hãy kiểm tra lại kết nối.', onDone: () => setEditing(null) });
   const test = useAction((id: number) => api.post<Model>(`/aie/models/${id}/test`), { refresh });
   const activate = useAction((id: number) => api.post(`/aie/models/${id}/activate`), { refresh, success: 'Đã chọn mô hình, áp dụng cho lượt sau.' });
+  const removing = useRemoveDialog<Model>({ noun: 'mô hình', name: (m) => m.name, path: (m) => `/aie/models/${m.id}`, refresh });
   const data = ops.data;
   const failed = data?.statuses.find((s) => s.status === 'FAILED')?.n ?? 0;
   const waiting = data?.statuses.filter((s) => ['QUEUED', 'PROCESSING'].includes(s.status)) ?? [];
 
   return (
     <>
-      <PageHeader title="Mô hình AI" actions={<Button size="sm" onClick={() => setAdding(true)}><Plus />Thêm mô hình</Button>} />
+      <PageHeader title="Mô hình AI" actions={<Button onClick={() => setAdding(true)}><Plus />Thêm mô hình</Button>} />
       <div className="space-y-4">
         {data?.problem ? (
           <div role="alert" className="tone-warn flex items-start gap-3 rounded-xl px-4 py-3">
@@ -104,11 +105,15 @@ export function AiModelsPage() {
                   },
                 ]}
                 actions={(m) => (
-                  <>
-                    <Button size="sm" variant="ghost" disabled={test.isPending} onClick={() => test.mutate(m.id)}>Kiểm tra kết nối</Button>
-                    {m.status === 'READY' && !m.active ? <Button size="sm" variant="ghost" disabled={activate.isPending} onClick={() => activate.mutate(m.id)}>Chọn dùng</Button> : null}
-                    <Button size="sm" variant="ghost" onClick={() => setEditing(m)}>Sửa</Button>
-                  </>
+                  <RowActions
+                    label={m.name}
+                    items={[
+                      { label: 'Kiểm tra kết nối', onSelect: () => test.mutate(m.id) },
+                      m.status === 'READY' && !m.active && { label: 'Chọn dùng', onSelect: () => activate.mutate(m.id) },
+                      { label: 'Sửa', onSelect: () => setEditing(m) },
+                      { label: 'Xóa', danger: true, onSelect: () => removing.ask(m) },
+                    ]}
+                  />
                 )}
               />
             )}
@@ -151,6 +156,7 @@ export function AiModelsPage() {
         onSubmit={(v) => create.mutate(v)}
       />
       <FormDialog open={Boolean(editing)} onOpenChange={() => setEditing(null)} title="Sửa mô hình" description="Sửa xong cần kiểm tra lại kết nối." busy={update.isPending} initial={editing ? { name: editing.name, baseUrl: editing.baseUrl } : undefined} fields={connectionFields(true)} onSubmit={(v) => update.mutate(v)} />
+      {removing.dialog}
     </>
   );
 }

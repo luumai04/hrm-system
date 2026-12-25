@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react';
 import { FieldRow, type Field } from '@/components/data/form';
 import { DataBlock, PageHeader, Panel } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { WorkflowPanel } from '@/modules/lvo/requests/WorkflowEditor';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
 
-interface SettingRow {
+export interface SettingRow {
   key: string;
   label: string;
   type: 'number' | 'bool' | 'select' | 'multi' | 'list' | 'text' | 'textarea';
@@ -44,7 +43,7 @@ const fromFormValue = (row: SettingRow, value: unknown) => {
   return value;
 };
 
-function ModuleSettings({ module, canEdit }: { module: string; canEdit: boolean }) {
+function ModuleSettings({ module, only }: { module: string; only?: (row: SettingRow) => boolean }) {
   const query = useFetch<SettingRow[]>(`/settings/${module}`);
   const [values, setValues] = useState<Record<string, unknown>>({});
   useEffect(() => {
@@ -59,38 +58,26 @@ function ModuleSettings({ module, canEdit }: { module: string; canEdit: boolean 
   return (
     <DataBlock query={query}>
       {(rows) => {
-        const groups = [...new Set(rows.map((r) => r.group ?? ''))];
+        const shown = only ? rows.filter(only) : rows;
+        const groups = [...new Set(shown.map((r) => r.group ?? ''))];
         return (
           <div className="space-y-4">
             {groups.map((group) => (
               <Panel key={group} title={group || undefined}>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {rows.filter((r) => (r.group ?? '') === group).map((row) => (
+                  {shown.filter((r) => (r.group ?? '') === group).map((row) => (
                     <FieldRow key={row.key} field={toField(row)} value={values[row.key]} onChange={(value) => setValues((v) => ({ ...v, [row.key]: value }))} />
                   ))}
                 </div>
               </Panel>
             ))}
-            {canEdit ? <Button disabled={save.isPending} onClick={() => save.mutate()}>Lưu cấu hình</Button> : null}
+            <Button disabled={save.isPending} onClick={() => save.mutate()}>Lưu</Button>
           </div>
         );
       }}
     </DataBlock>
   );
 }
-
-const MODULES = [
-  { key: 'core', label: 'Hệ thống' },
-  { key: 'att', label: 'Chấm công' },
-  { key: 'contract', label: 'Hợp đồng' },
-  { key: 'document', label: 'Tài liệu' },
-  { key: 'lvo', label: 'Nghỉ phép, Onsite' },
-  { key: 'rec', label: 'Tuyển dụng' },
-  { key: 'alerts', label: 'Cảnh báo quá tải' },
-  { key: 'aie', label: 'Đánh giá AI' },
-  { key: 'aieops', label: 'Giới hạn xử lý AI' },
-  { key: 'agt', label: 'Trợ lý AI' },
-];
 
 // Quy trình duyệt của nhu cầu tuyển dụng và thư mời nhận việc (chủ dự án chốt 24/12/2026): không thuộc loại đơn nào nên sửa ở đây.
 function RecWorkflows() {
@@ -108,26 +95,24 @@ function RecWorkflows() {
   );
 }
 
-export function SettingsPage() {
+export interface SettingsPart {
+  module: string;
+  only?: (row: SettingRow) => boolean;
+}
+
+// Trang tham số của một mảng trong Cấu hình: tham số khai báo ở back-end, module nào không có quyền thì ẩn.
+export function SettingsPage({ title, parts, recWorkflows }: { title: string; parts: SettingsPart[]; recWorkflows?: boolean }) {
   const { can } = useAuth();
-  const visible = MODULES.filter((m) => can(`${m.key}.settings`, 'update'));
-  if (!visible.length) return null;
+  const visible = parts.filter((p) => can(`${p.module}.settings`, 'update'));
   return (
     <>
-      <PageHeader title="Cấu hình" />
-      <Tabs defaultValue={visible[0].key}>
-        <TabsList>
-          {visible.map((m) => (
-            <TabsTrigger key={m.key} value={m.key}>{m.label}</TabsTrigger>
-          ))}
-        </TabsList>
-        {visible.map((m) => (
-          <TabsContent key={m.key} value={m.key}>
-            <ModuleSettings module={m.key} canEdit />
-            {m.key === 'rec' ? <RecWorkflows /> : null}
-          </TabsContent>
+      <PageHeader title={title} />
+      <div className="space-y-6">
+        {visible.map((p) => (
+          <ModuleSettings key={p.module} module={p.module} only={p.only} />
         ))}
-      </Tabs>
+      </div>
+      {recWorkflows ? <RecWorkflows /> : null}
     </>
   );
 }

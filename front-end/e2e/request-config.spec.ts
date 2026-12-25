@@ -195,7 +195,7 @@ test('HR dựng form cho loại đề xuất mới; nhân viên điền; ngườ
 
 test('Loại nghỉ có tab Form như loại đơn: trường gắn với tính ngày nghỉ không bỏ được', async ({ page }) => {
   await login(page, ACCOUNTS.hr);
-  await page.goto('/don-tu/loai-don');
+  await page.goto('/cau-hinh/loai-don');
   await page.getByRole('row').filter({ hasText: 'Nghỉ không lương' }).click();
   await page.getByRole('tab', { name: 'Form' }).click();
   const tab = page.getByRole('tabpanel');

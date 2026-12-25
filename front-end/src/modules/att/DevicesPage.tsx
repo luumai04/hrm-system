@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ConfirmDialog, FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -59,7 +59,7 @@ export function DevicesPage() {
       <div className="space-y-4">
         {!deviceMode ? (
           <p className="tone-warn rounded-lg px-4 py-3">
-            Công ty đang chấm công trên hệ thống nên API thiết bị chưa nhận dữ liệu. Chọn "Máy chấm công / thiết bị bên thứ 3" ở <Link to="/he-thong/cau-hinh" className="font-medium underline">Cấu hình chung</Link> để dùng.
+            Công ty đang chấm công trên hệ thống nên API thiết bị chưa nhận dữ liệu. Chọn "Máy chấm công / thiết bị bên thứ 3" ở <Link to="/cau-hinh/cham-cong" className="font-medium underline">Tham số chấm công</Link> để dùng.
           </p>
         ) : null}
         <Panel>
@@ -76,7 +76,7 @@ export function DevicesPage() {
                   { header: 'Gửi gần nhất', cell: (r) => (r.lastUsedAt ? <span className="num text-xs">{fmtDateTime(r.lastUsedAt)}</span> : <Dash />) },
                   { header: 'Tạo', hideOnMobile: true, cell: (r) => <span className="text-muted-foreground text-xs">{r.createdBy}, <span className="num">{fmtDateTime(r.createdAt)}</span></span> },
                 ]}
-                actions={(r) => (r.status === 'ACTIVE' && can('att.device', 'update') ? <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setRevoking(r)}>Thu hồi</Button> : null)}
+                actions={(r) => (r.status === 'ACTIVE' && can('att.device', 'update') ? <RowActions label={r.name} items={[{ label: 'Thu hồi khóa', danger: true, onSelect: () => setRevoking(r) }]} /> : null)}
               />
             )}
           </DataBlock>
@@ -106,7 +106,7 @@ export function DevicesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <ConfirmDialog open={Boolean(revoking)} onOpenChange={(open) => !open && setRevoking(null)} title="Thu hồi khóa API" description={`Thiết bị "${revoking?.name ?? ''}" sẽ không gửi được lượt chấm nữa.`} confirmLabel="Thu hồi" busy={revoke.isPending} onConfirm={() => revoke.mutate()} />
+      <ConfirmDialog open={Boolean(revoking)} onOpenChange={(open) => !open && setRevoking(null)} title="Thu hồi khóa API" description={`Thiết bị "${revoking?.name ?? ''}" sẽ không gửi được lượt chấm nữa.`} confirmLabel="Thu hồi" danger busy={revoke.isPending} onConfirm={() => revoke.mutate()} />
     </>
   );
 }

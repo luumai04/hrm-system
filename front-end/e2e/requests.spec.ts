@@ -187,7 +187,7 @@ test.describe('Đơn từ: màn hình', () => {
     await login(page, ACCOUNTS.hr);
     await page.goto('/don-tu');
     await page.getByRole('link', { name: 'Loại đơn' }).click();
-    await expect(page).toHaveURL(/\/don-tu\/loai-don$/);
+    await expect(page).toHaveURL(/\/cau-hinh\/loai-don$/);
 
     const row = (name: string) => page.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) });
     await expect(row('Nghỉ phép năm').getByText('Đơn gốc', { exact: true })).toBeVisible();
@@ -195,23 +195,23 @@ test.describe('Đơn từ: màn hình', () => {
 
     // Loại gốc không ngừng, không xóa.
     await row('Nghỉ phép năm').click();
-    await expect(page).toHaveURL(/\/don-tu\/loai-don\/nghi\/\d+$/);
+    await expect(page).toHaveURL(/\/cau-hinh\/loai-don\/nghi\/\d+$/);
     await expect(page.getByRole('heading', { name: 'Nghỉ phép năm', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Ngừng dùng' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Xóa' })).toHaveCount(0);
 
     await addRequestType(page, 'Làm thêm giờ', 'OTL', 'OT ngày lễ');
-    await expect(page).toHaveURL(/\/don-tu\/loai-don\/don\/\d+$/);
+    await expect(page).toHaveURL(/\/cau-hinh\/loai-don\/don\/\d+$/);
     await expect(page.getByText('Theo đơn gốc: Làm thêm giờ')).toBeVisible();
     await page.getByRole('tab', { name: 'Quy trình duyệt' }).click();
     await expect(page.getByRole('tabpanel').getByText('Cấp 1', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Xóa', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Xóa' }).click();
-    await expect(page).toHaveURL(/\/don-tu\/loai-don$/);
+    await expect(page).toHaveURL(/\/cau-hinh\/loai-don$/);
     await expect(row('OT ngày lễ')).toHaveCount(0);
 
     await addRequestType(page, 'Nghỉ', 'NB', 'Nghỉ bù');
-    await expect(page).toHaveURL(/\/don-tu\/loai-don\/nghi\/\d+$/);
+    await expect(page).toHaveURL(/\/cau-hinh\/loai-don\/nghi\/\d+$/);
     await expect(page.getByLabel('Có lương')).toBeChecked();
   });
 

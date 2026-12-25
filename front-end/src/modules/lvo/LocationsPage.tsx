@@ -2,7 +2,8 @@ import { Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { useRemoveDialog } from '@/components/data/form';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -113,9 +114,10 @@ export default function LocationsPage() {
   const [editing, setEditing] = useState<Draft | null>(null);
   const query = useFetch<LocationRow[]>('/lvo/locations');
   const toggle = useAction((r: LocationRow) => api.post(`/lvo/locations/${r.id}/status`, { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), { refresh: '/lvo/locations' });
+  const removing = useRemoveDialog<LocationRow>({ noun: 'địa điểm', name: (r) => r.name, path: (r) => `/lvo/locations/${r.id}`, refresh: '/lvo/locations' });
   return (
     <>
-      <PageHeader title="Địa điểm làm việc" note="Nhân viên chỉ chấm công hằng ngày được khi đứng trong bán kính của địa điểm có đánh dấu chấm công." actions={<Button onClick={() => setEditing({ name: '', address: '', radius: 200, forAttendance: false, ...HANOI })}><Plus />Thêm địa điểm</Button>} />
+      <PageHeader title="Địa điểm làm việc" actions={<Button onClick={() => setEditing({ name: '', address: '', radius: 200, forAttendance: false, ...HANOI })}><Plus />Thêm địa điểm</Button>} />
       <Panel>
         <DataBlock query={query}>
           {(rows) => (
@@ -131,16 +133,21 @@ export default function LocationsPage() {
                 { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} label={r.status === 'ACTIVE' ? 'Hoạt động' : undefined} /> },
               ]}
               actions={(r) => (
-                <>
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>Sửa</Button>
-                  <Button size="sm" variant="ghost" onClick={() => toggle.mutate(r)}>{r.status === 'ACTIVE' ? 'Ngừng' : 'Kích hoạt'}</Button>
-                </>
+                <RowActions
+                  label={r.name}
+                  items={[
+                    { label: 'Sửa', onSelect: () => setEditing(r) },
+                    { label: r.status === 'ACTIVE' ? 'Ngừng dùng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
+                    { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) },
+                  ]}
+                />
               )}
             />
           )}
         </DataBlock>
       </Panel>
       {editing ? <LocationDialog draft={editing} onClose={() => setEditing(null)} /> : null}
+      {removing.dialog}
     </>
   );
 }

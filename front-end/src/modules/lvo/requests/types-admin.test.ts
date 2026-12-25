@@ -30,8 +30,8 @@ describe('tagOf và typePath', () => {
   });
 
   it('loại nghỉ và loại đơn mở trang chi tiết theo bảng của mình', () => {
-    expect(typePath(rows[0]!)).toBe('/don-tu/loai-don/nghi/1');
-    expect(typePath(rows.find((r) => r.code === 'OTL')!)).toBe('/don-tu/loai-don/don/5');
+    expect(typePath(rows[0]!)).toBe('/cau-hinh/loai-don/nghi/1');
+    expect(typePath(rows.find((r) => r.code === 'OTL')!)).toBe('/cau-hinh/loai-don/don/5');
   });
 });
 

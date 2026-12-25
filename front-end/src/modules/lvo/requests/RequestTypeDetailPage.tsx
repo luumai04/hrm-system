@@ -23,7 +23,7 @@ import { infoFields, infoValues, leaveBody, requestBody } from './type-form';
 import type { LeaveType, RequestType } from './types-admin';
 import { WorkflowPanel, type Level } from './WorkflowEditor';
 
-const LIST = '/don-tu/loai-don';
+const LIST = '/cau-hinh/loai-don';
 
 // Trang chi tiết một loại đơn (chủ dự án chốt 22/12/2026): Thông tin, Form, Liên kết, Quy trình duyệt.
 export function RequestTypeDetailPage() {

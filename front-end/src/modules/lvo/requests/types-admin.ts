@@ -72,7 +72,7 @@ export function typeRows(leaves: LeaveType[], others: RequestType[], groups: Gro
 
 export const tagOf = (r: TypeRow) => (r.isSystem ? 'Đơn gốc' : `Theo đơn gốc: ${REQUEST_BASES[r.base].shortLabel}`);
 
-export const typePath = (r: { kind: 'leave' | 'request'; id: number }) => `/don-tu/loai-don/${r.kind === 'leave' ? 'nghi' : 'don'}/${r.id}`;
+export const typePath = (r: { kind: 'leave' | 'request'; id: number }) => `/cau-hinh/loai-don/${r.kind === 'leave' ? 'nghi' : 'don'}/${r.id}`;
 
 export interface TypeFilters {
   group?: string;

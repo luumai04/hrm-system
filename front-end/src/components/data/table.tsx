@@ -1,7 +1,9 @@
+import { MoreHorizontal } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { EmptyBlock } from './page';
 
 export interface Column<T> {
@@ -140,5 +142,38 @@ export function Pager({ page, size, total, onPage }: { page: number; size: numbe
         </Button>
       </div>
     </div>
+  );
+}
+
+export interface RowAction {
+  label: string;
+  onSelect: () => void;
+  // Xóa, thu hồi: tách bằng đường kẻ, chữ đỏ, luôn đứng cuối.
+  danger?: boolean;
+}
+
+// Thao tác trên một dòng gom vào nút ⋯ để mọi bảng danh mục giống nhau (chủ dự án chốt 25/12/2026).
+export function RowActions({ label, items }: { label: string; items: (RowAction | false | null | undefined)[] }) {
+  const list = items.filter((item): item is RowAction => Boolean(item));
+  if (!list.length) return null;
+  const normal = list.filter((item) => !item.danger);
+  const danger = list.filter((item) => item.danger);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" className="size-8" aria-label={`Thao tác với ${label}`}>
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-40">
+        {normal.map((item) => (
+          <DropdownMenuItem key={item.label} onSelect={item.onSelect}>{item.label}</DropdownMenuItem>
+        ))}
+        {normal.length && danger.length ? <DropdownMenuSeparator /> : null}
+        {danger.map((item) => (
+          <DropdownMenuItem key={item.label} className="text-destructive focus:text-destructive" onSelect={item.onSelect}>{item.label}</DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

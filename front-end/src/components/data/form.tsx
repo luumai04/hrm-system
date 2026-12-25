@@ -7,7 +7,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { api } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
+import { useAction } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 
 export type FormValues = Record<string, unknown>;
@@ -80,11 +82,33 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
   }
   if (field.type === 'multi') {
     const selected = (value as string[] | undefined) ?? [];
+    const toggle = (option: string, on: boolean) => onChange(on ? [...selected, option] : selected.filter((v) => v !== option));
+    // Danh sách ngắn (ngày trong tuần) bày thành hàng nút bấm, nhìn thấy hết không phải cuộn.
+    if ((field.options?.length ?? 0) <= 8 && field.options?.every((o) => o.label.length <= 12)) {
+      return (
+        <div role="group" aria-label={field.label} className="flex flex-wrap gap-1.5">
+          {field.options.map((option) => {
+            const on = selected.includes(option.value);
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggle(option.value, !on)}
+                className={cn('h-9 rounded-md border px-3 text-sm transition-colors duration-150', on ? 'border-primary bg-primary-soft text-primary font-medium' : 'hover:bg-muted')}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
     return (
       <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-md border p-2">
         {field.options?.map((option) => (
           <label key={option.value} className="flex items-center gap-2">
-            <Checkbox checked={selected.includes(option.value)} onCheckedChange={(on) => onChange(on ? [...selected, option.value] : selected.filter((v) => v !== option.value))} />
+            <Checkbox checked={selected.includes(option.value)} onCheckedChange={(on) => toggle(option.value, Boolean(on))} />
             {option.label}
           </label>
         ))}
@@ -232,7 +256,7 @@ export function ReasonDialog({ open, onOpenChange, title, label = 'Lý do', subm
   );
 }
 
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = 'Xác nhận', busy, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: ReactNode; confirmLabel?: string; busy?: boolean; onConfirm: () => void }) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = 'Xác nhận', danger, busy, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: ReactNode; confirmLabel?: string; danger?: boolean; busy?: boolean; onConfirm: () => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -246,7 +270,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Hủy
           </Button>
-          <Button disabled={busy} onClick={onConfirm}>
+          <Button variant={danger ? 'destructive' : 'default'} disabled={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </DialogFooter>
@@ -283,3 +307,23 @@ export const toFormData = (values: FormValues) => {
   }
   return form;
 };
+
+// Xóa một dòng danh mục: hỏi lại rồi gọi DELETE. Dòng đã được dùng thì API báo lỗi, hộp đóng lại và lỗi hiện ở thông báo.
+export function useRemoveDialog<T>({ noun, name, path, refresh }: { noun: string; name: (row: T) => string; path: (row: T) => string; refresh: string | string[] }) {
+  const [target, setTarget] = useState<T | null>(null);
+  const close = () => setTarget(null);
+  const remove = useAction((row: T) => api.delete(path(row)), { refresh, success: `Đã xóa ${noun}.`, onDone: close, onError: () => (close(), false) });
+  const dialog = (
+    <ConfirmDialog
+      open={Boolean(target)}
+      onOpenChange={(open) => !open && close()}
+      title={`Xóa ${noun}`}
+      description={target ? <>Xóa {noun} <b className="text-foreground font-medium">{name(target)}</b>? Không khôi phục được.</> : null}
+      confirmLabel="Xóa"
+      danger
+      busy={remove.isPending}
+      onConfirm={() => target && remove.mutate(target)}
+    />
+  );
+  return { ask: setTarget, dialog };
+}

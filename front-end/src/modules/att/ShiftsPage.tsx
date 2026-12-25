@@ -1,11 +1,10 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { FormDialog, type Field, type FormValues } from '@/components/data/form';
+import { FormDialog, useRemoveDialog, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
@@ -62,15 +61,18 @@ const SHIFT_HELP = 'Muốn chấm 2 lần mỗi ngày mà vẫn cho nghỉ nửa
 
 const sum = (shifts: ShiftRow[], pick: (s: ShiftRow) => number) => shifts.reduce((total, s) => total + pick(s), 0);
 
-function Shifts() {
+export function ShiftsPage() {
   const { can } = useAuth();
   const [editing, setEditing] = useState<Partial<ShiftRow> | null>(null);
   const query = useFetch<ShiftRow[]>('/att/shifts');
   const close = () => setEditing(null);
   const save = useAction((v: FormValues) => (editing?.id ? api.put(`/att/shifts/${editing.id}`, v) : api.post('/att/shifts', v)), { refresh: '/att/shifts', success: 'Đã lưu ca mẫu.', onDone: close });
   const toggle = useAction((r: ShiftRow) => api.post(`/att/shifts/${r.id}/status`, { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), { refresh: '/att/shifts' });
+  const removing = useRemoveDialog<ShiftRow>({ noun: 'ca', name: (r) => r.name, path: (r) => `/att/shifts/${r.id}`, refresh: '/att/shifts' });
   return (
-    <Panel title="Ca mẫu" actions={can('att.setup', 'create') ? <Button size="sm" onClick={() => setEditing({ workValue: 1, flexMinutes: 5, earlyWindow: 60, lateWindow: 60, checkInCount: 1, checkOutCount: 1 })}><Plus />Thêm ca</Button> : null}>
+    <>
+    <PageHeader title="Ca làm việc" actions={can('att.setup', 'create') ? <Button onClick={() => setEditing({ workValue: 1, flexMinutes: 5, earlyWindow: 60, lateWindow: 60, checkInCount: 1, checkOutCount: 1 })}><Plus />Thêm ca</Button> : null} />
+    <Panel>
       <DataBlock query={query}>
         {(rows) => (
           <DataTable
@@ -87,20 +89,26 @@ function Shifts() {
               { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} label={r.status === 'ACTIVE' ? 'Hoạt động' : undefined} /> },
             ]}
             actions={can('att.setup', 'update') ? (r) => (
-              <>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>Sửa</Button>
-                <Button size="sm" variant="ghost" onClick={() => toggle.mutate(r)}>{r.status === 'ACTIVE' ? 'Ngừng' : 'Kích hoạt'}</Button>
-              </>
+              <RowActions
+                label={r.name}
+                items={[
+                  { label: 'Sửa', onSelect: () => setEditing(r) },
+                  { label: r.status === 'ACTIVE' ? 'Ngừng dùng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
+                  { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) },
+                ]}
+              />
             ) : undefined}
           />
         )}
       </DataBlock>
       <FormDialog open={Boolean(editing)} onOpenChange={close} title={editing?.id ? 'Sửa ca mẫu' : 'Thêm ca mẫu'} description={SHIFT_HELP} wide fields={shiftFields} initial={editing as FormValues} busy={save.isPending} onSubmit={(v) => save.mutate(v)} />
     </Panel>
+    {removing.dialog}
+    </>
   );
 }
 
-function DayTemplates() {
+export function DayTemplatesPage() {
   const { can } = useAuth();
   const [editing, setEditing] = useState<Partial<DayTemplate> | null>(null);
   const query = useFetch<DayTemplate[]>('/att/day-templates');
@@ -110,8 +118,11 @@ function DayTemplates() {
     const body = { name: v.name, shiftIds: (v.shiftIds as string[]).map(Number) };
     return editing?.id ? api.put(`/att/day-templates/${editing.id}`, body) : api.post('/att/day-templates', body);
   }, { refresh: '/att/day-templates', success: 'Đã lưu mẫu khung giờ.', onDone: close });
+  const removing = useRemoveDialog<DayTemplate>({ noun: 'mẫu khung giờ', name: (r) => r.name, path: (r) => `/att/day-templates/${r.id}`, refresh: '/att/day-templates' });
   return (
-    <Panel title="Mẫu khung giờ" actions={can('att.setup', 'create') ? <Button size="sm" onClick={() => setEditing({})}><Plus />Thêm mẫu</Button> : null}>
+    <>
+    <PageHeader title="Mẫu khung giờ" actions={can('att.setup', 'create') ? <Button onClick={() => setEditing({})}><Plus />Thêm mẫu</Button> : null} />
+    <Panel>
       <DataBlock query={query}>
         {(rows) => (
           <DataTable
@@ -122,7 +133,7 @@ function DayTemplates() {
               { header: 'Các ca', cell: (r) => r.shifts.map((s) => `${s.code} ${s.startTime}–${s.endTime}`).join(', ') },
               { header: 'Mỗi ngày', cell: (r) => `${r.shifts.length} ca, ${sum(r.shifts, (s) => s.checkInCount)} lần check-in, ${sum(r.shifts, (s) => s.checkOutCount)} lần check-out` },
             ]}
-            actions={can('att.setup', 'update') ? (r) => <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>Sửa</Button> : undefined}
+            actions={can('att.setup', 'update') ? (r) => <RowActions label={r.name} items={[{ label: 'Sửa', onSelect: () => setEditing(r) }, { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) }]} /> : undefined}
           />
         )}
       </DataBlock>
@@ -140,12 +151,14 @@ function DayTemplates() {
         onSubmit={(v) => save.mutate(v)}
       />
     </Panel>
+    {removing.dialog}
+    </>
   );
 }
 
 const WEEK_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
 
-function ScheduleTemplates() {
+export function ScheduleTemplatesPage() {
   const { can } = useAuth();
   const [editing, setEditing] = useState<Partial<ScheduleTemplate> | null>(null);
   const query = useFetch<ScheduleTemplate[]>('/att/schedule-templates');
@@ -158,6 +171,7 @@ function ScheduleTemplates() {
     const body = { name: v.name, kind: v.kind, cycleDays: dayCount(v), days };
     return editing?.id ? api.put(`/att/schedule-templates/${editing.id}`, body) : api.post('/att/schedule-templates', body);
   }, { refresh: '/att/schedule-templates', success: 'Đã lưu lịch mẫu.', onDone: close });
+  const removing = useRemoveDialog<ScheduleTemplate>({ noun: 'lịch mẫu', name: (r) => r.name, path: (r) => `/att/schedule-templates/${r.id}`, refresh: '/att/schedule-templates' });
   const dayField = (index: number, label: string, kind: 'WEEK' | 'CYCLE'): Field => ({
     name: `day${index + 1}`,
     label,
@@ -171,7 +185,9 @@ function ScheduleTemplates() {
     ? { name: editing.name, kind: editing.kind ?? 'WEEK', cycleDays: editing.cycleDays ?? 7, ...Object.fromEntries((editing.days ?? []).map((d) => [`day${d.dayIndex}`, d.dayTemplateId ? String(d.dayTemplateId) : null])) }
     : undefined;
   return (
-    <Panel title="Lịch mẫu" actions={can('att.setup', 'create') ? <Button size="sm" onClick={() => setEditing({})}><Plus />Thêm lịch mẫu</Button> : null}>
+    <>
+    <PageHeader title="Lịch mẫu" actions={can('att.setup', 'create') ? <Button onClick={() => setEditing({})}><Plus />Thêm lịch mẫu</Button> : null} />
+    <Panel>
       <DataBlock query={query}>
         {(rows) => (
           <DataTable
@@ -182,7 +198,7 @@ function ScheduleTemplates() {
               { header: 'Kiểu', cell: (r) => (r.kind === 'WEEK' ? 'Theo tuần' : `Chu kỳ ${r.cycleDays} ngày`) },
               { header: 'Số ngày làm', cell: (r) => r.days.filter((d) => d.dayTemplateId).length, align: 'right' },
             ]}
-            actions={can('att.setup', 'update') ? (r) => <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>Sửa</Button> : undefined}
+            actions={can('att.setup', 'update') ? (r) => <RowActions label={r.name} items={[{ label: 'Sửa', onSelect: () => setEditing(r) }, { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) }]} /> : undefined}
           />
         )}
       </DataBlock>
@@ -202,6 +218,8 @@ function ScheduleTemplates() {
         onSubmit={(v) => save.mutate(v)}
       />
     </Panel>
+    {removing.dialog}
+    </>
   );
 }
 
@@ -239,7 +257,7 @@ function EmployeeModes({ modes }: { modes: Record<string, string> }) {
   );
 }
 
-function WorkMode() {
+export function WorkModePage() {
   const query = useFetch<{ companyMode: string; defaultScheduleId: number | null; employeeModes: Record<string, string> }>('/att/work-mode');
   const templates = useFetch<ScheduleTemplate[]>('/att/schedule-templates');
   const [mode, setMode] = useState('FIXED');
@@ -252,7 +270,9 @@ function WorkMode() {
   }, [query.data]);
   const save = useAction(() => api.put('/att/work-mode', { companyMode: mode, defaultScheduleId: scheduleId || null }), { refresh: '/att', success: 'Đã lưu chế độ làm việc. Lịch tự động sinh lại từ ngày mai.' });
   return (
-    <Panel title="Chế độ làm việc">
+    <>
+    <PageHeader title="Chế độ làm việc" />
+    <Panel>
       <div className="grid max-w-xl gap-3 sm:grid-cols-2">
         <label className="space-y-1.5">
           <span className="font-medium">Chế độ của công ty</span>
@@ -273,25 +293,7 @@ function WorkMode() {
       <Button className="mt-3" disabled={save.isPending} onClick={() => save.mutate()}>Lưu</Button>
       {query.data?.companyMode === 'MIXED' ? <EmployeeModes modes={query.data.employeeModes} /> : null}
     </Panel>
-  );
-}
-
-export function ShiftsPage() {
-  return (
-    <>
-      <PageHeader title="Ca và lịch mẫu" />
-      <Tabs defaultValue="shifts">
-        <TabsList>
-          <TabsTrigger value="shifts">Ca mẫu</TabsTrigger>
-          <TabsTrigger value="day">Mẫu khung giờ</TabsTrigger>
-          <TabsTrigger value="schedule">Lịch mẫu</TabsTrigger>
-          <TabsTrigger value="mode">Chế độ làm việc</TabsTrigger>
-        </TabsList>
-        <TabsContent value="shifts"><Shifts /></TabsContent>
-        <TabsContent value="day"><DayTemplates /></TabsContent>
-        <TabsContent value="schedule"><ScheduleTemplates /></TabsContent>
-        <TabsContent value="mode"><WorkMode /></TabsContent>
-      </Tabs>
     </>
   );
 }
+

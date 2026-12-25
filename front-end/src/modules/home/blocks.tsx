@@ -365,7 +365,7 @@ export function AdminBlock() {
                 { label: 'Nhân viên chưa có tài khoản', value: data.withoutAccount, icon: UserX, tone: 'info' },
               ]}
             />
-            <Panel title="Thao tác gần đây" actions={<MoreLink to="/he-thong/nhat-ky" />}>
+            <Panel title="Thao tác gần đây" actions={<MoreLink to="/cau-hinh/nhat-ky" />}>
               <ul className="divide-rule divide-y text-sm">
                 {data.audit.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">

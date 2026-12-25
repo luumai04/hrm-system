@@ -1,8 +1,8 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
-import { FormDialog, type FormValues } from '@/components/data/form';
+import { FormDialog, useRemoveDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -33,12 +33,12 @@ export function StaffingRulesPage() {
     },
     { refresh: ['/lvo/staffing', '/home'], success: 'Đã lưu ngưỡng nhân sự.', onDone: () => setEditing(null) },
   );
+  const removing = useRemoveDialog<RuleRow>({ noun: 'ngưỡng nhân sự', name: (r) => `${r.departmentName}, ${r.shiftName ?? 'mọi ca'}`, path: (r) => `/lvo/staffing-rules/${r.rule.id}`, refresh: ['/lvo/staffing', '/home'] });
 
   return (
     <>
       <PageHeader
         title="Ngưỡng nhân sự"
-        note="Dưới ngưỡng chỉ cảnh báo, vẫn duyệt được."
         actions={can('lvo.staffing', 'create') ? <Button onClick={() => setEditing('new')}><Plus />Thêm ngưỡng</Button> : null}
       />
       <Panel>
@@ -47,8 +47,8 @@ export function StaffingRulesPage() {
             <DataTable
               rows={rows}
               rowKey={(r) => r.rule.id}
-              empty="Chưa đặt ngưỡng nào. Không có ngưỡng thì người duyệt vẫn thấy số người còn làm nhưng không có cảnh báo."
-              onRowClick={editable ? (r) => setEditing(r) : undefined}
+              empty="Chưa đặt ngưỡng nào."
+              actions={editable ? (r) => <RowActions label={r.departmentName} items={[{ label: 'Sửa', onSelect: () => setEditing(r) }, { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) }]} /> : undefined}
               columns={[
                 { header: 'Phòng ban', primary: true, cell: (r) => <span><span className="font-medium">{r.departmentName}</span> <span className="code text-muted-foreground text-xs">{r.departmentCode}</span></span> },
                 { header: 'Ca', cell: (r) => (r.shiftCode ? `${r.shiftCode} · ${r.shiftName}` : 'Mọi ca') },
@@ -75,6 +75,7 @@ export function StaffingRulesPage() {
         ]}
         onSubmit={(values) => save.mutate(values)}
       />
+      {removing.dialog}
     </>
   );
 }

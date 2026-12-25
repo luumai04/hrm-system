@@ -13,6 +13,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { SETTINGS_ACCESS } from './settings-nav';
 
 export type NavAction = 'view' | 'create' | 'update' | 'approve';
 
@@ -125,47 +126,8 @@ export const NAV: NavItem[] = [
       { label: 'Chất lượng AI', to: '/bao-cao/chat-luong-ai', access: [['rec.report']] },
     ],
   },
-  {
-    label: 'Cấu hình',
-    group: 'Hệ thống',
-    icon: Settings,
-    children: [
-      { label: 'Tổ chức', to: '/to-chuc', access: [['core.org', 'update']] },
-      {
-        label: 'Thiết lập chấm công',
-        tabs: [
-          { label: 'Ca và lịch mẫu', to: '/cham-cong/ca', access: [['att.setup', 'create']] },
-          { label: 'Lịch làm việc', to: '/cham-cong/lich', access: [['att.calendar', 'update']] },
-          { label: 'Địa điểm làm việc', to: '/onsite/dia-diem', access: [['lvo.location', 'create']] },
-        ],
-      },
-      {
-        label: 'Thiết lập đơn từ',
-        tabs: [
-          { label: 'Loại đơn', to: '/don-tu/loai-don', access: [['core.approval', 'update']] },
-          { label: 'Ngưỡng nhân sự', to: '/don-tu/nguong-nhan-su', access: [['lvo.staffing', 'create']] },
-        ],
-      },
-      {
-        label: 'Tài khoản, phân quyền',
-        tabs: [
-          { label: 'Tài khoản', to: '/he-thong/tai-khoan', access: [['core.account']] },
-          { label: 'Vai trò, phân quyền', to: '/he-thong/vai-tro', access: [['core.role']] },
-        ],
-      },
-      { label: 'Thiết bị chấm công', to: '/he-thong/thiet-bi', access: [['att.device']] },
-      { label: 'Mô hình AI', to: '/he-thong/mo-hinh-ai', access: [['aie.model']] },
-      { label: 'Cấu hình chung', to: '/he-thong/cau-hinh', access: [['att.settings'], ['core.settings'], ['agt.settings']] },
-      {
-        label: 'Nhật ký',
-        tabs: [
-          { label: 'Nhật ký thao tác', to: '/he-thong/nhat-ky', access: [['core.audit']] },
-          // AGT-02: Admin xem nhật ký trợ lý, không kèm nội dung hội thoại.
-          { label: 'Nhật ký trợ lý AI', to: '/he-thong/nhat-ky-tro-ly', access: [['agt.log']] },
-        ],
-      },
-    ],
-  },
+  // Mọi danh mục và tham số nằm trong một trang có menu trái riêng (chủ dự án chốt 25/12/2026).
+  { label: 'Cấu hình', group: 'Hệ thống', icon: Settings, to: '/cau-hinh', prefix: '/cau-hinh', access: SETTINGS_ACCESS },
 ];
 
 // Thanh đáy trên điện thoại: 4 việc thường làm nhất của nhân viên.

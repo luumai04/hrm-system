@@ -40,9 +40,10 @@ test.describe('Menu theo vai trò', () => {
     await expect(sidebar(page).getByText('Báo cáo')).toBeVisible();
   });
 
-  test('Nhân viên vào thẳng đường dẫn của HR thì không có dữ liệu', async ({ page }) => {
+  test('Nhân viên vào thẳng đường dẫn Cấu hình thì về Tổng quan, không thấy trang', async ({ page }) => {
     await login(page, ACCOUNTS.employee);
-    await page.goto('/he-thong/tai-khoan');
-    await expect(page.getByText('Bạn không có quyền thực hiện thao tác này.')).toBeVisible();
+    await page.goto('/cau-hinh/tai-khoan');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Tài khoản' })).toHaveCount(0);
   });
 });

@@ -177,7 +177,7 @@ export function RequestsCenterPage() {
         actions={
           <>
             <ViewSwitch value={view} onChange={setView} options={VIEWS} />
-            {can('lvo.leave_type', 'update') || can('core.approval', 'update') ? <Button variant="outline" asChild><Link to="/don-tu/loai-don"><SlidersHorizontal />Loại đơn</Link></Button> : null}
+            {can('lvo.leave_type', 'update') || can('core.approval', 'update') ? <Button variant="outline" asChild><Link to="/cau-hinh/loai-don"><SlidersHorizontal />Loại đơn</Link></Button> : null}
             {canCreate ? <Button onClick={() => openCreate(true)}><Plus />Tạo đơn từ</Button> : null}
           </>
         }

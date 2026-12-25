@@ -1,8 +1,8 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { FormDialog, type FormValues } from '@/components/data/form';
+import { FormDialog, useRemoveDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -31,12 +31,12 @@ export function CalendarPage() {
   const refresh = '/att';
   const close = () => setEditing(null);
   const save = useAction((v: FormValues) => (editing?.id ? api.put(`/att/calendar/periods/${editing.id}`, v) : api.post('/att/calendar/periods', v)), { refresh, success: 'Đã lưu kỳ nghỉ.', onDone: close });
-  const remove = useAction((id: number) => api.delete(`/att/calendar/periods/${id}`), { refresh, success: 'Đã xóa kỳ nghỉ.' });
+  const removing = useRemoveDialog<Period>({ noun: 'kỳ nghỉ', name: (r) => r.name, path: (r) => `/att/calendar/periods/${r.id}`, refresh });
   const init = useAction(() => api.post('/att/calendar/init-year', { year }), { refresh, success: 'Đã khởi tạo ngày lễ. Hãy kiểm tra lại ngày âm lịch.' });
   return (
     <>
       <PageHeader
-        title="Working Calendar"
+        title="Lịch làm việc"
         actions={
           <>
             <Button variant="outline" size="icon" aria-label="Năm trước" onClick={() => setYear(year - 1)}><ChevronLeft /></Button>
@@ -61,12 +61,7 @@ export function CalendarPage() {
                 { header: 'Đến ngày', cell: (r) => <span className="num">{fmtDate(r.toDate)}</span> },
                 { header: 'Ghi chú', wrap: true, cell: (r) => r.note ?? <Dash /> },
               ]}
-              actions={canEdit ? (r) => (
-                <>
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>Sửa</Button>
-                  <Button size="sm" variant="ghost" onClick={() => remove.mutate(r.id)}>Xóa</Button>
-                </>
-              ) : undefined}
+              actions={canEdit ? (r) => <RowActions label={r.name} items={[{ label: 'Sửa', onSelect: () => setEditing(r) }, { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) }]} /> : undefined}
             />
           )}
         </DataBlock>
@@ -86,6 +81,7 @@ export function CalendarPage() {
         busy={save.isPending}
         onSubmit={(v) => save.mutate(v)}
       />
+      {removing.dialog}
     </>
   );
 }

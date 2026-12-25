@@ -54,6 +54,8 @@ Không gradient trang trí, không glass, không chế độ tối. Không đặ
 - Menu dạng cây drill-down, chia nhóm Cá nhân, Quản lý, Hệ thống (`group` trong `nav.ts`): mục cấp 1 có icon, bấm để mở mục con trong hộp `--rail-raised`; mục chứa trang đang xem mở sẵn, đóng/mở được nhớ lại. Mục cấp 1 đang chọn là viên sáng nối liền vào khung trang, chữ xanh; mục con đang chọn nền `--rail-on`, chữ trắng.
 - Tài khoản (hồ sơ, đổi mật khẩu, đăng xuất) ở chân thanh menu.
 - Các trang cùng chủ đề gộp vào một mục menu (khai báo `tabs` trong `nav.ts`) và hiện thanh tab gạch chân phía trên trang; không thêm mục menu mới cho trang chỉ là một góc nhìn khác của cùng dữ liệu.
+- Cấu hình là một mục menu, bên trong có menu trái 208px theo mảng (Tổ chức, Chấm công, Đơn từ, Tuyển dụng, AI, Hệ thống; khai báo trong `settings-nav.ts`), nhãn nhóm chữ in hoa 11px, mục đang chọn nền `--primary-soft` chữ xanh; điện thoại thay bằng ô chọn ở đầu trang. Mỗi danh mục hoặc nhóm tham số là một trang: tiêu đề, nút Thêm bên phải tiêu đề, rồi bảng; không lồng tab trong tab (chốt 25/12/2026).
+- Thao tác trên một dòng bảng gom vào nút ⋯ cuối dòng: thao tác thường trước, Xóa và Thu hồi tách bằng đường kẻ, chữ đỏ, hỏi lại bằng hộp xác nhận có nút đỏ.
 - Top bar 56px cùng nền khung trang, viền dưới: đường dẫn Mục cha / Mục / Tab, thông báo.
 - Sơ đồ tổ chức drill-down: mỗi lần một cấp, thẻ phòng ban bấm để đi sâu, breadcrumb để quay lên.
 - Không có dòng phụ hướng dẫn hay tả trang ("Bấm vào... để...", "Dùng để...") dưới tiêu đề, trong hộp thoại và khi danh sách rỗng (chốt 25/12/2026). Chỉ giữ dòng phụ mang thông tin: số liệu, kỳ, trạng thái, giới hạn nhập liệu, hệ quả trước khi xác nhận.

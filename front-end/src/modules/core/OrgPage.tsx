@@ -1,10 +1,9 @@
 import { ChevronRight, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { FormDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
+import { FormDialog, toFormData, useRemoveDialog, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, EmptyBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
@@ -30,7 +29,14 @@ interface PositionRow {
   employeeCount: number;
 }
 
-function TreeNode({ node, depth, onEdit, onAdd, canEdit }: { node: DepartmentNode; depth: number; onEdit: (n: DepartmentNode) => void; onAdd: (n: DepartmentNode) => void; canEdit: boolean }) {
+interface TreeActions {
+  onEdit: (n: DepartmentNode) => void;
+  onAdd: (n: DepartmentNode) => void;
+  onStop: (n: DepartmentNode) => void;
+  onRemove: (n: DepartmentNode) => void;
+}
+
+function TreeNode({ node, depth, actions, canEdit }: { node: DepartmentNode; depth: number; actions: TreeActions; canEdit: boolean }) {
   return (
     <li>
       <div className="flex min-h-10 items-center gap-2 py-1" style={{ paddingLeft: depth * 20 }}>
@@ -43,16 +49,21 @@ function TreeNode({ node, depth, onEdit, onAdd, canEdit }: { node: DepartmentNod
           </span>
         </span>
         {canEdit ? (
-          <span className="flex gap-1">
-            <Button size="sm" variant="ghost" onClick={() => onAdd(node)}>Thêm phòng con</Button>
-            <Button size="sm" variant="ghost" onClick={() => onEdit(node)}>Sửa</Button>
-          </span>
+          <RowActions
+            label={node.name}
+            items={[
+              { label: 'Sửa', onSelect: () => actions.onEdit(node) },
+              { label: 'Thêm phòng con', onSelect: () => actions.onAdd(node) },
+              { label: 'Ngừng dùng', onSelect: () => actions.onStop(node) },
+              { label: 'Xóa', danger: true, onSelect: () => actions.onRemove(node) },
+            ]}
+          />
         ) : null}
       </div>
       {node.children.length ? (
         <ul>
           {node.children.map((child) => (
-            <TreeNode key={child.id} node={child} depth={depth + 1} onEdit={onEdit} onAdd={onAdd} canEdit={canEdit} />
+            <TreeNode key={child.id} node={child} depth={depth + 1} actions={actions} canEdit={canEdit} />
           ))}
         </ul>
       ) : null}
@@ -60,7 +71,7 @@ function TreeNode({ node, depth, onEdit, onAdd, canEdit }: { node: DepartmentNod
   );
 }
 
-function Departments() {
+export function DepartmentsPage() {
   const { can } = useAuth();
   const canEdit = can('core.department', 'update');
   const [editing, setEditing] = useState<Partial<DepartmentNode> | null>(null);
@@ -69,7 +80,9 @@ function Departments() {
   const people = useEmployeeOptions();
   const close = () => setEditing(null);
   const save = useAction((values: FormValues) => (editing?.id ? api.put(`/departments/${editing.id}`, values) : api.post('/departments', values)), { refresh: ['/org', '/departments'], success: 'Đã lưu phòng ban.', onDone: close });
-  const deactivate = useAction((id: number) => api.post(`/departments/${id}/status`, { status: 'INACTIVE' }), { refresh: ['/org', '/departments'], success: 'Đã ngừng hoạt động.', onDone: close });
+  const deactivate = useAction((id: number) => api.post(`/departments/${id}/status`, { status: 'INACTIVE' }), { refresh: ['/org', '/departments'], success: 'Đã ngừng dùng phòng ban.' });
+  const removing = useRemoveDialog<DepartmentNode>({ noun: 'phòng ban', name: (d) => d.name, path: (d) => `/departments/${d.id}`, refresh: ['/org', '/departments'] });
+  const actions: TreeActions = { onEdit: setEditing, onAdd: (n) => setEditing({ parentId: n.id }), onStop: (n) => deactivate.mutate(n.id), onRemove: removing.ask };
   const fields: Field[] = [
     ...(editing?.id ? [] : [{ name: 'code', label: 'Mã phòng ban', required: true, help: '2 đến 10 ký tự chữ hoặc số, không sửa sau khi tạo' }]),
     { name: 'name', label: 'Tên phòng ban', required: true },
@@ -78,16 +91,15 @@ function Departments() {
     { name: 'description', label: 'Mô tả', type: 'textarea' },
   ];
   return (
-    <Panel
-      title="Cây tổ chức"
-      actions={canEdit ? <Button size="sm" onClick={() => setEditing({})}><Plus />Thêm phòng ban</Button> : null}
-    >
+    <>
+      <PageHeader title="Phòng ban" actions={canEdit ? <Button onClick={() => setEditing({})}><Plus />Thêm phòng ban</Button> : null} />
+      <Panel>
       <DataBlock query={query}>
         {(tree) =>
           tree.length ? (
             <ul>
               {tree.map((node) => (
-                <TreeNode key={node.id} node={node} depth={0} canEdit={canEdit} onEdit={setEditing} onAdd={(n) => setEditing({ parentId: n.id })} />
+                <TreeNode key={node.id} node={node} depth={0} canEdit={canEdit} actions={actions} />
               ))}
             </ul>
           ) : (
@@ -95,26 +107,25 @@ function Departments() {
           )
         }
       </DataBlock>
-      <FormDialog open={Boolean(editing)} onOpenChange={close} title={editing?.id ? 'Sửa phòng ban' : 'Thêm phòng ban'} fields={fields} initial={editing as FormValues} busy={save.isPending} onSubmit={(v) => save.mutate(v)}>
-        {editing?.id ? (
-          <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => editing.id && deactivate.mutate(editing.id)}>
-            Ngừng hoạt động phòng ban này
-          </Button>
-        ) : null}
-      </FormDialog>
-    </Panel>
+      </Panel>
+      <FormDialog open={Boolean(editing)} onOpenChange={close} title={editing?.id ? 'Sửa phòng ban' : 'Thêm phòng ban'} fields={fields} initial={editing as FormValues} busy={save.isPending} onSubmit={(v) => save.mutate(v)} />
+      {removing.dialog}
+    </>
   );
 }
 
-function Positions() {
+export function PositionsPage() {
   const { can } = useAuth();
   const [editing, setEditing] = useState<Partial<PositionRow> | null>(null);
   const query = useFetch<PositionRow[]>('/positions');
   const close = () => setEditing(null);
   const save = useAction((values: FormValues) => (editing?.id ? api.put(`/positions/${editing.id}`, values) : api.post('/positions', values)), { refresh: '/positions', success: 'Đã lưu chức danh.', onDone: close });
   const toggle = useAction((row: PositionRow) => api.post(`/positions/${row.id}/status`, { status: row.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), { refresh: '/positions' });
+  const removing = useRemoveDialog<PositionRow>({ noun: 'chức danh', name: (p) => p.name, path: (p) => `/positions/${p.id}`, refresh: '/positions' });
   return (
-    <Panel title="Chức danh" actions={can('core.position', 'create') ? <Button size="sm" onClick={() => setEditing({})}><Plus />Thêm chức danh</Button> : null}>
+    <>
+    <PageHeader title="Chức danh" actions={can('core.position', 'create') ? <Button onClick={() => setEditing({})}><Plus />Thêm chức danh</Button> : null} />
+    <Panel>
       <DataBlock query={query}>
         {(rows) => (
           <DataTable
@@ -127,20 +138,26 @@ function Positions() {
               { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} label={r.status === 'ACTIVE' ? 'Hoạt động' : undefined} /> },
             ]}
             actions={can('core.position', 'update') ? (r) => (
-              <>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>Sửa</Button>
-                <Button size="sm" variant="ghost" onClick={() => toggle.mutate(r)}>{r.status === 'ACTIVE' ? 'Ngừng' : 'Kích hoạt'}</Button>
-              </>
+              <RowActions
+                label={r.name}
+                items={[
+                  { label: 'Sửa', onSelect: () => setEditing(r) },
+                  { label: r.status === 'ACTIVE' ? 'Ngừng dùng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
+                  { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) },
+                ]}
+              />
             ) : undefined}
           />
         )}
       </DataBlock>
       <FormDialog open={Boolean(editing)} onOpenChange={close} title={editing?.id ? 'Sửa chức danh' : 'Thêm chức danh'} fields={[{ name: 'name', label: 'Tên chức danh', required: true }, { name: 'description', label: 'Mô tả', type: 'textarea' }]} initial={editing as FormValues} busy={save.isPending} onSubmit={(v) => save.mutate(v)} />
     </Panel>
+    {removing.dialog}
+    </>
   );
 }
 
-function Company() {
+export function CompanyPage() {
   const { can } = useAuth();
   const [editing, setEditing] = useState(false);
   const query = useFetch<FormValues>('/org/company');
@@ -154,7 +171,9 @@ function Company() {
     { name: 'address', label: 'Địa chỉ', full: true },
   ];
   return (
-    <Panel title="Thông tin công ty" actions={can('core.org', 'update') ? <Button size="sm" variant="outline" onClick={() => setEditing(true)}>Sửa</Button> : null}>
+    <>
+    <PageHeader title="Công ty" actions={can('core.org', 'update') ? <Button variant="outline" onClick={() => setEditing(true)}>Sửa thông tin</Button> : null} />
+    <Panel>
       <DataBlock query={query}>
         {(company) => (
           <>
@@ -177,23 +196,6 @@ function Company() {
         )}
       </DataBlock>
     </Panel>
-  );
-}
-
-export function OrgPage() {
-  return (
-    <>
-      <PageHeader title="Tổ chức" />
-      <Tabs defaultValue="departments">
-        <TabsList>
-          <TabsTrigger value="departments">Phòng ban</TabsTrigger>
-          <TabsTrigger value="positions">Chức danh</TabsTrigger>
-          <TabsTrigger value="company">Công ty</TabsTrigger>
-        </TabsList>
-        <TabsContent value="departments"><Departments /></TabsContent>
-        <TabsContent value="positions"><Positions /></TabsContent>
-        <TabsContent value="company"><Company /></TabsContent>
-      </Tabs>
     </>
   );
 }
