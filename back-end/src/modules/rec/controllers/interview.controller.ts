@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { addDays, today } from '../../../shared/clock.ts';
 import { controller, dateStr, id, idParam, optionalText, parse, queryOf, reason } from '../../../shared/http.ts';
 import type { InterviewService } from '../services/interview.service.ts';
+import type { ScorecardService } from '../services/scorecard.service.ts';
 
 const suggestSchema = z.object({
   interviewerIds: z.array(id).min(1, 'Chọn ít nhất 1 người phỏng vấn.'),
@@ -41,10 +42,10 @@ const scorecardSchema = z.object({
 });
 
 // Lịch phỏng vấn, kết quả, phiếu đánh giá của interviewer.
-export function createInterviewController({ interviews }: { interviews: InterviewService }) {
+export function createInterviewController({ interviews, scorecards }: { interviews: InterviewService; scorecards: ScorecardService }) {
   return controller({
     async evaluations(req, res) {
-      res.json(await interviews.summary(req.user, idParam(req)));
+      res.json(await scorecards.summary(req.user, idParam(req)));
     },
     async create(req, res) {
       res.status(201).json(await interviews.create(req.user, idParam(req), parse(interviewSchema, req.body)));
@@ -76,16 +77,16 @@ export function createInterviewController({ interviews }: { interviews: Intervie
     },
 
     async assignScorecards(req, res) {
-      res.json(await interviews.assignScorecards(req.user, idParam(req)));
+      res.json(await scorecards.assignScorecards(req.user, idParam(req)));
     },
     async myScorecard(req, res) {
-      res.json(await interviews.myScorecard(req.user, idParam(req)));
+      res.json(await scorecards.myScorecard(req.user, idParam(req)));
     },
     async saveScorecard(req, res) {
-      res.json(await interviews.saveScorecard(req.user, idParam(req), parse(scorecardSchema, req.body)));
+      res.json(await scorecards.saveScorecard(req.user, idParam(req), parse(scorecardSchema, req.body)));
     },
     async reopenScorecard(req, res) {
-      await interviews.reopenScorecard(req.user, idParam(req), parse(z.object({ reason }), req.body).reason);
+      await scorecards.reopenScorecard(req.user, idParam(req), parse(z.object({ reason }), req.body).reason);
       res.json({ ok: true });
     },
   });

@@ -79,6 +79,15 @@ export function moveDirection(from: ApplicationStage, to: ApplicationStage): 'FO
   return end === start - 1 && from !== 'HIRED' ? 'BACK' : null;
 }
 
+export interface CriterionInput {
+  name: string;
+  groupName: string;
+  level: string;
+  weight: number;
+  kind: 'REQUIRED' | 'PREFERRED';
+  interviewOnly?: boolean;
+}
+
 // BR-REC-03: 1 đến 20 tiêu chí, tên duy nhất, tổng trọng số 100.
 export function criteriaProblem(items: { name: string; weight: number; interviewOnly?: boolean }[]) {
   if (!items.length || items.length > 20) return 'Bộ tiêu chí gồm 1 đến 20 tiêu chí.';

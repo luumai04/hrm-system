@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { controller, id, idParam, optionalText, parse, queryOf } from '../../../shared/http.ts';
-import type { ApprovalType } from '../models/schema.ts';
 import { requestPeople, uploadRequestFiles } from '../services/request-form.ts';
 import { REQUEST_KINDS } from '../../../shared/request-bases.ts';
 import { MAX_LEVELS, type WorkflowService } from '../services/workflow.service.ts';

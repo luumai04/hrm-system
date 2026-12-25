@@ -1,4 +1,3 @@
-import { inArray, type SQL } from 'drizzle-orm';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addDays, nowStr, today } from '../../../shared/clock.ts';
@@ -11,7 +10,8 @@ import { actorDepartmentIds, has, hasRole, seesEverything } from '../../core/ind
 import type { EducationLevel } from '../../core/models/schema.ts';
 import { interviewScore, isOpenStage, MAX_BULK_CV, offerMachine, STAGE_LABELS, type ApplicationStage, type Outcome } from '../models/policy.ts';
 import * as repo from '../models/rec.repo.ts';
-import { recJobs, type RecApplication } from '../models/schema.ts';
+import type { RecApplication } from '../models/schema.ts';
+import { recScope } from './scope.ts';
 
 // Thông tin thêm ngoài bảng nhập liệu REC F04.1, không bắt buộc (README, Quyết định khác với tài liệu).
 export interface CandidateProfile {
@@ -257,12 +257,7 @@ export function createCandidateService({ events }: { events: EventBus }) {
   }
 
   // Quyền xem theo REC mục 2.2 và 2.3.
-  async function applicationScope(actor: Actor): Promise<SQL | undefined> {
-    const scope = actor.perms['rec.candidate']?.scope;
-    if (scope === 'ALL') return undefined;
-    if (scope === 'DEPT') return inArray(recJobs.departmentId, await actorDepartmentIds(actor));
-    return repo.applicationsAssignedTo(actor.employeeId ?? 0, `${addDays(today(), -30)} 00:00:00`);
-  }
+  const applicationScope = (actor: Actor) => recScope(actor, 'rec.candidate', { assigned: repo.applicationsAssignedTo(actor.employeeId ?? 0, `${addDays(today(), -30)} 00:00:00`) });
 
   // Chốt 13/12/2026: người còn phiếu phỏng vấn chưa nộp ở hồ sơ nào thì chưa thấy điểm AI và điểm phỏng vấn của hồ sơ đó.
   const blindIds = async (actor: Actor) => new Set(actor.employeeId ? await repo.draftScorecardApplications(actor.employeeId) : []);

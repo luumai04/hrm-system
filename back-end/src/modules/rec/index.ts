@@ -6,10 +6,13 @@ import { defineSettings } from '../../shared/settings.ts';
 import { nowStr } from '../../shared/clock.ts';
 import type { CoreApi } from '../core/index.ts';
 import { createCandidateService } from './services/candidate.service.ts';
-import { createHiringService } from './services/hiring.service.ts';
+import { createHiringRequestService } from './services/hiring-request.service.ts';
 import { createInterviewService, type InterviewService } from './services/interview.service.ts';
+import { createJobService } from './services/job.service.ts';
+import { createLetterService } from './services/letter.service.ts';
 import { createOfferService } from './services/offer.service.ts';
 import { createPipelineService } from './services/pipeline.service.ts';
+import { createScorecardService } from './services/scorecard.service.ts';
 import { createRecTools } from './controllers/agent-tools.ts';
 import { createCandidateController } from './controllers/candidate.controller.ts';
 import { createHiringRequestController } from './controllers/hiring-request.controller.ts';
@@ -57,41 +60,45 @@ export function createRecModule({ core, events, notifier, availability, question
   // Pipeline và phỏng vấn cần nhau (kết luận hồ sơ hủy lịch), nên phỏng vấn được lấy trễ.
   let interviews: InterviewService;
   const pipeline = createPipelineService({ core, candidates, interviews: () => interviews });
-  interviews = createInterviewService({ core, notifier, candidates, availability, questions, events });
+  interviews = createInterviewService({ core, notifier, candidates, availability });
+  const scorecards = createScorecardService({ core, notifier, candidates, questions, events });
+  const letters = createLetterService({ core, notifier });
   const offers = createOfferService({ core, notifier, pipeline: () => pipeline });
-  const hiring = createHiringService({ core, events, notifier, jdAssist, closeOpenApplications: pipeline.closeOpenApplications });
+  const requests = createHiringRequestService({ core, notifier, jdAssist });
+  const openings = createJobService({ events, notifier, closeOpenApplications: pipeline.closeOpenApplications });
 
   guardFiles('cv', candidates.canSee);
 
   const jobs: Job[] = [
     { name: 'rec.anonymize', run: candidates.anonymizeExpired },
-    { name: 'rec.scorecards', run: interviews.runOverdueCheck },
+    { name: 'rec.scorecards', run: scorecards.runOverdueCheck },
     { name: 'rec.reminders', everyMinutes: 5, run: interviews.runReminders },
     { name: 'rec.offers', run: offers.expireOverdue },
   ];
 
   // MVC: controller nhận service, routes.ts nối URL vào controller.
-  const offer = createOfferController({ offers });
+  const offer = createOfferController({ offers, letters });
 
   return {
     router: createRecRoutes({
-      request: createHiringRequestController({ hiring }),
-      job: createJobController({ hiring }),
+      request: createHiringRequestController({ requests }),
+      job: createJobController({ jobs: openings }),
       candidate: createCandidateController({ candidates }),
       pipeline: createPipelineController({ pipeline, offers }),
       offer,
-      interview: createInterviewController({ interviews }),
+      interview: createInterviewController({ interviews, scorecards }),
     }),
     publicRouter: createPublicRoutes(offer),
     jobs,
     // REC mục 9.1: tool cho AI HR Agent.
-    tools: createRecTools({ hiring, candidates, pipeline, interviews }),
-    services: { hiring, candidates, interviews, pipeline, offers },
+    tools: createRecTools({ jobs: openings, candidates, pipeline, interviews, scorecards }),
+    // Bên ngoài module thấy theo nghiệp vụ, không cần biết bên trong chia mấy service.
+    services: { hiring: { ...requests, ...openings }, candidates, interviews: { ...interviews, ...scorecards }, pipeline, offers: { ...offers, ...letters } },
     api: {
       // Trang Tổng quan: phiếu đánh giá chưa nộp (HOME-02) và thư mời nhận việc chờ ứng viên trả lời.
       pendingScorecards: (employeeId: number) => repo.pendingScorecardsOf(employeeId, nowStr()),
       sentOffersCount: repo.sentOffersCount,
-      listJobs: hiring.listJobs,
+      listJobs: openings.listJobs,
       listInterviews: interviews.list,
       // Cho AIE: REC cung cấp CV, JD, bộ tiêu chí và nhận lại kết quả (REC mục 8.1).
       findJob: repo.findJob,
@@ -107,7 +114,7 @@ export function createRecModule({ core, events, notifier, availability, question
       canSeeApplication: candidates.canSee,
       interviewsOf: repo.interviewsOf,
       // AIE-03: câu hỏi HR chọn thêm cho vòng sau khi đã giao phiếu.
-      appendQuestions: (interviewId: number, items: { criterionName: string; question: string; expected: string | null }[], source: 'AI' | 'HR') => interviews.appendQuestions(interviewId, items, source),
+      appendQuestions: (interviewId: number, items: { criterionName: string; question: string; expected: string | null }[], source: 'AI' | 'HR') => scorecards.appendQuestions(interviewId, items, source),
       // Người còn phiếu chưa nộp ở hồ sơ này không được thấy điểm AI (chốt 13/12/2026).
       isBlind: candidates.isBlind,
       blindIds: candidates.blindIds,
@@ -117,7 +124,7 @@ export function createRecModule({ core, events, notifier, availability, question
         return Promise.all(cards.map(async (c) => ({ interviewId: c.scorecard.interviewId, round: c.round, interviewer: c.interviewerName, comment: c.scorecard.comment, recommendation: c.scorecard.recommendation, items: rated(await repo.scorecardItems(c.scorecard.id)) })));
       },
       findInterview: repo.findInterview,
-      assertJobVisible: hiring.detail,
+      assertJobVisible: openings.detail,
     },
   };
 }

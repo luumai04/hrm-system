@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { controller, dateStr, id, idParam, optionalId, optionalText, parse, reason } from '../../../shared/http.ts';
-import type { HiringService } from '../services/hiring.service.ts';
+import type { HiringRequestService } from '../services/hiring-request.service.ts';
 import { criterionSchema } from './schemas.ts';
 
 const requestSchema = z.object({
@@ -17,46 +17,46 @@ const requestSchema = z.object({
 });
 
 // Nhu cầu tuyển dụng: Trưởng phòng đề xuất kèm JD nháp, HR làm rõ JD và tiêu chí, người tạo xác nhận, rồi người duyệt theo quy trình.
-export function createHiringRequestController({ hiring }: { hiring: HiringService }) {
+export function createHiringRequestController({ requests }: { requests: HiringRequestService }) {
   return controller({
     async list(req, res) {
-      res.json(await hiring.listRequests(req.user));
+      res.json(await requests.listRequests(req.user));
     },
     async detail(req, res) {
-      res.json(await hiring.requestDetail(req.user, idParam(req)));
+      res.json(await requests.requestDetail(req.user, idParam(req)));
     },
     async create(req, res) {
-      res.status(201).json(await hiring.createRequest(req.user, parse(requestSchema, req.body)));
+      res.status(201).json(await requests.createRequest(req.user, parse(requestSchema, req.body)));
     },
     async update(req, res) {
-      res.json(await hiring.updateRequest(req.user, idParam(req), parse(requestSchema, req.body)));
+      res.json(await requests.updateRequest(req.user, idParam(req), parse(requestSchema, req.body)));
     },
     async approve(req, res) {
-      res.json(await hiring.approveRequest(req.user, idParam(req)));
+      res.json(await requests.approveRequest(req.user, idParam(req)));
     },
     async reject(req, res) {
-      res.json(await hiring.rejectRequest(req.user, idParam(req), parse(z.object({ reason }), req.body).reason));
+      res.json(await requests.rejectRequest(req.user, idParam(req), parse(z.object({ reason }), req.body).reason));
     },
     async saveCriteria(req, res) {
-      res.json(await hiring.saveRequestCriteria(req.user, idParam(req), parse(z.array(criterionSchema), req.body)));
+      res.json(await requests.saveRequestCriteria(req.user, idParam(req), parse(z.array(criterionSchema), req.body)));
     },
     async clarifyJd(req, res) {
-      res.json(await hiring.clarifyRequestJd(req.user, idParam(req)));
+      res.json(await requests.clarifyRequestJd(req.user, idParam(req)));
     },
     async suggestCriteria(req, res) {
-      res.json(await hiring.suggestRequestCriteria(req.user, idParam(req)));
+      res.json(await requests.suggestRequestCriteria(req.user, idParam(req)));
     },
     async submit(req, res) {
-      res.json(await hiring.submitRequest(req.user, idParam(req)));
+      res.json(await requests.submitRequest(req.user, idParam(req)));
     },
     async giveBack(req, res) {
-      res.json(await hiring.returnRequest(req.user, idParam(req), parse(z.object({ reason }), req.body).reason));
+      res.json(await requests.returnRequest(req.user, idParam(req), parse(z.object({ reason }), req.body).reason));
     },
     async confirm(req, res) {
-      res.json(await hiring.confirmRequest(req.user, idParam(req)));
+      res.json(await requests.confirmRequest(req.user, idParam(req)));
     },
     async cancel(req, res) {
-      res.json(await hiring.cancelRequest(req.user, idParam(req), parse(z.object({ reason: z.string().optional() }), req.body ?? {}).reason));
+      res.json(await requests.cancelRequest(req.user, idParam(req), parse(z.object({ reason: z.string().optional() }), req.body ?? {}).reason));
     },
   });
 }

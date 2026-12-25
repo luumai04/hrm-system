@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { blankToNull, controller, dateStr, id, idParam, optionalId, optionalText, parse } from '../../../shared/http.ts';
-import type { HiringService } from '../services/hiring.service.ts';
+import type { JobService } from '../services/job.service.ts';
 import { criterionSchema, educationLevel } from './schemas.ts';
 
 const jobSchema = z.object({
@@ -31,31 +31,31 @@ const statusSchema = z.object({ action: z.enum(['OPEN', 'PAUSE', 'CLOSE']) });
 const copySchema = z.object({ fromJobId: id });
 
 // Tin tuyển dụng (JD) và tiêu chí đánh giá.
-export function createJobController({ hiring }: { hiring: HiringService }) {
+export function createJobController({ jobs }: { jobs: JobService }) {
   return controller({
     async list(req, res) {
-      res.json(await hiring.listJobs(req.user));
+      res.json(await jobs.listJobs(req.user));
     },
     async create(req, res) {
-      res.status(201).json(await hiring.createJob(req.user, parse(jobSchema, req.body)));
+      res.status(201).json(await jobs.createJob(req.user, parse(jobSchema, req.body)));
     },
     async detail(req, res) {
-      res.json(await hiring.detail(req.user, idParam(req)));
+      res.json(await jobs.detail(req.user, idParam(req)));
     },
     async update(req, res) {
-      res.json(await hiring.updateJob(req.user, idParam(req), parse(jobSchema, req.body)));
+      res.json(await jobs.updateJob(req.user, idParam(req), parse(jobSchema, req.body)));
     },
     async changeStatus(req, res) {
-      res.json(await hiring.changeJobStatus(req.user, idParam(req), parse(statusSchema, req.body).action));
+      res.json(await jobs.changeJobStatus(req.user, idParam(req), parse(statusSchema, req.body).action));
     },
     async saveCriteria(req, res) {
-      res.json(await hiring.saveCriteria(req.user, idParam(req), parse(z.array(criterionSchema), req.body)));
+      res.json(await jobs.saveCriteria(req.user, idParam(req), parse(z.array(criterionSchema), req.body)));
     },
     async saveQuestions(req, res) {
-      res.json(await hiring.saveQuestions(req.user, idParam(req), parse(z.array(questionSchema), req.body)));
+      res.json(await jobs.saveQuestions(req.user, idParam(req), parse(z.array(questionSchema), req.body)));
     },
     async copyCriteria(req, res) {
-      res.json(await hiring.copyCriteria(req.user, idParam(req), parse(copySchema, req.body).fromJobId));
+      res.json(await jobs.copyCriteria(req.user, idParam(req), parse(copySchema, req.body).fromJobId));
     },
   });
 }

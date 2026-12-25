@@ -5,19 +5,21 @@ import { dateStr, id } from '../../../shared/http.ts';
 import { employeeIdOf, hasRole, seesEverything } from '../../core/index.ts';
 import type { ApplicationStage } from '../models/policy.ts';
 import type { CandidateService } from '../services/candidate.service.ts';
-import type { HiringService } from '../services/hiring.service.ts';
 import type { InterviewService } from '../services/interview.service.ts';
+import type { JobService } from '../services/job.service.ts';
 import type { PipelineService } from '../services/pipeline.service.ts';
+import type { ScorecardService } from '../services/scorecard.service.ts';
 
 interface Deps {
-  hiring: HiringService;
+  jobs: JobService;
   candidates: CandidateService;
   pipeline: PipelineService;
   interviews: InterviewService;
+  scorecards: ScorecardService;
 }
 
 // REC mục 9.1: chỉ mở tool Đọc. Email, SĐT ứng viên và điểm AI đã được service cắt theo vai trò (REC mục 2.3).
-export function createRecTools({ hiring, candidates, pipeline, interviews }: Deps) {
+export function createRecTools({ jobs, candidates, pipeline, interviews, scorecards }: Deps) {
   const applicationRow = (a: Awaited<ReturnType<CandidateService['search']>>[number]) => ({
     applicationId: a.id,
     fullName: a.fullName,
@@ -37,7 +39,7 @@ export function createRecTools({ hiring, candidates, pipeline, interviews }: Dep
       action: 'view',
       input: z.object({}),
       async run(actor) {
-        return (await hiring.listJobs(actor)).map((j) => ({ jobId: j.id, code: j.code, title: j.title, department: j.departmentName, status: j.status, quantity: j.quantity, deadline: j.deadline, owner: j.ownerName, stageCounts: j.stageCounts }));
+        return (await jobs.listJobs(actor)).map((j) => ({ jobId: j.id, code: j.code, title: j.title, department: j.departmentName, status: j.status, quantity: j.quantity, deadline: j.deadline, owner: j.ownerName, stageCounts: j.stageCounts }));
       },
     }),
     // Chủ dự án chốt 25/12/2026: mở báo cáo cho trợ lý, cùng số liệu và quyền với trang Báo cáo tuyển dụng.
@@ -58,7 +60,7 @@ export function createRecTools({ hiring, candidates, pipeline, interviews }: Dep
       action: 'view',
       input: z.object({ jobId: id }),
       async run(actor, { jobId }) {
-        const job = await hiring.detail(actor, jobId);
+        const job = await jobs.detail(actor, jobId);
         const board = await pipeline.board(actor, jobId);
         return { job: { code: job.code, title: job.title, status: job.status }, applications: board.applications.map(applicationRow) };
       },
@@ -104,7 +106,7 @@ export function createRecTools({ hiring, candidates, pipeline, interviews }: Dep
         const upcoming = (await interviews.list(actor, today(), addDays(today(), 30))).filter((i) => i.interviewerIds.includes(self));
         return {
           upcoming: upcoming.map(({ interviewerIds: _ids, ...i }) => i),
-          scorecardsToSubmit: await interviews.pendingScorecards(self),
+          scorecardsToSubmit: await scorecards.pendingScorecards(self),
         };
       },
     }),

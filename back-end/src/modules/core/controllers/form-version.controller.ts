@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { controller, idParam, parse } from '../../../shared/http.ts';
-import type { ApprovalType } from '../models/schema.ts';
 import { APPROVAL_TYPES } from '../../../shared/request-bases.ts';
 import type { FormVersionService } from '../services/form-version.service.ts';
 

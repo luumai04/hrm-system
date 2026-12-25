@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { controller, dateStr, idParam, optionalText, parse } from '../../../shared/http.ts';
+import type { LetterService } from '../services/letter.service.ts';
 import type { OfferService } from '../services/offer.service.ts';
 
 const letterSchema = z.object({
@@ -20,13 +21,13 @@ const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{20,100}$/, 'Đường link 
 const respondSchema = z.object({ accept: z.boolean(), note: optionalText(1000) });
 
 // REC-06: thư mời phỏng vấn (HR bấm gửi, kèm .ics) và thư mời nhận việc; HR xem, sửa thư trước khi gửi.
-export function createOfferController({ offers }: { offers: OfferService }) {
+export function createOfferController({ offers, letters }: { offers: OfferService; letters: LetterService }) {
   return controller({
     async previewInvite(req, res) {
-      res.json(await offers.previewInvite(req.user, idParam(req)));
+      res.json(await letters.previewInvite(req.user, idParam(req)));
     },
     async sendInvite(req, res) {
-      res.json(await offers.sendInvite(req.user, idParam(req), parse(letterSchema, req.body)));
+      res.json(await letters.sendInvite(req.user, idParam(req), parse(letterSchema, req.body)));
     },
     async list(req, res) {
       res.json(await offers.offersOf(req.user, idParam(req)));
@@ -49,10 +50,10 @@ export function createOfferController({ offers }: { offers: OfferService }) {
       res.json({ ok: true });
     },
     async previewRejection(req, res) {
-      res.json(await offers.previewRejection(req.user, idParam(req)));
+      res.json(await letters.previewRejection(req.user, idParam(req)));
     },
     async sendRejection(req, res) {
-      res.json(await offers.sendRejection(req.user, idParam(req), parse(letterSchema, req.body)));
+      res.json(await letters.sendRejection(req.user, idParam(req), parse(letterSchema, req.body)));
     },
     async cancel(req, res) {
       res.json(await offers.cancelOffer(req.user, idParam(req)));

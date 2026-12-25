@@ -15,14 +15,20 @@ export type RequestJob = { id: number; title: string; status: RecJob['status']; 
 const jobsOfRequest = sql<RequestJob[]>`(SELECT coalesce(json_agg(json_build_object('id', j.id, 'title', j.title, 'status', j.status, 'quantity', j.quantity) ORDER BY j.id), '[]'::json) FROM ${recJobs} j WHERE j.request_id = ${recRequests.id})`;
 
 export const findRequest = (id: number) => first(db().select().from(recRequests).where(eq(recRequests.id, id)));
-export const listRequests = (scope: SQL | undefined) =>
+// Điều kiện lọc theo phạm vi dữ liệu; service chỉ chuyển tiếp, không tự viết điều kiện SQL. undefined là không giới hạn.
+export type RowScope = SQL | undefined;
+export const requestsInDepartments = (departmentIds: number[]): RowScope => inArray(recRequests.departmentId, departmentIds);
+// orAlso: thêm phần được phân công ở phòng khác.
+export const jobsInDepartments = (departmentIds: number[], orAlso?: RowScope): RowScope => or(inArray(recJobs.departmentId, departmentIds), orAlso);
+
+export const listRequests = (scope: RowScope, id?: number) =>
   db()
     .select({ ...getTableColumns(recRequests), departmentName: departments.name, positionName: positions.name, createdByName: employees.fullName, hired: hiredOfRequest, allocated: allocatedOfRequest, jobs: jobsOfRequest })
     .from(recRequests)
     .innerJoin(departments, eq(departments.id, recRequests.departmentId))
     .innerJoin(positions, eq(positions.id, recRequests.positionId))
     .leftJoin(employees, eq(employees.id, recRequests.createdById))
-    .where(scope)
+    .where(and(scope, id ? eq(recRequests.id, id) : undefined))
     .orderBy(desc(recRequests.id));
 export async function insertRequest(values: RequestInput & { code: string; status: RequestStatus; subStatus: RequestSubStatus | null; createdById: number | null }) {
   const [row] = await db().insert(recRequests).values({ ...values, createdAt: nowStr() }).returning();
@@ -57,14 +63,14 @@ export async function insertJob(values: JobInput & { code: string }) {
 export const updateJob = (id: number, data: Partial<RecJob>) => db().update(recJobs).set(data).where(eq(recJobs.id, id));
 
 const stageCounts = sql<Record<string, number>>`(SELECT coalesce(jsonb_object_agg(stage, n), '{}') FROM (SELECT stage, count(*)::int AS n FROM ${recApplications} a WHERE a.job_id = ${recJobs.id} GROUP BY stage) s)`;
-export const listJobs = (scope: SQL | undefined) =>
+export const listJobs = (scope: RowScope, id?: number) =>
   db()
     .select({ ...getTableColumns(recJobs), departmentName: departments.name, positionName: positions.name, ownerName: employees.fullName, stageCounts })
     .from(recJobs)
     .innerJoin(departments, eq(departments.id, recJobs.departmentId))
     .innerJoin(positions, eq(positions.id, recJobs.positionId))
     .leftJoin(employees, eq(employees.id, recJobs.ownerId))
-    .where(scope)
+    .where(and(scope, id ? eq(recJobs.id, id) : undefined))
     .orderBy(desc(recJobs.id));
 
 export const criteriaOf = (jobId: number) => db().select().from(recCriteria).where(eq(recCriteria.jobId, jobId)).orderBy(asc(recCriteria.id));
@@ -142,7 +148,7 @@ export interface CandidateFilter {
   from?: string;
   to?: string;
 }
-export const searchApplications = (scope: SQL | undefined, f: CandidateFilter) =>
+export const searchApplications = (scope: RowScope, f: CandidateFilter) =>
   applicationView()
     .where(
       and(
@@ -219,7 +225,7 @@ const interviewView = () =>
     .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
     .innerJoin(recJobs, eq(recJobs.id, recApplications.jobId));
 export const findInterviewView = (id: number) => first(interviewView().where(eq(recInterviews.id, id)));
-export const listInterviews = (scope: SQL | undefined, from: string, to: string) =>
+export const listInterviews = (scope: RowScope, from: string, to: string) =>
   interviewView().where(and(scope, gte(recInterviews.startAt, `${from} 00:00:00`), lte(recInterviews.startAt, `${to} 23:59:59`))).orderBy(asc(recInterviews.startAt));
 export const interviewsAssignedTo = (employeeId: number) =>
   sql`${recInterviews.id} IN (SELECT interview_id FROM ${recInterviewers} WHERE employee_id = ${employeeId})`;
