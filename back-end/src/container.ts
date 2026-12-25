@@ -54,7 +54,7 @@ export function createContainer() {
     events,
     notifier,
     modules: { core, att, lvo, rec, aie, home, agt },
-    jobs: [...core.jobs, ...att.jobs, ...lvo.jobs, ...rec.jobs, ...aie.jobs, ...home.jobs, ...agt.jobs],
+    jobs: [{ name: 'shared.outbox', run: notifier.retryEmails, everyMinutes: 5 }, ...core.jobs, ...att.jobs, ...lvo.jobs, ...rec.jobs, ...aie.jobs, ...home.jobs, ...agt.jobs],
     seed: async () => {
       await core.seed();
       await att.seed();

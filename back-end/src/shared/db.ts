@@ -5,7 +5,7 @@ import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 export type Database = PgDatabase<PgQueryResultHKT>;
 
 const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
-const currentTx = new AsyncLocalStorage<Database>();
+const currentTx = new AsyncLocalStorage<{ database: Database; committed: (() => void)[] }>();
 
 let root: Database;
 let closeClient: () => Promise<unknown>;
@@ -38,12 +38,22 @@ export async function openDb(url: string) {
 export const closeDb = () => closeClient();
 
 // Repo luôn gọi db(): đang trong tx() thì tự chạy trên transaction đó.
-export const db = (): Database => currentTx.getStore() ?? root;
+export const db = (): Database => currentTx.getStore()?.database ?? root;
 
 // Lồng nhau dùng chung một transaction, lỗi ở đâu cũng rollback toàn bộ.
-export function tx<T>(fn: () => Promise<T>): Promise<T> {
+export async function tx<T>(fn: () => Promise<T>): Promise<T> {
   if (currentTx.getStore()) return fn();
-  return root.transaction((transaction) => currentTx.run(transaction as unknown as Database, fn));
+  const committed: (() => void)[] = [];
+  const result = await root.transaction((transaction) => currentTx.run({ database: transaction as unknown as Database, committed }, fn));
+  for (const run of committed) run();
+  return result;
+}
+
+// Việc không rollback được (gửi email) chờ transaction đang chạy commit xong mới làm; ngoài transaction thì làm ngay.
+export function afterCommit(run: () => void) {
+  const store = currentTx.getStore();
+  if (store) store.committed.push(run);
+  else run();
 }
 
 export const first = async <T>(query: PromiseLike<T[]>): Promise<T | undefined> => (await query)[0];
