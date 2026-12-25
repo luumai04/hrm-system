@@ -5,7 +5,7 @@ import { fail } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { actsAsHr, employeeIdOf, scopeWhere } from './access.ts';
-import { createApprovalFlow, pendingPick as pick, requestTypeFor, workflowOfType } from './approval.ts';
+import { createApprovalFlow, pendingPick as pick, requestTypeFor } from './approval.ts';
 import { prepareSubmission } from './form-submit.ts';
 import * as repo from '../models/hr-service.repo.ts';
 import { employees, type HrServiceRequest, type RequestStatus } from '../models/schema.ts';
@@ -28,7 +28,6 @@ export function createHrServiceService({ notifier }: { notifier: Notifier }) {
       fn: FN,
       title: 'Yêu cầu dịch vụ nhân sự',
       find: repo.find,
-      workflowOf: (r) => workflowOfType('hr-service', r.requestTypeId),
       setStatus: repo.setStatus,
       assertOpen: async () => {},
       // Chỉ hủy khi đơn còn chờ: người gửi tự hủy, HR hủy đơn gửi nhầm.

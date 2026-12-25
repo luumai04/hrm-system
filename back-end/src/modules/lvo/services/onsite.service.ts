@@ -11,7 +11,7 @@ import { claimOnce } from '../../../shared/scheduler.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { windowOf, type AttApi } from '../../att/index.ts';
-import { answersFromParams, createApprovalFlow, editForm as editFormOf, prepareEdit, employeeIdOf, actsAsHr, prepareSubmission, requestTypeFor, scopeIds, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { answersFromParams, createApprovalFlow, editForm as editFormOf, prepareEdit, employeeIdOf, actsAsHr, prepareSubmission, requestTypeFor, scopeIds, scopeWhere, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import * as leaves from '../models/leave.repo.ts';
 import * as repo from '../models/onsite.repo.ts';
@@ -75,7 +75,6 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     fn: 'lvo.onsite',
     title: 'Yêu cầu Onsite',
     find: repo.findOnsite,
-    workflowOf: (r) => workflowOfType('onsite', r.requestTypeId),
     setStatus: repo.setOnsiteStatus,
     assertOpen: (r) => att.assertOpen(eachDay(r.fromDate, r.toDate)),
     pending: async (ids) =>

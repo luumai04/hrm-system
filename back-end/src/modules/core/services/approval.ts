@@ -51,6 +51,17 @@ export interface ApprovalRequest {
   id: number;
   employeeId: number;
   status: RequestStatus;
+  requestTypeId?: number | null;
+}
+
+// Nhớ kết quả đọc trong một lượt tính: nhiều đơn dùng chung vai trò, quy trình, nhân viên thì chỉ đọc một lần.
+export type Once = <T>(key: string, load: () => Promise<T>) => Promise<T>;
+function createOnce(): Once {
+  const cache = new Map<string, Promise<unknown>>();
+  return <T>(key: string, load: () => Promise<T>) => {
+    if (!cache.has(key)) cache.set(key, load());
+    return cache.get(key) as Promise<T>;
+  };
 }
 
 // Một dòng của hộp duyệt, do loại gốc tự dựng vì mỗi loại hiển thị thời gian khác nhau.
@@ -76,8 +87,8 @@ export interface ApprovalSpec<R extends ApprovalRequest> {
   fn: string;
   title: string;
   find(id: number): Promise<R | undefined>;
-  // Quy trình duyệt của đơn: theo loại đơn trong danh mục.
-  workflowOf(request: R): Promise<number>;
+  // Quy trình duyệt của đơn; bỏ trống là theo loại đơn trong danh mục (requestTypeId).
+  workflowOf?(request: R, once: Once): Promise<number>;
   // Offer tính "Trưởng phòng" theo phòng đang tuyển, không theo phòng của người soạn (chốt 17/12/2026).
   departmentOf?(request: R): Promise<number>;
   // Số liệu để rẽ nhánh cấp duyệt; loại đơn không có số ngày, số tiền thì bỏ trống.
@@ -167,16 +178,17 @@ export async function requestTypeFor(type: ApprovalType, requestTypeId?: number 
 
 // --- Người duyệt từng cấp ---------------------------------------------------------
 
-async function chainOf(workflowId: number, employeeId: number, departmentId?: number, values?: RequestValues): Promise<ApprovalLevel[]> {
-  const workflow = (await repo.findWorkflow(workflowId)) ?? notFound('Quy trình duyệt');
-  const employee = await employees.findLite(employeeId);
-  const manager = employee?.managerId ? await employees.findLite(employee.managerId) : undefined;
+async function chainOf(workflowId: number, employeeId: number, departmentId?: number, values?: RequestValues, once = createOnce()): Promise<ApprovalLevel[]> {
+  const liteOf = (id: number) => once(`employee:${id}`, async () => employees.findLite(id));
+  const workflow = (await once(`workflow:${workflowId}`, async () => repo.findWorkflow(workflowId))) ?? notFound('Quy trình duyệt');
+  const employee = await liteOf(employeeId);
+  const manager = employee?.managerId ? await liteOf(employee.managerId) : undefined;
   const departmentOfChain = departmentId ?? employee?.departmentId;
-  const department = departmentOfChain ? await org.findDepartment(departmentOfChain) : undefined;
+  const department = departmentOfChain ? await once(`department:${departmentOfChain}`, async () => org.findDepartment(departmentOfChain)) : undefined;
   const fixed = workflow.levels.flatMap((l) => l.approvers.flatMap((a) => (a.kind === 'EMPLOYEE' && a.employeeId ? [a.employeeId] : [])));
   const inactiveIds: number[] = [];
-  for (const id of fixed) if ((await employees.findLite(id))?.status !== 'ACTIVE') inactiveIds.push(id);
-  const roleList = await repo.roleList();
+  for (const id of fixed) if ((await liteOf(id))?.status !== 'ACTIVE') inactiveIds.push(id);
+  const roleList = await once('roles', async () => repo.roleList());
   const roleIdOf = (code: string) => roleList.find((r) => r.code === code)!.id;
   return resolveLevels(workflow.levels, {
     values,
@@ -185,19 +197,23 @@ async function chainOf(workflowId: number, employeeId: number, departmentId?: nu
     upperManagerId: manager?.managerId ?? null,
     headId: department?.headEmployeeId ?? null,
     inactiveIds,
-    roles: await repo.roleMembers(),
+    roles: await once('role-members', repo.roleMembers),
     hrRoleId: roleIdOf('HR'),
     boardRoleId: roleIdOf('BOARD'),
   });
 }
 
+type ActionRow = Awaited<ReturnType<typeof repo.actionsOf>>[number];
+
 // Chuỗi tra lại mỗi lần, nên HR đổi quy trình thì áp dụng cho cấp kế tiếp của đơn đang chờ.
-async function stateOf<R extends ApprovalRequest>(spec: ApprovalSpec<R>, request: R) {
+async function stateOf<R extends ApprovalRequest>(spec: ApprovalSpec<R>, request: R, once = createOnce(), loaded?: { fields: FieldValue[]; actions: ActionRow[] }) {
   // Trường số tiền của đơn (nếu loại đơn có) dùng để chọn cấp duyệt.
-  const money = (await fieldValues.valuesOf(spec.type, request.id)).find((f) => f.type === 'money');
+  const money = (loaded?.fields ?? (await fieldValues.valuesOf(spec.type, request.id))).find((f) => f.type === 'money');
   const values = { ...spec.values?.(request), ...(money ? { amount: money.value as number } : {}) };
-  const levels = await chainOf(await spec.workflowOf(request), request.employeeId, await spec.departmentOf?.(request), values);
-  const actions = await repo.actionsOf(spec.type, request.id);
+  const typeId = request.requestTypeId ?? null;
+  const workflowId = spec.workflowOf ? await spec.workflowOf(request, once) : await once(`workflow-of:${spec.type}:${typeId}`, () => workflowOfType(spec.type, typeId));
+  const levels = await chainOf(workflowId, request.employeeId, await spec.departmentOf?.(request), values, once);
+  const actions = loaded?.actions ?? (await repo.actionsOf(spec.type, request.id));
   return { levels, actions, ...approvalProgress(levels, actions) };
 }
 
@@ -237,16 +253,32 @@ export async function approverNames(workflowId: number, employeeId: number, depa
   return levels.map((l) => l.slots.map(label.short).join(joinOf(l.mode)));
 }
 
-// Nhân viên còn phải duyệt ở cấp hiện tại; dùng để nhắc đơn quá hạn.
+// Nhân viên còn phải duyệt ở cấp hiện tại của một đơn.
 export async function currentApprovers(type: ApprovalType, request: ApprovalRequest) {
   const state = await stateByType(type, request);
   return [...new Set(pendingSlots(state.levels[state.level], state.done).flatMap((s) => s.employeeIds))];
 }
 
-// Tiến độ cho danh sách đơn: cấp hiện tại / tổng số cấp và có đang chờ bổ sung không.
-export async function approvalSummary(type: ApprovalType, request: ApprovalRequest) {
-  const state = await stateByType(type, request);
-  return { level: state.level + 1, levels: state.levels.length, needsInfo: request.status === 'PENDING' && state.needsInfo };
+// Tiến độ của nhiều đơn đang chờ cùng lúc (hộp duyệt, nhắc quá hạn): cấp hiện tại / tổng số cấp, có đang chờ bổ sung không,
+// và những nhân viên còn phải duyệt ở cấp hiện tại (không gồm người gửi). Nhật ký, trường của đơn đọc theo lô;
+// vai trò, quy trình, nhân viên dùng chung thì đọc một lần.
+export async function withProgress<T extends { type: ApprovalType; id: number; employeeId: number }>(rows: T[]) {
+  const once = createOnce();
+  const loaded = new Map<ApprovalType, { fields: Map<number, FieldValue[]>; actions: Map<number, ActionRow[]> }>();
+  for (const [type, list] of Map.groupBy(rows, (r) => r.type)) {
+    const ids = list.map((r) => r.id);
+    loaded.set(type, { fields: await fieldValues.valuesOfMany(type, ids), actions: await repo.actionsOfMany(type, ids) });
+  }
+  const result = [];
+  for (const row of rows) {
+    const spec = specs.get(row.type)!;
+    const { fields, actions } = loaded.get(row.type)!;
+    const request = (await spec.find(row.id)) ?? { id: row.id, employeeId: row.employeeId, status: 'PENDING' as const };
+    const state = await stateOf(spec, request, once, { fields: fields.get(row.id) ?? [], actions: actions.get(row.id) ?? [] });
+    const approverIds = [...new Set(pendingSlots(state.levels[state.level], state.done).flatMap((s) => s.employeeIds))].filter((id) => id !== row.employeeId);
+    result.push({ row, level: state.level + 1, levels: state.levels.length, needsInfo: state.needsInfo, approverIds });
+  }
+  return result;
 }
 
 async function notifyLevel(notifier: Notifier, slots: ApproverSlot[], notice: Notice) {

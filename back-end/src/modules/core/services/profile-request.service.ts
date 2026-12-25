@@ -6,7 +6,7 @@ import { ATTACHMENT, checkFiles, filesOf, saveFile, type UploadedFile } from '..
 import type { Notifier } from '../../../shared/notifier.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { employeeIdOf, inScope, scopeWhere } from './access.ts';
-import { createApprovalFlow, requestTypeFor, workflowOfType } from './approval.ts';
+import { createApprovalFlow, requestTypeFor } from './approval.ts';
 import * as employees from '../models/employee.repo.ts';
 import { FIELD_LABELS, type EmployeeService } from './employee.service.ts';
 import { profileChanges, type PersonalField } from '../models/policy.ts';
@@ -36,7 +36,6 @@ export function createProfileRequestService({ employeeService, notifier }: { emp
       fn: FN,
       title: 'Đề nghị cập nhật hồ sơ',
       find: repo.findRequest,
-      workflowOf: (r) => workflowOfType('profile', r.requestTypeId),
       setStatus: async (id, status, d) =>
         repo.setStatus(id, status as ProfileRequestStatus, { ...d, deciderName: d.deciderId ? ((await employees.findLite(d.deciderId))?.fullName ?? null) : null }),
       assertOpen: async () => {},

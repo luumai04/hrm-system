@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import {
@@ -76,6 +76,11 @@ export const roleList = () => db().select({ id: roles.id, code: roles.code, name
 
 export const actionsOf = (type: ApprovalType, requestId: number) =>
   db().select().from(approvalActions).where(and(eq(approvalActions.requestType, type), eq(approvalActions.requestId, requestId))).orderBy(asc(approvalActions.id));
+
+export async function actionsOfMany(type: ApprovalType, requestIds: number[]) {
+  if (!requestIds.length) return new Map<number, (typeof approvalActions.$inferSelect)[]>();
+  return Map.groupBy(await db().select().from(approvalActions).where(and(eq(approvalActions.requestType, type), inArray(approvalActions.requestId, requestIds))).orderBy(asc(approvalActions.id)), (a) => a.requestId);
+}
 
 export const addAction = (values: { requestType: ApprovalType; requestId: number; level: number; action: ApprovalAction; actorEmployeeId: number | null; actorName: string; note: string | null; slots?: string[] | null }) =>
   db().insert(approvalActions).values({ ...values, at: nowStr() });

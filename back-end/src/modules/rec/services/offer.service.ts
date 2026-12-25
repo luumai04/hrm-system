@@ -66,7 +66,6 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
       title: 'Thư mời nhận việc',
       link: '/',
       find: findRequest,
-      workflowOf: () => defaultWorkflowId('offer'),
       departmentOf,
       setStatus: (id, status, d) => repo.updateOffer(id, { status: status as OfferStatus, decisionReason: d.reason ?? null }),
       async assertOpen(offer) {

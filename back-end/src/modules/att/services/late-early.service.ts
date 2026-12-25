@@ -5,7 +5,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { createApprovalFlow, employeeIdOf, pendingPick, prepareSubmission, requestTypeFor, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { createApprovalFlow, employeeIdOf, pendingPick, prepareSubmission, requestTypeFor, scopeWhere, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import * as repo from '../models/late-early.repo.ts';
 import type { LateEarlyKind } from '../models/policy.ts';
 import * as schedule from '../models/schedule.repo.ts';
@@ -47,7 +47,6 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
     fn: 'att.late_early',
     title: TITLE,
     find: repo.find,
-    workflowOf: (r) => workflowOfType('late-early', r.requestTypeId),
     setStatus: repo.setStatus,
     assertOpen: (r) => periods.assertOpen(r.date),
     // Người gửi hủy khi còn chờ, hoặc khi đã duyệt mà chưa tới ngày.

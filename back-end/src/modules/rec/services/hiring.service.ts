@@ -8,7 +8,7 @@ import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import type { EventBus } from '../../../shared/events.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { requestCode } from '../../../shared/sequence.ts';
-import { actorDepartmentIds, actsAsHr, createApprovalFlow, defaultWorkflowId, has, requestMachine, type CoreApi } from '../../core/index.ts';
+import { actorDepartmentIds, actsAsHr, createApprovalFlow, has, requestMachine, type CoreApi } from '../../core/index.ts';
 import { criteriaProblem, REQUEST_SUB_LABELS, requestSubMachine, jobMachine } from '../models/policy.ts';
 import * as repo from '../models/rec.repo.ts';
 import { recJobs, recRequests, type RecJob, type RecRequest } from '../models/schema.ts';
@@ -56,7 +56,6 @@ export function createHiringService({ core, events, notifier, jdAssist, closeOpe
         const row = await repo.findRequest(id);
         return row && asApproval(row);
       },
-      workflowOf: () => defaultWorkflowId('hiring-request'),
       setStatus: (id, status, d) => repo.updateRequest(id, { status, subStatus: null, decisionReason: d.reason ?? null, decidedAt: nowStr() }),
       assertOpen: async () => {},
       canCancel: () => false,

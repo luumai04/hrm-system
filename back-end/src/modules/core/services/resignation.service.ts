@@ -6,7 +6,7 @@ import { fail, notFound } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { employeeIdOf, actsAsHr, scopeWhere } from './access.ts';
-import { createApprovalFlow, pendingPick as pick, requestTypeFor, workflowOfType } from './approval.ts';
+import { createApprovalFlow, pendingPick as pick, requestTypeFor } from './approval.ts';
 import { prepareSubmission } from './form-submit.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as repo from '../models/resignation.repo.ts';
@@ -29,7 +29,6 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
       fn: FN,
       title: 'Đơn xin nghỉ việc',
       find: repo.find,
-      workflowOf: (r) => workflowOfType('resignation', r.requestTypeId),
       setStatus: repo.setStatus,
       assertOpen: async () => {},
       // Người gửi tự hủy khi đang chờ duyệt; HR hủy được cả đơn đã duyệt khi nhân viên đổi ý.

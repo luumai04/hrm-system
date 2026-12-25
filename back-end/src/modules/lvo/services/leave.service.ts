@@ -184,7 +184,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     title: 'Đơn nghỉ',
     find: repo.findRequest,
     // LVO-04: quy trình duyệt theo loại nghỉ.
-    workflowOf: async (r) => (await repo.findType(r.typeId))?.workflowId ?? defaultWorkflowId('leave'),
+    workflowOf: async (r, once) => (await once(`leave-type:${r.typeId}`, async () => repo.findType(r.typeId)))?.workflowId ?? defaultWorkflowId('leave'),
     values: (r) => ({ days: r.days }),
     // Trường riêng của đơn nghỉ kín như lý do nghỉ.
     canSeeFields: (actor: Actor, r: LeaveRequest): Promise<boolean> => canSeeReason(actor, r),

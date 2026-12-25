@@ -19,7 +19,7 @@ interface Deps {
 }
 
 export interface InboxItem {
-  type: ApprovalType | 'recruit' | 'profile';
+  type: ApprovalType;
   id: number;
   code: string;
   employeeName: string;
@@ -27,7 +27,7 @@ export interface InboxItem {
   detail: string;
   reason: string | null;
   createdAt: string;
-  employeeId?: number;
+  employeeId: number;
   // Duyệt nhiều cấp: cấp hiện tại / tổng số cấp, và đơn có đang chờ người gửi bổ sung không.
   level?: number;
   levels?: number;
@@ -48,13 +48,17 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
   const collect = (ids: number[]): Promise<InboxItem[]> => core.pendingRequests(ids);
 
   // Hộp thư duyệt: đơn đang chờ mà người dùng là người duyệt ở cấp hiện tại (core/approval.ts).
+  async function waitingFor(actor: Actor): Promise<InboxItem[]> {
+    if (!actor.employeeId) return [];
+    const rows = await core.withProgress(await collect(await othersIds(actor)));
+    return rows.filter((r) => r.approverIds.includes(actor.employeeId!)).map(({ row, level, levels, needsInfo }) => ({ ...row, level, levels, needsInfo }));
+  }
+
   async function inbox(actor: Actor): Promise<InboxItem[]> {
     const items: InboxItem[] = [];
-    for (const item of await collect(await othersIds(actor))) {
-      const request = { id: item.id, employeeId: item.employeeId!, status: 'PENDING' as const };
-      if (!(await core.isCurrentApprover(actor, item.type as ApprovalType, request))) continue;
+    for (const item of await waitingFor(actor)) {
       const warning = item.type === 'leave' || item.type === 'onsite' || item.type === 'shift-change' ? await lvo.staffingWarning(item.type, item.id) : null;
-      items.push({ ...item, ...(await core.approvalSummary(item.type as ApprovalType, request)), warning });
+      items.push({ ...item, warning });
     }
     return items;
   }
@@ -69,18 +73,20 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
       me: actor.employeeId ? await att.myToday(actor) : null,
       balance: actor.employeeId ? await lvo.balance(actor, actor.employeeId, year) : null,
       attendance: canReview ? await att.todaySummary(actor) : null,
-      inboxCount: (await inbox(actor)).length,
+      inboxCount: (await waitingFor(actor)).length,
       interviews: has(actor, 'rec.interview') ? (await rec.listInterviews(actor, today(), addDays(today(), 7))).slice(0, 5) : [],
       jobs: isHr ? (await rec.listJobs(actor)).filter((j) => j.status === 'OPEN').slice(0, 5) : [],
     };
   }
 
+  const collectAll = async () => collect((await core.activeEmployees()).map((e) => e.id));
+
   // Hạn nhắc: đơn chờ quá 2 ngày làm việc.
-  async function overdueItems() {
+  function overdueOf(items: InboxItem[]) {
     let date = today();
     for (let left = 2; left > 0; date = addDays(date, -1)) if (weekday(addDays(date, -1)) <= 5) left -= 1;
     const cutoff = `${date} 00:00:00`;
-    return (await collect((await core.activeEmployees()).map((e) => e.id))).filter((item) => item.createdAt < cutoff);
+    return items.filter((item) => item.createdAt < cutoff);
   }
 
   // Tổng quan điều hành của Ban giám đốc: 8 chỉ số so với kỳ trước và bảng phòng ban × các chỉ số đó.
@@ -98,15 +104,17 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
 
     const staffById = new Map((await core.staffing()).map((s) => [s.id, s.departmentName]));
     const openJobs = (await rec.listJobs(actor)).filter((j) => j.status === 'OPEN');
-    const expiring = (await core.expiringContracts(actor)).filter((c) => c.status !== 'EXPIRED');
-    const overdue = await overdueItems();
-    const pending = (await collect((await core.activeEmployees()).map((e) => e.id))).length;
+    const contracts = await core.expiringContracts(actor);
+    const expiring = contracts.filter((c) => c.status !== 'EXPIRED');
+    const waiting = await collectAll();
+    const overdue = overdueOf(waiting);
+    const pending = waiting.length;
 
     // Chỉ số của một phạm vi (cả công ty hoặc một phòng ban).
     const snapshot = (department?: string) => ({
       openJobs: openJobs.filter((j) => !department || j.departmentName === department).length,
       contractsExpiring: expiring.filter((c) => !department || c.departmentName === department).length,
-      overdue: overdue.filter((i) => !department || (i.employeeId && staffById.get(i.employeeId) === department)).length,
+      overdue: overdue.filter((i) => !department || staffById.get(i.employeeId) === department).length,
     });
     const departmentRows = (list: typeof rows, name: string) => list.filter((r) => r.departmentName === name);
 
@@ -131,18 +139,18 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
         ...snapshot(d.name),
       })),
       pending,
-      expiredContracts: (await core.expiringContracts(actor)).length - expiring.length,
+      expiredContracts: contracts.length - expiring.length,
     };
   }
 
   // NTF-ATT-06, NTF-LVO-08: yêu cầu chờ quá 2 ngày làm việc thì nhắc người duyệt.
   async function remindOverdue() {
-    const overdue = await overdueItems();
+    const overdue = await core.withProgress(overdueOf(await collectAll()));
     const byApprover = new Map<number, { count: number; offer: boolean }>();
-    for (const item of overdue) {
-      for (const id of await core.currentApprovers(item.type as ApprovalType, { id: item.id, employeeId: item.employeeId!, status: 'PENDING' })) {
+    for (const { row, approverIds } of overdue) {
+      for (const id of approverIds) {
         const due = byApprover.get(id) ?? { count: 0, offer: false };
-        byApprover.set(id, { count: due.count + 1, offer: due.offer || item.type === 'offer' });
+        byApprover.set(id, { count: due.count + 1, offer: due.offer || row.type === 'offer' });
       }
     }
     for (const [id, { count, offer }] of byApprover) {
@@ -170,9 +178,8 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
         items.push({ kind: 'confirm', title: `Xác nhận bảng công kỳ ${my(c.period.startDate)}`, detail: `Hạn ${dmy(c.deadline!)}; quá hạn coi như đồng ý`, link: '/cham-cong/cua-toi' });
       }
     }
-    for (const item of await collect([id])) {
-      const progress = await core.approvalSummary(item.type as ApprovalType, { id: item.id, employeeId: id, status: 'PENDING' });
-      if (progress.needsInfo) items.push({ kind: 'supplement', title: `${item.title} cần bổ sung thông tin`, detail: item.detail, link: '/don-tu?xem=cua-toi' });
+    for (const { row: item, needsInfo } of await core.withProgress(await collect([id]))) {
+      if (needsInfo) items.push({ kind: 'supplement', title: `${item.title} cần bổ sung thông tin`, detail: item.detail, link: '/don-tu?xem=cua-toi' });
     }
     if (has(actor, 'rec.evaluation', 'create')) {
       const cards = await rec.pendingScorecards(id);
@@ -242,17 +249,16 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
   // Việc của HR ngoài hộp duyệt: hợp đồng, đề nghị sửa hồ sơ, xác nhận bảng công, offer chờ ứng viên, hồ sơ chưa đủ, đơn nghỉ việc chờ cho nghỉ.
   async function hrTasks(actor: Actor) {
     const contracts = await core.contracts(actor);
-    const everyone = (await core.activeEmployees()).map((e) => e.id);
     return {
       headcount: (await core.workforce(today(), today())).total.end,
       openJobs: (await rec.listJobs(actor)).filter((j) => j.status === 'OPEN').length,
       // Chỉ đếm đơn nằm ở trang Đơn từ, để bấm vào số thì thấy đúng danh sách.
-      pendingRequests: (await collect(everyone)).filter((i) => i.type !== 'hiring-request' && i.type !== 'offer').length,
+      pendingRequests: (await collectAll()).filter((i) => i.type !== 'hiring-request' && i.type !== 'offer').length,
       incompleteProfiles: (await incompleteProfiles()).length,
       resignationsWaiting: await core.resignationsWaiting(),
       contractsExpiring: contracts.filter((c) => c.status === 'EXPIRING').length,
       contractsExpired: contracts.filter((c) => c.status === 'EXPIRED').length,
-      profileRequests: (await inbox(actor)).filter((i) => i.type === 'profile').length,
+      profileRequests: (await waitingFor(actor)).filter((i) => i.type === 'profile').length,
       confirmations: has(actor, 'att.closing') ? await att.openConfirmations(actor) : [],
       offersWaiting: has(actor, 'rec.pipeline') ? await rec.sentOffersCount() : 0,
     };

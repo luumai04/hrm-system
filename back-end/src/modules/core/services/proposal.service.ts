@@ -4,7 +4,7 @@ import { tx } from '../../../shared/db.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { actsAsHr, employeeIdOf, scopeWhere } from './access.ts';
-import { createApprovalFlow, pendingPick as pick, requestTypeFor, workflowOfType } from './approval.ts';
+import { createApprovalFlow, pendingPick as pick, requestTypeFor } from './approval.ts';
 import { fail } from '../../../shared/errors.ts';
 import { prepareSubmission } from './form-submit.ts';
 import * as repo from '../models/proposal.repo.ts';
@@ -27,7 +27,6 @@ export function createProposalService({ notifier }: { notifier: Notifier }) {
       fn: FN,
       title: 'Đơn đề xuất',
       find: repo.find,
-      workflowOf: (r) => workflowOfType('proposal', r.requestTypeId),
       setStatus: repo.setStatus,
       assertOpen: async () => {},
       // Chỉ hủy khi đơn còn chờ: người gửi tự hủy, HR hủy đơn gửi nhầm.

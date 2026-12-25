@@ -7,7 +7,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { actsAsHr, answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, scopeWhere, workflowOfType, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { actsAsHr, answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, scopeWhere, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import type { CalendarService } from './calendar.service.ts';
 import type { PeriodService } from './period.service.ts';
 import { windowOf, type AdjustmentKind } from '../models/policy.ts';
@@ -53,7 +53,6 @@ export function createShiftChangeService({ core, absence, periods, processing, s
     fn: 'att.shift_change',
     title: 'Yêu cầu đổi ca',
     find: repo.findShiftChange,
-    workflowOf: (r) => workflowOfType('shift-change', r.requestTypeId),
     setStatus: repo.setShiftChangeStatus,
     assertOpen: async (r) => periods.assertOpen((await repo.shiftChangeDays(r.id)).map((d) => d.date)),
     canCancel: async (actor, r) => {
@@ -136,7 +135,6 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     fn: 'att.adjustment',
     title: 'Yêu cầu điều chỉnh',
     find: repo.findAdjustment,
-    workflowOf: (r) => workflowOfType('adjustment', r.requestTypeId),
     setStatus: repo.setAdjustmentStatus,
     assertOpen: (r) => periods.assertOpen(r.date),
     // Đơn đã duyệt: người duyệt hoặc HR hủy khi kỳ công chưa chốt (assertOpen), bắt buộc lý do (chủ dự án chốt 22/12/2026).
@@ -274,7 +272,6 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     fn: 'att.ot',
     title: 'Yêu cầu OT',
     find: repo.findOt,
-    workflowOf: (r) => workflowOfType('ot', r.requestTypeId),
     setStatus: repo.setOtStatus,
     assertOpen: (r) => periods.assertOpen(r.date),
     canCancel(actor, r) {

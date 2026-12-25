@@ -36,7 +36,7 @@ import { createAuthRoutes, createCoreRoutes } from './routes.ts';
 import { createAccountService, createUser } from './services/account.service.ts';
 import { createAnnouncementService } from './services/announcement.service.ts';
 import { createDocumentService } from './services/document.service.ts';
-import { approvalSummary, approverNames, customTypeNames, currentApprovers, isCurrentApprover, pendingRequests, requestTypeFor, workflowOfType } from './services/approval.ts';
+import { approverNames, customTypeNames, currentApprovers, isCurrentApprover, pendingRequests, requestTypeFor, withProgress, workflowOfType } from './services/approval.ts';
 import { coreEffects } from './effects/index.ts';
 import { prepareSubmission } from './services/form-submit.ts';
 import type { ApprovalType } from './models/schema.ts';
@@ -266,7 +266,7 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
       interviewerCandidates: employeesRepo.interviewerCandidates,
       // Người duyệt cấp hiện tại và tiến độ duyệt nhiều cấp, dùng cho hộp thư duyệt.
       isCurrentApprover,
-      approvalSummary,
+      withProgress,
       pendingRequests,
       approverNames,
       currentApprovers,
