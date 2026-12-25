@@ -1,8 +1,8 @@
-import { ArrowLeft, Plus, Printer, Trash2 } from 'lucide-react';
+import { Plus, Printer, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { ReasonDialog } from '@/components/data/form';
-import { StatusBadge } from '@/components/data/page';
+import { BackButton, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
@@ -101,7 +101,6 @@ const itemMeta = (item: ScoreItem) => [item.requirement, CRITERION_KINDS[item.ki
 // Phiếu phỏng vấn dạng biểu mẫu, in được (chốt 24/12/2026). Nội dung 4 phần giữ như chốt 13/12/2026.
 export function ScorecardPage() {
   const interviewId = Number(useParams().id);
-  const navigate = useNavigate();
   const { data, isLoading, error } = useFetch<ScorecardData>(`/rec/interviews/${interviewId}/scorecard`);
   const [items, setItems] = useState<ScoreItem[]>([]);
   const [questions, setQuestions] = useState<CardQuestion[]>([]);
@@ -131,7 +130,6 @@ export function ScorecardPage() {
   const editItem = (id: number, patch: Partial<ScoreItem>) => setItems((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
   const editQuestion = (index: number, patch: Partial<CardQuestion>) => setQuestions((list) => list.map((q, i) => (i === index ? { ...q, ...patch } : q)));
   const addQuestion = (section: CardQuestion['section']) => setQuestions((list) => [...list, { id: null, section, source: 'INTERVIEWER', criterionName: null, question: '', expected: null, answer: null }]);
-  const back = () => (window.history.state?.idx ? navigate(-1) : navigate('/tuyen-dung/phong-van'));
   const live = liveScore(items);
   const card = data?.scorecard;
   const canEdit = Boolean(data?.canEdit);
@@ -141,7 +139,7 @@ export function ScorecardPage() {
   return (
     <div className="mx-auto max-w-[960px]">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Button variant="ghost" onClick={back}><ArrowLeft />Quay lại</Button>
+        <BackButton to="/tuyen-dung/phong-van" className="-ml-2" />
         {card ? <Button variant="outline" onClick={() => window.print()}><Printer />In phiếu</Button> : null}
       </div>
       {error ? <p className="text-destructive">{error.message}</p> : null}

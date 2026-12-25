@@ -29,7 +29,6 @@ import { defaultGrant, fullGrant, FUNCTIONS, ROLES } from './models/catalog.ts';
 import * as employeesRepo from './models/employee.repo.ts';
 import { newEmployeeSchema } from './models/employee.validation.ts';
 import * as orgRepo from './models/org.repo.ts';
-import { celebrations } from './models/policy.ts';
 import type { AttendancePort, PunchProfilePort } from './ports.ts';
 import { createAuthRoutes, createCoreRoutes } from './routes.ts';
 import { createAccountService, createUser } from './services/account.service.ts';
@@ -239,7 +238,7 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
       setupGaps: employees.setupGaps,
       resignationsWaiting: resignations.waitingForHr,
       // HOME-04 và trang Tổng quan của System Admin.
-      celebrations: async () => celebrations(await employeesRepo.celebrationRows(), today()),
+      celebrations: () => employees.monthCelebrations(),
       async adminOverview() {
         return { accounts: await accountsRepo.accountStatusCounts(), withoutAccount: await accountsRepo.activeEmployeesWithoutAccount(), audit: (await accountsRepo.listAudit({ limit: 6, offset: 0 })).rows };
       },

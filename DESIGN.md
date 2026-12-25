@@ -24,7 +24,7 @@ Công cụ làm việc hằng ngày cho doanh nghiệp vừa và nhỏ: sáng, s
 | `--primary-soft` | `#eff6ff` | Nền mục đang chọn, hàng hover, ô icon |
 | `--accent-data` | `#2563eb` | Dữ liệu chính, hôm nay, gạch chân tab |
 | `--destructive` | `#dc2626` | Xóa, lỗi, số thông báo |
-| `--rail` | `#1e3a8a` | Nền thanh menu và viền quanh khung trang |
+| `--rail` | `#1e3a8a` | Nền thanh menu |
 | `--rail-raised` | `#2a4899` | Hộp mục con, ô tài khoản, mục hover trên thanh menu |
 | `--rail-on` | `#3b5bb0` | Mục con đang chọn |
 | `--rail-foreground` / `--rail-muted` | `#e4edff` / `#bfd3fb` | Chữ menu / nhãn nhóm, chữ phụ trên thanh menu |
@@ -50,9 +50,11 @@ Không gradient trang trí, không glass, không chế độ tối. Không đặ
 
 ## Bố cục
 
-- Thanh menu 256px (224px khi màn hẹp hơn 1280px) nền xanh đậm một màu (`--rail`, không gradient); cả trang gồm top bar là một khung sáng bo 24px, cách mép màn hình 12px (chốt 25/12/2026, lấy ý tưởng từ Midone Rubick).
+- Thanh menu 256px (224px khi màn hẹp hơn 1280px) nền xanh đậm một màu (`--rail`, không gradient); vùng trang gồm top bar chiếm hết phần còn lại, cao hết màn hình, không khung, không bo góc (chốt 25/12/2026, lấy ý tưởng thanh menu từ Midone Rubick).
 - Menu dạng cây drill-down, chia nhóm Cá nhân, Quản lý, Hệ thống (`group` trong `nav.ts`): mục cấp 1 có icon, bấm để mở mục con trong hộp `--rail-raised`; mục chứa trang đang xem mở sẵn, đóng/mở được nhớ lại. Mục cấp 1 đang chọn là viên sáng nối liền vào khung trang, chữ xanh; mục con đang chọn nền `--rail-on`, chữ trắng.
+- Thanh menu thu gọn được còn 72px bằng nút đầu top bar; mặc định mở rộng, trình duyệt nhớ lựa chọn. Khi thu gọn: chỉ còn icon, rê chuột hiện tên mục, mục có mục con mở hộp bên cạnh, nhãn nhóm thay bằng đường kẻ, số đơn chờ duyệt nằm ở góc icon.
 - Tài khoản (hồ sơ, đổi mật khẩu, đăng xuất) ở chân thanh menu.
+- Trang chi tiết (mở từ một danh sách) có mũi tên quay lại bên trái tiêu đề, khai báo bằng `back` của `PageHeader`: về trang trước, mở thẳng bằng đường link thì về danh sách gốc. Trang mở từ menu không có mũi tên.
 - Các trang cùng chủ đề gộp vào một mục menu (khai báo `tabs` trong `nav.ts`) và hiện thanh tab gạch chân phía trên trang; không thêm mục menu mới cho trang chỉ là một góc nhìn khác của cùng dữ liệu.
 - Cấu hình là một mục menu, bên trong có menu trái 208px theo mảng (Tổ chức, Chấm công, Đơn từ, Tuyển dụng, AI, Hệ thống; khai báo trong `settings-nav.ts`), nhãn nhóm chữ in hoa 11px, mục đang chọn nền `--primary-soft` chữ xanh; điện thoại thay bằng ô chọn ở đầu trang. Mỗi danh mục hoặc nhóm tham số là một trang: tiêu đề, nút Thêm bên phải tiêu đề, rồi bảng; không lồng tab trong tab (chốt 25/12/2026).
 - Thao tác trên một dòng bảng gom vào nút ⋯ cuối dòng: thao tác thường trước, Xóa và Thu hồi tách bằng đường kẻ, chữ đỏ, hỏi lại bằng hộp xác nhận có nút đỏ.

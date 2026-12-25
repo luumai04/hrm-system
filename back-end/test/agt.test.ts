@@ -7,7 +7,7 @@ import { PROMPT_VERSION, SUMMARY_PROMPT, systemPrompt, toolData } from '../src/m
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { saveSetting } from '../src/shared/settings.ts';
-import { actorOf, boot, closeDb, expectCode, orgFixture, sendOt } from './helpers.ts';
+import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, sendOt, SYSTEM_HR } from './helpers.ts';
 import { makePdf, startFakeLlm, type AgentStep } from './fake-llm.ts';
 
 // AGT-01, 02, 03 và các quyết định của chủ dự án 13/12/2026.
@@ -447,4 +447,43 @@ test('Đơn đang chờ cho tháng 1 năm sau vẫn hiện khi hỏi không nêu
   await ask(await manager(), 'Đơn nghỉ nào đang chờ tôi duyệt?', [call('get_leave_requests', { status: 'PENDING' }), say('Có đơn.')]);
   assert.match(lastToolResult(), new RegExp(row.code));
   setClock(NOW);
+});
+
+// Chủ dự án chốt 25/12/2026: hỏi theo mốc ngày. Sinh nhật, kỷ niệm mở cho mọi người như thẻ ở Tổng quan (chỉ ngày/tháng);
+// thử việc, tạm nghỉ theo phạm vi xem hồ sơ; vắng mặt theo quyền Lịch vắng mặt.
+const toolOf = (name: string) => [...c.modules.core.tools, ...c.modules.lvo.tools].find((t) => t.name === name)!;
+
+test('Trợ lý trả lời tháng này ai sinh nhật, ai kỷ niệm năm làm việc: nhân viên hỏi được, không lộ năm sinh', async () => {
+  const core = c.modules.core.services;
+  const born = await core.employees.create(SYSTEM_HR, employeeInput(f.department.id, f.position.id, { fullName: 'Ngô Sinh Nhật', birthDate: '1990-11-20', joinDate: '2021-11-15' }));
+  const result = (await toolOf('get_celebrations').run(await staff(), {})) as { birthdays: { id: number; day: string }[]; anniversaries: { id: number; years: number }[] };
+  assert.deepEqual(result.birthdays.find((b) => b.id === born.id)?.day, '11-20');
+  assert.equal(JSON.stringify(result).includes('1990'), false);
+  assert.equal(result.anniversaries.find((a) => a.id === born.id)?.years, 5);
+  const may = (await toolOf('get_celebrations').run(await staff(), { month: '2027-05' })) as { birthdays: { id: number }[] };
+  assert.ok(may.birthdays.some((b) => b.id === f.staff.id));
+});
+
+test('Trợ lý tìm người đang thử việc, đang tạm nghỉ theo phạm vi xem hồ sơ', async () => {
+  const core = c.modules.core.services;
+  const trial = await core.employees.create(SYSTEM_HR, employeeInput(f.department.id, f.position.id, { fullName: 'Lý Thử Việc', employeeType: 'PROBATION', joinDate: '2026-10-01', officialDate: '2026-12-01' }));
+  const away = await core.employees.create(SYSTEM_HR, employeeInput(f.department.id, f.position.id, { fullName: 'Đỗ Tạm Nghỉ' }));
+  await core.employees.changeStatus(SYSTEM_HR, away.id, { action: 'SUSPEND', from: '2026-11-01', to: '2027-01-31', reason: 'Việc riêng' });
+  const search = toolOf('search_employees');
+  const probation = (await search.run(await hr(), { employeeType: 'PROBATION' })) as { rows: { id: number; officialDate?: string }[] };
+  assert.deepEqual(probation.rows.find((r) => r.id === trial.id)?.officialDate, '2026-12-01');
+  const onLeave = (await search.run(await hr(), { status: 'ON_LEAVE' })) as { rows: { id: number; leaveTo?: string }[] };
+  assert.deepEqual(onLeave.rows.map((r) => [r.id, r.leaveTo]), [[away.id, '2027-01-31']]);
+  // Nhân viên không xem được hồ sơ người khác nên không thấy ngày chính thức của họ.
+  const mine = (await search.run(await staff(), { employeeType: 'PROBATION' })) as { rows: Record<string, unknown>[] };
+  assert.ok(mine.rows.every((r) => !('officialDate' in r)));
+});
+
+test('Trợ lý trả lời hôm nay, tuần này ai vắng: dùng chung Lịch vắng mặt, không kèm lý do nghỉ', async () => {
+  const typeId = (await lvo().leaves.types()).find((t) => t.code === 'P')!.id;
+  await lvo().leaves.createDefault(await manager(), { typeId, fromDate: '2026-11-04', toDate: '2026-11-05', firstSession: 'ALL', lastSession: 'ALL', reason: 'Đi khám bệnh' });
+  const result = (await toolOf('get_absences').run(await staff(), { from: '2026-11-03', to: '2026-11-07' })) as { fullName: string; days: { date: string; label: string; status: string }[] }[];
+  const boss = result.find((r) => r.fullName === f.manager.fullName)!;
+  assert.deepEqual(boss.days.map((d) => d.date), ['2026-11-04', '2026-11-05']);
+  assert.equal(JSON.stringify(result).includes('khám bệnh'), false);
 });

@@ -209,10 +209,11 @@ interface Person {
   joinDate: string;
 }
 
-// HOME-04: sinh nhật, kỷ niệm năm làm việc trong tháng và người mới 30 ngày qua. Chỉ trả ngày-tháng sinh, không trả năm.
-export function celebrations(people: Person[], today: string) {
-  const month = today.slice(5, 7);
-  const year = Number(today.slice(0, 4));
+// HOME-04: sinh nhật, kỷ niệm năm làm việc trong tháng (mặc định tháng này, trợ lý hỏi được tháng khác) và người mới 30 ngày qua.
+// Chỉ trả ngày-tháng sinh, không trả năm.
+export function celebrations(people: Person[], today: string, ofMonth = today.slice(0, 7)) {
+  const month = ofMonth.slice(5, 7);
+  const year = Number(ofMonth.slice(0, 4));
   const card = (p: Person) => ({ id: p.id, fullName: p.fullName, departmentName: p.departmentName, avatarFileId: p.avatarFileId });
   return {
     birthdays: people

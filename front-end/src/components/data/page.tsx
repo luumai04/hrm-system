@@ -1,5 +1,6 @@
-import { AlertCircle, Inbox, type LucideIcon } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Inbox, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fileUrl } from '@/lib/api';
@@ -7,12 +8,26 @@ import { initials } from '@/lib/format';
 import { STATUS, type StatusCode, type Tone } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 
-export function PageHeader({ title, note, actions }: { title: string; note?: ReactNode; actions?: ReactNode }) {
+// Mũi tên quay lại của trang chi tiết: về trang trước; mở thẳng bằng đường link (chưa có trang trước) thì về danh sách gốc.
+export function BackButton({ to, className }: { to: string; className?: string }) {
+  const navigate = useNavigate();
+  return (
+    <Button variant="ghost" size="icon" aria-label="Quay lại" title="Quay lại" className={cn('size-8 flex-none print:hidden', className)} onClick={() => (window.history.state?.idx ? navigate(-1) : navigate(to))}>
+      <ArrowLeft className="size-5" />
+    </Button>
+  );
+}
+
+// back: danh sách gốc của trang chi tiết; có thì hiện mũi tên quay lại bên trái tiêu đề.
+export function PageHeader({ title, note, actions, back }: { title: string; note?: ReactNode; actions?: ReactNode; back?: string }) {
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1>{title}</h1>
-        {note ? <div className="text-muted-foreground mt-1">{note}</div> : null}
+      <div className="flex min-w-0 items-start gap-1.5">
+        {back ? <BackButton to={back} className="-ml-2" /> : null}
+        <div className="min-w-0">
+          <h1>{title}</h1>
+          {note ? <div className="text-muted-foreground mt-1">{note}</div> : null}
+        </div>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>

@@ -188,6 +188,13 @@ export function RequestsCenterPage() {
           const all = [...listed, ...(inbox.data ?? []).filter((i) => isRequestItem(i) && !known.has(`${i.type}-${i.id}`)).map(fromInbox)];
           const rows = filter(all);
           const selected = all.find((i) => keyOf(i) === selectedKey) ?? null;
+          // Chưa chọn đơn thì máy tính mở sẵn đơn trên cùng; điện thoại vẫn thấy danh sách trước.
+          const opened = selected ?? rows[0] ?? null;
+          const openNext = () => {
+            const at = rows.findIndex((i) => keyOf(i) === keyOf(opened!));
+            const next = rows[at + 1] ?? rows[at - 1];
+            setParam({ don: next ? keyOf(next) : null });
+          };
           if (view === 'calendar') {
             return (
               <RequestCalendar
@@ -230,15 +237,15 @@ export function RequestsCenterPage() {
                 </div>
                 <div className="min-h-40 flex-1 overflow-y-auto">
                   {rows.length ? (
-                    rows.map((i) => <ItemCard key={keyOf(i)} item={i} inbox={findInbox(i)} mine={i.employeeId === me?.employeeId} selected={keyOf(i) === selectedKey} onPick={() => setParam({ don: keyOf(i) })} />)
+                    rows.map((i) => <ItemCard key={keyOf(i)} item={i} inbox={findInbox(i)} mine={i.employeeId === me?.employeeId} selected={opened !== null && keyOf(i) === keyOf(opened)} onPick={() => setParam({ don: keyOf(i) })} />)
                   ) : (
                     <p className="text-muted-foreground p-6 text-center text-sm">{tab === 'can-duyet' ? 'Không có đơn nào chờ bạn duyệt.' : 'Không có đơn phù hợp.'}</p>
                   )}
                 </div>
               </section>
               <div className={cn('min-w-0', !selected && 'hidden lg:block')}>
-                {selected ? (
-                  <RequestPane key={keyOf(selected)} item={selected} onBack={() => setParam({ don: null })} />
+                {opened ? (
+                  <RequestPane key={keyOf(opened)} item={opened} onBack={() => setParam({ don: null })} onDecided={openNext} />
                 ) : (
                   <EmptyBlock icon={FileText}>Chưa chọn đơn.</EmptyBlock>
                 )}

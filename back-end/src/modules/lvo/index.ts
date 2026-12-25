@@ -151,7 +151,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     location,
     availability,
     // LVO mục 9.1: tool cho AI HR Agent.
-    tools: createLvoTools({ balance, types, leaves, onsite, leaveReport }),
+    tools: createLvoTools({ balance, types, leaves, onsite, leaveReport, staffing }),
     services: { balance, leaves, leaveForms, onsite, locations, staffing, types, leaveReport, requestCenter },
     api: {
       balance: balance.myBalance,

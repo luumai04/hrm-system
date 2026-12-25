@@ -77,6 +77,13 @@ test('HOME-04: sinh nhật, kỷ niệm trong tháng và người mới; không 
   assert.deepEqual(result.newcomers.map((n) => n.id), [2]);
 });
 
+test('Trợ lý hỏi sinh nhật, kỷ niệm của tháng khác: tính theo tháng được hỏi', () => {
+  const person = (id: number, birthDate: string, joinDate: string) => ({ id, fullName: `NV ${id}`, departmentName: 'KT', avatarFileId: null, birthDate, joinDate });
+  const result = celebrations([person(1, '1990-01-20', '2020-01-10'), person(2, '1995-12-05', '2026-10-25')], '2026-12-25', '2027-01');
+  assert.deepEqual(result.birthdays.map((b) => [b.id, b.day, b.isToday]), [[1, '01-20', false]]);
+  assert.deepEqual(result.anniversaries.map((a) => [a.id, a.years]), [[1, 7]]);
+});
+
 test('HOME-01: HR đăng tin cả công ty hoặc theo phòng ban; người ngoài phòng không thấy; HR biết ai chưa đọc', async () => {
   const all = await news().create(await hr(), { title: 'Lịch nghỉ Tết', body: 'Nghỉ từ 14/02', pinned: true, departmentIds: [], visibleUntil: null });
   const other = (await c.modules.core.services.org.createDepartment(SYSTEM_HR, { code: 'KD', name: 'Kinh doanh', parentId: null, headEmployeeId: null, description: null }))!;

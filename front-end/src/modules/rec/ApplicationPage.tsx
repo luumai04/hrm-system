@@ -39,6 +39,7 @@ export function ApplicationPage() {
           <>
             <PageHeader
               title={app.fullName}
+              back="/tuyen-dung/ung-vien"
               note={<span className="flex flex-wrap items-center gap-2">{app.jobTitle} <StatusBadge code={app.stage} /> <OutcomeTag outcome={app.outcome} /></span>}
               actions={
                 isHr ? (

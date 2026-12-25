@@ -222,3 +222,20 @@ test.describe('Đơn từ: màn hình', () => {
     await expect(page.getByRole('link', { name: 'Loại đơn' })).toHaveCount(0);
   });
 });
+
+test.describe('Đơn từ: mở sẵn đơn và chuyển đơn sau khi xử lý', () => {
+  test('quản lý mở Đơn từ thấy ngay đơn đầu tiên, không có nút Hủy đơn người khác; duyệt xong mở đơn kế tiếp', async ({ page }) => {
+    await login(page, ACCOUNTS.manager);
+    await page.goto('/don-tu?xem=can-duyet');
+    const cards = list(page).getByRole('button').filter({ has: page.locator('.code') });
+    await expect(cards.nth(1)).toBeVisible();
+    const pane = page.locator('article');
+    const first = (await cards.nth(0).locator('.code').innerText()).trim();
+    const second = (await cards.nth(1).locator('.code').innerText()).trim();
+    await expect(pane.locator('header .code')).toHaveText(first);
+    await expect(pane.getByRole('button', { name: 'Hủy đơn' })).toHaveCount(0);
+    await pane.getByRole('button', { name: 'Duyệt', exact: true }).click();
+    await toast(page, 'Đã duyệt đơn.');
+    await expect(pane.locator('header .code')).toHaveText(second);
+  });
+});

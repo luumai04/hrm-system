@@ -1,4 +1,3 @@
-import { ArrowLeft } from 'lucide-react';
 import { useState, type KeyboardEvent } from 'react';
 import { toast } from 'sonner';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -76,14 +75,9 @@ function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean
 
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="-ml-2 mb-2">
-        <Link to={LIST}>
-          <ArrowLeft />
-          Loại đơn
-        </Link>
-      </Button>
       <PageHeader
         title={type.name}
+        back={LIST}
         note={
           <span className="flex flex-wrap items-center gap-2">
             <TypeTag row={{ isSystem: type.isSystem, base }} />

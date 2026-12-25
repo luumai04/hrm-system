@@ -34,19 +34,20 @@ export interface ApprovalTrail {
     // Cấp nhiều người duyệt: trạng thái từng người.
     approvers: { name: string; kindLabel: string; status: 'APPROVED' | 'REJECTED' | 'SKIPPED' | 'CURRENT' | 'WAITING'; actorName: string | null; at: string | null }[];
   }[];
-  actions: { id: number; level: number; action: 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT'; actorName: string; note: string | null; at: string }[];
+  actions: { id: number; level: number; action: 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT' | 'CANCEL'; actorName: string; note: string | null; at: string }[];
 }
 
 const STEP_LABEL = { APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CURRENT: 'Đang chờ duyệt', WAITING: 'Chưa tới lượt' };
 const STEP_TONE = { APPROVED: 'tone-good', REJECTED: 'tone-bad', CURRENT: 'tone-info', WAITING: 'tone-none' };
 const APPROVER_STATUS = { APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', SKIPPED: 'Không cần duyệt', CURRENT: 'Đang chờ', WAITING: 'Chưa tới lượt' };
 const APPROVER_TONE = { APPROVED: 'good', REJECTED: 'bad', SKIPPED: 'none', CURRENT: 'info', WAITING: 'none' } as const;
-const ACTION_LABEL = { APPROVE: 'Duyệt', REJECT: 'Từ chối', REQUEST_INFO: 'Yêu cầu bổ sung', SUPPLEMENT: 'Bổ sung thông tin' };
+const ACTION_LABEL = { APPROVE: 'Duyệt', REJECT: 'Từ chối', REQUEST_INFO: 'Yêu cầu bổ sung', SUPPLEMENT: 'Bổ sung thông tin', CANCEL: 'Hủy đơn' };
 
 export const useTrail = (item: RequestItem | null) => useFetch<ApprovalTrail>(item ? `${item.path}/approval` : null);
 
 // Nội dung một đơn ở khung giữa: thanh nút theo quyền ở trên, rồi thông tin, quy trình duyệt nhiều cấp, trao đổi.
-export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () => void }) {
+// onDecided: duyệt, từ chối, yêu cầu bổ sung xong thì trang mở đơn kế tiếp.
+export function RequestPane({ item, onBack, onDecided }: { item: RequestItem; onBack: () => void; onDecided: () => void }) {
   const { actsAsHr } = useAuth();
   const [mode, setMode] = useState<'reject' | 'info' | 'supplement' | 'cancel' | null>(null);
   const trail = useTrail(item);
@@ -54,9 +55,10 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
   const { Detail } = groupOf(item.kind);
   const refresh = ['/lvo', '/att', '/home', '/resignations', '/proposals', '/hr-services', '/profile-requests', '/employees'];
   const close = { refresh, onDone: () => setMode(null) };
-  const approve = useAction(() => api.post(`${path}/approve`), { refresh, success: 'Đã duyệt đơn.' });
-  const reject = useAction((reason: string) => api.post(`${path}/reject`, { reason }), { ...close, success: 'Đã từ chối đơn.' });
-  const requestInfo = useAction((note: string) => api.post(`${path}/request-info`, { note }), { ...close, success: 'Đã gửi yêu cầu bổ sung cho người gửi.' });
+  const decided = { refresh, onDone: () => { setMode(null); onDecided(); } };
+  const approve = useAction(() => api.post(`${path}/approve`), { ...decided, success: 'Đã duyệt đơn.' });
+  const reject = useAction((reason: string) => api.post(`${path}/reject`, { reason }), { ...decided, success: 'Đã từ chối đơn.' });
+  const requestInfo = useAction((note: string) => api.post(`${path}/request-info`, { note }), { ...decided, success: 'Đã gửi yêu cầu bổ sung cho người gửi.' });
   const supplement = useAction((note: string) => api.post(`${path}/supplement`, { note }), { ...close, success: 'Đã gửi thông tin bổ sung.' });
   const cancel = useAction((reason?: string) => api.post(`${path}/cancel`, reason ? { reason } : {}), { ...close, success: 'Đã hủy đơn.' });
   const t = trail.data;

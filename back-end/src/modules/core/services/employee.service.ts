@@ -15,7 +15,7 @@ import * as contracts from '../models/contract.repo.ts';
 import * as repo from '../models/employee.repo.ts';
 import * as org from '../models/org.repo.ts';
 import * as resignations from '../models/resignation.repo.ts';
-import { profileGaps, seniority } from '../models/policy.ts';
+import { celebrations, profileGaps, seniority } from '../models/policy.ts';
 import type { AttendancePort } from '../ports.ts';
 import { employees as employeesTable, type Employee, type EmployeeStatus, type Transfer } from '../models/schema.ts';
 
@@ -88,6 +88,11 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
   async function list(actor: Actor, filter: repo.EmployeeFilter) {
     const { rows, total } = await repo.listEmployees(await scopeWhere(actor, 'core.employee', employeesTable.id), filter);
     return { total, rows: rows.map((r) => visibleFields(actor, r)) };
+  }
+
+  // HOME-04 và trợ lý: mọi người xem được sinh nhật (chỉ ngày/tháng), kỷ niệm năm làm việc của cả công ty.
+  async function monthCelebrations(month?: string) {
+    return celebrations(await repo.celebrationRows(), today(), month);
   }
 
   // Danh sách rút gọn cho ô chọn nhân viên trong các form.
@@ -417,6 +422,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
 
   return {
     list,
+    monthCelebrations,
     pick,
     detail,
     validateNew,

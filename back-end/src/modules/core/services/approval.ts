@@ -15,7 +15,7 @@ import * as fieldValues from '../models/request-value.repo.ts';
 import type { FieldValue } from '../models/request-fields.ts';
 import type { Submission } from './form-submit.ts';
 import { approvalProgress, approvedSlots, isLevelDone, pendingSlots, resolveLevels, type ApprovalLevel, type ApproverSlot } from '../models/policy.ts';
-import type { ApprovalType, ApproverKind, Decision, LevelMode, RequestStatus, RequestValues } from '../models/schema.ts';
+import type { ApprovalAction, ApprovalType, ApproverKind, Decision, LevelMode, RequestStatus, RequestValues } from '../models/schema.ts';
 
 export type { Decision, RequestStatus };
 
@@ -51,6 +51,8 @@ export interface ApprovalRequest {
   employeeId: number;
   status: RequestStatus;
   requestTypeId?: number | null;
+  // Người lập đơn khi khác người trong đơn (quản lý tạo OT cho nhân viên).
+  createdById?: number | null;
 }
 
 // Nhớ kết quả đọc trong một lượt tính: nhiều đơn dùng chung vai trò, quy trình, nhân viên thì chỉ đọc một lần.
@@ -315,7 +317,7 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
     return { ...state, slots };
   }
 
-  const log = (actor: Actor, request: R, level: number, action: 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT', note: string | null, slots: string[] | null = null) =>
+  const log = (actor: Actor, request: R, level: number, action: ApprovalAction, note: string | null, slots: string[] | null = null) =>
     repo.addAction({ requestType: spec.type, requestId: request.id, level, action, actorEmployeeId: actor.employeeId, actorName: actor.name, note, slots });
 
   // Cấp "tất cả cùng duyệt" chỉ xong khi mọi phần đã duyệt; xong cấp cuối thì đơn được duyệt.
@@ -437,8 +439,8 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
       needsInfo: request.status === 'PENDING' && state.needsInfo,
       canDecide,
       canSupplement: request.status === 'PENDING' && state.needsInfo && actor.employeeId === request.employeeId,
-      // Giao diện hiện nút Hủy theo đúng chính sách hủy của loại gốc.
-      canCancel: requestMachine.can(request.status, 'CANCEL') && (await spec.canCancel(actor, request)),
+      // Nút Hủy chỉ hiện với người tạo đơn, và theo chính sách hủy của loại gốc.
+      canCancel: actor.employeeId === (request.createdById ?? request.employeeId) && requestMachine.can(request.status, 'CANCEL') && (await spec.canCancel(actor, request)),
       steps: state.levels.map((level, index) => {
         const approvals = state.actions.filter((a) => a.action === 'APPROVE' && a.level === index);
         const rejected = state.actions.find((a) => a.action === 'REJECT' && a.level === index);
@@ -518,6 +520,7 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
         await spec.assertOpen(request);
         await spec.setStatus(id, status, { reason });
         await spec.afterCancel?.(request, actor, reason);
+        await log(actor, request, 0, 'CANCEL', reason);
         await audit(actor, `Hủy ${title}`, spec.fn, id, request.status, { status, reason });
         return load(id);
       }),
@@ -527,6 +530,7 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
         const status = requestMachine.next(request.status, 'CANCEL');
         await spec.setStatus(request.id, status, { reason: RESIGNED_REASON });
         await spec.afterCancel?.(request, SYSTEM, RESIGNED_REASON);
+        await log(SYSTEM, request, 0, 'CANCEL', RESIGNED_REASON);
         await audit(SYSTEM, `Hủy ${title}`, spec.fn, request.id, request.status, { status, reason: RESIGNED_REASON });
       }),
     expire: (request: R) => expireRequest(spec as unknown as ApprovalSpec<ApprovalRequest>, request),

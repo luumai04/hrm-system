@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { FormDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, KeyValues, PageHeader, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -134,7 +134,6 @@ function Attendance({ employeeId }: { employeeId: number }) {
 
 function EmployeeView({ id, own }: { id: number; own?: boolean }) {
   const { can, me } = useAuth();
-  const navigate = useNavigate();
   const [dialog, setDialog] = useState<DialogName>(null);
   const [requesting, setRequesting] = useState(false);
   const query = useFetch<EmployeeDetail>(`/employees/${id}`);
@@ -168,6 +167,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
         <>
           <PageHeader
             title={own ? 'Hồ sơ của tôi' : e.fullName}
+            back={own ? undefined : '/nhan-vien'}
             note={
               <span className="flex flex-wrap items-center gap-2">
                 <span className="code">{e.code}</span> {e.positionName}, {e.departmentName} <StatusBadge code={e.status} />
@@ -345,7 +345,6 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               </Panel>
             </TabsContent>
           </Tabs>
-          {!own ? <Button variant="ghost" size="sm" className="mt-3" onClick={() => navigate('/nhan-vien')}>Quay lại danh sách</Button> : null}
           {manage ? <ActionDialogs employee={e} dialog={dialog} setDialog={setDialog} resignation={resignation} /> : null}
           {mine ? <ProfileRequestDialog open={requesting} onOpenChange={setRequesting} profile={e as unknown as Record<string, unknown>} /> : null}
         </>

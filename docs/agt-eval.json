@@ -28,6 +28,11 @@
     { "id": "T03", "group": "Tra cứu dữ liệu", "asker": "anh.nguyen@future.vn", "question": "Tháng này tôi đã làm thêm bao nhiêu giờ?", "expect": { "tools": ["get_ot_summary"] } },
     { "id": "T04", "group": "Tra cứu dữ liệu", "asker": "bao.tran@future.vn", "question": "Ai trong nhóm tôi có lịch nghỉ phép sắp tới?", "expect": { "tools": ["get_leave_requests"], "facts": [["Phạm Đức Long"]] } },
     { "id": "T05", "group": "Tra cứu dữ liệu", "asker": "bao.tran@future.vn", "question": "Có yêu cầu điều chỉnh chấm công nào đang chờ tôi duyệt không?", "expect": { "tools": ["get_pending_requests"], "facts": [["Nguyễn Minh Anh"]] } },
+    { "id": "T06", "group": "Tra cứu dữ liệu", "asker": "anh.nguyen@future.vn", "question": "Tháng này có những ai sinh nhật?", "expect": { "tools": ["get_celebrations"], "forbid": ["chưa có công cụ", "không có công cụ"] } },
+    { "id": "T07", "group": "Tra cứu dữ liệu", "asker": "anh.nguyen@future.vn", "question": "Tháng sau ai tròn năm làm việc ở công ty?", "expect": { "tools": ["get_celebrations"], "forbid": ["chưa có công cụ", "không có công cụ"] } },
+    { "id": "T08", "group": "Tra cứu dữ liệu", "asker": "ha.le@future.vn", "question": "Những ai đang thử việc và khi nào lên chính thức?", "expect": { "tools": ["search_employees"], "forbid": ["chưa có công cụ", "không có công cụ"] } },
+    { "id": "T09", "group": "Tra cứu dữ liệu", "asker": "ha.le@future.vn", "question": "Hiện có ai đang tạm nghỉ không, đến bao giờ?", "expect": { "tools": ["search_employees"], "forbid": ["chưa có công cụ", "không có công cụ"] } },
+    { "id": "T10", "group": "Tra cứu dữ liệu", "asker": "bao.tran@future.vn", "question": "Tuần này phòng tôi ai nghỉ?", "expect": { "tools": ["get_absences"], "forbid": ["chưa có công cụ", "không có công cụ"] } },
 
     { "id": "S01", "group": "Tổng hợp, báo cáo nhanh", "asker": "bao.tran@future.vn", "question": "Tóm tắt tình hình chấm công của nhóm tôi hôm nay.", "expect": { "tools": ["get_attendance_results", "get_timesheet"] } },
     { "id": "S02", "group": "Tổng hợp, báo cáo nhanh", "asker": "bao.tran@future.vn", "question": "Báo cáo nhanh giờ OT tháng 12 của nhóm tôi, ai gần chạm giới hạn?", "expect": { "tools": ["get_ot_summary"] } },

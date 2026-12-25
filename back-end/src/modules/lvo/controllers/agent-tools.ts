@@ -10,6 +10,7 @@ import type { LeaveReportService } from '../services/leave-report.service.ts';
 import type { LeaveTypeService } from '../services/leave-type.service.ts';
 import type { LeaveService } from '../services/leave.service.ts';
 import type { OnsiteService } from '../services/onsite.service.ts';
+import type { StaffingService } from '../services/staffing.service.ts';
 
 interface Deps {
   balance: BalanceService;
@@ -17,6 +18,7 @@ interface Deps {
   leaves: LeaveService;
   onsite: OnsiteService;
   leaveReport: LeaveReportService;
+  staffing: StaffingService;
 }
 
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED'] as const;
@@ -24,7 +26,7 @@ const SESSION_LABELS = { ALL: 'cả ngày', AM: 'buổi sáng', PM: 'buổi chi�
 
 // LVO mục 9.1. Trợ lý không duyệt, không điều chỉnh số dư, không tạo địa điểm, không GPS Check-in thay,
 // không trả lý do nghỉ và tọa độ GPS của người khác. Hủy đơn và tạo Onsite không mở cho trợ lý (chủ dự án chốt 13/12/2026).
-export function createLvoTools({ balance, types, leaves, onsite, leaveReport }: Deps) {
+export function createLvoTools({ balance, types, leaves, onsite, leaveReport, staffing }: Deps) {
   const leaveInput = z.object({
     leaveType: z.string().trim().min(1).describe('Mã hoặc tên loại nghỉ, lấy từ get_leave_types'),
     fromDate: dateStr,
@@ -116,6 +118,23 @@ export function createLvoTools({ balance, types, leaves, onsite, leaveReport }: 
           };
         };
         return { year: report.year, month: input.month, totals: report.totals, types: [...report.types, ...report.away.types], leave: part(report), workingAway: part(report.away) };
+      },
+    }),
+    // Chủ dự án chốt 25/12/2026: "hôm nay, tuần này ai vắng" dùng chung dữ liệu và quyền với Lịch vắng mặt (LVO-06); không có lý do nghỉ.
+    defineTool({
+      name: 'get_absences',
+      description:
+        'Ai nghỉ hoặc làm ngoài văn phòng (nghỉ phép, làm từ xa, đào tạo, Onsite...) trong khoảng ngày, tối đa 62 ngày; mặc định hôm nay. Mỗi người kèm từng ngày, loại vắng, buổi, trạng thái đơn (PENDING là đang chờ duyệt). Nhân viên thấy phòng ban mình, Trưởng phòng thêm Team, HR và Ban giám đốc cả công ty; departmentId để lọc theo phòng ban.',
+      kind: 'READ',
+      fn: 'lvo.leave',
+      action: 'view',
+      input: z.object({ from: dateStr.optional(), to: dateStr.optional(), departmentId: id.optional() }),
+      async run(actor, input) {
+        const from = input.from ?? today();
+        const { employees, items } = await staffing.calendar(actor, { from, to: input.to ?? from, departmentId: input.departmentId });
+        return employees
+          .map((e) => ({ fullName: e.fullName, departmentName: e.departmentName, days: items.filter((i) => i.employeeId === e.id).map(({ date, label, session, status }) => ({ date, label, session, status })) }))
+          .filter((e) => e.days.length);
       },
     }),
     defineTool({

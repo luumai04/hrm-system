@@ -22,12 +22,32 @@ export function createCoreTools({ employees, org, workforceReport }: { employees
     }),
     defineTool({
       name: 'search_employees',
-      description: 'Tìm nhân viên theo tên, mã NV hoặc email, có thể lọc theo phòng ban (departmentId lấy từ get_org_structure). Trả tối đa 20 người kèm id để tra tiếp.',
+      description:
+        'Tìm nhân viên theo tên, mã NV hoặc email, lọc theo phòng ban (departmentId lấy từ get_org_structure), trạng thái (mặc định đang làm việc; ON_LEAVE là đang tạm nghỉ, có leaveFrom, leaveTo) và loại nhân viên (PROBATION là đang thử việc, officialDate là ngày dự kiến lên chính thức). Ngày chính thức, ngày tạm nghỉ chỉ có với người mà người hỏi được xem đầy đủ hồ sơ. Trả tối đa 20 người kèm id và total.',
       kind: 'READ',
       fn: 'core.employee',
       action: 'view',
-      input: z.object({ q: z.string().trim().max(100).optional(), departmentId: id.optional() }),
-      run: (actor, input) => employees.list(actor, { ...input, status: 'ACTIVE', limit: 20, offset: 0 }),
+      input: z.object({
+        q: z.string().trim().max(100).optional(),
+        departmentId: id.optional(),
+        status: z.enum(['ACTIVE', 'ON_LEAVE']).default('ACTIVE'),
+        employeeType: z.enum(['PROBATION', 'OFFICIAL']).optional(),
+      }),
+      run: (actor, input) => employees.list(actor, { ...input, limit: 20, offset: 0 }),
+    }),
+    // Chủ dự án chốt 25/12/2026: cùng dữ liệu thẻ Sinh nhật, kỷ niệm ở Tổng quan nên ai cũng hỏi được; không trả năm sinh.
+    defineTool({
+      name: 'get_celebrations',
+      description: 'Sinh nhật (chỉ ngày-tháng, không có năm sinh) và kỷ niệm năm làm việc (years là số năm tròn) của nhân viên toàn công ty trong một tháng (YYYY-MM, mặc định tháng này), kèm người mới vào trong 30 ngày qua.',
+      kind: 'READ',
+      fn: 'core.employee',
+      action: 'view',
+      input: z.object({ month: z.string().regex(/^\d{4}-\d{2}$/).optional() }),
+      async run(_actor, { month }) {
+        const { birthdays, anniversaries, newcomers } = await employees.monthCelebrations(month);
+        const strip = <T extends { avatarFileId: unknown }>({ avatarFileId: _a, ...rest }: T) => rest;
+        return { month: month ?? today().slice(0, 7), birthdays: birthdays.map(strip), anniversaries: anniversaries.map(strip), newcomers: newcomers.map(strip) };
+      },
     }),
     defineTool({
       name: 'get_employee_detail',

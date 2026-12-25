@@ -47,3 +47,34 @@ test.describe('Menu theo vai trò', () => {
     await expect(page.getByRole('heading', { name: 'Tài khoản' })).toHaveCount(0);
   });
 });
+
+test.describe('Thu gọn menu', () => {
+  test('mặc định mở rộng, thu gọn được và tải lại trang vẫn nhớ', async ({ page }) => {
+    await login(page, ACCOUNTS.employee);
+    const menu = page.getByRole('navigation', { name: 'Điều hướng chính' });
+    await expect(menu.getByText('Tài liệu')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Thu gọn menu' }).click();
+    await expect(menu.getByText('Tài liệu')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Mở rộng menu' })).toBeVisible();
+    await expect(menu.getByText('Tài liệu')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Mở rộng menu' }).click();
+    await expect(menu.getByText('Tài liệu')).toBeVisible();
+  });
+
+  test('đang thu gọn vẫn xem được tên mục và vào được mục con', async ({ page }) => {
+    await login(page, ACCOUNTS.employee);
+    const menu = page.getByRole('navigation', { name: 'Điều hướng chính' });
+    await page.getByRole('button', { name: 'Thu gọn menu' }).click();
+
+    await menu.getByRole('link', { name: 'Tài liệu' }).hover();
+    await expect(page.getByRole('tooltip', { name: 'Tài liệu' })).toBeVisible();
+
+    await menu.getByRole('button', { name: 'Của tôi' }).click();
+    await page.getByRole('menuitem', { name: 'Quỹ phép của tôi' }).click();
+    await expect(page).toHaveURL(/phep-cua-toi/);
+    await expect(page.getByRole('button', { name: 'Mở rộng menu' })).toBeVisible();
+  });
+});

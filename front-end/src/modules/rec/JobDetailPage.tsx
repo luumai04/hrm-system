@@ -182,6 +182,7 @@ export function JobDetailPage() {
           <>
             <PageHeader
               title={job.title}
+              back="/tuyen-dung/vi-tri"
               note={
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="code">{job.code}</span> {job.departmentName}, cần {job.quantity} người <StatusBadge code={job.status} label={jobStatusLabel(job.status)} />

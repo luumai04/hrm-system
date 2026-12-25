@@ -174,8 +174,17 @@ test('Duyệt luôn khi tạo đi qua quy trình duyệt; nút Hủy theo chính
 
   // Hộp duyệt đọc từ bảng đăng ký loại gốc: đơn Onsite của junior nằm trong hộp của quản lý trực tiếp.
   const request = await onsite(null, '2026-12-28');
+  // Nút Hủy chỉ hiện với người tạo đơn, kể cả khi người khác được phép hủy.
+  assert.equal((await lvo().onsite.trail(await actorOf('junior@test.vn'), request.id)).canCancel, true);
+  assert.equal((await lvo().onsite.trail(await actorOf('lead@test.vn'), request.id)).canCancel, false);
   const inbox = await c.modules.home.services.home.inbox(await actorOf('lead@test.vn'));
   assert.ok(inbox.some((i) => i.type === 'onsite' && i.id === request.id && i.title === 'Onsite: Công tác'));
+
+  // Hủy đơn lưu vào lịch sử xử lý của đơn: ai hủy, lúc nào, lý do.
+  const juniorActor = await actorOf('junior@test.vn');
+  await lvo().onsite.cancel(juniorActor, request.id, 'Khách dời lịch');
+  const cancelled = await lvo().onsite.trail(await actorOf('lead@test.vn'), request.id);
+  assert.deepEqual(cancelled.actions.filter((a) => a.action === 'CANCEL').map((a) => [a.actorName, a.note, a.at]), [[juniorActor.name, 'Khách dời lịch', '2026-12-14 09:00:00']]);
 });
 
 test('Cập nhật hồ sơ là loại đơn nhóm Đơn nhân sự: mặc định HR duyệt; HR đổi quy trình thì quản lý duyệt trước, xong cấp cuối mới cập nhật hồ sơ', async () => {

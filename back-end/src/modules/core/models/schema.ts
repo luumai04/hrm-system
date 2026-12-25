@@ -52,7 +52,7 @@ export interface ApprovalStep {
   kind: 'MANAGER' | 'HEAD' | 'HR' | 'BOARD' | 'EMPLOYEE';
   employeeId?: number | null;
 }
-export type ApprovalAction = 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT';
+export type ApprovalAction = 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT' | 'CANCEL';
 export type TransferStatus = 'PENDING' | 'APPLIED' | 'CANCELLED' | 'FAILED';
 export type ContractType = 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE';
 export type ResignationRequest = typeof resignationRequests.$inferSelect;

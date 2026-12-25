@@ -1,10 +1,11 @@
-import { Bell, ChevronDown, ChevronsUpDown, LogOut, Menu } from 'lucide-react';
+import { Bell, ChevronDown, ChevronsUpDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, initials } from '@/lib/format';
@@ -88,19 +89,32 @@ function useOpen() {
   return { open, toggle };
 }
 
-function Brand() {
+// Thu gọn thanh menu còn icon trên máy tính; mặc định mở rộng, trình duyệt nhớ lựa chọn.
+const COLLAPSED_KEY = 'hrm.nav.collapsed';
+function useCollapsed() {
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1');
+  const toggle = () => {
+    localStorage.setItem(COLLAPSED_KEY, collapsed ? '0' : '1');
+    setCollapsed(!collapsed);
+  };
+  return { collapsed, toggle };
+}
+
+function Brand({ collapsed }: { collapsed?: boolean }) {
   const { me } = useAuth();
   return (
-    <Link to="/" className="flex h-16 flex-none items-center gap-2.5 pr-12 pl-5 md:pr-5">
+    <Link to="/" aria-label={collapsed ? 'Onroll' : undefined} className="flex h-16 flex-none items-center gap-2.5 pr-12 pl-5 md:pr-5">
       {me?.company.logoFileId ? (
         <img src={fileUrl(me.company.logoFileId)} alt="" className="size-8 rounded-md bg-white object-contain" />
       ) : (
         <span className="text-rail flex size-8 flex-none items-center justify-center rounded-md bg-white text-xs font-bold">On</span>
       )}
-      <span className="min-w-0">
-        <span className="block leading-tight font-semibold text-white">Onroll</span>
-        <span className="text-rail-muted block truncate text-xs leading-tight">{me?.company.name}</span>
-      </span>
+      {collapsed ? null : (
+        <span className="min-w-0">
+          <span className="block leading-tight font-semibold text-white">Onroll</span>
+          <span className="text-rail-muted block truncate text-xs leading-tight">{me?.company.name}</span>
+        </span>
+      )}
     </Link>
   );
 }
@@ -112,8 +126,63 @@ function Count({ value }: { value: number }) {
   return value ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-center text-xs font-medium text-white">{value}</span> : null;
 }
 
+// Một mục cấp 1 khi menu thu gọn: chỉ còn icon, mục con mở trong hộp bên cạnh.
+function CollapsedItem({ item, inboxCount }: { item: Visible; inboxCount: number }) {
+  const { pathname } = useLocation();
+  const active = isActive(item, pathname);
+  const Icon = item.icon!;
+  const count = item.children?.some((c) => c.badge === 'inbox') ? inboxCount : 0;
+  const className = cn(ROW, 'h-10 px-[15px]', active ? 'bg-background text-primary rail-tab z-10 w-full rounded-l-full' : cn(ROW_OFF, 'w-12 rounded-full'));
+  const icon = <Icon aria-hidden className="size-[18px] flex-none" />;
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        {/* Đóng hộp mục con bằng chuột thì focus quay về icon, không để tên mục bật lên lại. */}
+        <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(':focus-visible') && e.preventDefault()}>
+          {item.children ? (
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label={count ? `${item.label}, ${count} đơn chờ duyệt` : item.label} className={className}>
+                {icon}
+                {count ? (
+                  <span className="absolute -top-1 left-7 flex">
+                    <Count value={count} />
+                  </span>
+                ) : null}
+              </button>
+            </DropdownMenuTrigger>
+          ) : (
+            <Link to={item.to} aria-label={item.label} aria-current={active ? 'page' : undefined} className={className}>
+              {icon}
+            </Link>
+          )}
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={8}>
+          {item.label}
+        </TooltipContent>
+      </Tooltip>
+      {item.children ? (
+        <DropdownMenuContent side="right" align="start" sideOffset={8} className="w-56">
+          <DropdownMenuLabel>{item.label}</DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          {item.children.map((child) => {
+            const on = isActive(child, pathname);
+            return (
+              <DropdownMenuItem key={child.label} asChild>
+                <Link to={child.to} aria-current={on ? 'page' : undefined} className={cn(on && 'text-primary font-medium')}>
+                  <span className="flex-1 truncate">{child.label}</span>
+                  {child.badge === 'inbox' ? <Count value={inboxCount} /> : null}
+                </Link>
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      ) : null}
+    </DropdownMenu>
+  );
+}
+
 // joined: viên sáng của mục đang chọn chạy tới mép phải, nối vào khung trang. Ngăn kéo trên điện thoại không có khung để nối.
-function NavList({ joined, onPick }: { joined?: boolean; onPick?: () => void }) {
+function NavList({ joined, collapsed, onPick }: { joined?: boolean; collapsed?: boolean; onPick?: () => void }) {
   const { tree } = useVisibleNav();
   const { pathname } = useLocation();
   const { open, toggle } = useOpen();
@@ -171,6 +240,27 @@ function NavList({ joined, onPick }: { joined?: boolean; onPick?: () => void }) 
       </li>
     );
   };
+
+  if (collapsed) {
+    return (
+      <nav className="rail-scroll min-h-0 flex-1 overflow-y-auto pt-4 pb-6 pl-3" aria-label="Điều hướng chính">
+        <TooltipProvider delayDuration={200}>
+          {groups.map(({ label, items }, index) => (
+            <div key={label ?? ''}>
+              {index ? <div aria-hidden className="bg-rail-on my-3 h-px w-12" /> : null}
+              <ul aria-label={label} className="space-y-0.5">
+                {items.map((item) => (
+                  <li key={item.label}>
+                    <CollapsedItem item={item} inboxCount={inboxCount} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </TooltipProvider>
+      </nav>
+    );
+  }
 
   return (
     <nav className="rail-scroll min-h-0 flex-1 overflow-y-auto pt-4 pb-6 pl-4" aria-label="Điều hướng chính">
@@ -236,7 +326,7 @@ function Notifications() {
 }
 
 // Tài khoản nằm ở chân thanh menu, cả trên máy tính lẫn trong ngăn kéo điện thoại.
-function UserMenu({ onPick }: { onPick?: () => void }) {
+function UserMenu({ collapsed, onPick }: { collapsed?: boolean; onPick?: () => void }) {
   const { me, refresh } = useAuth();
   const navigate = useNavigate();
   const go = (to: string) => {
@@ -250,16 +340,20 @@ function UserMenu({ onPick }: { onPick?: () => void }) {
     },
   });
   return (
-    <div className="flex-none px-4 pt-2 pb-4">
+    <div className={cn('flex-none pt-2 pb-4', collapsed ? 'px-3' : 'px-4')}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" aria-label={`Tài khoản ${me?.name ?? ''}`} className="bg-rail-raised hover:bg-rail-on flex h-13 w-full items-center gap-2.5 rounded-full pr-4 pl-2 text-left transition-colors duration-150">
+          <button type="button" aria-label={`Tài khoản ${me?.name ?? ''}`} className={cn('bg-rail-raised hover:bg-rail-on flex items-center rounded-full text-left transition-colors duration-150', collapsed ? 'size-12 justify-center' : 'h-13 w-full gap-2.5 pr-4 pl-2')}>
             <span className="text-rail flex size-9 flex-none items-center justify-center rounded-full bg-white text-xs font-semibold">{initials(me?.name)}</span>
-            <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate text-sm font-medium text-white">{me?.name}</span>
-              <span className="text-rail-muted block truncate text-xs">{me?.email}</span>
-            </span>
-            <ChevronsUpDown aria-hidden className="text-rail-muted size-4 flex-none" />
+            {collapsed ? null : (
+              <>
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-sm font-medium text-white">{me?.name}</span>
+                  <span className="text-rail-muted block truncate text-xs">{me?.email}</span>
+                </span>
+                <ChevronsUpDown aria-hidden className="text-rail-muted size-4 flex-none" />
+              </>
+            )}
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="top" align="start" className="w-56">
@@ -302,17 +396,18 @@ function MobileBar() {
 
 export function AppShell() {
   const [open, setOpen] = useState(false);
+  const { collapsed, toggle } = useCollapsed();
   const { tree } = useVisibleNav();
   const trail = useTrail(tree);
   return (
     <div className="md:bg-rail flex h-dvh print:block print:h-auto print:bg-transparent">
-      <aside className="hidden w-[224px] flex-none xl:w-[256px] flex-col [--ring:#fff] md:flex print:hidden">
-        <Brand />
-        <NavList joined />
-        <UserMenu />
+      <aside className={cn('hidden flex-none flex-col [--ring:#fff] md:flex print:hidden', collapsed ? 'w-[72px]' : 'w-[224px] xl:w-[256px]')}>
+        <Brand collapsed={collapsed} />
+        <NavList joined collapsed={collapsed} />
+        <UserMenu collapsed={collapsed} />
       </aside>
-      <div className="bg-background flex min-w-0 flex-1 flex-col md:my-3 md:mr-3 md:overflow-hidden md:rounded-3xl print:m-0 print:overflow-visible print:rounded-none">
-        <header className="flex h-14 flex-none items-center gap-2 border-b px-2 md:px-6 print:hidden">
+      <div className="bg-background flex min-w-0 flex-1 flex-col md:overflow-hidden print:overflow-visible">
+        <header className="flex h-14 flex-none items-center gap-2 border-b px-2 md:pr-6 md:pl-4 print:hidden">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Mở menu" className="md:hidden">
@@ -327,6 +422,9 @@ export function AppShell() {
               <UserMenu onPick={() => setOpen(false)} />
             </SheetContent>
           </Sheet>
+          <Button variant="ghost" size="icon" aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} onClick={toggle} className="hidden md:inline-flex">
+            {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+          </Button>
           <div className="min-w-0 flex-1 truncate text-sm">
             {trail.length ? (
               trail.map((label, index) => (
