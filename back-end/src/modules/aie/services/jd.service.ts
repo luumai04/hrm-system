@@ -1,24 +1,24 @@
 import { chatJson } from '../../../shared/adapters/llm.ts';
 import { fail } from '../../../shared/errors.ts';
 import { setting } from '../../../shared/settings.ts';
-import { biasedSentences, dropBiased, EVALUATION_ERRORS, explicitKind, isBiased, requiredFirst } from '../models/policy.ts';
+import { biasedSentences, dropBiased, explicitKind, isBiased, requiredFirst } from '../models/policy.ts';
 import type { ModelService, UsableModel } from './ai-model.service.ts';
+import { askModel, modelFailed } from './model-call.ts';
 import { clarifyPrompt, clarifySchema, suggestionSchema, suggestPrompt, type JdText } from './prompts.ts';
 
 // JD của vị trí hoặc của nhu cầu tuyển dụng: AI chỉ gợi ý, người dùng chọn rồi mới lưu (BR-AIE-04).
 export function createJdService({ models }: { models: ModelService }) {
-  async function ask<T>(run: (llm: UsableModel) => Promise<T>) {
+  async function ask<T>(run: (llm: UsableModel, signal: AbortSignal) => Promise<T>) {
     const state = await models.usable();
     if (state.problem !== null) fail('VALIDATION', `Chưa dùng được AI: ${state.problem}`);
-    return run(state.llm).catch(() => fail('MSG-AIE-04', EVALUATION_ERRORS['MSG-AIE-04']));
+    return askModel((signal) => run(state.llm, signal)).catch(modelFailed);
   }
-  const signal = () => AbortSignal.timeout(setting<number>('aie.timeout_seconds') * 1000);
 
   // BR-AIE-15 chặn ở model.service; F02.1 chỉ là gợi ý, HR chọn dòng mới lưu (BR-AIE-04).
   async function suggestCriteria(jd: JdText) {
     if (!jd.description?.trim() && !jd.requirements?.trim()) fail('VALIDATION', 'Chưa có JD để gợi ý.');
     const groups = setting<string[]>('rec.criteria_groups');
-    const reply = await ask((llm) => chatJson(llm, suggestPrompt(jd, groups), suggestionSchema, signal()));
+    const reply = await ask((llm, signal) => chatJson(llm, suggestPrompt(jd, groups), suggestionSchema, signal));
     const seen = new Set<string>();
     const items = reply.criteria.filter((c) => c.name.trim() && !seen.has(c.name.trim().toLowerCase()) && seen.add(c.name.trim().toLowerCase())).slice(0, 10);
     const kinds = items.map((c) => explicitKind(c.kind, c.source));
@@ -29,7 +29,7 @@ export function createJdService({ models }: { models: ModelService }) {
   // Làm rõ JD Trưởng phòng viết nháp để tiêu chí sinh ra đo được; không viết bài đăng tuyển (ngoài phạm vi, chốt 22/12/2026).
   async function clarify(jd: JdText & { benefits: string | null }) {
     if (!jd.description?.trim() && !jd.requirements?.trim()) fail('VALIDATION', 'Chưa có JD để làm rõ.');
-    const reply = await ask((llm) => chatJson(llm, clarifyPrompt(jd), clarifySchema, signal()));
+    const reply = await ask((llm, signal) => chatJson(llm, clarifyPrompt(jd), clarifySchema, signal));
     const parts = { description: dropBiased(reply.description.trim()), requirements: dropBiased(reply.requirements.trim()), benefits: dropBiased(reply.benefits.trim()) };
     const issues = reply.issues.map((i) => i.trim()).filter(Boolean).slice(0, 9);
     // Báo HR câu đã bỏ (lấy câu của bản nháp), trừ khi AI đã tự báo.

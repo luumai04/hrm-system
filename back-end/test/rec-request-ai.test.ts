@@ -131,3 +131,17 @@ test('Mô hình lỗi thì báo MSG-AIE-04, nhu cầu giữ nguyên để HR t�
   await expectCode('MSG-AIE-04', async () => hiring().clarifyRequestJd(await hr(), row.id));
   assert.equal((await hiring().requestDetail(await hr(), row.id)).requirements, jd.requirements);
 });
+
+test('Làm rõ JD và gợi ý tiêu chí: mô hình lỗi tạm thời thì tự thử lại theo cấu hình, HR không phải bấm lại', async () => {
+  const row = await hiring().createRequest(await manager(), input());
+  await saveSetting('aie.retries', 1);
+  try {
+    fake.state.badJsonNext = 1;
+    const clarified = await hiring().clarifyRequestJd(await hr(), row.id);
+    assert.equal(clarified.requirements, fake.state.clarified.requirements);
+    fake.state.badJsonNext = 1;
+    assert.ok((await hiring().suggestRequestCriteria(await hr(), row.id)).length);
+  } finally {
+    await saveSetting('aie.retries', 0);
+  }
+});
