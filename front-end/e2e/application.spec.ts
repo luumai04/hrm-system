@@ -18,7 +18,7 @@ test.describe('Hồ sơ ứng viên', () => {
     const time = row.match(/\d{2}:\d{2}/)![0];
     await page.getByRole('button', { name: 'Tạo lịch phỏng vấn' }).click();
     const dialog = page.getByRole('dialog', { name: 'Tạo lịch phỏng vấn' });
-    await dialog.getByLabel(/^Tên vòng/).fill('Phỏng vấn trưởng phòng');
+    await dialog.getByLabel(/^Tên vòng/).fill('Phỏng vấn trưởng phòng và trao đổi văn hóa công ty');
     await dialog.getByLabel(/^Ngày giờ bắt đầu/).fill(`${year}-${month}-${day}T${time}`);
     await dialog.getByLabel('Địa điểm').fill('Phòng họp tầng 3');
     await dialog.getByText('Trần Quốc Bảo').click();
@@ -26,9 +26,11 @@ test.describe('Hồ sơ ứng viên', () => {
     await dialog.getByRole('button', { name: 'Lưu' }).click();
     await expect(page.getByText(/đã có lịch phỏng vấn/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Lưu' }).click();
-    await expect(page.getByRole('dialog', { name: /Thư mời phỏng vấn/ })).toBeVisible();
+    await page.getByRole('dialog', { name: /Thư mời phỏng vấn/ }).getByRole('button', { name: 'Gửi thư' }).click();
+    await expect(page.getByText('Chưa cấu hình email gửi đi')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('row').filter({ hasText: '2. Phỏng vấn trưởng phòng' })).toBeVisible();
+    await expect(page.getByRole('table').getByText(/Đã gửi thư mời/).first()).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: 'Phỏng vấn trưởng phòng' }).first()).toBeVisible();
   });
 
   test('HR sửa thông tin, loại rồi mở lại hồ sơ', async ({ page }) => {
@@ -62,5 +64,16 @@ test.describe('Hồ sơ ứng viên', () => {
     await page.getByText('Tạ Minh Khôi', { exact: true }).first().click();
     await expect(page.getByText('Vòng phỏng vấn', { exact: true })).toBeVisible();
     await noOverflow(page);
+  });
+
+  test('bảng Vòng phỏng vấn hiện đủ nút thao tác ở màn hình 1440px', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const name of ['Vương Thùy Dung', 'Tạ Minh Khôi']) {
+      await page.context().clearCookies();
+      await openApplication(page, name);
+      const table = page.getByRole('table').filter({ hasText: 'Phỏng vấn kỹ thuật' }).first();
+      await expect(table).toBeVisible();
+      expect(await table.evaluate((t) => t.scrollWidth <= t.parentElement!.clientWidth + 1)).toBe(true);
+    }
   });
 });

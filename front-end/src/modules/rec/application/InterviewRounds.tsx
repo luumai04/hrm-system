@@ -1,6 +1,6 @@
 import { MoreHorizontal } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { Dash, Panel, StatusBadge } from '@/components/data/page';
+import { Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -30,18 +30,17 @@ export function InterviewRounds({ app, actions }: { app: ApplicationDetail; acti
           rowKey={(i) => i.id}
           empty="Chưa có vòng phỏng vấn."
           columns={[
-            { header: 'Vòng', cell: (i) => `${i.round}. ${i.name}`, primary: true },
+            { header: 'Vòng', cell: (i) => <span className="block min-w-36 whitespace-normal">{i.round}. {i.name}</span>, primary: true },
             {
               header: 'Thời gian',
               cell: (i) => (
                 <span className="block">
                   <span className="num">{fmtDateTime(i.startAt)}</span>
-                  {isHr && i.invitedAt ? <span className="text-muted-foreground block text-xs">Đã gửi thư mời {fmtDateTime(i.invitedAt)}</span> : null}
+                  <span className="text-muted-foreground block text-xs">{INTERVIEW_MODES[i.mode]}</span>
+                  {isHr && i.invitedAt ? <span className="text-muted-foreground block text-xs whitespace-normal">Đã gửi thư mời {fmtDateTime(i.invitedAt)}</span> : null}
                 </span>
               ),
             },
-            { header: 'Hình thức', cell: (i) => INTERVIEW_MODES[i.mode] },
-            { header: 'Kết quả', cell: (i) => (i.result ? <OutcomeTag outcome={i.result} /> : <Dash />) },
             ...(seesCards
               ? [
                   {
@@ -55,7 +54,7 @@ export function InterviewRounds({ app, actions }: { app: ApplicationDetail; acti
                   },
                 ]
               : []),
-            { header: 'Trạng thái', cell: (i) => <StatusBadge code={i.status} /> },
+            { header: 'Trạng thái', cell: (i) => <span className="flex flex-wrap items-center gap-1.5"><StatusBadge code={i.status} />{i.result ? <OutcomeTag outcome={i.result} /> : null}</span> },
           ]}
           actions={(i) => {
             if (i.status !== 'SCHEDULED') return null;
