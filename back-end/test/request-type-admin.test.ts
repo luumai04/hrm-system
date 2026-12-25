@@ -28,7 +28,7 @@ after(async () => {
 const otSystem = async () => (await core().workflows.listTypes()).find((t) => t.base === 'ot' && t.isSystem)!;
 const otType = async (code: string) => {
   const system = await otSystem();
-  return core().workflows.saveType(await hr(), null, { code, name: `OT ${code}`, base: 'ot', workflowId: system.workflowId, description: null, status: 'ACTIVE' });
+  return core().workflows.saveType(await hr(), null, { code, name: `OT ${code}`, base: 'ot', description: null, status: 'ACTIVE' });
 };
 
 test('Loại gốc của đơn gốc không xóa được; loại HR tạo chưa có đơn thì xóa hẳn, kể cả phiên bản form', async () => {
@@ -48,7 +48,7 @@ test('Loại HR tạo đã có đơn thì không xóa được, chỉ ngừng d�
   assert.equal((await core().workflows.listTypes()).find((t) => t.id === type.id)!.deletable, false);
   await expectCode('VALIDATION', async () => core().workflows.deleteType(await hr(), type.id));
   const system = await otSystem();
-  const stopped = await core().workflows.saveType(await hr(), type.id, { code: 'OTY', name: 'OT OTY', base: 'ot', workflowId: system.workflowId, description: null, status: 'INACTIVE' });
+  const stopped = await core().workflows.saveType(await hr(), type.id, { code: 'OTY', name: 'OT OTY', base: 'ot', description: null, status: 'INACTIVE' });
   assert.equal(stopped.status, 'INACTIVE');
 });
 

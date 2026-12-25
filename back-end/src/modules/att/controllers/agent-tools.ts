@@ -7,6 +7,7 @@ import { dateStr, id, parse, reason, timeStr } from '../../../shared/http.ts';
 import { assertInScope, employeeIdOf, has, type CoreApi } from '../../core/index.ts';
 import type { createAdjustmentService, createOtService, createShiftChangeService } from '../services/request.services.ts';
 import type { createScheduleService } from '../services/schedule.service.ts';
+import type { PeriodReportService } from '../services/period-report.service.ts';
 import type { TimesheetService } from '../services/timesheet.service.ts';
 import { rangeFrom } from './range.ts';
 
@@ -14,12 +15,14 @@ interface Deps {
   core: CoreApi;
   scheduleService: ReturnType<typeof createScheduleService>;
   timesheet: TimesheetService;
+  periodReport: PeriodReportService;
   shiftChanges: ReturnType<typeof createShiftChangeService>;
   adjustments: ReturnType<typeof createAdjustmentService>;
   ot: ReturnType<typeof createOtService>;
 }
 
 const MAX_RANGE_DAYS = 62;
+const TOP_PEOPLE = 10;
 
 // Không nói ngày thì lấy kỳ công hiện tại; giới hạn độ dài để câu trả lời không quá lớn.
 const range = z
@@ -33,7 +36,7 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
 
 // ATT mục 9.1. Không có tool chấm công thay, duyệt, điều chỉnh trực tiếp, phân ca, sửa bảng công, chốt kỳ.
 // Tool đổi ca không mở cho trợ lý (chủ dự án chốt 13/12/2026: chỉ đơn nghỉ, OT, điều chỉnh chấm công).
-export function createAttTools({ core, scheduleService, timesheet, shiftChanges, adjustments, ot }: Deps) {
+export function createAttTools({ core, scheduleService, timesheet, periodReport, shiftChanges, adjustments, ot }: Deps) {
   const subject = (actor: Actor, employeeId?: number) => employeeId ?? employeeIdOf(actor);
 
   // Không nói ca thì lấy ca có giờ vào (hoặc giờ ra) gần giờ đề nghị nhất; thẻ xác nhận hiện rõ ca để người dùng kiểm tra.
@@ -96,13 +99,40 @@ export function createAttTools({ core, scheduleService, timesheet, shiftChanges,
     }),
     defineTool({
       name: 'get_timesheet',
-      description: 'Bảng công tổng hợp theo kỳ: công chuẩn, công làm việc, nghỉ có lương, đi muộn, về sớm, vắng, OT. Trả các nhân viên người hỏi được xem; q để lọc theo tên hoặc mã NV.',
+      description: 'Bảng công tổng hợp theo kỳ: công chuẩn, công làm việc, nghỉ có lương, đi muộn, về sớm, vắng, OT. Trả các nhân viên người hỏi được xem; q để lọc theo tên hoặc mã NV. Số liệu theo phòng ban, cả nhóm hoặc cả công ty thì dùng get_attendance_report.',
       kind: 'READ',
       fn: 'att.timesheet',
       action: 'view',
       input: withRange({ q: z.string().trim().max(100).optional() }),
       async run(actor, input) {
         return timesheet.list(actor, { ...parse(range, input), q: input.q });
+      },
+    }),
+    // Chủ dự án chốt 25/12/2026: mở báo cáo cho trợ lý, cùng số liệu và quyền với trang Báo cáo chấm công và OT.
+    defineTool({
+      name: 'get_attendance_report',
+      description: 'Báo cáo chấm công và OT trong khoảng ngày (mặc định kỳ công này): tổng và từng phòng ban về công định mức, công thực tế, đi muộn, về sớm, thiếu chấm công, vắng, nghỉ theo loại, giờ OT; kèm những người đi muộn về sớm nhiều nhất, thiếu chấm công nhiều nhất, gần chạm giới hạn OT.',
+      kind: 'READ',
+      fn: 'att.report',
+      action: 'view',
+      input: withRange({ departmentId: id.optional().describe('Lọc một phòng ban, lấy từ get_org_structure') }),
+      async run(actor, input) {
+        const { from, to, through, total, departments, leaveTypes, limits, people } = await periodReport.report(actor, { ...parse(range, input), departmentId: input.departmentId });
+        type Person = (typeof people)[number];
+        const top = (of: (p: Person) => number) => people.filter((p) => of(p) > 0).toSorted((a, b) => of(b) - of(a)).slice(0, TOP_PEOPLE);
+        const who = (p: Person) => ({ fullName: p.fullName, code: p.code, department: p.departmentName });
+        return {
+          from,
+          to,
+          countedThrough: through,
+          leaveTypes,
+          total,
+          departments,
+          otLimits: limits,
+          mostLateOrEarly: top((p) => p.lateCount + p.earlyCount).map((p) => ({ ...who(p), lateCount: p.lateCount, earlyCount: p.earlyCount })),
+          mostMissingPunches: top((p) => p.missing).map((p) => ({ ...who(p), missing: p.missing })),
+          nearOtLimit: people.filter((p) => p.level !== 'OK').slice(0, TOP_PEOPLE).map((p) => ({ ...who(p), monthHours: p.monthHours, yearHours: p.yearHours })),
+        };
       },
     }),
     defineTool({

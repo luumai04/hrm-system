@@ -12,6 +12,7 @@ import type { Actor } from '../src/shared/actor.ts';
 import * as approvalRepo from '../src/modules/core/models/approval.repo.ts';
 import type { ApprovalType, ApproverRef, LevelMode, WorkflowLevel } from '../src/modules/core/models/schema.ts';
 import { defaultWorkflowId } from '../src/modules/core/services/approval.ts';
+import * as leaveRepo from '../src/modules/lvo/models/leave.repo.ts';
 
 process.env.BCRYPT_COST = '4';
 process.env.STORAGE_DIR = mkdtempSync(join(tmpdir(), 'hrm-test-'));
@@ -107,10 +108,13 @@ export async function orgFixture(container: Container) {
 // Quy trình duyệt: đặt các cấp của quy trình mặc định cho một loại gốc.
 export const roleIdOf = async (code: string) => (await approvalRepo.roleList()).find((r) => r.code === code)!.id;
 export const level = (mode: LevelMode, ...approvers: ApproverRef[]): WorkflowLevel => ({ mode, approvers });
+// Đặt cùng một quy trình cho mọi loại của đơn gốc (mỗi loại có quy trình riêng từ 24/12/2026), kể cả quy trình mặc định.
 export async function setDefaultLevels(type: ApprovalType, levels: WorkflowLevel[]) {
-  const id = await defaultWorkflowId(type);
-  const row = (await approvalRepo.findWorkflow(id))!;
-  await approvalRepo.updateWorkflow(id, { name: row.name, description: row.description, levels });
+  const owned = type === 'leave' ? (await leaveRepo.listTypes()).map((t) => t.workflowId) : (await approvalRepo.listRequestTypes()).filter((t) => t.base === type).map((t) => t.workflowId);
+  for (const id of new Set([await defaultWorkflowId(type), ...owned.filter((w): w is number => w !== null)])) {
+    const row = (await approvalRepo.findWorkflow(id))!;
+    await approvalRepo.updateWorkflow(id, { name: row.name, description: row.description, levels });
+  }
 }
 
 // Gửi đơn xin nghỉ việc bằng loại hệ thống: ngày nghỉ việc, lý do và các trường thêm là câu trả lời theo form.

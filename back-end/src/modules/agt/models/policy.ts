@@ -60,6 +60,9 @@ export const MAX_TOOL_ROUNDS = 5;
 const RESULT_MAX_CHARS = 12_000;
 const LIST_MAX_ITEMS = 60;
 
+// "Yêu cầu OT" giữa câu thành "yêu cầu OT": chỉ hạ chữ đầu, giữ chữ viết tắt.
+export const midSentence = (title: string) => title.charAt(0).toLowerCase() + title.slice(1);
+
 export const titleOf = (question: string) => {
   const line = question.replace(/\s+/g, ' ').trim();
   return line.length > 60 ? `${line.slice(0, 57)}...` : line;

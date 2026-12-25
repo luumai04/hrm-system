@@ -31,7 +31,7 @@ import * as employeesRepo from './models/employee.repo.ts';
 import { newEmployeeSchema } from './models/employee.validation.ts';
 import * as orgRepo from './models/org.repo.ts';
 import { celebrations } from './models/policy.ts';
-import type { AttendancePort, PunchProfilePort, WorkflowUsagePort } from './ports.ts';
+import type { AttendancePort, PunchProfilePort } from './ports.ts';
 import { createAuthRoutes, createCoreRoutes } from './routes.ts';
 import { createAccountService, createUser } from './services/account.service.ts';
 import { createAnnouncementService } from './services/announcement.service.ts';
@@ -42,6 +42,7 @@ import { prepareSubmission } from './services/form-submit.ts';
 import type { ApprovalType } from './models/schema.ts';
 import { createFormVersionService } from './services/form-version.service.ts';
 import { createWorkflowService } from './services/workflow.service.ts';
+export { copyWorkflow, deleteOwnWorkflow, requestTypeWorkflowIds, saveWorkflowLevels, separateWorkflows, workflowLevels } from './services/workflow.service.ts';
 import { canReadRequestFile, requestPeople, uploadRequestFiles } from './services/request-form.ts';
 import { createAuthService } from './services/auth.service.ts';
 import { createContractService } from './services/contract.service.ts';
@@ -73,7 +74,7 @@ export {
   scopeWhere,
   seesEverything,
 } from './services/access.ts';
-export { APPROVAL_TYPES, assertWorkflow, createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, GROUP_LABELS, GROUP_OF, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
+export { APPROVAL_TYPES, createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, GROUP_LABELS, GROUP_OF, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
 export { answersFromParams, answersOf, editForm, prepareEdit, prepareSubmission, submissionOf } from './services/form-submit.ts';
 import * as requestValues from './models/request-value.repo.ts';
 export { createVersioning, defaultVersion, type VersionInput, type VersionRow, type VersionStore } from './services/form-version.service.ts';
@@ -81,8 +82,9 @@ export type { VersionContent } from './models/form-version.repo.ts';
 export type { RequestGroup } from './models/schema.ts';
 export type { ApprovalRequest, RequestStatus } from './services/approval.ts';
 export { createApprovalController, type ApprovalController } from './controllers/approval.controller.ts';
+export { levelsSchema } from './controllers/workflow.controller.ts';
 export { directory, findUserByEmail } from './models/account.repo.ts';
-export type { AttendancePort, PunchProfilePort, WorkflowUsagePort } from './ports.ts';
+export type { AttendancePort, PunchProfilePort } from './ports.ts';
 export type { ApprovalType } from './models/schema.ts';
 export { identityTemplate, options, templateField, type EffectDef, type FormTemplate } from './effects/types.ts';
 export { expiringContracts, headcountOf, turnoverRate } from './models/workforce.ts';
@@ -150,7 +152,6 @@ async function seedDefaults() {
 
 interface Deps {
   attendance: AttendancePort;
-  workflowUsage: WorkflowUsagePort;
   punching: PunchProfilePort;
   events: EventBus;
   notifier: Notifier;
@@ -159,10 +160,10 @@ interface Deps {
 export type CoreApi = ReturnType<typeof createCoreModule>['api'];
 
 // Facade của module: bên ngoài chỉ thấy routers, jobs và api.
-export function createCoreModule({ attendance, workflowUsage, punching, events, notifier }: Deps) {
+export function createCoreModule({ attendance, punching, events, notifier }: Deps) {
   const auth = createAuthService({ notifier });
   const formVersions = createFormVersionService();
-  const workflows = createWorkflowService({ usage: workflowUsage, formVersions });
+  const workflows = createWorkflowService({ formVersions });
   for (const [base, spec] of Object.entries(coreEffects)) formVersions.registerEffect(base as ApprovalType, spec);
   const org = createOrgService();
   const employees = createEmployeeService({ attendance, events, notifier });
@@ -220,7 +221,7 @@ export function createCoreModule({ attendance, workflowUsage, punching, events, 
     router,
     jobs,
     // CORE mục 9.1: tool cho AI HR Agent.
-    tools: createCoreTools({ employees, org }),
+    tools: createCoreTools({ employees, org, workforceReport }),
     services: { formSubmit: { prepare: prepareSubmission }, requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, formVersions, employees, accounts, contracts, profileRequests, resignations, proposals, hrServices, imports, announcements, documents, workforceReport },
     api: {
       // Module sở hữu đơn gốc đăng ký tham số effect của mình để form biết trường nào gắn vào đâu.

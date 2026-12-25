@@ -117,7 +117,7 @@ function EmployeeCalendar({ row, range, onClose }: { row: SheetRow; range: { fro
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>{row.fullName}</DialogTitle>
-            <DialogDescription>{fmtDate(range.from)} đến {fmtDate(range.to)}. Bấm vào ngày để xem giải thích.</DialogDescription>
+            <DialogDescription>{fmtDate(range.from)} đến {fmtDate(range.to)}.</DialogDescription>
           </DialogHeader>
           <DataBlock query={query} rows={5}>{(days) => <MonthCalendar days={days} onPick={setDay} />}</DataBlock>
           <ToneLegend />

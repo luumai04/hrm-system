@@ -5,12 +5,11 @@ import { ACCOUNTS, addRequestType, login, workday } from './helpers';
 const toast = (page: Page, text: string) => expect(page.locator('[data-sonner-toast]').getByText(text)).toBeVisible();
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => [...document.querySelectorAll('main, body, [role=dialog]')].every((e) => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
 
-test('HR tạo quy trình có cấp chỉ áp dụng khi nghỉ từ 3 ngày, mở lại vẫn còn điều kiện', async ({ page }) => {
+test('HR sửa quy trình ngay trong loại nghỉ: cấp chỉ áp dụng khi nghỉ từ 3 ngày, cấp nhiều người duyệt lần lượt; mở lại vẫn còn', async ({ page }) => {
   await login(page, ACCOUNTS.hr);
-  await page.goto('/don-tu/quy-trinh-duyet');
-  await page.getByRole('button', { name: 'Thêm quy trình' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Tên quy trình').fill('Nghỉ dài ngày');
+  await addRequestType(page, 'Nghỉ', 'NDN', 'Nghỉ dài ngày');
+  await page.getByRole('tab', { name: 'Quy trình duyệt' }).click();
+  const dialog = page.getByRole('tabpanel');
   await dialog.getByRole('button', { name: 'Thêm cấp duyệt' }).click();
   const second = dialog.getByRole('listitem').filter({ hasText: 'Cấp 2' }).first();
   await second.getByRole('combobox', { name: 'Người duyệt' }).click();
@@ -20,14 +19,23 @@ test('HR tạo quy trình có cấp chỉ áp dụng khi nghỉ từ 3 ngày, m�
   await second.getByRole('combobox', { name: 'Luôn áp dụng' }).click();
   await page.getByRole('option', { name: 'Khi số ngày nghỉ từ' }).click();
   await second.getByLabel('Ngưỡng của cấp 2').fill('3');
+  await second.getByRole('button', { name: 'Thêm người duyệt' }).click();
+  await second.getByRole('combobox', { name: 'Cách duyệt' }).click();
+  await page.getByRole('option', { name: 'Tất cả (lần lượt)' }).click();
+  await expect(second.getByRole('button', { name: 'Duyệt sau' }).first()).toBeEnabled();
+  await page.screenshot({ path: 'e2e/results/workflow-tab.png' });
   await page.setViewportSize({ width: 390, height: 844 });
   await noOverflow(page);
-  await dialog.getByRole('button', { name: 'Lưu' }).click();
+  await page.screenshot({ path: 'e2e/results/workflow-tab-390.png', fullPage: true });
+  await second.getByRole('combobox', { name: 'Chọn vai trò' }).last().click();
+  await page.getByRole('option', { name: 'Ban giám đốc', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Lưu quy trình' }).click();
   await toast(page, 'Đã lưu quy trình duyệt.');
-  await expect(page.getByText('HR (khi nghỉ từ 3 ngày)')).toBeVisible();
 
-  await page.locator('section').filter({ hasText: 'Nghỉ dài ngày' }).getByRole('button', { name: 'Sửa' }).click();
-  await expect(page.getByRole('dialog').getByLabel('Ngưỡng của cấp 2')).toHaveValue('3');
+  await page.reload();
+  await page.getByRole('tab', { name: 'Quy trình duyệt' }).click();
+  await expect(page.getByRole('tabpanel').getByLabel('Ngưỡng của cấp 2')).toHaveValue('3');
+  await expect(page.getByRole('tabpanel').getByRole('combobox', { name: 'Cách duyệt' })).toHaveText('Tất cả (lần lượt)');
 });
 
 test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt xem được nội dung và file', async ({ browser }) => {
@@ -61,12 +69,9 @@ test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt
   await toast(hr, 'Đã lưu phiên bản form mới.');
   await expect(tab.getByText('Đang dùng').first()).toBeVisible();
 
+  // Loại mới đã mang sẵn quy trình của loại gốc Đổi ca.
   await hr.getByRole('tab', { name: 'Quy trình duyệt' }).click();
-  await hr.getByRole('tabpanel').getByRole('combobox', { name: 'Quy trình duyệt' }).click();
-  await hr.getByRole('option', { name: 'Mặc định: Đổi ca' }).click();
-  await expect(hr.getByText('Cấp 1:')).toBeVisible();
-  await hr.getByRole('tabpanel').getByRole('button', { name: 'Lưu' }).click();
-  await toast(hr, 'Đã lưu loại đơn.');
+  await expect(hr.getByRole('tabpanel').getByText('Cấp 1', { exact: true })).toBeVisible();
 
   const employee = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await login(employee, ACCOUNTS.employee);

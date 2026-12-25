@@ -229,10 +229,12 @@ export function createInterviewService({ core, notifier, candidates, availabilit
   // Phiếu của người đang đăng nhập: người phỏng vấn chỉ thấy phiếu của mình.
   async function myScorecard(actor: Actor, interviewId: number) {
     const employeeId = employeeIdOf(actor);
-    const interview = (await repo.findInterview(interviewId)) ?? notFound('Vòng phỏng vấn');
+    // Kèm tên ứng viên, vị trí, người phỏng vấn cho đầu phiếu (chốt 24/12/2026); không có điểm CV/AI.
+    const interview = (await repo.findInterviewView(interviewId)) ?? notFound('Vòng phỏng vấn');
     if (!(await repo.interviewerIds(interviewId)).includes(employeeId)) forbidden();
     const card = await repo.findScorecard(interviewId, employeeId);
-    return { interview, ...(card ? await cardView(actor, interview, card) : { scorecard: null, items: [], questions: [], coverage: null, canEdit: false, canScore: false, canReopen: false }) };
+    const interviewerName = (await core.employeeNames([employeeId])).get(employeeId) ?? '';
+    return { interview, interviewerName, ...(card ? await cardView(actor, interview, card) : { scorecard: null, items: [], questions: [], coverage: null, canEdit: false, canScore: false, canReopen: false }) };
   }
 
   // F07.1, BR-REC-09, 10. Trước giờ phỏng vấn chỉ sửa được câu hỏi; từ giờ bắt đầu mới chấm điểm và nộp.

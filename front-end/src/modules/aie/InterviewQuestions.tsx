@@ -105,7 +105,7 @@ export function InterviewQuestions({ applicationId, jobId }: { applicationId: nu
             <DataTable
               rows={data.items}
               rowKey={(q) => q.id}
-              empty={data.blockedReason ?? 'Chưa có câu hỏi. Bấm Tạo câu hỏi để AI soạn câu hỏi xác minh cho các tiêu chí chưa đạt.'}
+              empty={data.blockedReason ?? 'Chưa có câu hỏi.'}
               columns={[
                 { header: 'Tiêu chí', primary: true, wrap: true, cell: (q) => <span className="inline-flex flex-col items-start gap-1">{q.criterionName}<StatusBadge tone={REASONS[q.reason].tone} label={REASONS[q.reason].label} /></span> },
                 { header: 'Câu hỏi', wrap: true, cell: (q) => <span className="block">{q.question}{q.expected ? <span className="text-muted-foreground block text-xs">Ý cần nghe: {q.expected}</span> : null}</span> },

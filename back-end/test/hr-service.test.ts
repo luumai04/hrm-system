@@ -6,7 +6,7 @@ import { db } from '../src/shared/db.ts';
 import { notifications } from '../src/shared/schema.ts';
 import { checkFormVersion } from '../src/shared/form/index.ts';
 import { findUserByEmail } from '../src/modules/core/index.ts';
-import { actorOf, boot, closeDb, expectCode, orgFixture } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf } from './helpers.ts';
 
 // Yêu cầu dịch vụ nhân sự (chủ dự án chốt 22/12/2026): một đơn gốc ở nhóm Đơn nhân sự, 6 loại có sẵn, HR duyệt là xong.
 let c: Awaited<ReturnType<typeof boot>>;
@@ -41,8 +41,9 @@ test('Có sẵn 6 loại ở nhóm Đơn nhân sự, mỗi loại có form phiê
   }
   const certificateForm = (await core().formVersions.current((await typeNamed('Giấy xác nhận')).id))!.form;
   assert.deepEqual(certificateForm.fields.find((x) => x.key === 'paper')!.options!.map((o) => o.label), ['Xác nhận đang công tác', 'Xác nhận thu nhập', 'Bản sao hợp đồng lao động']);
-  const workflow = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'hr-service')!;
-  assert.deepEqual(workflow.summary, ['HR']);
+  for (const type of (await core().workflows.listTypes()).filter((t) => t.base === 'hr-service')) {
+    assert.deepEqual((await core().workflows.typeWorkflow(type.id)).levels, [level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') })], type.name);
+  }
 });
 
 test('Nhân viên gửi, HR duyệt là xong, nhân viên nhận thông báo; quản lý không duyệt được', async () => {

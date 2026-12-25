@@ -24,6 +24,8 @@ export function createOverviewService({ core, periods }: { core: CoreApi; period
         .map(([id, list]) => ({ employeeId: id, fullName: people.get(id)?.fullName ?? '', departmentName: people.get(id)?.departmentName ?? '', lateMinutes: Math.max(...list.map((r) => r.lateMinutes)) }))
         .sort((a, b) => a.fullName.localeCompare(b.fullName, 'vi'));
     return {
+      // Số người có ca hôm nay, không tính ngày lễ.
+      working: [...groups.values()].filter((list) => presenceOf(list)).length,
       leave: pick((rows) => rows.some((r) => r.status === 'LEAVE' || r.status === 'UNPAID')),
       onsite: pick((rows) => rows.some((r) => r.onsite)),
       away: pick((rows) => rows.some((r) => r.leaveCode && r.status !== 'LEAVE' && r.status !== 'UNPAID' && !r.onsite)),

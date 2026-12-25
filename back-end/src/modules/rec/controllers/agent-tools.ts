@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineTool } from '../../../shared/agent-tool.ts';
 import { addDays, today } from '../../../shared/clock.ts';
-import { id } from '../../../shared/http.ts';
+import { dateStr, id } from '../../../shared/http.ts';
 import { employeeIdOf, hasRole, seesEverything } from '../../core/index.ts';
 import type { ApplicationStage } from '../models/policy.ts';
 import type { CandidateService } from '../services/candidate.service.ts';
@@ -39,6 +39,16 @@ export function createRecTools({ hiring, candidates, pipeline, interviews }: Dep
       async run(actor) {
         return (await hiring.listJobs(actor)).map((j) => ({ jobId: j.id, code: j.code, title: j.title, department: j.departmentName, status: j.status, quantity: j.quantity, deadline: j.deadline, owner: j.ownerName, stageCounts: j.stageCounts }));
       },
+    }),
+    // Chủ dự án chốt 25/12/2026: mở báo cáo cho trợ lý, cùng số liệu và quyền với trang Báo cáo tuyển dụng.
+    defineTool({
+      name: 'get_recruitment_report',
+      description: 'Báo cáo hiệu quả tuyển dụng theo hồ sơ nộp trong khoảng ngày (mặc định 90 ngày gần nhất): số hồ sơ, đã tuyển, thời gian tuyển trung bình, phễu theo giai đoạn, thư mời nhận việc, nguồn ứng viên, lý do loại hoặc rút, từng vị trí. Chỉ tiêu và hạn của vị trí xem ở list_job_openings.',
+      kind: 'READ',
+      fn: 'rec.report',
+      action: 'view',
+      input: z.object({ from: dateStr.optional(), to: dateStr.optional(), jobId: id.optional() }),
+      run: (_actor, input) => pipeline.report({ from: input.from ?? addDays(today(), -89), to: input.to ?? today(), jobId: input.jobId }),
     }),
     defineTool({
       name: 'get_pipeline_summary',

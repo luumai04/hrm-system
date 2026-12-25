@@ -3,6 +3,7 @@ import { FieldRow, type Field } from '@/components/data/form';
 import { DataBlock, PageHeader, Panel } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { WorkflowPanel } from '@/modules/lvo/requests/WorkflowEditor';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
@@ -91,6 +92,22 @@ const MODULES = [
   { key: 'agt', label: 'Trợ lý AI' },
 ];
 
+// Quy trình duyệt của nhu cầu tuyển dụng và thư mời nhận việc (chủ dự án chốt 24/12/2026): không thuộc loại đơn nào nên sửa ở đây.
+function RecWorkflows() {
+  const { can } = useAuth();
+  if (!can('core.approval')) return null;
+  return (
+    <div className="mt-4 grid gap-4 xl:grid-cols-2">
+      <Panel title="Quy trình duyệt nhu cầu tuyển dụng">
+        <WorkflowPanel path="/approval-workflows/recruitment/hiring-request" canEdit={can('core.approval', 'update')} />
+      </Panel>
+      <Panel title="Quy trình duyệt thư mời nhận việc">
+        <WorkflowPanel path="/approval-workflows/recruitment/offer" canEdit={can('core.approval', 'update')} />
+      </Panel>
+    </div>
+  );
+}
+
 export function SettingsPage() {
   const { can } = useAuth();
   const visible = MODULES.filter((m) => can(`${m.key}.settings`, 'update'));
@@ -107,6 +124,7 @@ export function SettingsPage() {
         {visible.map((m) => (
           <TabsContent key={m.key} value={m.key}>
             <ModuleSettings module={m.key} canEdit />
+            {m.key === 'rec' ? <RecWorkflows /> : null}
           </TabsContent>
         ))}
       </Tabs>

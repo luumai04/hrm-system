@@ -37,7 +37,6 @@ export function CalendarPage() {
     <>
       <PageHeader
         title="Working Calendar"
-        note="Ngày lễ do doanh nghiệp cấu hình, vẫn tính đủ công cho nhân viên."
         actions={
           <>
             <Button variant="outline" size="icon" aria-label="Năm trước" onClick={() => setYear(year - 1)}><ChevronLeft /></Button>
@@ -54,7 +53,7 @@ export function CalendarPage() {
             <DataTable
               rows={data.periods}
               rowKey={(r) => r.id}
-              empty={`Năm ${year} chưa có ngày lễ. Bấm "Khởi tạo ngày lễ" để dùng bộ mặc định.`}
+              empty={`Năm ${year} chưa có ngày lễ.`}
               columns={[
                 { header: 'Tên', cell: (r) => r.name, primary: true },
                 { header: 'Loại', cell: (r) => <StatusBadge tone={TONES[r.type]} label={DAY_TYPES[r.type]} /> },

@@ -81,7 +81,7 @@ export function ProfileRequestDialog({ open, onOpenChange, profile }: { open: bo
       open={open}
       onOpenChange={onOpenChange}
       title="Đề nghị cập nhật hồ sơ"
-      description="Sửa trực tiếp các ô cần đổi. Hồ sơ chỉ thay đổi sau khi HR duyệt."
+      description="Hồ sơ chỉ thay đổi sau khi HR duyệt."
       wide
       fields={fields}
       initial={initial}

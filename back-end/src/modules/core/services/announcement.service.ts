@@ -31,7 +31,8 @@ const FILE_MESSAGE = 'File đính kèm là ảnh JPG, PNG hoặc PDF, Word, Exce
 
 export type AnnouncementService = ReturnType<typeof createAnnouncementService>;
 
-// HOME-01 (chủ dự án chốt: HR đăng): tin gửi cả công ty hoặc một số phòng ban (gồm phòng con); hết hạn thì thôi hiện.
+// HOME-01 (chủ dự án chốt: HR đăng): tin gửi cả công ty hoặc một số phòng ban (gồm phòng con).
+// Hết hạn thì rời Tổng quan, vẫn xem lại được ở cuối trang Bảng tin (chốt 25/12/2026); muốn không ai xem được nữa thì gỡ tin.
 export function createAnnouncementService({ notifier }: { notifier: Notifier }) {
   // Phòng ban nhận tin; null là cả công ty.
   async function targetDepartments(a: Pick<Announcement, 'departmentIds'>) {
@@ -52,9 +53,8 @@ export function createAnnouncementService({ notifier }: { notifier: Notifier }) 
     }
   }
 
-  // Tin còn hạn và gửi tới phòng của người xem (hoặc cả công ty).
+  // Tin gửi tới phòng của người xem (hoặc cả công ty), kể cả tin đã hết hạn.
   async function visibleTo(actor: Actor, a: Announcement) {
-    if (a.visibleUntil && a.visibleUntil < today()) return false;
     const targets = await targetDepartments(a);
     return !targets || (actor.departmentId !== null && targets.has(actor.departmentId));
   }
@@ -70,18 +70,18 @@ export function createAnnouncementService({ notifier }: { notifier: Notifier }) 
     for (const file of files) await saveFile(actor, file, FILE_TYPE, announcementId);
   }
 
-  // Người xem thấy tin còn hạn gửi tới phòng mình; HR thấy mọi tin kèm số người đã đọc.
+  // Người xem thấy tin gửi tới phòng mình; HR thấy mọi tin kèm số người đã đọc.
+  // Tin còn hạn ở trên (ghim trước), tin cũ ở dưới; trong mỗi phần tin đăng sau đứng trước.
   async function list(actor: Actor) {
     const manage = has(actor, FN, 'create');
     const read = actor.id ? await repo.readIdsOf(actor.id) : new Set<number>();
     const rows = [];
     for (const a of await repo.listAll()) {
       const expired = Boolean(a.visibleUntil && a.visibleUntil < today());
-      const targets = await targetDepartments(a);
-      const mine = !targets || (actor.departmentId !== null && targets.has(actor.departmentId));
-      if (!manage && (expired || !mine)) continue;
+      if (!manage && !(await visibleTo(actor, a))) continue;
       rows.push({ ...a, expired, read: read.has(a.id), files: await filesOf(FILE_TYPE, a.id) });
     }
+    rows.sort((a, b) => Number(a.expired) - Number(b.expired) || (a.expired ? b.id - a.id : 0));
     if (!manage) return rows;
     const counts = await repo.readCounts(rows.map((r) => r.id));
     return Promise.all(rows.map(async (r) => ({ ...r, readCount: counts.get(r.id) ?? 0, recipientCount: (await recipients(r)).length })));

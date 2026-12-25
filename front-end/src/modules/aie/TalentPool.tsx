@@ -58,7 +58,7 @@ export function TalentPool({ jobId }: { jobId: number }) {
     refresh: ['/aie', '/rec'],
     onDone: (r: { applicationId: number }) => {
       setAdding(null);
-      toast.success('Đã thêm ứng viên vào vị trí. Bấm Phân tích ở hồ sơ mới để chấm đầy đủ.');
+      toast.success('Đã thêm ứng viên vào vị trí.');
       navigate(`/tuyen-dung/ho-so/${r.applicationId}`);
     },
   });
@@ -76,7 +76,7 @@ export function TalentPool({ jobId }: { jobId: number }) {
             <DataTable
               rows={data.items}
               rowKey={(m) => m.id}
-              empty='Chưa có gợi ý. Bấm "Tìm trong kho hồ sơ" để tìm ứng viên cũ đã bị loại hoặc đã rút ở vị trí khác.'
+              empty='Chưa có gợi ý.'
               columns={[
                 { header: 'Ứng viên', primary: true, wrap: true, cell: (m) => <span className="block">{m.fullName}<span className="text-muted-foreground block text-xs font-normal">Từng ứng tuyển: {m.sourceJobTitle}</span></span> },
                 {

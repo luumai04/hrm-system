@@ -1,7 +1,7 @@
 import { expect, test, type TestInfo } from '@playwright/test';
 import { ACCOUNTS, login } from './helpers';
 
-// Văn phòng Sao Mai trong dữ liệu mẫu: bán kính 150 m quanh tọa độ này.
+// Văn phòng Future trong dữ liệu mẫu: bán kính 150 m quanh tọa độ này.
 const OFFICE = { latitude: 21.0306, longitude: 105.7839 };
 const staff = (info: TestInfo) => (info.project.name === 'mobile' ? ACCOUNTS.employee2 : ACCOUNTS.employee);
 const FAR_AWAY = { latitude: 10.7769, longitude: 106.7009 };
@@ -18,7 +18,7 @@ test.describe('Chấm công trên hệ thống', () => {
     await page.getByRole('button', { name: 'Chấm công', exact: true }).click();
 
     await expect(page.locator('[data-sonner-toast]').getByText(/Chấm công thành công/)).toBeVisible();
-    await expect(page.locator('[data-sonner-toast]')).toContainText('Văn phòng Sao Mai');
+    await expect(page.locator('[data-sonner-toast]')).toContainText('Văn phòng Future');
     await expect(count).toHaveText(`Lượt chấm hôm nay (${before + 1})`);
 
     // BR-ATT-08: bấm lại ngay thì chỉ tính một lượt.
@@ -40,7 +40,7 @@ test.describe('Chấm công ngoài phạm vi', () => {
     await page.getByRole('button', { name: 'Chấm công', exact: true }).click();
 
     await expect(page.locator('[data-sonner-toast]').getByText(/Chấm công thành công/)).toHaveCount(0);
-    await expect(page.locator('[data-sonner-toast]')).toContainText(/cách địa điểm Văn phòng Sao Mai \d+,\d km, vượt bán kính cho phép 150 m/);
+    await expect(page.locator('[data-sonner-toast]')).toContainText(/cách địa điểm Văn phòng Future \d+,\d km, vượt bán kính cho phép 150 m/);
     await expect(count).toHaveText(before);
   });
 });

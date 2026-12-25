@@ -173,7 +173,6 @@ export function RequestsCenterPage() {
     <>
       <PageHeader
         title="Đơn từ"
-        note="Đơn vắng mặt, Onsite, đơn sửa công, đơn nhân sự, đơn đề xuất: gửi, theo dõi và duyệt ở một chỗ."
         actions={
           <>
             <ViewSwitch value={view} onChange={setView} options={VIEWS} />
@@ -240,7 +239,7 @@ export function RequestsCenterPage() {
                 {selected ? (
                   <RequestPane key={keyOf(selected)} item={selected} onBack={() => setParam({ don: null })} />
                 ) : (
-                  <EmptyBlock icon={FileText}>Chọn một đơn ở danh sách bên trái để xem nội dung và duyệt.</EmptyBlock>
+                  <EmptyBlock icon={FileText}>Chưa chọn đơn.</EmptyBlock>
                 )}
               </div>
             </div>

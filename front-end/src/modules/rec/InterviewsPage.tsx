@@ -9,7 +9,6 @@ import { fmtDateTime, shiftDate, todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { INTERVIEW_MODES } from '@/lib/labels';
 import { InterviewWeek } from './InterviewWeek';
-import { ScorecardDialog } from './ScorecardDialog';
 
 export interface InterviewRow {
   id: number;
@@ -31,14 +30,14 @@ const VIEWS = [
 export function InterviewsPage() {
   const { can } = useAuth();
   const navigate = useNavigate();
-  const [scoring, setScoring] = useState<number | null>(null);
   const [view, setView] = useState('week');
+  const openCard = (id: number) => navigate(`/tuyen-dung/phong-van/${id}/phieu`);
   const canScore = can('rec.evaluation', 'create');
   const query = useFetch<InterviewRow[]>(view === 'list' ? '/rec/interviews' : null, { from: shiftDate(todayText(), -14), to: shiftDate(todayText(), 30) });
   return (
     <>
       <PageHeader title="Lịch phỏng vấn" note={view === 'list' ? '14 ngày trước đến 30 ngày tới' : undefined} actions={<ViewSwitch value={view} onChange={setView} options={VIEWS} />} />
-      {view === 'week' ? <InterviewWeek onScore={canScore ? setScoring : undefined} /> : null}
+      {view === 'week' ? <InterviewWeek onScore={canScore ? openCard : undefined} /> : null}
       {view === 'list' ? (
         <Panel>
           <DataBlock query={query}>
@@ -56,13 +55,12 @@ export function InterviewsPage() {
                   { header: 'Hình thức', cell: (r) => INTERVIEW_MODES[r.mode] },
                   { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} /> },
                 ]}
-                actions={canScore ? (r) => (r.status === 'SCHEDULED' ? <Button size="sm" variant="ghost" onClick={() => setScoring(r.id)}>Phiếu phỏng vấn</Button> : null) : undefined}
+                actions={canScore ? (r) => (r.status === 'SCHEDULED' ? <Button size="sm" variant="ghost" onClick={() => openCard(r.id)}>Phiếu phỏng vấn</Button> : null) : undefined}
               />
             )}
           </DataBlock>
         </Panel>
       ) : null}
-      {scoring ? <ScorecardDialog interviewId={scoring} onClose={() => setScoring(null)} /> : null}
     </>
   );
 }

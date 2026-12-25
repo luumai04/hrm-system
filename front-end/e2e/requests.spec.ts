@@ -204,8 +204,8 @@ test.describe('Đơn từ: màn hình', () => {
     await expect(page).toHaveURL(/\/don-tu\/loai-don\/don\/\d+$/);
     await expect(page.getByText('Theo đơn gốc: Làm thêm giờ')).toBeVisible();
     await page.getByRole('tab', { name: 'Quy trình duyệt' }).click();
-    await expect(page.getByText('Cấp 1:')).toBeVisible();
-    await page.getByRole('button', { name: 'Xóa' }).click();
+    await expect(page.getByRole('tabpanel').getByText('Cấp 1', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Xóa', exact: true }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Xóa' }).click();
     await expect(page).toHaveURL(/\/don-tu\/loai-don$/);
     await expect(row('OT ngày lễ')).toHaveCount(0);

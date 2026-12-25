@@ -175,7 +175,7 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
           <div className="bg-muted mt-3 space-y-3 rounded-lg p-3">
             <div>
               <p className="text-sm font-medium">Bản AI làm rõ (chưa lưu)</p>
-              <p className="text-muted-foreground text-xs">Chỉ là gợi ý: bỏ tick dòng không dùng. Phần không tick dòng nào giữ nguyên bản nháp; sau khi dùng vẫn sửa tay được trước khi lưu.</p>
+              <p className="text-muted-foreground text-xs">Phần không tick dòng nào giữ nguyên bản nháp.</p>
             </div>
             {picked
               ? JD_PARTS.map(({ key, label }) => {

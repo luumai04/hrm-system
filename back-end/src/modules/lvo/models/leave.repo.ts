@@ -8,7 +8,6 @@ import type { DaySession, LedgerKind } from './policy.ts';
 export type LeaveTypeInput = Omit<typeof leaveTypes.$inferInsert, 'id' | 'status' | 'isSystem'>;
 
 export const listTypes = (status?: ActiveStatus) => db().select().from(leaveTypes).where(status ? eq(leaveTypes.status, status) : undefined).orderBy(asc(leaveTypes.code));
-export const typesUsingWorkflow = async (workflowId: number) => (await db().select({ name: leaveTypes.name }).from(leaveTypes).where(eq(leaveTypes.workflowId, workflowId))).map((r) => r.name);
 // Loại gốc của đơn nghỉ là Nghỉ phép năm (chủ dự án chốt 22/12/2026): chạy mỗi lần khởi động để bản cài cũ cũng đúng.
 export const markSystemType = (code: string) => db().update(leaveTypes).set({ isSystem: sql`${leaveTypes.code} = ${code}` });
 export const typeUsed = async (typeId: number) => Boolean(await first(db().select({ id: leaveRequests.id }).from(leaveRequests).where(eq(leaveRequests.typeId, typeId)).limit(1)));

@@ -83,7 +83,7 @@ function Balances() {
 export function BalancesPage() {
   return (
     <>
-      <PageHeader title="Quỹ phép" note="Số dư phép năm của nhân viên. Chính sách cấp phép cấu hình ở mục Cấu hình chung." />
+      <PageHeader title="Quỹ phép" />
       <Balances />
     </>
   );

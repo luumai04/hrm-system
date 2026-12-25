@@ -248,7 +248,6 @@ export function SchedulePage() {
     <>
       <PageHeader
         title="Phân ca"
-        note="Kéo ca mẫu vào ô để phân ca, kéo ô để di chuyển, giữ Ctrl để sao chép. Bấm vào ô để chọn ca."
         actions={
           canAssign ? (
             <>

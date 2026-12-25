@@ -18,7 +18,6 @@ export interface LeaveType {
   requireAttachment: boolean;
   description: string | null;
   status: string;
-  workflowId: number | null;
   isSystem: boolean;
   deletable: boolean;
 }
@@ -28,8 +27,6 @@ export interface RequestType {
   code: string;
   name: string;
   base: RequestKind;
-  workflowId: number;
-  workflowName: string;
   description: string | null;
   status: string;
   isSystem: boolean;
@@ -46,7 +43,6 @@ export interface TypeRow {
   isSystem: boolean;
   deletable: boolean;
   status: string;
-  workflow: string;
   leave?: LeaveType;
   other?: RequestType;
 }
@@ -56,15 +52,12 @@ interface Group {
   kinds: string[];
 }
 
-const DEFAULT_WORKFLOW = 'Quy trình mặc định';
-
 // Xếp theo nhóm, rồi đơn gốc trong nhóm; loại gốc đứng đầu đơn gốc của nó, sau đó theo mã.
-export function typeRows(leaves: LeaveType[], others: RequestType[], workflows: { id: number; name: string; defaultFor?: string | null }[], groups: Group[]): TypeRow[] {
-  const defaultLeave = workflows.find((w) => w.defaultFor === 'leave')?.name ?? DEFAULT_WORKFLOW;
+export function typeRows(leaves: LeaveType[], others: RequestType[], groups: Group[]): TypeRow[] {
   const groupOf = (base: string) => groups.find((g) => g.kinds.includes(base));
   const rows: TypeRow[] = [
-    ...leaves.map((t): TypeRow => ({ kind: 'leave', id: t.id, code: t.code, name: t.name, base: 'leave', group: groupOf('leave')?.label ?? '', isSystem: t.isSystem, deletable: t.deletable, status: t.status, workflow: workflows.find((w) => w.id === t.workflowId)?.name ?? defaultLeave, leave: t })),
-    ...others.map((t): TypeRow => ({ kind: 'request', id: t.id, code: t.code, name: t.name, base: t.base, group: groupOf(t.base)?.label ?? '', isSystem: t.isSystem, deletable: t.deletable, status: t.status, workflow: t.workflowName, other: t })),
+    ...leaves.map((t): TypeRow => ({ kind: 'leave', id: t.id, code: t.code, name: t.name, base: 'leave', group: groupOf('leave')?.label ?? '', isSystem: t.isSystem, deletable: t.deletable, status: t.status, leave: t })),
+    ...others.map((t): TypeRow => ({ kind: 'request', id: t.id, code: t.code, name: t.name, base: t.base, group: groupOf(t.base)?.label ?? '', isSystem: t.isSystem, deletable: t.deletable, status: t.status, other: t })),
   ];
   const order = (r: TypeRow) => {
     const g = groups.findIndex((x) => x.kinds.includes(r.base));

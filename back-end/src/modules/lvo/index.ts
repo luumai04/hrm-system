@@ -5,7 +5,7 @@ import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings } from '../../shared/settings.ts';
 import type { AbsencePort, AttApi, LocationPort } from '../att/index.ts';
-import { createApprovalController, inScope, type ApprovalType, type CoreApi } from '../core/index.ts';
+import { createApprovalController, defaultWorkflowId, inScope, requestTypeWorkflowIds, separateWorkflows, type ApprovalType, type CoreApi } from '../core/index.ts';
 import { lvoEffects } from './effects/index.ts';
 import { createLvoTools } from './controllers/agent-tools.ts';
 import { createBalanceController } from './controllers/balance.controller.ts';
@@ -114,8 +114,6 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   };
 
   const location: LocationPort = { matchSite: locations.matchSite, placeOf: locations.placeOf };
-  // container.ts nối vào WorkflowUsagePort của CORE: không xóa quy trình duyệt loại nghỉ đang dùng.
-  const workflowUsage = { leaveTypesUsing: leaveRepo.typesUsingWorkflow };
   // REC-04: container.ts nối vào AvailabilityPort của REC.
   const availability = { workingWindows: staffing.workingWindows };
 
@@ -131,6 +129,8 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
         if (!(await leaveRepo.findTypeByCode(type.code))) await leaveRepo.insertType(type);
       }
       await leaveRepo.markSystemType(ANNUAL_CODE);
+      // Mỗi loại nghỉ có quy trình riêng (chốt 24/12/2026): quy trình đang dùng chung với loại đơn hay loại nghỉ khác thì chép ra.
+      await separateWorkflows(await leaveRepo.listTypes(), await requestTypeWorkflowIds(), await defaultWorkflowId('leave'), (id, workflowId) => leaveRepo.updateType(id, { workflowId }));
       // Loại nghỉ chưa có form thì dùng form mặc định của đơn nghỉ.
       await leaveForms.ensureForms();
     },
@@ -148,11 +148,10 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     }),
     jobs,
     absence,
-    workflowUsage,
     location,
     availability,
     // LVO mục 9.1: tool cho AI HR Agent.
-    tools: createLvoTools({ balance, types, leaves, onsite }),
+    tools: createLvoTools({ balance, types, leaves, onsite, leaveReport }),
     services: { balance, leaves, leaveForms, onsite, locations, staffing, types, leaveReport, requestCenter },
     api: {
       balance: balance.myBalance,

@@ -137,7 +137,6 @@ export function DocumentsPage() {
     <>
       <PageHeader
         title="Tài liệu công ty"
-        note="Nội quy, quy chế, quy định và thông tin chung của công ty."
         actions={manage ? <Button onClick={() => setDialog({ kind: 'create' })}><Plus />Đăng văn bản</Button> : null}
       />
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -197,12 +196,11 @@ export function DocumentsPage() {
                 )}
               />
             ) : (
-              <EmptyBlock>{q || category ? 'Không có văn bản phù hợp.' : manage ? 'Chưa có văn bản. Bấm Đăng văn bản để tải nội quy, quy chế lên.' : 'Công ty chưa đăng văn bản nào.'}</EmptyBlock>
+              <EmptyBlock>{q || category ? 'Không có văn bản phù hợp.' : manage ? 'Chưa có văn bản.' : 'Công ty chưa đăng văn bản nào.'}</EmptyBlock>
             )
           }
         </DataBlock>
       </Panel>
-      <p className="text-muted-foreground mt-3 text-xs">Sửa đổi văn bản bằng cách thêm phiên bản mới; bản cũ vẫn xem được trong lịch sử. Bấm vào văn bản để xem các phiên bản.</p>
 
       {opened ? <DocumentDetail id={opened} onClose={() => open(null)} /> : null}
       <FormDialog

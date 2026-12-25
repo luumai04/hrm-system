@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { defineTool } from '../../../shared/agent-tool.ts';
 import type { Actor } from '../../../shared/actor.ts';
-import { dmy, today } from '../../../shared/clock.ts';
+import { dmy, round2, today } from '../../../shared/clock.ts';
 import { fail } from '../../../shared/errors.ts';
 import { dateStr, id } from '../../../shared/http.ts';
 import { employeeIdOf, type RequestStatus } from '../../core/index.ts';
 import type { BalanceService } from '../services/balance.service.ts';
+import type { LeaveReportService } from '../services/leave-report.service.ts';
 import type { LeaveTypeService } from '../services/leave-type.service.ts';
 import type { LeaveService } from '../services/leave.service.ts';
 import type { OnsiteService } from '../services/onsite.service.ts';
@@ -15,6 +16,7 @@ interface Deps {
   types: LeaveTypeService;
   leaves: LeaveService;
   onsite: OnsiteService;
+  leaveReport: LeaveReportService;
 }
 
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED'] as const;
@@ -22,7 +24,7 @@ const SESSION_LABELS = { ALL: 'cả ngày', AM: 'buổi sáng', PM: 'buổi chi�
 
 // LVO mục 9.1. Trợ lý không duyệt, không điều chỉnh số dư, không tạo địa điểm, không GPS Check-in thay,
 // không trả lý do nghỉ và tọa độ GPS của người khác. Hủy đơn và tạo Onsite không mở cho trợ lý (chủ dự án chốt 13/12/2026).
-export function createLvoTools({ balance, types, leaves, onsite }: Deps) {
+export function createLvoTools({ balance, types, leaves, onsite, leaveReport }: Deps) {
   const leaveInput = z.object({
     leaveType: z.string().trim().min(1).describe('Mã hoặc tên loại nghỉ, lấy từ get_leave_types'),
     fromDate: dateStr,
@@ -65,13 +67,15 @@ export function createLvoTools({ balance, types, leaves, onsite }: Deps) {
     }),
     defineTool({
       name: 'get_leave_requests',
-      description: 'Đơn nghỉ trong năm theo trạng thái: của người hỏi và người họ được xem; waitingForMe = true là đơn đang chờ chính người hỏi duyệt.',
+      description: 'Đơn nghỉ theo trạng thái, từ đầu năm nay trở đi, gồm cả đơn cho năm sau (hoặc chỉ trong year): của người hỏi và người họ được xem; waitingForMe = true là đơn đang chờ chính người hỏi duyệt.',
       kind: 'READ',
       fn: 'lvo.leave',
       action: 'view',
       input: z.object({ status: z.enum(STATUSES).optional(), year: z.coerce.number().int().min(2000).max(2100).optional() }),
       async run(actor, input) {
-        const rows = await leaves.list(actor, { year: input.year ?? Number(today().slice(0, 4)), status: input.status as RequestStatus | undefined });
+        const all = await leaves.list(actor, { year: input.year, status: input.status as RequestStatus | undefined });
+        // Cuối năm thường có đơn đang chờ cho tháng 1: không nêu năm thì chỉ bỏ đơn của các năm trước.
+        const rows = input.year ? all : all.filter((r) => r.request.toDate >= `${today().slice(0, 4)}-01-01`);
         return Promise.all(
           rows.slice(0, 50).map(async (r) => ({
             code: r.request.code,
@@ -88,6 +92,32 @@ export function createLvoTools({ balance, types, leaves, onsite }: Deps) {
         );
       },
     }),
+    // Chủ dự án chốt 25/12/2026: mở báo cáo cho trợ lý, cùng số liệu và quyền với trang Báo cáo phép và vắng mặt.
+    defineTool({
+      name: 'get_leave_report',
+      description: 'Báo cáo phép và vắng mặt của năm: phép được cấp, đã dùng, còn lại; số ngày nghỉ đã duyệt theo tháng và theo phòng ban, chia theo loại; làm việc ngoài văn phòng (từ xa, đào tạo, Onsite) tính riêng. Có month thì phần theo phòng ban chỉ tính tháng đó. Đơn đang chờ duyệt xem bằng get_leave_requests.',
+      kind: 'READ',
+      fn: 'lvo.report',
+      action: 'view',
+      input: z.object({ year: z.coerce.number().int().min(2000).max(2100).optional(), month: z.coerce.number().int().min(1).max(12).optional(), departmentId: id.optional() }),
+      async run(actor, input) {
+        const report = await leaveReport.report(actor, input.year ?? Number(today().slice(0, 4)), input.departmentId);
+        const part = ({ facts, months }: Pick<typeof report, 'facts' | 'months'>) => {
+          const inMonth = facts.filter((f) => !input.month || Number(f.month.slice(5, 7)) === input.month);
+          const days = (rows: typeof facts) => round2(rows.reduce((sum, f) => sum + f.days, 0));
+          return {
+            byMonth: months.filter((m) => m.total),
+            byDepartment: [...Map.groupBy(inMonth, (f) => f.department)].map(([department, rows]) => ({
+              department,
+              people: new Set(rows.map((f) => f.employee)).size,
+              days: days(rows),
+              byType: Object.fromEntries([...Map.groupBy(rows, (f) => f.type)].map(([type, list]) => [type, days(list)])),
+            })),
+          };
+        };
+        return { year: report.year, month: input.month, totals: report.totals, types: [...report.types, ...report.away.types], leave: part(report), workingAway: part(report.away) };
+      },
+    }),
     defineTool({
       name: 'get_onsite_list',
       description: 'Yêu cầu Onsite của người hỏi hoặc Team trong khoảng ngày: địa điểm, ngày, người tham gia, trạng thái.',
@@ -102,7 +132,7 @@ export function createLvoTools({ balance, types, leaves, onsite }: Deps) {
     }),
     defineTool({
       name: 'create_leave_request',
-      description: 'Tạo đơn nghỉ cho chính người hỏi. Không đính kèm được file: loại nghỉ bắt buộc minh chứng phải tạo trên màn hình Đơn từ. Hệ thống hiện thẻ (loại, ngày, buổi, số ngày, số dư sau khi nghỉ) để người dùng xác nhận rồi mới gửi.',
+      description: 'Tạo đơn cho chính người hỏi với mọi loại trong get_leave_types: nghỉ phép năm, không lương, làm việc từ xa, đào tạo, hội nghị... Không đính kèm được file: loại nghỉ bắt buộc minh chứng phải tạo trên màn hình Đơn từ. Hệ thống hiện thẻ (loại, ngày, buổi, số ngày, số dư sau khi nghỉ) để người dùng xác nhận rồi mới gửi.',
       kind: 'WRITE',
       fn: 'lvo.leave',
       action: 'create',
@@ -112,12 +142,12 @@ export function createLvoTools({ balance, types, leaves, onsite }: Deps) {
         const preview = await leaves.check(actor, input);
         const sessionNote = (session: keyof typeof SESSION_LABELS) => (session === 'ALL' ? '' : ` (${SESSION_LABELS[session]})`);
         return {
-          title: 'Đơn nghỉ',
+          title: type.countsAsWork ? `Đơn ${type.name.charAt(0).toLowerCase()}${type.name.slice(1)}` : 'Đơn nghỉ',
           fields: [
-            { label: 'Loại nghỉ', value: type.name },
+            { label: type.countsAsWork ? 'Loại đơn' : 'Loại nghỉ', value: type.name },
             { label: 'Từ ngày', value: dmy(input.fromDate) + sessionNote(input.firstSession) },
             { label: 'Đến ngày', value: dmy(input.toDate) + (input.toDate === input.fromDate ? '' : sessionNote(input.lastSession)) },
-            { label: 'Số ngày nghỉ', value: `${preview.total} ngày` },
+            { label: type.countsAsWork ? 'Số ngày' : 'Số ngày nghỉ', value: `${preview.total} ngày` },
             ...(type.deductAnnual ? [{ label: 'Phép năm còn lại sau khi nghỉ', value: `${preview.afterLeave} ngày` }] : []),
             { label: 'Lý do', value: input.reason },
             { label: 'Người duyệt', value: preview.approvers.join(' → ') },

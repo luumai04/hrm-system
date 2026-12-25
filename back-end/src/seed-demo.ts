@@ -30,7 +30,7 @@ if ((await employees.list({ ...SYSTEM, perms: { 'core.employee': { view: true, c
 
 const actor: Actor = { ...SYSTEM, name: 'Dữ liệu mẫu', roles: ['HR', 'ADMIN'] };
 
-await org.updateCompany(actor, { name: 'Công ty TNHH Phần mềm Sao Mai', taxCode: '0312345678', address: '12 Duy Tân, Cầu Giấy, Hà Nội', phone: '02437123456', email: 'lienhe@saomai.vn' });
+await org.updateCompany(actor, { name: 'Công ty Cổ phần Future', taxCode: '0312345678', address: '12 Duy Tân, Cầu Giấy, Hà Nội', phone: '02437123456', email: 'lienhe@future.vn' });
 
 const department = async (code: string, name: string, parentId: number | null = null) => (await org.createDepartment(actor, { code, name, parentId, headEmployeeId: null, description: null }))!;
 const position = async (name: string) => (await org.createPosition(actor, { name, description: null }))!;
@@ -73,25 +73,25 @@ async function person(fullName: string, email: string, gender: string, departmen
   return row;
 }
 
-const ceo = await person('Phan Thanh Tùng', 'tung.phan@saomai.vn', 'Nam', board.id, director.id, '2018-01-02', ['BOARD', 'EMPLOYEE']);
-const techLead = await person('Trần Quốc Bảo', 'bao.tran@saomai.vn', 'Nam', engineering.id, lead.id, '2019-05-06', ['MANAGER', 'INTERVIEWER', 'EMPLOYEE'], ceo.id);
-const salesLead = await person('Đỗ Khánh Linh', 'linh.do@saomai.vn', 'Nữ', sales.id, lead.id, '2021-03-01', ['MANAGER', 'EMPLOYEE'], ceo.id);
-const opsLead = await person('Mai Hồng Nhung', 'nhung.mai@saomai.vn', 'Nữ', operations.id, lead.id, '2019-09-16', ['MANAGER', 'EMPLOYEE'], ceo.id);
-const hr = await person('Lê Thu Hà', 'ha.le@saomai.vn', 'Nữ', people.id, hrOfficer.id, '2020-02-03', ['HR', 'EMPLOYEE'], opsLead.id);
-const devLead = await person('Ngô Thanh Sơn', 'son.ngo@saomai.vn', 'Nam', development.id, lead.id, '2020-07-20', ['MANAGER', 'INTERVIEWER', 'EMPLOYEE'], techLead.id);
+const ceo = await person('Phan Thanh Tùng', 'tung.phan@future.vn', 'Nam', board.id, director.id, '2018-01-02', ['BOARD', 'EMPLOYEE']);
+const techLead = await person('Trần Quốc Bảo', 'bao.tran@future.vn', 'Nam', engineering.id, lead.id, '2019-05-06', ['MANAGER', 'INTERVIEWER', 'EMPLOYEE'], ceo.id);
+const salesLead = await person('Đỗ Khánh Linh', 'linh.do@future.vn', 'Nữ', sales.id, lead.id, '2021-03-01', ['MANAGER', 'EMPLOYEE'], ceo.id);
+const opsLead = await person('Mai Hồng Nhung', 'nhung.mai@future.vn', 'Nữ', operations.id, lead.id, '2019-09-16', ['MANAGER', 'EMPLOYEE'], ceo.id);
+const hr = await person('Lê Thu Hà', 'ha.le@future.vn', 'Nữ', people.id, hrOfficer.id, '2020-02-03', ['HR', 'EMPLOYEE'], opsLead.id);
+const devLead = await person('Ngô Thanh Sơn', 'son.ngo@future.vn', 'Nam', development.id, lead.id, '2020-07-20', ['MANAGER', 'INTERVIEWER', 'EMPLOYEE'], techLead.id);
 
 const team = [
-  await person('Nguyễn Minh Anh', 'anh.nguyen@saomai.vn', 'Nữ', development.id, developer.id, '2022-08-01', ['EMPLOYEE'], techLead.id),
-  await person('Phạm Đức Long', 'long.pham@saomai.vn', 'Nam', development.id, developer.id, '2023-02-13', ['EMPLOYEE'], techLead.id),
-  await person('Vũ Hải Yến', 'yen.vu@saomai.vn', 'Nữ', quality.id, tester.id, '2023-09-04', ['EMPLOYEE'], techLead.id),
-  await person('Đinh Gia Bách', 'bach.dinh@saomai.vn', 'Nam', development.id, developer.id, '2024-03-11', ['EMPLOYEE'], devLead.id),
-  await person('Lương Mỹ Duyên', 'duyen.luong@saomai.vn', 'Nữ', development.id, developer.id, '2024-06-03', ['EMPLOYEE'], devLead.id),
-  await person('Cao Nhật Minh', 'minh.cao@saomai.vn', 'Nam', quality.id, tester.id, '2025-02-17', ['EMPLOYEE'], techLead.id),
-  await person('Hoàng Tuấn Kiệt', 'kiet.hoang@saomai.vn', 'Nam', northSales.id, salesman.id, '2022-11-07', ['EMPLOYEE'], salesLead.id),
-  await person('Bùi Phương Thảo', 'thao.bui@saomai.vn', 'Nữ', southSales.id, salesman.id, '2024-01-15', ['EMPLOYEE'], salesLead.id),
-  await person('Tô Hoài Nam', 'nam.to@saomai.vn', 'Nam', northSales.id, salesman.id, '2024-10-07', ['EMPLOYEE'], salesLead.id),
-  await person('Trương Ngọc Mai', 'mai.truong@saomai.vn', 'Nữ', southSales.id, salesman.id, '2025-04-01', ['EMPLOYEE'], salesLead.id),
-  await person('Hồ Thị Lan', 'lan.ho@saomai.vn', 'Nữ', accounting.id, accountant.id, '2021-08-09', ['EMPLOYEE'], opsLead.id),
+  await person('Nguyễn Minh Anh', 'anh.nguyen@future.vn', 'Nữ', development.id, developer.id, '2022-08-01', ['EMPLOYEE'], techLead.id),
+  await person('Phạm Đức Long', 'long.pham@future.vn', 'Nam', development.id, developer.id, '2023-02-13', ['EMPLOYEE'], techLead.id),
+  await person('Vũ Hải Yến', 'yen.vu@future.vn', 'Nữ', quality.id, tester.id, '2023-09-04', ['EMPLOYEE'], techLead.id),
+  await person('Đinh Gia Bách', 'bach.dinh@future.vn', 'Nam', development.id, developer.id, '2024-03-11', ['EMPLOYEE'], devLead.id),
+  await person('Lương Mỹ Duyên', 'duyen.luong@future.vn', 'Nữ', development.id, developer.id, '2024-06-03', ['EMPLOYEE'], devLead.id),
+  await person('Cao Nhật Minh', 'minh.cao@future.vn', 'Nam', quality.id, tester.id, '2025-02-17', ['EMPLOYEE'], techLead.id),
+  await person('Hoàng Tuấn Kiệt', 'kiet.hoang@future.vn', 'Nam', northSales.id, salesman.id, '2022-11-07', ['EMPLOYEE'], salesLead.id),
+  await person('Bùi Phương Thảo', 'thao.bui@future.vn', 'Nữ', southSales.id, salesman.id, '2024-01-15', ['EMPLOYEE'], salesLead.id),
+  await person('Tô Hoài Nam', 'nam.to@future.vn', 'Nam', northSales.id, salesman.id, '2024-10-07', ['EMPLOYEE'], salesLead.id),
+  await person('Trương Ngọc Mai', 'mai.truong@future.vn', 'Nữ', southSales.id, salesman.id, '2025-04-01', ['EMPLOYEE'], salesLead.id),
+  await person('Hồ Thị Lan', 'lan.ho@future.vn', 'Nữ', accounting.id, accountant.id, '2021-08-09', ['EMPLOYEE'], opsLead.id),
 ];
 const staff = [ceo, techLead, salesLead, opsLead, hr, devLead, ...team];
 
@@ -120,7 +120,7 @@ const actorOf = async (email: string) => loadActor((await accounts.findUserByEma
 await calendar.initYear(actor, Number(today().slice(0, 4)));
 await balance.runDailyJobs();
 
-const headOffice = await locations.create(actor, { name: 'Văn phòng Sao Mai', address: '12 Duy Tân, Cầu Giấy, Hà Nội', lat: 21.0306, lng: 105.7839, radius: 150, forAttendance: true });
+const headOffice = await locations.create(actor, { name: 'Văn phòng Future', address: '12 Duy Tân, Cầu Giấy, Hà Nội', lat: 21.0306, lng: 105.7839, radius: 150, forAttendance: true });
 
 // Lượt chấm giả lập từ đầu tháng đến hôm qua, có vài ngày đi muộn và quên chấm cho giống thực tế.
 const monthStart = `${today().slice(0, 7)}-01`;
@@ -147,11 +147,11 @@ if (weekday(today()) <= 5) {
 }
 
 const annual = (await leaves.types()).find((t) => t.code === 'P')!;
-const anh = await actorOf('anh.nguyen@saomai.vn');
-const long = await actorOf('long.pham@saomai.vn');
-const yen = await actorOf('yen.vu@saomai.vn');
-const bao = await actorOf('bao.tran@saomai.vn');
-const ha = await actorOf('ha.le@saomai.vn');
+const anh = await actorOf('anh.nguyen@future.vn');
+const long = await actorOf('long.pham@future.vn');
+const yen = await actorOf('yen.vu@future.vn');
+const bao = await actorOf('bao.tran@future.vn');
+const ha = await actorOf('ha.le@future.vn');
 // Ngày làm việc thứ n tính từ hôm nay.
 const nextWorkday = (count: number) => {
   let date = today();
@@ -166,7 +166,7 @@ const leaveInput = (date: string, reason: string) => ({ typeId: annual.id, fromD
 const approved = await leaves.createDefault(long, leaveInput(nextWorkday(3), 'Về quê có việc gia đình'));
 await leaves.approve(bao, approved.id);
 await leaves.createDefault(anh, leaveInput(nextWorkday(5), 'Đưa con đi khám'));
-await leaves.createDefault(await actorOf('minh.cao@saomai.vn'), leaveInput(nextWorkday(4), 'Giải quyết thủ tục hành chính'));
+await leaves.createDefault(await actorOf('minh.cao@future.vn'), leaveInput(nextWorkday(4), 'Giải quyết thủ tục hành chính'));
 await ot.createDefault(yen, { date: nextWorkday(1), startTime: '17:30', endTime: '19:30', reason: 'Kiểm thử trước khi phát hành' });
 
 const yesterday = addDays(today(), -1);
@@ -248,9 +248,9 @@ const upcoming = await interviews.create(ha, finalist.id, { name: 'Phỏng vấn
 await interviews.assignScorecards(ha, upcoming.id);
 
 console.log(`Đã tạo dữ liệu mẫu. Đăng nhập bằng mật khẩu ${PASSWORD}:`);
-console.log('  Ban giám đốc: tung.phan@saomai.vn');
-console.log('  HR:       ha.le@saomai.vn');
-console.log('  Manager:  bao.tran@saomai.vn');
-console.log('  Employee: anh.nguyen@saomai.vn');
+console.log('  Ban giám đốc: tung.phan@future.vn');
+console.log('  HR:       ha.le@future.vn');
+console.log('  Manager:  bao.tran@future.vn');
+console.log('  Employee: anh.nguyen@future.vn');
 await closeDb();
 process.exit(0);

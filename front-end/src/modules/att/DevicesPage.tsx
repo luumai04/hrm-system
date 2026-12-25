@@ -55,7 +55,7 @@ export function DevicesPage() {
 
   return (
     <>
-      <PageHeader title="Thiết bị chấm công" note="Khóa API cho máy chấm công hoặc phần mềm bên thứ 3 tự gửi lượt chấm vào hệ thống." actions={can('att.device', 'create') ? <Button onClick={() => setCreating(true)}><Plus />Tạo khóa API</Button> : null} />
+      <PageHeader title="Thiết bị chấm công" actions={can('att.device', 'create') ? <Button onClick={() => setCreating(true)}><Plus />Tạo khóa API</Button> : null} />
       <div className="space-y-4">
         {!deviceMode ? (
           <p className="tone-warn rounded-lg px-4 py-3">
@@ -90,7 +90,7 @@ export function DevicesPage() {
           <pre className="code bg-muted overflow-x-auto rounded-lg p-3 text-xs">{EXAMPLE}</pre>
         </Panel>
       </div>
-      <FormDialog open={creating} onOpenChange={setCreating} title="Tạo khóa API" description="Mỗi máy hoặc phần mềm nên có một khóa riêng để thu hồi được khi cần." submitLabel="Tạo khóa" busy={create.isPending} fields={[{ name: 'name', label: 'Tên thiết bị', required: true, placeholder: 'Ví dụ: Máy cổng chính tầng 1' }]} onSubmit={(v) => create.mutate(v)} />
+      <FormDialog open={creating} onOpenChange={setCreating} title="Tạo khóa API" submitLabel="Tạo khóa" busy={create.isPending} fields={[{ name: 'name', label: 'Tên thiết bị', required: true, placeholder: 'Ví dụ: Máy cổng chính tầng 1' }]} onSubmit={(v) => create.mutate(v)} />
       <Dialog open={Boolean(created)} onOpenChange={(open) => !open && setCreated(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

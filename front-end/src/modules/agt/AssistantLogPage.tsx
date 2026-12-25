@@ -44,7 +44,7 @@ export function AssistantLogPage() {
 
   return (
     <>
-      <PageHeader title="Nhật ký trợ lý AI" note="Mỗi dòng là một lần trợ lý tra cứu hoặc tạo đơn thay người dùng. Nội dung hội thoại không hiển thị ở đây." />
+      <PageHeader title="Nhật ký trợ lý AI" note="Nội dung hội thoại không hiển thị ở đây." />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm">
           Từ

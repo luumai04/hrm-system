@@ -3,11 +3,13 @@ import { useMemo, useState } from 'react';
 import { FilterSelect } from '@/components/data/form';
 import { toOptions, WORK_TYPES } from '@/lib/labels';
 import { DataBlock, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
+import { Count } from '@/components/data/bars';
 import { DataTable } from '@/components/data/table';
 import { distinctOf, sumOf, type Dimension, type Measure } from '@/components/report/pivot';
 import { ReportExplorer } from '@/components/report/ReportExplorer';
 import { fmtDate, fmtNumber, todayText } from '@/lib/format';
 import { useFetch, useOptions } from '@/lib/hooks';
+import { FilterBar } from './PeriodSelect';
 
 interface BalanceRow {
   employeeId: number;
@@ -57,7 +59,7 @@ const AWAY_MEASURES: Measure<LeaveFact>[] = [
   { key: 'people', label: 'Số người', unit: 'người', digits: 0, value: distinctOf((f) => f.employee) },
 ];
 
-const days = (value: number) => <span className="num">{fmtNumber(value)}</span>;
+const days = (value: number) => <Count value={value} />;
 
 function BalanceTable({ rows }: { rows: BalanceRow[] }) {
   return (
@@ -77,14 +79,25 @@ function BalanceTable({ rows }: { rows: BalanceRow[] }) {
             ),
           },
           { header: 'Phòng ban', cell: (b) => b.departmentName },
-          { header: 'Được cấp', align: 'right', cell: (b) => days(b.granted) },
-          { header: 'Chuyển từ năm trước', align: 'right', cell: (b) => days(b.carry) },
-          { header: 'Đã dùng', align: 'right', cell: (b) => days(b.used) },
-          { header: 'Chờ duyệt', align: 'right', cell: (b) => days(b.held) },
-          { header: 'Còn lại', align: 'right', cell: (b) => <span className="num font-medium">{fmtNumber(b.available)}</span> },
+          { header: 'Được cấp', align: 'right', hideOnMobile: true, cell: (b) => days(b.granted) },
+          { header: 'Chuyển từ năm trước', align: 'right', hideOnMobile: true, cell: (b) => days(b.carry) },
+          { header: 'Đã dùng', align: 'right', hideOnMobile: true, cell: (b) => days(b.used) },
+          { header: 'Chờ duyệt', align: 'right', hideOnMobile: true, cell: (b) => days(b.held) },
+          {
+            header: 'Còn lại',
+            align: 'right',
+            cell: (b) => (
+              <>
+                <span className="sm:hidden">Còn </span>
+                <span className="num font-medium">{fmtNumber(b.available)}</span>
+                <span className="sm:hidden"> ngày, đã dùng {fmtNumber(b.used)}</span>
+              </>
+            ),
+          },
           {
             header: 'Phép chuyển năm còn',
             align: 'right',
+            hideOnMobile: true,
             cell: (b) =>
               b.carryLeft ? (
                 <span className="inline-flex items-center justify-end gap-2">
@@ -124,12 +137,12 @@ export function LeaveReportPage() {
   );
   return (
     <>
-      <PageHeader title="Báo cáo phép và vắng mặt" note="Số dư phép từng người và số ngày nghỉ đã duyệt theo tháng, chia theo loại đơn. Làm từ xa, đào tạo và Onsite là đi làm nên xem riêng ở mục Làm việc ngoài văn phòng." />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <FilterSelect value={year} onChange={setYear} options={years} placeholder="Năm" className="w-36" />
-        <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" className="w-60" />
-        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi hình thức" />
-      </div>
+      <PageHeader title="Báo cáo phép và vắng mặt" note="Số ngày nghỉ đã duyệt theo tháng và số dư phép từng người. Làm từ xa, đào tạo, Onsite xem ở mục Làm việc ngoài văn phòng." />
+      <FilterBar>
+        <FilterSelect value={year} onChange={setYear} options={years} placeholder="Năm" className="w-full sm:w-36" />
+        <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" className="w-full sm:w-60" />
+        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi hình thức" className="w-full sm:w-44" />
+      </FilterBar>
       <DataBlock query={query} rows={6}>
         {(data) => (
           <div className="space-y-4">

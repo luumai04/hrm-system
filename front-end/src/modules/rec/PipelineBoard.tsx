@@ -139,8 +139,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
 
   return (
     <>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-muted-foreground text-xs">{canMove ? 'Kéo thẻ sang cột khác hoặc bấm ⋯ trên thẻ để chuyển giai đoạn.' : null}</span>
+      <div className="mb-2 flex items-center justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={() => setSortAi(!sortAi)}>{sortAi ? 'Bỏ sắp xếp' : 'Sắp xếp theo điểm AI'}</Button>
       </div>
       {!has ? <EmptyBlock>{empty}</EmptyBlock> : null}

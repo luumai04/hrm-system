@@ -8,6 +8,7 @@ import { overloadAlerts, workStreak } from '../src/modules/home/models/policy.ts
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { files, notifications } from '../src/shared/schema.ts';
+import { runDailyJobs } from '../src/shared/scheduler.ts';
 import { saveSetting } from '../src/shared/settings.ts';
 import { actorOf, boot, closeDb, expectCode, orgFixture, sendAdjustment, SYSTEM_HR } from './helpers.ts';
 
@@ -220,6 +221,25 @@ test('HOME-01: tin đính kèm ảnh, PDF, Word, Excel; tối đa 5 file mỗi f
   assert.equal((await db().select().from(files).where(and(eq(files.ownerType, 'announcement'), eq(files.ownerId, row.id)))).length, 0);
 });
 
+test('HOME-01: tin hết hạn vẫn xem lại được, nằm dưới tin còn hạn theo ngày đăng; tin phòng khác vẫn không thấy', async () => {
+  setClock('2026-11-04 08:00:00');
+  const photo = { buffer: Buffer.alloc(1024, 1), originalname: 'anh.jpg', mimetype: 'image/jpeg', size: 1024 } as Express.Multer.File;
+  const post = async (title: string, visibleUntil: string | null, pinned = false, departmentIds: number[] = []) => news().create(await hr(), { title, body: 'x', pinned, departmentIds, visibleUntil }, [photo]);
+  const other = (await c.modules.core.services.org.createDepartment(SYSTEM_HR, { code: 'PL', name: 'Pháp lý', parentId: null, headEmployeeId: null, description: null }))!;
+  const old = await post('Cũ 1, có ghim', '2026-11-05', true);
+  await post('Cũ 2', '2026-11-05');
+  const hidden = await post('Cũ của Pháp lý', '2026-11-05', false, [other.id]);
+  await post('Còn hạn', null);
+  await post('Còn hạn, ghim', '2026-11-30', true);
+  setClock('2026-11-06 08:00:00');
+
+  const mine = ['Cũ 1, có ghim', 'Cũ 2', 'Cũ của Pháp lý', 'Còn hạn', 'Còn hạn, ghim'];
+  const seen = (await news().list(await staff())).filter((a) => mine.includes(a.title));
+  assert.deepEqual(seen.map((a) => [a.title, a.expired]), [['Còn hạn, ghim', false], ['Còn hạn', false], ['Cũ 2', true], ['Cũ 1, có ghim', true]]);
+  assert.equal(await news().canReadFile(await staff(), old.id), true);
+  assert.equal(await news().canReadFile(await staff(), hidden.id), false);
+});
+
 test('Tài liệu công ty: HR đăng PDF, Word; phiên bản mới thay bản hiện hành theo ngày hiệu lực; tự đăng tin; ngừng áp dụng thì nhân viên không thấy', async () => {
   const docs = () => c.modules.core.services.documents;
   const file = (name: string, mimetype: string, size = 2048) => ({ buffer: Buffer.alloc(size, 1), originalname: name, mimetype, size }) as Express.Multer.File;
@@ -259,4 +279,18 @@ test('Tài liệu công ty: HR đăng PDF, Word; phiên bản mới thay bản h
 
   await docs().remove(await hr(), created.id);
   assert.equal((await db().select().from(files).where(and(eq(files.ownerType, 'company-document'), eq(files.ownerId, created.id)))).length, 0);
+});
+
+test('Tổng quan: vừa sang ngày mới đã có số người có ca hôm nay, không đợi nhịp chạy 5 phút; Thứ Bảy thì không ai có ca', async () => {
+  setClock('2026-11-10 00:01:00');
+  await runDailyJobs(c.modules.att.jobs);
+  const { working, notIn } = await home().absentToday(await manager());
+  assert.ok(working > 0);
+  assert.equal(notIn.length, working);
+  assert.equal((await home().attendanceTrend(await manager())).at(-1)!.notIn, working);
+
+  setClock('2026-11-14 00:01:00');
+  await runDailyJobs(c.modules.att.jobs);
+  assert.equal((await home().absentToday(await manager())).working, 0);
+  setClock('2026-11-02 08:00:00');
 });

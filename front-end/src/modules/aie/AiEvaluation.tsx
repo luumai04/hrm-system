@@ -228,7 +228,7 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
               </div>
 
               {data.hiddenUntilSubmit ? <p className="text-muted-foreground">Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Kết quả AI hiện sau khi bạn nộp phiếu, để đánh giá không bị ảnh hưởng.</p> : null}
-              {!status && !data.hiddenUntilSubmit ? <p className="text-muted-foreground">{data.canManage ? 'Hồ sơ chưa được phân tích. Bấm Phân tích để AI đọc CV, ẩn thông tin cá nhân và chấm theo bộ tiêu chí của vị trí.' : 'Chưa có kết quả đã xác nhận.'}</p> : null}
+              {!status && !data.hiddenUntilSubmit ? <p className="text-muted-foreground">{data.canManage ? 'Hồ sơ chưa được phân tích.' : 'Chưa có kết quả đã xác nhận.'}</p> : null}
               {status && WAITING_TEXT[status] ? <p className="text-muted-foreground">{WAITING_TEXT[status]}</p> : null}
               {status === 'FAILED' && evaluation?.errorMessage ? <ErrorBlock message={evaluation.errorMessage} /> : null}
               {document?.profileSummary ? (

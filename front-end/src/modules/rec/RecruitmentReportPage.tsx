@@ -1,12 +1,13 @@
 import { BriefcaseBusiness, Clock, MailCheck, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { FilterSelect } from '@/components/data/form';
-import { BarRow } from '@/components/data/bars';
+import { BarRow, Count } from '@/components/data/bars';
 import { DataBlock, Dash, EmptyBlock, KpiStrip, PageHeader, Panel } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Input } from '@/components/ui/input';
 import { fmtNumber, shiftDate, todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
+import { FilterBar } from '../reports/PeriodSelect';
 
 // REC-07: báo cáo hiệu quả tuyển dụng theo hồ sơ nộp trong khoảng ngày. Một chuỗi số liệu mỗi khối nên dùng một màu.
 interface Report {
@@ -34,17 +35,17 @@ export function RecruitmentReportPage() {
   return (
     <>
       <PageHeader title="Báo cáo tuyển dụng" note="Tính theo hồ sơ nộp trong khoảng ngày đã chọn, kể cả hồ sơ đã bị loại hoặc rút." />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <FilterBar>
         <label className="flex items-center gap-2 text-sm">
           Từ
-          <Input type="date" className="h-8 w-40" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
+          <Input type="date" className="h-8 min-w-0 flex-1 sm:w-40 sm:flex-none" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
         </label>
         <label className="flex items-center gap-2 text-sm">
           đến
-          <Input type="date" className="h-8 w-40" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
+          <Input type="date" className="h-8 min-w-0 flex-1 sm:w-40 sm:flex-none" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
         </label>
-        <FilterSelect value={jobId} onChange={setJobId} options={(jobs.data ?? []).map((j) => ({ value: String(j.id), label: j.title }))} placeholder="Tất cả vị trí" className="w-60" />
-      </div>
+        <FilterSelect value={jobId} onChange={setJobId} options={(jobs.data ?? []).map((j) => ({ value: String(j.id), label: j.title }))} placeholder="Tất cả vị trí" className="col-span-2 w-full sm:w-60" />
+      </FilterBar>
       <DataBlock query={query} rows={6}>
         {(r) =>
           !r.total ? (
@@ -59,7 +60,7 @@ export function RecruitmentReportPage() {
                   { label: 'Tỷ lệ nhận offer', value: pct(r.offers.acceptRate), note: `${r.offers.accepted}/${r.offers.accepted + r.offers.declined + r.offers.expired} offer đã có kết quả`, icon: MailCheck, tone: 'warn' },
                 ]}
               />
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Panel title="Phễu tuyển dụng">
                   <ol className="space-y-2.5">
                     {r.funnel.map((s) => (
@@ -69,29 +70,35 @@ export function RecruitmentReportPage() {
                   <p className="text-muted-foreground mt-3 text-xs">Hồ sơ bị loại hoặc rút vẫn tính ở các bước đã qua.</p>
                 </Panel>
                 <Panel title="Thư mời nhận việc">
-                  <ul className="space-y-2.5">
-                    {[
-                      { label: 'Đã nhận', value: r.offers.accepted },
-                      { label: 'Từ chối', value: r.offers.declined },
-                      { label: 'Hết hạn', value: r.offers.expired },
-                      { label: 'Đang chờ', value: r.offers.pending },
-                    ].map((o) => (
-                      <BarRow key={o.label} label={o.label} value={o.value} max={r.offers.sent} text={String(o.value)} hint={`${o.label}: ${o.value} trên ${r.offers.sent} thư đã gửi`} />
-                    ))}
-                  </ul>
-                  <p className="text-muted-foreground mt-3 text-xs">Đã gửi {r.offers.sent} thư. Tỷ lệ nhận tính trên thư đã có kết quả (nhận, từ chối, hết hạn).</p>
+                  {!r.offers.sent ? (
+                    <p className="text-muted-foreground text-sm">Chưa gửi thư mời nào trong khoảng ngày này.</p>
+                  ) : (
+                    <>
+                      <ul className="space-y-2.5">
+                        {[
+                          { label: 'Đã nhận', value: r.offers.accepted },
+                          { label: 'Từ chối', value: r.offers.declined },
+                          { label: 'Hết hạn', value: r.offers.expired },
+                          { label: 'Đang chờ', value: r.offers.pending },
+                        ].map((o) => (
+                          <BarRow key={o.label} label={o.label} value={o.value} max={r.offers.sent} text={String(o.value)} hint={`${o.label}: ${o.value} trên ${r.offers.sent} thư đã gửi`} />
+                        ))}
+                      </ul>
+                      <p className="text-muted-foreground mt-3 text-xs">Đã gửi {r.offers.sent} thư. Tỷ lệ nhận tính trên thư đã có kết quả (nhận, từ chối, hết hạn).</p>
+                    </>
+                  )}
                 </Panel>
               </div>
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Panel title="Nguồn ứng viên">
                   <DataTable
                     rows={r.sources}
                     rowKey={(s) => s.source}
                     columns={[
                       { header: 'Nguồn', primary: true, cell: (s) => s.source },
-                      { header: 'Hồ sơ', align: 'right', cell: (s) => <span className="num">{s.applications}</span> },
-                      { header: 'Tới phỏng vấn', align: 'right', cell: (s) => <span className="num">{s.interviewed}</span> },
-                      { header: 'Đã tuyển', align: 'right', cell: (s) => <span className="num font-medium">{s.hired}</span> },
+                      { header: 'Hồ sơ', align: 'right', cell: (s) => <Count value={s.applications} /> },
+                      { header: 'Tới phỏng vấn', align: 'right', cell: (s) => <Count value={s.interviewed} /> },
+                      { header: 'Đã tuyển', align: 'right', cell: (s) => <Count value={s.hired} strong /> },
                       { header: 'Tỷ lệ tuyển', align: 'right', cell: (s) => <span className="num">{pct(s.hireRate)}</span> },
                     ]}
                   />
@@ -126,10 +133,10 @@ export function RecruitmentReportPage() {
                   rowKey={(j) => j.jobId}
                   columns={[
                     { header: 'Vị trí', primary: true, cell: (j) => j.jobTitle },
-                    { header: 'Hồ sơ', align: 'right', cell: (j) => <span className="num">{j.applications}</span> },
-                    { header: 'Phỏng vấn', align: 'right', cell: (j) => <span className="num">{j.interviewed}</span> },
-                    { header: 'Đề nghị', align: 'right', cell: (j) => <span className="num">{j.offered}</span> },
-                    { header: 'Đã tuyển', align: 'right', cell: (j) => <span className="num font-medium">{j.hired}</span> },
+                    { header: 'Hồ sơ', align: 'right', cell: (j) => <Count value={j.applications} /> },
+                    { header: 'Phỏng vấn', align: 'right', cell: (j) => <Count value={j.interviewed} /> },
+                    { header: 'Đề nghị', align: 'right', cell: (j) => <Count value={j.offered} /> },
+                    { header: 'Đã tuyển', align: 'right', cell: (j) => <Count value={j.hired} strong /> },
                     { header: 'Ngày tuyển TB', align: 'right', cell: (j) => (j.avgDaysToHire === null ? <Dash /> : <span className="num">{fmtNumber(j.avgDaysToHire, 1)}</span>) },
                   ]}
                 />

@@ -401,3 +401,10 @@ test('aie-7: lý do, tóm tắt bỏ số dòng CV mô hình chép vào, điểm
   assert.equal(cleanReason('Có viết SRS tại dòng [7], [8] và vẽ BPMN ([9]-[11]).'), 'Có viết SRS và vẽ BPMN.');
   assert.equal(cleanReason('Ứng viên đạt 72.5/100, mô hình hóa quy trình bằng BPMN 2.0 từ năm 2023 (2 năm).'), 'Ứng viên đạt 72,5/100, mô hình hóa quy trình bằng BPMN 2.0 từ năm 2023 (2 năm).');
 });
+
+test('Tổng hợp phiếu phỏng vấn: đề xuất gửi cho mô hình bằng tiếng Việt, không gửi mã PASS, FAIL, CONSIDER', async () => {
+  const { interviewSummaryPrompt } = await import('../src/modules/aie/services/prompts.ts');
+  const card = (recommendation: string | null) => ({ label: 'A', recommendation, comment: 'Ổn', items: [] });
+  const { user } = interviewSummaryPrompt([card('PASS'), card('CONSIDER'), card('FAIL'), card(null)]);
+  assert.deepEqual([...user.matchAll(/đề xuất ([^)]+)\)/g)].map((m) => m[1]), ['Đạt', 'Cân nhắc', 'Không đạt', 'chưa có']);
+});

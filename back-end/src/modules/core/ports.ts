@@ -9,7 +9,3 @@ export interface PunchProfilePort {
   profile(employeeId: number): Promise<{ app: boolean; alwaysOnline: boolean; otMakeup: boolean }>;
 }
 
-// Port do CORE khai báo, LVO cài đặt: loại nghỉ nào đang dùng một quy trình duyệt, để không xóa quy trình đang dùng.
-export interface WorkflowUsagePort {
-  leaveTypesUsing(workflowId: number): Promise<string[]>;
-}

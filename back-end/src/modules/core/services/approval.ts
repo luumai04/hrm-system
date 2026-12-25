@@ -32,7 +32,7 @@ export const APPROVAL_TYPES: Record<ApprovalType, string> = { leave: 'Đơn ngh�
 export const GROUP_OF: Record<ApprovalType, RequestGroup> = { leave: 'ABSENCE', onsite: 'LOCATION', ot: 'ATTENDANCE', adjustment: 'ATTENDANCE', 'shift-change': 'ATTENDANCE', 'late-early': 'ATTENDANCE', resignation: 'HR', profile: 'HR', offer: 'HR', 'hiring-request': 'HR', proposal: 'PROPOSAL', 'hr-service': 'HR' };
 export const GROUP_LABELS: Record<RequestGroup, string> = { ABSENCE: 'Đơn vắng mặt', LOCATION: 'Địa điểm làm việc', ATTENDANCE: 'Đơn sửa công', HR: 'Đơn nhân sự', PROPOSAL: 'Đơn đề xuất' };
 export const APPROVER_KINDS: Record<ApproverKind, string> = { MANAGER: 'Quản lý trực tiếp', UPPER_MANAGER: 'Quản lý cấp trên', HEAD: 'Trưởng phòng', ROLE: 'Vai trò', EMPLOYEE: 'Người cụ thể' };
-export const LEVEL_MODES: Record<LevelMode, string> = { ANY: 'Một người duyệt là đủ', ALL: 'Tất cả cùng duyệt' };
+export const LEVEL_MODES: Record<LevelMode, string> = { SEQUENCE: 'Tất cả (lần lượt)', ANY: 'Hoặc (một người là đủ)', ALL: 'Song song (tất cả cùng duyệt)' };
 
 // Bảng chuyển trạng thái chung của yêu cầu (ATT mục 6.7, LVO mục 6.6).
 export const requestMachine = createStateMachine<RequestStatus, 'APPROVE' | 'REJECT' | 'CANCEL' | 'EXPIRE' | 'COMPLETE'>(
@@ -165,11 +165,6 @@ export async function requestTypeFor(type: ApprovalType, requestTypeId?: number 
   return row.id;
 }
 
-// Loại nghỉ (LVO) chọn quy trình duyệt từ danh mục.
-export async function assertWorkflow(workflowId: number | null | undefined) {
-  if (workflowId && !(await repo.findWorkflow(workflowId))) fail('VALIDATION', 'Hãy chọn quy trình duyệt.');
-}
-
 // --- Người duyệt từng cấp ---------------------------------------------------------
 
 async function chainOf(workflowId: number, employeeId: number, departmentId?: number, values?: RequestValues): Promise<ApprovalLevel[]> {
@@ -233,7 +228,7 @@ async function labeller(levels: ApprovalLevel[]) {
     kind: (s: ApproverSlot) => (s.kind === 'ROLE' ? (roleNames.get(s.roleId!) ?? APPROVER_KINDS.ROLE) : APPROVER_KINDS[s.kind]),
   };
 }
-const joinOf = (mode: LevelMode) => (mode === 'ANY' ? ' hoặc ' : ' và ');
+const joinOf = (mode: LevelMode) => (mode === 'ANY' ? ' hoặc ' : mode === 'SEQUENCE' ? ' rồi ' : ' và ');
 
 // Người duyệt từng cấp để hiện trước khi gửi đơn.
 export async function approverNames(workflowId: number, employeeId: number, departmentId?: number, values?: RequestValues) {
@@ -301,13 +296,23 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
       await spec.assertOpen(request);
       const keys = state.slots.map((s) => s.key);
       await log(actor, request, state.level, 'APPROVE', null, keys);
-      if (!isLevelDone(state.levels[state.level], new Set([...state.done, ...keys]))) {
+      const done = new Set([...state.done, ...keys]);
+      if (!isLevelDone(state.levels[state.level], done)) {
+        // Cấp lần lượt: báo người kế tiếp tới lượt.
+        if (state.levels[state.level].mode === 'SEQUENCE')
+          await notifyLevel(notifier, pendingSlots(state.levels[state.level], done), {
+            code: 'NTF-APPROVAL-01',
+            title: `${spec.title} chờ bạn duyệt (cấp ${state.level + 1}/${state.levels.length})`,
+            body: `${actor.name} đã duyệt phần của mình.`,
+            link: spec.link ?? '/don-tu',
+            email: true,
+          });
         await audit(actor, `Duyệt cấp ${state.level + 1} ${title} (chờ người cùng cấp)`, spec.fn, id, request.status, { level: state.level + 1 });
         return load(id);
       }
       if (!state.isLast) {
         const next = state.level + 1;
-        await notifyLevel(notifier, state.levels[next].slots, {
+        await notifyLevel(notifier, pendingSlots(state.levels[next], new Set()), {
           code: 'NTF-APPROVAL-01',
           title: `${spec.title} chờ bạn duyệt (cấp ${next + 1}/${state.levels.length})`,
           body: `${actor.name} đã duyệt cấp ${next}.`,
@@ -410,6 +415,8 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
         const complete = legacyApproved || isLevelDone(level, approvedSlots(state.actions, index));
         const status = complete ? 'APPROVED' : rejected ? 'REJECTED' : request.status === 'PENDING' && index === state.level ? 'CURRENT' : 'WAITING';
         const decided = rejected ? [...approvals, rejected] : approvals;
+        // Cấp lần lượt: chỉ người đang tới lượt là CURRENT.
+        const waiting = new Set(pendingSlots(level, approvedSlots(state.actions, index)).map((s) => s.key));
         return {
           level: index + 1,
           mode: level.mode,
@@ -426,7 +433,7 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
               name: label.long(s),
               kindLabel: label.kind(s),
               // Cấp đã xong hoặc đã bị từ chối thì người chưa quyết không cần quyết nữa.
-              status: by?.action === 'REJECT' ? 'REJECTED' : by || legacyApproved ? 'APPROVED' : complete || rejected ? 'SKIPPED' : status === 'CURRENT' ? 'CURRENT' : 'WAITING',
+              status: by?.action === 'REJECT' ? 'REJECTED' : by || legacyApproved ? 'APPROVED' : complete || rejected ? 'SKIPPED' : status === 'CURRENT' && waiting.has(s.key) ? 'CURRENT' : 'WAITING',
               actorName: by?.actorName ?? null,
               at: by?.at ?? null,
             };
@@ -440,7 +447,7 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
   // Báo người duyệt cấp đầu khi đơn vừa gửi.
   async function notifySubmitted(request: R, notice: Notice) {
     const state = await stateOf(spec, request);
-    await notifyLevel(notifier, state.levels[0].slots, notice);
+    await notifyLevel(notifier, pendingSlots(state.levels[0], new Set()), notice);
   }
 
   return {

@@ -97,7 +97,6 @@ export function RequestPane({ item, onBack }: { item: RequestItem; onBack: () =>
         {t?.needsInfo ? (
           <p className="tone-warn rounded-lg px-3 py-2 text-sm">
             Người duyệt yêu cầu bổ sung: {t.actions.filter((a) => a.action === 'REQUEST_INFO').at(-1)?.note}
-            {t.canSupplement ? ' Bấm Bổ sung thông tin để trả lời.' : ''}
           </p>
         ) : null}
         <KeyValues

@@ -124,7 +124,12 @@ export const isLevelDone = (level: ApprovalLevel, done: Set<string>) =>
   done.has('*') || (level.mode === 'ANY' ? done.size > 0 : level.slots.every((s) => done.has(s.key)));
 
 // Cấp "một người là đủ": mọi phần đều còn chờ; cấp "tất cả": chỉ phần chưa ai duyệt.
-export const pendingSlots = (level: ApprovalLevel, done: Set<string>) => (level.mode === 'ANY' ? level.slots : level.slots.filter((s) => !done.has(s.key)));
+export function pendingSlots(level: ApprovalLevel, done: Set<string>) {
+  if (level.mode === 'ANY') return level.slots;
+  const left = level.slots.filter((s) => !done.has(s.key));
+  // Cấp lần lượt: chỉ người đầu tiên chưa duyệt tới lượt.
+  return level.mode === 'SEQUENCE' ? left.slice(0, 1) : left;
+}
 
 // Cấp hiện tại là cấp đầu tiên chưa xong; đang chờ bổ sung khi lần trao đổi gần nhất là yêu cầu bổ sung.
 export function approvalProgress(levels: ApprovalLevel[], actions: ActionLike[]) {

@@ -45,11 +45,10 @@ const formWith = (fields: Field[]) => {
   const template = core().formVersions.templateFor('onsite')!;
   return { form: { fields: [...template.form.fields, ...fields] }, binding: template.binding };
 };
-const typeInput = (code: string, name: string, workflowId: number, fields?: Field[]) => ({ code, name, base: 'onsite' as const, workflowId, description: null, status: 'ACTIVE' as const, ...(fields ? { form: formWith(fields) } : {}) });
+const typeInput = (code: string, name: string, fields?: Field[]) => ({ code, name, base: 'onsite' as const, description: null, status: 'ACTIVE' as const, ...(fields ? { form: formWith(fields) } : {}) });
 
 async function onsiteType(code: string, name: string, fields: Field[] = FIELDS) {
-  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'onsite')!.id;
-  return core().workflows.saveType(await hr(), null, typeInput(code, name, workflowId, fields));
+  return core().workflows.saveType(await hr(), null, typeInput(code, name, fields));
 }
 const customCount = async (typeId: number) => (await core().formVersions.current(typeId))!.form.fields.length - core().formVersions.templateFor('onsite')!.form.fields.length;
 
@@ -64,8 +63,7 @@ const upload = async (email: string) => {
 const readFile = async (email: string, fileId: number) => sendFile(await actorOf(email), fileId, { setHeader() {}, send() {} } as unknown as Response);
 
 test('HR khai trường cho loại đơn; cấu hình sai bị chặn, đổi trạng thái không làm mất trường', async () => {
-  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'onsite')!.id;
-  const save = async (fields: Field[]) => core().workflows.saveType(await hr(), null, typeInput('SAI', 'Loại sai', workflowId, fields));
+  const save = async (fields: Field[]) => core().workflows.saveType(await hr(), null, typeInput('SAI', 'Loại sai', fields));
   const text: Field = { key: 'a', label: 'Ghi chú', type: 'text', required: false };
   await expectCode('VALIDATION', () => save([text, { ...text, key: 'b' }]));
   await expectCode('VALIDATION', () => save([{ ...text, type: 'select', options: [] }]));
@@ -74,7 +72,7 @@ test('HR khai trường cho loại đơn; cấu hình sai bị chặn, đổi tr
   assert.equal((await core().workflows.listTypes()).some((t) => t.code === 'SAI'), false);
 
   const type = await onsiteType('CTA', 'Công tác A');
-  await core().workflows.saveType(await hr(), type.id, { ...typeInput('CTA', 'Công tác A', workflowId), status: 'INACTIVE' });
+  await core().workflows.saveType(await hr(), type.id, { ...typeInput('CTA', 'Công tác A'), status: 'INACTIVE' });
   const saved = (await core().workflows.listTypes()).find((t) => t.id === type.id)!;
   assert.equal(saved.status, 'INACTIVE');
   assert.equal(await customCount(type.id), FIELDS.length);
@@ -89,8 +87,7 @@ test('Gửi đơn: kiểm tra trường bắt buộc, giữ nguyên nội dung l
   await expectCode('VALIDATION', () => trip(type.id, '2026-12-21', { contact: '0901', budget: -5 }));
 
   const request = await trip(type.id, '2026-12-21', { contact: ' 0901234567 ', budget: 1500000, vehicle: 'Ô tô', handover: f.manager.id });
-  const workflowId = (await core().workflows.listTypes()).find((t) => t.id === type.id)!.workflowId;
-  await core().workflows.saveType(await hr(), type.id, typeInput('CTB', 'Công tác B', workflowId, [{ key: 'khac', label: 'Trường khác', type: 'text', required: false }]));
+  await core().workflows.saveType(await hr(), type.id, typeInput('CTB', 'Công tác B', [{ key: 'khac', label: 'Trường khác', type: 'text', required: false }]));
 
   const { fields } = await lvo().onsite.trail(await manager(), request.id);
   assert.deepEqual(
@@ -121,12 +118,8 @@ test('Trường chọn nhân viên chỉ gồm đồng nghiệp cùng phòng và
 });
 
 test('Cấp duyệt theo số tiền lấy từ trường tiền của đơn', async () => {
-  const workflow = await core().workflows.saveWorkflow(await hr(), null, {
-    name: 'Công tác tốn kém',
-    description: null,
-    levels: [level('ANY', { kind: 'MANAGER' }), { ...level('ANY', { kind: 'ROLE', roleId: await roleIdOf('BOARD') }), when: { field: 'amount', min: 20_000_000 } }],
-  });
-  const type = await core().workflows.saveType(await hr(), null, typeInput('CTC', 'Công tác C', workflow.id, FIELDS));
+  const type = await core().workflows.saveType(await hr(), null, typeInput('CTC', 'Công tác C', FIELDS));
+  await core().workflows.saveTypeWorkflow(await hr(), type.id, [level('ANY', { kind: 'MANAGER' }), { ...level('ANY', { kind: 'ROLE', roleId: await roleIdOf('BOARD') }), when: { field: 'amount', min: 20_000_000 } }]);
   const levels = async (date: string, budget?: number) => (await lvo().onsite.trail(await hr(), (await trip(type.id, date, { contact: '0901', budget })).id)).levels;
   assert.equal(await levels('2026-12-22', 5_000_000), 1);
   assert.equal(await levels('2026-12-23', 30_000_000), 2);
@@ -162,7 +155,6 @@ test('Loại nghỉ cũng khai được trường riêng', async () => {
     backdateDays: 0,
     maxDays: null,
     requireAttachment: false,
-    workflowId: null,
     description: null,
   });
   const template = core().formVersions.templateFor('leave')!;
@@ -199,8 +191,7 @@ test('Đơn sửa công và xin nghỉ việc dùng trường của loại hệ 
 });
 
 test('Đơn thuộc loại HR tạo hiện đúng tên loại ở danh sách và hộp duyệt', async () => {
-  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'ot')!.id;
-  const type = await core().workflows.saveType(await hr(), null, { code: 'OTDA', name: 'Làm thêm cho dự án', base: 'ot', workflowId, description: null, status: 'ACTIVE' });
+  const type = await core().workflows.saveType(await hr(), null, { code: 'OTDA', name: 'Làm thêm cho dự án', base: 'ot', description: null, status: 'ACTIVE' });
   const [row] = await sendOt(c, await staff(), { date: '2026-12-16', startTime: '18:00', endTime: '19:00', reason: 'Kịp tiến độ' }, type.id);
   const listed = (await lvo().requestCenter.list(await hr())).find((r) => r.kind === 'ot' && r.id === row.id)!;
   assert.equal(listed.title, 'Làm thêm cho dự án');
@@ -209,8 +200,7 @@ test('Đơn thuộc loại HR tạo hiện đúng tên loại ở danh sách và
 });
 
 test('Loại đi muộn do HR tạo: tên loại làm tiêu đề, loại và số phút vẫn hiện ở dòng chi tiết', async () => {
-  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'late-early')!.id;
-  const type = await core().workflows.saveType(await hr(), null, { code: 'MCT', name: 'Đi muộn do công tác', base: 'late-early', workflowId, description: null, status: 'ACTIVE' });
+  const type = await core().workflows.saveType(await hr(), null, { code: 'MCT', name: 'Đi muộn do công tác', base: 'late-early', description: null, status: 'ACTIVE' });
   const shiftId = 1;
   const own = await sendLateEarly(c, await staff(), { date: '2026-12-17', shiftId, kind: 'EARLY', minutes: 20, reason: 'Gặp khách' }, type.id);
   const system = await sendLateEarly(c, await staff(), { date: '2026-12-18', shiftId, kind: 'LATE', minutes: 15, reason: 'Kẹt xe' });
@@ -235,8 +225,7 @@ test('Sửa yêu cầu Onsite đang chờ: form theo phiên bản lúc gửi, c�
   const type = await onsiteType('CTS', 'Công tác sửa');
   const request = await trip(type.id, '2027-01-06', { contact: '0901', vehicle: 'Ô tô' });
   // HR đổi form sau khi gửi: hộp sửa vẫn theo phiên bản lúc gửi.
-  const workflowId = (await core().workflows.listTypes()).find((t) => t.id === type.id)!.workflowId;
-  await core().workflows.saveType(await hr(), type.id, typeInput('CTS', 'Công tác sửa', workflowId, [{ key: 'khac', label: 'Trường khác', type: 'text', required: false }]));
+  await core().workflows.saveType(await hr(), type.id, typeInput('CTS', 'Công tác sửa', [{ key: 'khac', label: 'Trường khác', type: 'text', required: false }]));
 
   const editing = await lvo().onsite.editForm(await staff(), request.id);
   assert.ok(editing.form.fields.some((f) => f.key === 'contact'));

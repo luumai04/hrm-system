@@ -32,8 +32,9 @@ export interface ApproverRef {
   roleId?: number | null;
   employeeId?: number | null;
 }
-// ANY: một người duyệt là đủ; ALL: mọi người trong cấp cùng duyệt.
-export type LevelMode = 'ANY' | 'ALL';
+// ANY: một người duyệt là đủ; ALL: mọi người trong cấp cùng duyệt (song song);
+// SEQUENCE: mọi người duyệt lần lượt theo thứ tự xếp (chủ dự án chốt 24/12/2026).
+export type LevelMode = 'ANY' | 'ALL' | 'SEQUENCE';
 // Rẽ nhánh (chốt 18/12/2026): cấp từ 2 trở đi có thể chỉ áp dụng khi số ngày nghỉ hoặc số tiền của đơn đạt ngưỡng.
 export type ConditionField = 'days' | 'amount';
 export interface LevelCondition {
@@ -288,10 +289,11 @@ export const approvalPolicies = pgTable('approval_policies', {
   steps: jsonb('steps').$type<ApprovalStep[]>().notNull(),
 });
 
-// Danh mục quy trình duyệt (chủ dự án chốt 13/12/2026): tối đa 5 cấp đi lần lượt, mỗi cấp nhiều người duyệt.
+// Quy trình duyệt (chủ dự án chốt 13/12/2026): tối đa 5 cấp đi lần lượt, mỗi cấp nhiều người duyệt.
+// Mỗi dòng thuộc đúng một loại đơn hoặc loại nghỉ (chốt 24/12/2026), tên chỉ để đọc nhật ký nên không cần duy nhất.
 export const approvalWorkflows = pgTable('approval_workflows', {
   id: serial('id').primaryKey(),
-  name: text('name').notNull().unique(),
+  name: text('name').notNull(),
   description: text('description'),
   levels: jsonb('levels').$type<WorkflowLevel[]>().notNull(),
   // Quy trình mặc định của một loại gốc: dùng cho đơn cũ và loại đơn chưa chọn quy trình, không xóa được.

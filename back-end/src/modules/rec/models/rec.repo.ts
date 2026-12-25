@@ -218,6 +218,7 @@ const interviewView = () =>
     .innerJoin(recApplications, eq(recApplications.id, recInterviews.applicationId))
     .innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId))
     .innerJoin(recJobs, eq(recJobs.id, recApplications.jobId));
+export const findInterviewView = (id: number) => first(interviewView().where(eq(recInterviews.id, id)));
 export const listInterviews = (scope: SQL | undefined, from: string, to: string) =>
   interviewView().where(and(scope, gte(recInterviews.startAt, `${from} 00:00:00`), lte(recInterviews.startAt, `${to} 23:59:59`))).orderBy(asc(recInterviews.startAt));
 export const interviewsAssignedTo = (employeeId: number) =>

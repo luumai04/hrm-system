@@ -217,7 +217,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               {can('core.profile_request') ? <ProfileRequestPanel employeeId={e.id} own={mine} /> : null}
               {e.profileGaps?.length ? (
                 <p className="tone-warn rounded-lg px-4 py-3">
-                  Hồ sơ còn thiếu: {e.profileGaps.join(', ')}. Bấm Sửa hồ sơ để bổ sung.
+                  Hồ sơ còn thiếu: {e.profileGaps.join(', ')}.
                 </p>
               ) : null}
               <Panel

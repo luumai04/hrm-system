@@ -1,4 +1,4 @@
-import type { Field, FormValues, Option } from '@/components/data/form';
+import type { Field, FormValues } from '@/components/data/form';
 import type { LeaveType, RequestType } from './types-admin';
 
 // Ô thông tin của loại đơn ở trang chi tiết; loại nghỉ có thêm thuộc tính riêng.
@@ -21,24 +21,8 @@ export function infoFields(leave: boolean): Field[] {
   ];
 }
 
-interface WorkflowOption {
-  id: number;
-  name: string;
-  defaultFor: string | null;
-}
-
-// Loại nghỉ để trống là dùng quy trình mặc định của đơn nghỉ: mục để trống mang đúng tên quy trình đó như ở danh sách,
-// nên quy trình đó không lặp lại trong ô, trừ khi loại đã chọn đích danh nó.
-export function workflowField(leave: boolean, workflows: WorkflowOption[], current: unknown): Field {
-  const options = (rows: WorkflowOption[]): Option[] => rows.map((w) => ({ value: String(w.id), label: w.name }));
-  if (!leave) return { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', required: true, options: options(workflows), placeholder: 'Chọn quy trình' };
-  const fallback = workflows.find((w) => w.defaultFor === 'leave');
-  const shown = workflows.filter((w) => w !== fallback || String(w.id) === String(current ?? ''));
-  return { name: 'workflowId', label: 'Quy trình duyệt', type: 'select', options: options(shown), noneLabel: fallback?.name ?? 'Quy trình mặc định', help: 'Để mục đầu là dùng quy trình mặc định của đơn nghỉ' };
-}
-
 // Loại nghỉ mới: có lương, không trừ phép, cho nửa ngày, báo trước 1 ngày; HR chỉnh ở trang chi tiết.
-export const LEAVE_DEFAULTS = { paid: true, deductAnnual: false, countsAsWork: false, remoteWork: false, requirePunch: false, allowHalfDay: true, noticeDays: 1, backdateDays: 0, maxDays: null, requireAttachment: false, workflowId: null, description: null };
+export const LEAVE_DEFAULTS = { paid: true, deductAnnual: false, countsAsWork: false, remoteWork: false, requirePunch: false, allowHalfDay: true, noticeDays: 1, backdateDays: 0, maxDays: null, requireAttachment: false, description: null };
 
 export function leaveBody(v: FormValues) {
   const work = Boolean(v.countsAsWork);
@@ -57,7 +41,6 @@ export function leaveBody(v: FormValues) {
     paid,
     deductAnnual: paid && !work ? Boolean(v.deductAnnual) : false,
     maxDays: v.maxDays === '' || v.maxDays === undefined ? null : v.maxDays,
-    workflowId: v.workflowId ? Number(v.workflowId) : null,
   };
 }
 
@@ -65,10 +48,9 @@ export const requestBody = (r: RequestType, v: FormValues = {}) => ({
   code: v.code ?? r.code,
   name: v.name ?? r.name,
   base: r.base,
-  workflowId: Number(v.workflowId ?? r.workflowId),
   description: (v.description ?? r.description) || null,
   status: v.status ?? r.status,
 });
 
 // Giá trị ô nhập của trang chi tiết từ loại đang có.
-export const infoValues = (t: LeaveType | RequestType): FormValues => ({ ...t, workflowId: t.workflowId ? String(t.workflowId) : undefined });
+export const infoValues = (t: LeaveType | RequestType): FormValues => ({ ...t });

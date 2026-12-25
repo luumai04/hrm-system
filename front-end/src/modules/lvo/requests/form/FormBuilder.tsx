@@ -172,7 +172,7 @@ export function FormBuilder({ value, onChange, bound = {}, issues = [] }: Props)
 
   return (
     <section className="space-y-2" aria-label="Trường trong đơn">
-      <p className="text-muted-foreground text-xs">Kéo biểu tượng bên trái hoặc dùng phím cách rồi mũi tên để xếp thứ tự. Đơn đã gửi giữ nguyên trường lúc gửi.</p>
+      <p className="text-muted-foreground text-xs">Đơn đã gửi giữ nguyên trường lúc gửi.</p>
       {general.map((m) => (
         <p key={m} role="alert" className="text-destructive text-xs">{m}</p>
       ))}
@@ -211,7 +211,7 @@ export function FormBuilder({ value, onChange, bound = {}, issues = [] }: Props)
           </ul>
         </SortableContext>
       </DndContext>
-      {!value.fields.length ? <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-6 text-center text-sm">Form chưa có trường nào. Bấm Thêm trường để bắt đầu.</p> : null}
+      {!value.fields.length ? <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-6 text-center text-sm">Form chưa có trường nào.</p> : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" size="sm" variant="outline">

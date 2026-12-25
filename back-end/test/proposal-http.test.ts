@@ -64,9 +64,16 @@ test('HR lấy form mặc định của đơn gốc để thêm loại đơn, k�
   assert.equal((await call(staff, 'GET', '/request-types/form-template/proposal')).status, 403);
   assert.equal((await call(hr, 'GET', '/request-types/form-template/profile')).status, 200);
 
-  const workflowId = ((await (await call(hr, 'GET', '/approval-workflows')).json()) as { id: number; defaultFor: string }[]).find((w) => w.defaultFor === 'proposal')!.id;
-  const created = await call(hr, 'POST', '/request-types', { code: 'XE', name: 'Thuê xe', base: 'proposal', workflowId, status: 'ACTIVE', form: { form: { fields: [...template.form.fields, { key: 'plate', type: 'text', label: 'Biển số', required: false }] }, binding: template.binding } });
+  const created = await call(hr, 'POST', '/request-types', { code: 'XE', name: 'Thuê xe', base: 'proposal', status: 'ACTIVE', form: { form: { fields: [...template.form.fields, { key: 'plate', type: 'text', label: 'Biển số', required: false }] }, binding: template.binding } });
   assert.equal(created.status, 201);
   const fields = ((await (await call(staff, 'GET', '/request-types/active?base=proposal')).json()) as { code: string; form: { fields: unknown[] } }[]).find((t) => t.code === 'XE')!.form.fields;
   assert.equal(fields.length, 3);
+
+  // Tab Quy trình duyệt của loại vừa tạo: nhận cách duyệt lần lượt, nhân viên không sửa được.
+  const id = ((await created.json()) as { id: number }).id;
+  const levels = [{ mode: 'SEQUENCE', approvers: [{ kind: 'MANAGER' }, { kind: 'HEAD' }] }];
+  assert.equal((await call(staff, 'PUT', `/request-types/${id}/workflow`, { levels })).status, 403);
+  assert.equal((await call(hr, 'PUT', `/request-types/${id}/workflow`, { levels })).status, 200);
+  assert.deepEqual(((await (await call(hr, 'GET', `/request-types/${id}/workflow`)).json()) as { levels: unknown }).levels, levels);
+  assert.equal((await call(hr, 'PUT', `/request-types/${id}/workflow`, { levels: [{ mode: 'SAI', approvers: [{ kind: 'MANAGER' }] }] })).status, 422);
 });

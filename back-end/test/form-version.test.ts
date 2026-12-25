@@ -20,7 +20,7 @@ const typeOf = async (code: string) => (await c.modules.core.services.workflows.
 // Loại đơn chưa có phiên bản nào, để các test không lẫn nhau. Mọi đơn gốc đã có form mặc định khi tạo loại,
 // nên thêm thẳng vào bảng để có một loại trống.
 const freshType = async (code: string, base = 'onsite' as const) => {
-  const workflowId = (await c.modules.core.services.workflows.listWorkflows()).find((w) => w.defaultFor === base)!.id;
+  const workflowId = (await approvals.findDefaultWorkflow(base))!.id;
   return approvals.insertRequestType({ code, name: `Loại ${code}`, base, workflowId, description: null });
 };
 

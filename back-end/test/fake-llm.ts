@@ -85,11 +85,13 @@ export async function startFakeLlm() {
     return { choices: [{ message }], usage: { prompt_tokens: 100, completion_tokens: 20 } };
   }
 
-  // Chấm nhanh dùng chung bảng quyết định theo tên tiêu chí với chấm thường.
-  function quickCriteria(user: string) {
-    const names = [...user.matchAll(/^- (.+) \(/gm)].map((m) => m[1]);
-    return names.map((name) => ({ name, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], adjacentExperience: [], ...withLines(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }, user) }));
+  // Chấm một hoặc nhiều tiêu chí, trả theo số thứ tự (chốt 15/12/2026).
+  function numberedCriteria(user: string) {
+    const names = [...user.matchAll(/^(\d+)\. Tên: (.+?) \|/gm)].map((m) => m[2]);
+    return names.map((name, i) => ({ number: i + 1, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], adjacentExperience: [], ...withLines(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }, user) }));
   }
+  // Như Gemini (25/12/2026): chép tên kèm nhóm "Học vấn (Trình độ)", nên code không được khớp tiêu chí theo tên.
+  const quickCriteria = (user: string) => numberedCriteria(user).map((d) => ({ ...d, name: `Tiêu chí ${d.number} (nhóm)` }));
 
   function chatReply(body: ChatBody) {
     const system = body.messages[0].content;

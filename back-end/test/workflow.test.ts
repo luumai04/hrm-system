@@ -3,6 +3,8 @@ import { after, before, test } from 'node:test';
 import { setClock } from '../src/shared/clock.ts';
 import { personalSchema } from '../src/modules/core/models/employee.validation.ts';
 import { parse } from '../src/shared/http.ts';
+import * as approvalRepo from '../src/modules/core/models/approval.repo.ts';
+import * as leaveRepo from '../src/modules/lvo/models/leave.repo.ts';
 import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf, setDefaultLevels, sendOt, sendOnsite } from './helpers.ts';
 
 // Danh mục quy trình duyệt và loại đơn (chủ dự án chốt 13/12/2026).
@@ -36,18 +38,13 @@ const onsite = async (requestTypeId: number | null, date: string) =>
   (await sendOnsite(c, await actorOf('junior@test.vn'), { kind: 'CUSTOMER', title: 'Công tác', locationId, fromDate: date, toDate: date, purpose: 'Triển khai' }, requestTypeId ?? undefined))[0];
 
 async function farTrip() {
-  const workflow = await core().workflows.saveWorkflow(await hr(), null, {
-    name: 'Công tác xa',
-    description: null,
-    levels: [level('ALL', { kind: 'MANAGER' }, { kind: 'UPPER_MANAGER' }), level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') })],
-  });
-  const type = await core().workflows.saveType(await hr(), null, { code: 'CTX', name: 'Công tác xa', base: 'onsite', workflowId: workflow.id, description: null, status: 'ACTIVE' });
-  return { workflow, type };
+  const type = await core().workflows.saveType(await hr(), null, { code: 'CTX', name: 'Công tác xa', base: 'onsite', description: null, status: 'ACTIVE' });
+  await core().workflows.saveTypeWorkflow(await hr(), type.id, [level('ALL', { kind: 'MANAGER' }, { kind: 'UPPER_MANAGER' }), level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') })]);
+  return { type };
 }
 
 test('Loại đơn có quy trình riêng: cấp 1 cần cả quản lý trực tiếp và quản lý cấp trên, rồi mới tới HR', async () => {
-  const { workflow, type } = await farTrip();
-  assert.deepEqual((await core().workflows.listWorkflows()).find((w) => w.id === workflow.id)!.summary, ['Quản lý trực tiếp và Quản lý cấp trên', 'HR']);
+  const { type } = await farTrip();
   assert.ok((await core().workflows.activeTypes('onsite')).some((t) => t.code === 'CTX'));
 
   const request = await onsite(type.id, '2026-12-21');
@@ -55,7 +52,7 @@ test('Loại đơn có quy trình riêng: cấp 1 cần cả quản lý trực t
   let trail = await lvo().onsite.trail(await hr(), request.id);
   assert.equal(trail.level, 1);
   assert.deepEqual(trail.steps[0].approvers.map((a) => a.status), ['APPROVED', 'CURRENT']);
-  assert.equal(trail.steps[0].modeLabel, 'Tất cả cùng duyệt');
+  assert.equal(trail.steps[0].modeLabel, 'Song song (tất cả cùng duyệt)');
   // HR chưa tới lượt; người đã duyệt phần mình không duyệt lại được.
   await expectCode('FORBIDDEN', async () => lvo().onsite.approve(await hr(), request.id));
   await expectCode('FORBIDDEN', async () => lvo().onsite.approve(await actorOf('lead@test.vn'), request.id));
@@ -75,6 +72,30 @@ test('Loại đơn có quy trình riêng: cấp 1 cần cả quản lý trực t
   assert.equal(trail.steps[1].status, 'WAITING');
 });
 
+test('Cấp "Tất cả" duyệt lần lượt: người sau chỉ tới lượt khi người trước đã duyệt; một người từ chối là đơn bị từ chối', async () => {
+  const type = await core().workflows.saveType(await hr(), null, { code: 'CTL', name: 'Công tác lần lượt', base: 'onsite', description: null, status: 'ACTIVE' });
+  await core().workflows.saveTypeWorkflow(await hr(), type.id, [level('SEQUENCE', { kind: 'MANAGER' }, { kind: 'UPPER_MANAGER' })]);
+
+  const request = await onsite(type.id, '2026-12-30');
+  let trail = await lvo().onsite.trail(await hr(), request.id);
+  assert.deepEqual([trail.steps[0].modeLabel, trail.steps[0].approvers.map((a) => a.status)], ['Tất cả (lần lượt)', ['CURRENT', 'WAITING']]);
+  // Quản lý cấp trên chưa tới lượt nên chưa duyệt, chưa từ chối được.
+  await expectCode('FORBIDDEN', async () => lvo().onsite.approve(await manager(), request.id));
+  const waits = async () => (await c.modules.home.services.home.inbox(await manager())).some((i) => i.type === 'onsite' && i.id === request.id);
+  assert.equal(await waits(), false);
+  await lvo().onsite.approve(await actorOf('lead@test.vn'), request.id);
+  assert.equal(await waits(), true);
+  trail = await lvo().onsite.trail(await hr(), request.id);
+  assert.deepEqual([trail.level, trail.steps[0].approvers.map((a) => a.status)], [1, ['APPROVED', 'CURRENT']]);
+  await lvo().onsite.approve(await manager(), request.id);
+  assert.equal((await lvo().onsite.trail(await hr(), request.id)).steps[0].status, 'APPROVED');
+
+  const second = await onsite(type.id, '2026-12-31');
+  await lvo().onsite.approve(await actorOf('lead@test.vn'), second.id);
+  await lvo().onsite.reject(await manager(), second.id, 'Chưa cần đi');
+  assert.equal((await lvo().onsite.trail(await hr(), second.id)).steps[0].status, 'REJECTED');
+});
+
 test('Không chọn loại đơn thì dùng loại hệ thống và quy trình mặc định (quản lý trực tiếp)', async () => {
   const request = await onsite(null, '2026-12-23');
   const trail = await lvo().onsite.trail(await hr(), request.id);
@@ -82,31 +103,63 @@ test('Không chọn loại đơn thì dùng loại hệ thống và quy trình m
   assert.equal(request.requestTypeId, (await core().workflows.listTypes()).find((t) => t.code === 'OS')!.id);
 });
 
-test('Danh mục: chặn quy trình sai, xóa quy trình đang dùng, loại đơn ngừng dùng, loại nghỉ tạo ở LVO', async () => {
+test('Mỗi loại đơn tự có quy trình: loại mới chép quy trình của loại gốc, sửa loại này không đổi loại khác; chặn quy trình sai', async () => {
   const actor = await hr();
   const manager = { kind: 'MANAGER' } as const;
-  await expectCode('VALIDATION', () => core().workflows.saveWorkflow(actor, null, { name: 'Sáu cấp', description: null, levels: Array.from({ length: 6 }, () => level('ANY', manager)) }));
-  await expectCode('VALIDATION', () => core().workflows.saveWorkflow(actor, null, { name: 'Cấp rỗng', description: null, levels: [level('ANY')] }));
-  await expectCode('VALIDATION', () => core().workflows.saveWorkflow(actor, null, { name: 'Vai trò lạ', description: null, levels: [level('ANY', { kind: 'ROLE', roleId: 9999 })] }));
+  const system = (await core().workflows.listTypes()).find((t) => t.code === 'OS')!;
+  const far = (await core().workflows.listTypes()).find((t) => t.code === 'CTX')!;
+  assert.notEqual(far.workflowId, system.workflowId);
+  assert.deepEqual((await core().workflows.typeWorkflow(system.id)).levels, [level('ANY', manager)]);
 
-  const workflows = await core().workflows.listWorkflows();
-  const used = workflows.find((w) => w.name === 'Công tác xa')!;
-  assert.deepEqual(used.usedBy, ['Công tác xa']);
-  await expectCode('VALIDATION', () => core().workflows.deleteWorkflow(actor, used.id));
-  await expectCode('VALIDATION', () => core().workflows.deleteWorkflow(actor, workflows.find((w) => w.defaultFor === 'onsite')!.id));
-  const spare = await core().workflows.saveWorkflow(actor, null, { name: 'Dự phòng', description: null, levels: [level('ANY', manager)] });
-  await core().workflows.deleteWorkflow(actor, spare.id);
+  const copy = await core().workflows.saveType(actor, null, { code: 'CTM', name: 'Công tác mới', base: 'onsite', description: null, status: 'ACTIVE' });
+  assert.deepEqual((await core().workflows.typeWorkflow(copy.id)).levels, [level('ANY', manager)]);
+  await core().workflows.saveTypeWorkflow(actor, copy.id, [level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') })]);
+  assert.deepEqual((await core().workflows.typeWorkflow(system.id)).levels, [level('ANY', manager)]);
 
+  await expectCode('VALIDATION', () => core().workflows.saveTypeWorkflow(actor, copy.id, Array.from({ length: 6 }, () => level('ANY', manager))));
+  await expectCode('VALIDATION', () => core().workflows.saveTypeWorkflow(actor, copy.id, [level('ANY')]));
+  await expectCode('VALIDATION', () => core().workflows.saveTypeWorkflow(actor, copy.id, [level('ANY', { kind: 'ROLE', roleId: 9999 })]));
+});
+
+test('Khởi động: loại đơn và loại nghỉ đang dùng chung một quy trình thì mỗi loại nhận một bản chép', async () => {
+  const types = await core().workflows.listTypes();
+  const system = types.find((t) => t.code === 'OS')!;
+  const shared = await approvalRepo.insertRequestType({ code: 'CHUNG', name: 'Dùng chung', base: 'onsite', workflowId: system.workflowId, description: null });
+  const leaveType = (await leaveRepo.listTypes()).find((t) => !t.isSystem)!;
+  await leaveRepo.updateType(leaveType.id, { workflowId: system.workflowId });
+  await c.seed();
+
+  const after = (await core().workflows.listTypes()).find((t) => t.id === shared.id)!;
+  assert.equal((await core().workflows.listTypes()).find((t) => t.id === system.id)!.workflowId, system.workflowId);
+  assert.notEqual(after.workflowId, system.workflowId);
+  assert.deepEqual((await core().workflows.typeWorkflow(shared.id)).levels, (await core().workflows.typeWorkflow(system.id)).levels);
+  const leaveAfter = (await leaveRepo.findType(leaveType.id))!;
+  assert.ok(leaveAfter.workflowId && leaveAfter.workflowId !== system.workflowId);
+});
+
+test('Loại nghỉ tự có quy trình: loại mới chép quy trình của Nghỉ phép năm, sửa loại này không đổi loại khác', async () => {
+  const actor = await hr();
+  const annual = (await leaveRepo.listTypes()).find((t) => t.isSystem)!;
+  const created = await lvo().types.create(actor, { code: 'NQT', name: 'Nghỉ quân sự', paid: true, deductAnnual: false, countsAsWork: false, remoteWork: false, requirePunch: false, allowHalfDay: true, noticeDays: 0, backdateDays: 0, maxDays: null, requireAttachment: false, description: null });
+  const annualLevels = (await lvo().types.workflow(annual.id)).levels;
+  assert.deepEqual((await lvo().types.workflow(created.id)).levels, annualLevels);
+  await lvo().types.saveWorkflow(actor, created.id, [level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') })]);
+  assert.deepEqual((await lvo().types.workflow(annual.id)).levels, annualLevels);
+  assert.equal((await lvo().types.workflow(created.id)).levels[0].approvers[0].kind, 'ROLE');
+});
+
+test('Loại đơn ngừng dùng, loại hệ thống không ngừng, loại nghỉ tạo ở LVO, trùng mã', async () => {
+  const actor = await hr();
   const types = await core().workflows.listTypes();
   const far = types.find((t) => t.code === 'CTX')!;
-  assert.deepEqual([far.groupLabel, far.workflowName], ['Địa điểm làm việc', 'Công tác xa']);
+  assert.equal(far.groupLabel, 'Địa điểm làm việc');
   await core().workflows.saveType(actor, far.id, { ...far, status: 'INACTIVE' });
   await expectCode('VALIDATION', () => onsite(far.id, '2026-12-24'));
   await expectCode('VALIDATION', () => onsite(types.find((t) => t.code === 'OT')!.id, '2026-12-24'));
   const system = types.find((t) => t.code === 'OS')!;
   await expectCode('VALIDATION', () => core().workflows.saveType(actor, system.id, { ...system, status: 'INACTIVE' }));
-  await expectCode('VALIDATION', () => core().workflows.saveType(actor, null, { code: 'XN', name: 'Nghỉ riêng', base: 'leave', workflowId: far.workflowId, description: null, status: 'ACTIVE' }));
-  await expectCode('VALIDATION', () => core().workflows.saveType(actor, null, { code: 'CTX', name: 'Trùng mã', base: 'onsite', workflowId: far.workflowId, description: null, status: 'ACTIVE' }));
+  await expectCode('VALIDATION', () => core().workflows.saveType(actor, null, { code: 'XN', name: 'Nghỉ riêng', base: 'leave', description: null, status: 'ACTIVE' }));
+  await expectCode('VALIDATION', () => core().workflows.saveType(actor, null, { code: 'CTX', name: 'Trùng mã', base: 'onsite', description: null, status: 'ACTIVE' }));
 });
 
 test('Duyệt luôn khi tạo đi qua quy trình duyệt; nút Hủy theo chính sách hủy của loại gốc', async () => {
@@ -150,8 +203,7 @@ test('Cập nhật hồ sơ là loại đơn nhóm Đơn nhân sự: mặc đị
 });
 
 test('Không tạo thêm loại đơn dựa trên Cập nhật hồ sơ', async () => {
-  const workflowId = (await core().workflows.listWorkflows())[0].id;
-  await expectCode('VALIDATION', async () => core().workflows.saveType(await hr(), null, { code: 'HS2', name: 'Hồ sơ khác', base: 'profile', workflowId, description: null, status: 'ACTIVE' }));
+  await expectCode('VALIDATION', async () => core().workflows.saveType(await hr(), null, { code: 'HS2', name: 'Hồ sơ khác', base: 'profile', description: null, status: 'ACTIVE' }));
 });
 
 test('Đơn của người HR duy nhất mà chỉ HR duyệt được thì chuyển Ban giám đốc, hiện trong việc chờ duyệt', async () => {
@@ -177,12 +229,9 @@ test('Rẽ nhánh theo số ngày nghỉ: đơn ngắn chỉ quản lý duyệt,
   const fromThreeDays = { field: 'days' as const, min: 3 };
   const byManager = level('ANY', { kind: 'MANAGER' });
   const byHr = { ...level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') }), when: fromThreeDays };
-  await expectCode('VALIDATION', async () => core().workflows.saveWorkflow(await hr(), null, { name: 'Sai điều kiện', description: null, levels: [{ ...byManager, when: fromThreeDays }] }));
-  const workflow = await core().workflows.saveWorkflow(await hr(), null, { name: 'Nghỉ dài ngày', description: null, levels: [byManager, byHr] });
-  assert.deepEqual((await core().workflows.listWorkflows()).find((w) => w.id === workflow.id)!.summary, ['Quản lý trực tiếp', 'HR (khi nghỉ từ 3 ngày)']);
-
-  await setDefaultLevels('leave', [byManager, byHr]);
   const typeId = (await lvo().leaves.types()).find((type) => type.code === 'KL')!.id;
+  await expectCode('VALIDATION', async () => lvo().types.saveWorkflow(await hr(), typeId, [{ ...byManager, when: fromThreeDays }]));
+  await lvo().types.saveWorkflow(await hr(), typeId, [byManager, byHr]);
   const input = (fromDate: string, toDate: string) => ({ typeId, fromDate, toDate, firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason: 'Việc gia đình' });
   const junior = () => actorOf('junior@test.vn');
   const boss = () => actorOf('lead@test.vn');
@@ -195,5 +244,5 @@ test('Rẽ nhánh theo số ngày nghỉ: đơn ngắn chỉ quản lý duyệt,
   assert.equal((await lvo().leaves.approve(await boss(), long.id))?.status, 'PENDING');
   assert.equal((await lvo().leaves.trail(await hr(), long.id)).steps.length, 2);
   assert.equal((await lvo().leaves.approve(await hr(), long.id))?.status, 'APPROVED');
-  await setDefaultLevels('leave', [byManager]);
+  await lvo().types.saveWorkflow(await hr(), typeId, [byManager]);
 });

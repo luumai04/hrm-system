@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
+import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
 import { REQUEST_BASES } from '@/lib/labels';
 import { checkFormVersion } from '@form';
@@ -18,9 +19,9 @@ import { FormDesigner } from './form/FormDesigner';
 import { useDesign, type Design } from './form/use-design';
 import type { RequestKind } from './model';
 import { TypeTag } from './RequestTypesPage';
-import { infoFields, infoValues, leaveBody, requestBody, workflowField } from './type-form';
+import { infoFields, infoValues, leaveBody, requestBody } from './type-form';
 import type { LeaveType, RequestType } from './types-admin';
-import type { Workflow } from './WorkflowsPage';
+import { WorkflowPanel, type Level } from './WorkflowEditor';
 
 const LIST = '/don-tu/loai-don';
 
@@ -29,20 +30,14 @@ export function RequestTypeDetailPage() {
   const { kind, id } = useParams();
   const leave = kind === 'nghi';
   const list = useFetch<(LeaveType | RequestType)[]>(leave ? '/lvo/types' : '/request-types');
-  const workflows = useFetch<Workflow[]>('/approval-workflows');
   const type = list.data?.find((t) => t.id === Number(id));
   // Trang chỉ cho HR và Admin: người không có quyền quy trình duyệt nhận lỗi quyền từ API thay vì thấy form sửa.
-  const query = {
-    data: list.data && workflows.data ? (type ?? null) : undefined,
-    isLoading: list.isLoading || workflows.isLoading,
-    error: list.error ?? workflows.error,
-    refetch: () => Promise.all([list.refetch(), workflows.refetch()]),
-  };
+  const query = { ...list, data: list.data ? (type ?? null) : undefined };
   return (
     <DataBlock query={query}>
       {(found) =>
         found ? (
-          <Detail key={`${kind}-${found.id}`} type={found} leave={leave} workflows={workflows.data ?? []} />
+          <Detail key={`${kind}-${found.id}`} type={found} leave={leave} />
         ) : (
           <Panel>
             <p className="text-sm">Không tìm thấy loại đơn này, có thể đã bị xóa.</p>
@@ -56,11 +51,12 @@ export function RequestTypeDetailPage() {
   );
 }
 
-function Detail({ type, leave, workflows }: { type: LeaveType | RequestType; leave: boolean; workflows: Workflow[] }) {
+function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean }) {
   const navigate = useNavigate();
+  const { can } = useAuth();
   const base: RequestKind = leave ? 'leave' : (type as RequestType).base;
   const path = leave ? `/lvo/types/${type.id}` : `/request-types/${type.id}`;
-  const refresh = ['/lvo/types', '/request-types', '/approval-workflows'];
+  const refresh = ['/lvo/types', '/request-types'];
   const [values, setValues] = useState<FormValues>(infoValues(type));
   const [removing, setRemoving] = useState(false);
   const designed = useDesign(base, type.id);
@@ -76,8 +72,6 @@ function Detail({ type, leave, workflows }: { type: LeaveType | RequestType; lea
   );
   const remove = useAction(() => api.delete(path), { refresh, success: 'Đã xóa loại đơn.', onDone: () => navigate(LIST) });
 
-  const workflow = workflows.find((w) => String(w.id) === String(values.workflowId ?? '')) ?? (leave ? workflows.find((w) => w.defaultFor === 'leave') : undefined);
-  const flowField = workflowField(leave, workflows, values.workflowId);
   const hasForm = designed.enabled;
 
   return (
@@ -142,11 +136,11 @@ function Detail({ type, leave, workflows }: { type: LeaveType | RequestType; lea
         ) : null}
         <TabsContent value="flow">
           <Panel>
-            <Controls fields={[flowField]} values={values} onChange={setValues} />
-            <div className="mt-4">
-              <Approvers workflow={workflow} base={base} hasMoney={Boolean(designed.design?.form.fields.some((f) => f.type === 'money'))} />
-            </div>
-            <SaveBar busy={save.isPending} onSave={() => save.mutate()} />
+            <WorkflowPanel
+              path={`${path}/workflow`}
+              canEdit={leave ? can('lvo.leave_type', 'update') : can('core.approval', 'update')}
+              warnings={(levels) => <FlowWarnings levels={levels} base={base} hasMoney={Boolean(designed.design?.form.fields.some((f) => f.type === 'money'))} />}
+            />
           </Panel>
         </TabsContent>
       </Tabs>
@@ -288,25 +282,12 @@ function Versions({ typeId, leave, onRestored }: { typeId: number; leave: boolea
   );
 }
 
-// Cấp duyệt của quy trình đang chọn, kèm cảnh báo khi điều kiện rẽ nhánh không tính được cho loại đơn này.
-function Approvers({ workflow, base, hasMoney }: { workflow?: Workflow; base: string; hasMoney: boolean }) {
-  if (!workflow) return <p className="text-muted-foreground text-sm">Chưa chọn quy trình duyệt.</p>;
-  const uses = (field: 'days' | 'amount') => workflow.levels.some((l) => l.when?.field === field);
+// Cảnh báo khi điều kiện rẽ nhánh không tính được cho loại đơn này.
+function FlowWarnings({ levels, base, hasMoney }: { levels: Level[]; base: string; hasMoney: boolean }) {
+  const uses = (field: 'days' | 'amount') => levels.some((l) => l.when?.field === field);
   const warnings = [
     uses('amount') && !hasMoney ? 'Quy trình có cấp theo số tiền nhưng loại đơn chưa có trường số tiền, nên cấp đó luôn áp dụng.' : null,
     uses('days') && base !== 'leave' ? 'Điều kiện theo số ngày chỉ tính được cho đơn nghỉ, nên cấp đó luôn áp dụng.' : null,
   ];
-  return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-semibold">Người duyệt</h3>
-      <ol className="space-y-1 text-sm">
-        {workflow.summary.map((names, index) => (
-          <li key={index}>
-            <span className="font-medium">Cấp {index + 1}:</span> {names}
-          </li>
-        ))}
-      </ol>
-      {warnings.map((w) => (w ? <p key={w} className="tone-warn rounded-lg px-3 py-2 text-sm">{w}</p> : null))}
-    </div>
-  );
+  return <>{warnings.map((w) => (w ? <p key={w} className="tone-warn rounded-lg px-3 py-2 text-sm">{w}</p> : null))}</>;
 }

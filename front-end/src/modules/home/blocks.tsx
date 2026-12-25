@@ -38,6 +38,8 @@ export interface Announcement {
 // compact: trang Tổng quan chỉ hiện ngày đăng và ảnh đầu tiên để trang không dài; đủ file xem ở Bảng tin.
 export function AnnouncementItem({ item, actions, compact }: { item: Announcement; actions?: ReactNode; compact?: boolean }) {
   const [open, setOpen] = useState(false);
+  // Tin cũ không nhắc đọc và không còn ghim.
+  const unread = !item.read && !item.expired;
   const read = useAction(() => api.post(`/announcements/${item.id}/read`), { refresh: '/announcements' });
   const toggle = () => {
     setOpen(!open);
@@ -46,15 +48,15 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
   return (
     <li className="py-2.5 first:pt-0 last:pb-0">
       <button type="button" onClick={toggle} className="flex w-full items-start gap-2 text-left" aria-expanded={open}>
-        {item.pinned ? <Pin aria-label="Tin ghim" className="text-primary mt-1 size-3.5 flex-none" /> : <span aria-hidden className={cn('mt-2 size-2 flex-none rounded-full', item.read ? 'bg-transparent' : 'bg-primary')} />}
+        {item.pinned && !item.expired ? <Pin aria-label="Tin ghim" className="text-primary mt-1 size-3.5 flex-none" /> : <span aria-hidden className={cn('mt-2 size-2 flex-none rounded-full', unread ? 'bg-primary' : 'bg-transparent')} />}
         <span className="min-w-0 flex-1">
-          <span className={cn('block', !item.read && 'font-semibold')}>{item.title}</span>
+          <span className={cn('block', unread && 'font-semibold')}>{item.title}</span>
           <span className="text-muted-foreground block text-xs">
             {compact ? fmtDate(item.createdAt.slice(0, 10)) : (
               <>
                 {item.createdBy}, {fmtDateTime(item.createdAt)}
                 {item.departmentIds.length ? ' · gửi một số phòng ban' : ''}
-                {item.expired ? ' · đã hết hiển thị' : ''}
+                {item.expired ? ' · tin cũ' : ''}
                 {item.files.length ? <>{' · '}<span className="inline-flex items-center gap-0.5"><Paperclip aria-hidden className="size-3" />{item.files.length} file</span></> : null}
               </>
             )}
@@ -146,15 +148,10 @@ interface Person {
   departmentName: string;
   lateMinutes: number;
 }
-interface AbsentToday {
-  leave: Person[];
-  onsite: Person[];
-  away: Person[];
-  notIn: Person[];
-  late: Person[];
-}
+type AbsentGroup = 'leave' | 'onsite' | 'away' | 'notIn' | 'late';
+type AbsentToday = { working: number } & Record<AbsentGroup, Person[]>;
 
-const ABSENT_GROUPS: { key: keyof AbsentToday; label: string; tone: 'off' | 'info' | 'bad' | 'warn' }[] = [
+const ABSENT_GROUPS: { key: AbsentGroup; label: string; tone: 'off' | 'info' | 'bad' | 'warn' }[] = [
   { key: 'notIn', label: 'Chưa chấm công', tone: 'bad' },
   { key: 'late', label: 'Đi muộn', tone: 'warn' },
   { key: 'leave', label: 'Nghỉ', tone: 'off' },
@@ -166,14 +163,14 @@ const ABSENT_GROUPS: { key: keyof AbsentToday; label: string; tone: 'off' | 'inf
 const NAMES_SHOWN = 8;
 
 export function AbsentTodayBlock({ title, link }: { title: string; link?: string }) {
-  const [expanded, setExpanded] = useState<keyof AbsentToday | null>(null);
+  const [expanded, setExpanded] = useState<AbsentGroup | null>(null);
   const query = useFetch<AbsentToday>('/home/absent-today');
   return (
     <Panel title={title} actions={link ? <MoreLink to={link} label="Lịch vắng mặt" /> : undefined}>
       <DataBlock query={query} rows={3}>
         {(data) => {
           const groups = ABSENT_GROUPS.filter((g) => data[g.key].length);
-          if (!groups.length) return <p className="text-muted-foreground text-sm">Hôm nay mọi người đều đi làm đúng giờ.</p>;
+          if (!groups.length) return <p className="text-muted-foreground text-sm">{data.working ? 'Hôm nay mọi người đều đi làm đúng giờ.' : 'Hôm nay không có ca làm việc.'}</p>;
           return (
             <div className="@container">
             <dl className="space-y-3">

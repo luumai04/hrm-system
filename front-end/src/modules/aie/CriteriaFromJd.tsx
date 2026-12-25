@@ -46,7 +46,7 @@ export function CriteriaFromJd({ jobId, open, onClose, onSaved }: { jobId: numbe
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Tạo bộ tiêu chí từ JD</DialogTitle>
-          <DialogDescription>Vị trí chưa có bộ tiêu chí hợp lệ. AI đề xuất từ JD; bỏ dòng không cần, chỉnh trọng số cho tổng đủ 100% rồi lưu.</DialogDescription>
+          <DialogDescription>Vị trí chưa có bộ tiêu chí hợp lệ. Tổng trọng số phải đủ 100%.</DialogDescription>
         </DialogHeader>
         {!rows ? (
           <div className="space-y-2">

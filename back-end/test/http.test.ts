@@ -223,7 +223,6 @@ test('Trường thêm của loại nghỉ thành trường của form; tải fil
 test('Đơn OT, điều chỉnh công: HR thêm trường vào form loại đơn, nhân viên gửi câu trả lời qua API, người duyệt thấy trường thêm', async () => {
   const hrCookie = await loginAs('hr@test.vn', 'Test@123');
   const staffCookie = await loginAs('staff@test.vn', 'Test@123');
-  const workflows = (await call('/approval-workflows', { cookie: hrCookie })).body as unknown as { id: number; defaultFor: string | null }[];
   const cases = [
     { base: 'adjustment', path: '/att/adjustments', answers: { date: '2026-11-02', shiftId: 1, kind: 'IN', checkIn: '08:00', reason: 'Quên chấm' } },
     { base: 'ot', path: '/att/ot', answers: { date: '2026-11-03', startTime: '18:00', endTime: '19:00', reason: 'Kịp tiến độ' } },
@@ -232,7 +231,7 @@ test('Đơn OT, điều chỉnh công: HR thêm trường vào form loại đơn
     const template = (await call(`/request-types/form-template/${root}`, { cookie: hrCookie })).body as unknown as { form: { fields: unknown[] }; binding: Record<string, string> };
     const type = await call('/request-types', {
       cookie: hrCookie,
-      body: { code: `HT-${root}`, name: `Có mã dự án ${root}`, base: root, workflowId: workflows.find((w) => w.defaultFor === root)!.id, form: { form: { fields: [...template.form.fields, { key: 'project', type: 'text', label: 'Mã dự án', required: true }] }, binding: template.binding } },
+      body: { code: `HT-${root}`, name: `Có mã dự án ${root}`, base: root, form: { form: { fields: [...template.form.fields, { key: 'project', type: 'text', label: 'Mã dự án', required: true }] }, binding: template.binding } },
     });
     assert.equal(type.status, 201, JSON.stringify(type.body));
     const requestTypeId = (type.body as unknown as { id: number }).id;

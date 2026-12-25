@@ -159,7 +159,7 @@ export function RolesPage() {
             {!selected.isSystem ? <Button variant="ghost" size="sm" className="text-destructive" onClick={() => remove.mutate(selected.id)}>Xóa vai trò {selected.name}</Button> : null}
           </div>
         ) : (
-          <Panel><p className="text-muted-foreground">Chọn một vai trò để xem và sửa quyền.</p></Panel>
+          <Panel><p className="text-muted-foreground">Chưa chọn vai trò.</p></Panel>
         )}
       </div>
       <FormDialog

@@ -1,6 +1,6 @@
 import { ArrowLeftRight, Percent, UserMinus, UserPlus, Users } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { BarRow } from '@/components/data/bars';
+import { BarRow, Count } from '@/components/data/bars';
 import { DataBlock, Dash, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { ReportExplorer } from '@/components/report/ReportExplorer';
@@ -8,7 +8,7 @@ import { stockOf, sumOf, type Dimension, type Measure } from '@/components/repor
 import { fmtDate, fmtNumber } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { CONTRACT_TYPES } from '@/lib/labels';
-import { usePeriodRange } from './PeriodSelect';
+import { FilterBar, usePeriodRange } from './PeriodSelect';
 
 interface Counted {
   label: string;
@@ -191,8 +191,6 @@ function Structure({ title, rows, total }: { title: string; rows: Counted[]; tot
   );
 }
 
-const number = (value: number) => <span className="num">{value}</span>;
-
 function PersonLink({ row }: { row: { employeeId: number; fullName: string; code: string } }) {
   return (
     <Link className="text-primary hover:underline" to={`/nhan-vien/${row.employeeId}`}>
@@ -208,27 +206,30 @@ export function WorkforceReportPage() {
   return (
     <>
       <PageHeader title="Báo cáo nhân sự" note={`${fmtDate(range.from)} đến ${fmtDate(range.to)}${running ? ', kỳ đang chạy, tính đến hôm nay' : ''}`} />
-      <div className="mb-4">{select}</div>
+      <FilterBar>{select}</FilterBar>
       <DataBlock query={query} rows={6}>
         {(r) => (
           <div className="space-y-4">
             <KpiStrip
               items={[
                 {
-                  label: 'Đầu kỳ',
-                  value: r.totals.start,
+                  label: 'Nhân sự cuối kỳ',
+                  value: r.totals.end,
+                  note: `đầu kỳ ${r.totals.start} người`,
                   icon: Users,
                   tone: 'info',
                 },
                 {
                   label: 'Vào',
                   value: r.totals.joined,
+                  note: 'người mới trong kỳ',
                   icon: UserPlus,
                   tone: 'good',
                 },
                 {
                   label: 'Nghỉ',
                   value: r.totals.left,
+                  note: 'người nghỉ trong kỳ',
                   icon: UserMinus,
                   tone: 'off',
                 },
@@ -237,13 +238,6 @@ export function WorkforceReportPage() {
                   value: r.totals.transfers,
                   note: 'lần có hiệu lực trong kỳ',
                   icon: ArrowLeftRight,
-                  tone: 'info',
-                },
-                {
-                  label: 'Cuối kỳ',
-                  value: r.totals.end,
-                  note: 'đầu kỳ + vào − nghỉ',
-                  icon: Users,
                   tone: 'info',
                 },
                 {
@@ -270,6 +264,13 @@ export function WorkforceReportPage() {
               }}
               table={
                 <div className="space-y-4">
+                  <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                    <Structure title="Nhân sự theo phòng ban" rows={r.structure.departments} total={r.totals.end} />
+                    <div className="space-y-4">
+                      <Structure title="Hình thức làm việc" rows={r.structure.workTypes} total={r.totals.end} />
+                      <Structure title="Thâm niên" rows={r.structure.tenure} total={r.totals.end} />
+                    </div>
+                  </div>
                   <Panel title="Biến động theo phòng ban">
                     <DataTable
                       rows={r.departments}
@@ -283,48 +284,57 @@ export function WorkforceReportPage() {
                         {
                           header: 'Đầu kỳ',
                           align: 'right',
-                          cell: (d) => number(d.start),
+                          hideOnMobile: true,
+                          cell: (d) => <Count value={d.start} />,
                         },
                         {
                           header: 'Vào',
                           align: 'right',
-                          cell: (d) => number(d.joined),
+                          hideOnMobile: true,
+                          cell: (d) => <Count value={d.joined} />,
                         },
                         {
                           header: 'Nghỉ',
                           align: 'right',
-                          cell: (d) => number(d.left),
+                          hideOnMobile: true,
+                          cell: (d) => <Count value={d.left} />,
                         },
                         {
                           header: 'Chuyển đến',
                           align: 'right',
-                          cell: (d) => number(d.moveIn),
+                          hideOnMobile: true,
+                          cell: (d) => <Count value={d.moveIn} />,
                         },
                         {
                           header: 'Chuyển đi',
                           align: 'right',
-                          cell: (d) => number(d.moveOut),
+                          hideOnMobile: true,
+                          cell: (d) => <Count value={d.moveOut} />,
                         },
                         {
                           header: 'Cuối kỳ',
                           align: 'right',
-                          cell: (d) => <span className="num font-medium">{d.end}</span>,
+                          cell: (d) => (
+                            <>
+                              <span className="num font-medium">{d.end}</span>
+                              <span className="sm:hidden">
+                                {' '}
+                                người, {d.joined} vào, {d.left} nghỉ
+                              </span>
+                            </>
+                          ),
                         },
                         {
                           header: 'Tỷ lệ nghỉ việc',
                           align: 'right',
-                          cell: (d) => <span className="num">{pct(d.turnoverRate)}</span>,
+                          hideOnMobile: true,
+                          cell: (d) => <span className={d.turnoverRate ? 'num' : 'num text-muted-foreground/80'}>{pct(d.turnoverRate)}</span>,
                         },
                       ]}
                     />
                     <p className="text-muted-foreground mt-3 text-xs">Cuối kỳ = đầu kỳ + vào − nghỉ + chuyển đến − chuyển đi. Người nghỉ việc tính từ ngày sau ngày làm việc cuối.</p>
                   </Panel>
-                  <div className="grid gap-4 lg:grid-cols-3">
-                    <Structure title="Cơ cấu theo phòng ban" rows={r.structure.departments} total={r.totals.end} />
-                    <Structure title="Hình thức làm việc" rows={r.structure.workTypes} total={r.totals.end} />
-                    <Structure title="Cơ cấu thâm niên" rows={r.structure.tenure} total={r.totals.end} />
-                  </div>
-                  <div className="space-y-4">
+                  <div className="grid items-start gap-4 xl:grid-cols-2">
                     <Panel title={`Người vào trong kỳ (${r.joiners.length})`}>
                       <DataTable
                         rows={r.joiners}

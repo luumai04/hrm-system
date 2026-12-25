@@ -4,7 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { requestTypeVersions, requestValues } from '../src/modules/core/models/schema.ts';
-import { actorOf, boot, closeDb, expectCode, orgFixture } from './helpers.ts';
+import { actorOf, boot, closeDb, expectCode, level, orgFixture, roleIdOf } from './helpers.ts';
 
 // Đơn đề xuất: chỉ duyệt, không tác động gì sau đó (chủ dự án chốt 18/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -37,8 +37,9 @@ test('Có sẵn 3 loại đề xuất và quy trình từ 20 triệu thêm Ban g
   const types = await core().workflows.activeTypes('proposal');
   assert.deepEqual(types.map((t) => t.name).sort(), ['Chi phí đào tạo', 'Công tác phí', 'Mua thiết bị']);
   assert.ok(types.every((t) => t.groupLabel === 'Đơn đề xuất' && t.form!.fields.some((x) => x.type === 'money' && x.required) && t.form!.fields.some((x) => x.type === 'file')));
-  const workflow = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'proposal')!;
-  assert.deepEqual(workflow.summary, ['Quản lý trực tiếp', 'Ban giám đốc (khi số tiền từ 20.000.000 đ)']);
+  for (const type of types) {
+    assert.deepEqual((await core().workflows.typeWorkflow(type.id)).levels, [level('ANY', { kind: 'MANAGER' }), { ...level('ANY', { kind: 'ROLE', roleId: await roleIdOf('BOARD') }), when: { field: 'amount', min: 20_000_000 } }], type.name);
+  }
 });
 
 test('Dưới 20 triệu chỉ quản lý duyệt, từ 20 triệu thêm Ban giám đốc', async () => {
@@ -80,9 +81,7 @@ test('Đính kèm file báo giá và HR thêm được loại đề xuất mới
   const fileId = (await core().requestForms.upload(await as('staff'), [file as Express.Multer.File]))[0].id;
   const request = await core().proposals.create(await as('staff'), { requestTypeId: (await typeNamed('Chi phí đào tạo')).id, answers: { title: 'Học AWS', reason: 'Nâng cao kỹ năng', amount: 3_000_000, attachment: [fileId] } });
   assert.deepEqual((await core().proposals.trail(await as('manager'), request.id)).fields.map((v) => v.text), ['3.000.000 đ', 'bao-gia.pdf']);
-
-  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'proposal')!.id;
-  const added = await core().workflows.saveType(await as('hr'), null, { code: 'TB', name: 'Tổ chức team building', base: 'proposal', workflowId, description: null, status: 'ACTIVE' });
+  const added = await core().workflows.saveType(await as('hr'), null, { code: 'TB', name: 'Tổ chức team building', base: 'proposal', description: null, status: 'ACTIVE' });
   const row = await core().proposals.create(await as('staff'), { requestTypeId: added.id, answers: { title: 'Đi Đà Lạt', reason: 'Gắn kết' } });
   // Loại không hỏi số tiền thì cấp theo số tiền vẫn áp dụng.
   assert.equal((await trail(row.id)).levels, 2);
@@ -108,18 +107,17 @@ test('Đơn tạo bằng câu trả lời: tiêu đề, nội dung lưu như tr�
 
 test('Loại đề xuất HR thêm có form mặc định ngay; thêm kèm form riêng thì dùng form đó; sửa form tạo phiên bản mới', async () => {
   const hr = await as('hr');
-  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'proposal')!.id;
-  const plain = await core().workflows.saveType(hr, null, { code: 'MD', name: 'Mặc định', base: 'proposal', workflowId, description: null, status: 'ACTIVE' });
+  const plain = await core().workflows.saveType(hr, null, { code: 'MD', name: 'Mặc định', base: 'proposal', description: null, status: 'ACTIVE' });
   assert.deepEqual((await core().formVersions.current(plain.id))!.form.fields.map((x) => x.key), ['title', 'reason']);
 
   const template = core().formVersions.templateFor('proposal')!;
   const form = { fields: [...template.form.fields, { key: 'venue', type: 'text' as const, label: 'Địa điểm tổ chức', required: false }] };
-  const own = await core().workflows.saveType(hr, null, { code: 'RG', name: 'Có form riêng', base: 'proposal', workflowId, description: null, status: 'ACTIVE', form: { form, binding: template.binding } });
+  const own = await core().workflows.saveType(hr, null, { code: 'RG', name: 'Có form riêng', base: 'proposal', description: null, status: 'ACTIVE', form: { form, binding: template.binding } });
   assert.equal((await core().formVersions.current(own.id))!.version, 1);
   assert.equal((await core().formVersions.current(own.id))!.form.fields.length, 3);
 
   // Lưu lại không đổi gì thì không thêm phiên bản; sửa form thì thành phiên bản 2.
-  const input = { code: 'RG', name: 'Có form riêng', base: 'proposal' as const, workflowId, description: null, status: 'ACTIVE' as const };
+  const input = { code: 'RG', name: 'Có form riêng', base: 'proposal' as const, description: null, status: 'ACTIVE' as const };
   await core().workflows.saveType(hr, own.id, { ...input, form: { form, binding: template.binding } });
   assert.equal((await core().formVersions.current(own.id))!.version, 1);
   await core().workflows.saveType(hr, own.id, { ...input, form: { form: { fields: template.form.fields }, binding: template.binding } });

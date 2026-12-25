@@ -13,7 +13,6 @@ import { REQUEST_BASES } from '@/lib/labels';
 import { GROUPS } from './groups';
 import { LEAVE_DEFAULTS } from './type-form';
 import { filterRows, tagOf, typePath, typeRows, type LeaveType, type RequestType, type TypeRow } from './types-admin';
-import type { Workflow } from './WorkflowsPage';
 
 const STATUSES: Option[] = [
   { value: 'ACTIVE', label: 'Hoạt động' },
@@ -29,11 +28,10 @@ export function RequestTypesPage() {
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [filters, setFilters] = useState({ group: '', base: '', status: '', q: '' });
-  const workflows = useFetch<Workflow[]>('/approval-workflows');
   const leaveTypes = useFetch<LeaveType[]>('/lvo/types');
   const requestTypes = useFetch<RequestType[]>('/request-types');
   const query = {
-    data: leaveTypes.data && requestTypes.data ? typeRows(leaveTypes.data, requestTypes.data, workflows.data ?? [], GROUPS) : undefined,
+    data: leaveTypes.data && requestTypes.data ? typeRows(leaveTypes.data, requestTypes.data, GROUPS) : undefined,
     isLoading: leaveTypes.isLoading || requestTypes.isLoading,
     error: leaveTypes.error ?? requestTypes.error,
     refetch: () => {
@@ -48,7 +46,6 @@ export function RequestTypesPage() {
     <>
       <PageHeader
         title="Loại đơn"
-        note="Loại gốc của từng đơn gốc và các loại HR tạo theo đơn gốc. Bấm vào một loại để sửa thông tin, form, liên kết và quy trình duyệt."
         actions={
           <Button onClick={() => setAdding(true)}>
             <Plus />
@@ -78,27 +75,25 @@ export function RequestTypesPage() {
                 { header: 'Tên', cell: (r) => r.name, primary: true },
                 { header: 'Loại', cell: (r) => <TypeTag row={r} /> },
                 { header: 'Nhóm', cell: (r) => r.group, hideOnMobile: true },
-                { header: 'Quy trình duyệt', cell: (r) => r.workflow, hideOnMobile: true },
                 { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} label={r.status === 'ACTIVE' ? 'Hoạt động' : undefined} /> },
               ]}
             />
           )}
         </DataBlock>
       </Panel>
-      {adding ? <AddTypeDialog workflows={workflows.data ?? []} onClose={() => setAdding(false)} onCreated={(path) => navigate(path)} /> : null}
+      {adding ? <AddTypeDialog onClose={() => setAdding(false)} onCreated={(path) => navigate(path)} /> : null}
     </>
   );
 }
 
 // Thêm loại: chọn đơn gốc, nhập mã và tên rồi vào trang chi tiết để làm tiếp form, liên kết, quy trình.
-function AddTypeDialog({ workflows, onClose, onCreated }: { workflows: Workflow[]; onClose: () => void; onCreated: (path: string) => void }) {
+function AddTypeDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (path: string) => void }) {
   // Cập nhật hồ sơ gửi từ trang hồ sơ nên chỉ có loại gốc.
   const bases: Option[] = GROUPS.flatMap((g) => g.kinds.filter((k) => k !== 'profile').map((k) => ({ value: k, label: REQUEST_BASES[k], group: g.label })));
   const create = useAction(
     async (v: FormValues) => {
       if (v.base === 'leave') return { kind: 'leave' as const, id: (await api.post<{ id: number }>('/lvo/types', { ...LEAVE_DEFAULTS, code: v.code, name: v.name })).id };
-      const workflowId = workflows.find((w) => w.defaultFor === v.base)?.id ?? workflows[0]?.id;
-      const row = await api.post<{ id: number }>('/request-types', { code: v.code, name: v.name, base: v.base, workflowId, description: null, status: 'ACTIVE' });
+      const row = await api.post<{ id: number }>('/request-types', { code: v.code, name: v.name, base: v.base, description: null, status: 'ACTIVE' });
       return { kind: 'request' as const, id: row.id };
     },
     { refresh: ['/lvo/types', '/request-types'], success: 'Đã thêm loại đơn. Hãy hoàn thiện form và quy trình duyệt.', onDone: (r: { kind: 'leave' | 'request'; id: number }) => onCreated(typePath(r)) },
@@ -108,7 +103,6 @@ function AddTypeDialog({ workflows, onClose, onCreated }: { workflows: Workflow[
       open
       onOpenChange={onClose}
       title="Thêm loại đơn"
-      description="Chọn đơn gốc để quyết định form mặc định và việc xảy ra khi duyệt; các phần còn lại làm ở trang chi tiết."
       submitLabel="Thêm"
       busy={create.isPending}
       fields={[

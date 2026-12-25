@@ -37,7 +37,7 @@ export function SuggestCriteria({ url, onPick }: { url: string; onPick: (rows: S
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Gợi ý tiêu chí từ JD</DialogTitle>
-            <DialogDescription>Chọn dòng cần dùng. Sau khi thêm, bạn vẫn sửa được tiêu chí và trọng số trước khi lưu.</DialogDescription>
+            <DialogDescription className="sr-only">Chọn dòng cần dùng. Sau khi thêm, bạn vẫn sửa được tiêu chí và trọng số trước khi lưu.</DialogDescription>
           </DialogHeader>
           <ul className="max-h-[60vh] space-y-1 overflow-auto">
             {items?.map((row) => (

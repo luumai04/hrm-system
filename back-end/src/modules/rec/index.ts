@@ -48,7 +48,7 @@ defineSettings('rec', [
   { key: 'rec.reject_body', label: 'Nội dung email từ chối', type: 'textarea', group: TEMPLATES, default: REJECT_BODY, help: 'Biến: {ung_vien}, {vi_tri}, {cong_ty}, {nguoi_gui}' },
 ]);
 
-export { criteriaProblem } from './models/policy.ts';
+export { criteriaProblem, OUTCOME_LABELS, type Outcome } from './models/policy.ts';
 export type { RecCriterion, RecJob } from './models/schema.ts';
 export type { AvailabilityPort, InterviewQuestionPort, JdAssistPort } from './ports.ts';
 

@@ -60,7 +60,7 @@ function LocationDialog({ draft, onClose }: { draft: Draft; onClose: () => void 
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{value.id ? 'Sửa địa điểm' : 'Thêm địa điểm'}</DialogTitle>
-          <DialogDescription>Nhập địa chỉ rồi tìm, kéo ghim hoặc bấm bản đồ để chỉnh, sau đó xác nhận vị trí.</DialogDescription>
+          <DialogDescription className="sr-only">Nhập địa chỉ rồi tìm, kéo ghim hoặc bấm bản đồ để chỉnh, sau đó xác nhận vị trí.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
           <div className="space-y-1.5">

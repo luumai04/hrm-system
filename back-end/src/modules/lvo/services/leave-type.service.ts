@@ -2,13 +2,16 @@ import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
-import { assertWorkflow, type VersionInput } from '../../core/index.ts';
-import type { ActiveStatus } from '../../core/models/schema.ts';
+import { copyWorkflow, defaultWorkflowId, deleteOwnWorkflow, saveWorkflowLevels, workflowLevels, type VersionInput } from '../../core/index.ts';
+import type { ActiveStatus, WorkflowLevel } from '../../core/models/schema.ts';
 import * as forms from '../models/leave-form.repo.ts';
 import * as repo from '../models/leave.repo.ts';
 import { assertAttachable, type LeaveFormService } from './leave-form.service.ts';
 
-type TypeInput = repo.LeaveTypeInput & { form?: VersionInput };
+type TypeInput = Omit<repo.LeaveTypeInput, 'workflowId'> & { form?: VersionInput };
+
+// Loại nghỉ chưa gắn quy trình (dữ liệu trước 24/12/2026) dùng quy trình mặc định của đơn nghỉ.
+export const workflowOfLeaveType = async (type: { workflowId: number | null }) => type.workflowId ?? defaultWorkflowId('leave');
 
 // Loại đơn nghỉ: người quản lý loại nghỉ thấy cả loại đã ngừng, người khác chỉ thấy loại đang dùng.
 // Mỗi loại kèm form hiện hành để màn Tạo đơn từ vẽ form.
@@ -24,9 +27,11 @@ export function createLeaveTypeService({ leaveForms }: { leaveForms: LeaveFormSe
   }
 
   async function create(actor: Actor, { form, ...input }: TypeInput) {
-    await assertWorkflow(input.workflowId);
     return tx(async () => {
-      const row = await repo.insertType(input);
+      // Loại mới bắt đầu bằng bản chép quy trình của Nghỉ phép năm (loại gốc của đơn nghỉ), chủ dự án chốt 24/12/2026.
+      const annual = (await repo.listTypes()).find((t) => t.isSystem);
+      const source = annual ? await workflowOfLeaveType(annual) : await defaultWorkflowId('leave');
+      const row = await repo.insertType({ ...input, workflowId: await copyWorkflow(source, input.name) });
       await audit(actor, 'Tạo loại nghỉ', 'lvo.leave_type', row.id, null, input);
       if (form) await leaveForms.save(actor, row.id, form);
       else await leaveForms.addDefault(row.id);
@@ -36,7 +41,6 @@ export function createLeaveTypeService({ leaveForms }: { leaveForms: LeaveFormSe
   }
 
   async function update(actor: Actor, id: number, { form, ...input }: TypeInput) {
-    await assertWorkflow(input.workflowId);
     await tx(async () => {
       await repo.updateType(id, input);
       if (form) await leaveForms.save(actor, id, form);
@@ -62,11 +66,21 @@ export function createLeaveTypeService({ leaveForms }: { leaveForms: LeaveFormSe
     await tx(async () => {
       await forms.removeAll(id);
       await repo.deleteType(id);
+      if (row.workflowId) await deleteOwnWorkflow(row.workflowId);
       await audit(actor, 'Xóa loại nghỉ', 'lvo.leave_type', id, row, null);
     });
   }
 
-  return { list, create, update, setStatus, remove };
+  // Tab Quy trình duyệt của loại nghỉ.
+  async function workflow(id: number) {
+    return workflowLevels(await workflowOfLeaveType((await repo.findType(id)) ?? notFound('Loại nghỉ')));
+  }
+  async function saveWorkflow(actor: Actor, id: number, levels: WorkflowLevel[]) {
+    const type = (await repo.findType(id)) ?? notFound('Loại nghỉ');
+    return saveWorkflowLevels(actor, await workflowOfLeaveType(type), levels, `loại nghỉ ${type.name}`);
+  }
+
+  return { list, create, update, setStatus, remove, workflow, saveWorkflow };
 }
 
 export type LeaveTypeService = ReturnType<typeof createLeaveTypeService>;

@@ -13,11 +13,10 @@ const approverSchema = z.object({
   employeeId: id.nullish(),
 });
 const conditionSchema = z.object({ field: z.enum(['days', 'amount']), min: z.coerce.number().positive('Ngưỡng của điều kiện phải lớn hơn 0.') });
-const workflowSchema = z.object({
-  name: z.string().trim().min(1, 'Vui lòng nhập tên quy trình.').max(100),
-  description: optionalText(300),
+// Các cấp duyệt của một loại đơn, loại nghỉ (LVO dùng chung) hoặc quy trình tuyển dụng.
+export const levelsSchema = z.object({
   levels: z
-    .array(z.object({ mode: z.enum(['ANY', 'ALL']), approvers: z.array(approverSchema), when: conditionSchema.nullish().transform((v) => v ?? undefined) }))
+    .array(z.object({ mode: z.enum(['ANY', 'ALL', 'SEQUENCE']), approvers: z.array(approverSchema), when: conditionSchema.nullish().transform((v) => v ?? undefined) }))
     .min(1, `Quy trình duyệt có từ 1 đến ${MAX_LEVELS} cấp.`)
     .max(MAX_LEVELS, `Quy trình duyệt có từ 1 đến ${MAX_LEVELS} cấp.`),
 });
@@ -26,26 +25,26 @@ const typeSchema = z.object({
   code: z.string().trim().min(1, 'Vui lòng nhập mã loại đơn.').max(20).toUpperCase(),
   name: z.string().trim().min(1, 'Vui lòng nhập tên loại đơn.').max(100),
   base: baseSchema,
-  workflowId: id,
   description: optionalText(300),
   status: z.enum(['ACTIVE', 'INACTIVE']).default('ACTIVE'),
 });
 
-// Danh mục quy trình duyệt và loại đơn.
+const recFlowSchema = z.enum(['hiring-request', 'offer']);
+
+// Loại đơn và quy trình duyệt của từng loại.
 export function createWorkflowController({ workflows }: { workflows: WorkflowService }) {
   return controller({
-    async list(_req, res) {
-      res.json(await workflows.listWorkflows());
+    async typeWorkflow(req, res) {
+      res.json(await workflows.typeWorkflow(idParam(req)));
     },
-    async create(req, res) {
-      res.status(201).json(await workflows.saveWorkflow(req.user, null, parse(workflowSchema, req.body)));
+    async saveTypeWorkflow(req, res) {
+      res.json(await workflows.saveTypeWorkflow(req.user, idParam(req), parse(levelsSchema, req.body).levels));
     },
-    async update(req, res) {
-      res.json(await workflows.saveWorkflow(req.user, idParam(req), parse(workflowSchema, req.body)));
+    async recWorkflow(req, res) {
+      res.json(await workflows.recWorkflow(parse(recFlowSchema, req.params.type)));
     },
-    async remove(req, res) {
-      await workflows.deleteWorkflow(req.user, idParam(req));
-      res.status(204).end();
+    async saveRecWorkflow(req, res) {
+      res.json(await workflows.saveRecWorkflow(req.user, parse(recFlowSchema, req.params.type), parse(levelsSchema, req.body).levels));
     },
     async types(_req, res) {
       res.json(await workflows.listTypes());

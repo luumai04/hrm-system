@@ -194,13 +194,11 @@ test('Hồ sơ cần hoàn tất: thiếu tài khoản, hợp đồng, lịch, q
 test('Đơn xin nghỉ việc tạo bằng câu trả lời: kiểm form trước, ngày quá khứ bị chặn, trường thêm hiện ở chi tiết, ngày và lý do không hiện lặp', async () => {
   await f.person('quit4@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
   const actor = await actorOf('quit4@test.vn');
-  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'resignation')!.id;
   const template = core().formVersions.templateFor('resignation')!;
   const type = await core().workflows.saveType(await hr(), null, {
     code: 'NVX',
     name: 'Xin nghỉ việc (có bàn giao)',
     base: 'resignation',
-    workflowId,
     description: null,
     status: 'ACTIVE',
     form: { form: { fields: [...template.form.fields, { key: 'handover', type: 'textarea', label: 'Kế hoạch bàn giao', required: true }] }, binding: template.binding },

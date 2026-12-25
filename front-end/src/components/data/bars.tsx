@@ -1,3 +1,11 @@
+import { fmtNumber } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+// Số trong bảng báo cáo: số 0 nhạt hơn để số khác 0 nổi lên.
+export function Count({ value, digits, strong }: { value: number; digits?: number; strong?: boolean }) {
+  return <span className={cn('num', value ? strong && 'font-medium' : 'text-muted-foreground/80')}>{fmtNumber(value, digits)}</span>;
+}
+
 // Thanh ngang một màu, mọi thanh chung một gốc; số liệu ở đầu thanh, chữ dùng màu chữ (không dùng màu thanh).
 export function BarRow({ label, value, max, text, hint }: { label: string; value: number; max: number; text: string; hint: string }) {
   const width = max ? Math.max((value / max) * 100, value ? 1.5 : 0) : 0;

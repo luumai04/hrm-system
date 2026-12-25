@@ -34,6 +34,8 @@ export function createLvoRoutes(c: LvoControllers) {
   router.put('/lvo/types/:id', can('lvo.leave_type', 'update'), c.leaveType.update);
   router.post('/lvo/types/:id/status', can('lvo.leave_type', 'update'), c.leaveType.setStatus);
   router.delete('/lvo/types/:id', can('lvo.leave_type', 'update'), c.leaveType.remove);
+  router.get('/lvo/types/:id/workflow', can('lvo.leave_type'), c.leaveType.workflow);
+  router.put('/lvo/types/:id/workflow', can('lvo.leave_type', 'update'), c.leaveType.saveWorkflow);
   // Form của loại nghỉ: form mặc định, phiên bản hiện hành, lưu, lịch sử, khôi phục.
   router.get('/lvo/types/form-template', can('lvo.leave_type'), c.leaveType.formTemplate);
   router.get('/lvo/types/:id/form', can('lvo.leave_type'), c.leaveType.form);

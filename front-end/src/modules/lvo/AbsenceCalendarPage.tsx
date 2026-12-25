@@ -101,7 +101,6 @@ export function AbsenceCalendarPage() {
     <>
       <PageHeader
         title="Lịch vắng mặt"
-        note={companyWide ? 'Nghỉ phép, Onsite và đơn đang chờ duyệt của toàn công ty.' : 'Nghỉ phép, Onsite và đơn đang chờ duyệt của phòng bạn. Xem trước khi tạo đơn để tránh trùng ngày.'}
         actions={
           <>
             {companyWide ? <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" /> : null}

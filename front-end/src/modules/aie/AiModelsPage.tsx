@@ -56,7 +56,7 @@ export function AiModelsPage() {
 
   return (
     <>
-      <PageHeader title="Mô hình AI" note="Khai báo dịch vụ AI và theo dõi hàng đợi đánh giá CV." actions={<Button size="sm" onClick={() => setAdding(true)}><Plus />Thêm mô hình</Button>} />
+      <PageHeader title="Mô hình AI" actions={<Button size="sm" onClick={() => setAdding(true)}><Plus />Thêm mô hình</Button>} />
       <div className="space-y-4">
         {data?.problem ? (
           <div role="alert" className="tone-warn flex items-start gap-3 rounded-xl px-4 py-3">

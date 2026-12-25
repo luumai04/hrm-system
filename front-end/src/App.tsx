@@ -37,6 +37,7 @@ import { StaffingRulesPage } from '@/modules/lvo/StaffingRulesPage';
 import { ApplicationPage } from '@/modules/rec/ApplicationPage';
 import { CandidatesPage } from '@/modules/rec/CandidatesPage';
 import { InterviewsPage } from '@/modules/rec/InterviewsPage';
+import { ScorecardPage } from '@/modules/rec/ScorecardPage';
 import { JobDetailPage } from '@/modules/rec/JobDetailPage';
 import { JobsPage } from '@/modules/rec/JobsPage';
 import { OfferResponsePage } from '@/modules/rec/OfferResponsePage';
@@ -46,7 +47,6 @@ import { LeaveReportPage } from '@/modules/reports/LeaveReportPage';
 import { WorkforceReportPage } from '@/modules/reports/WorkforceReportPage';
 import { RequestTypeDetailPage } from '@/modules/lvo/requests/RequestTypeDetailPage';
 import { RequestTypesPage } from '@/modules/lvo/requests/RequestTypesPage';
-import { WorkflowsPage } from '@/modules/lvo/requests/WorkflowsPage';
 import { RequestsCenterPage } from '@/modules/lvo/requests/RequestsCenterPage';
 
 // Hai màn có bản đồ tải riêng để điện thoại không phải tải Leaflet ở mọi trang.
@@ -89,7 +89,6 @@ export function App() {
         <Route path="don-tu/quy-phep" element={<BalancesPage />} />
         <Route path="don-tu/loai-don" element={<RequestTypesPage />} />
         <Route path="don-tu/loai-don/:kind/:id" element={<RequestTypeDetailPage />} />
-        <Route path="don-tu/quy-trinh-duyet" element={<WorkflowsPage />} />
         <Route path="don-tu/nguong-nhan-su" element={<StaffingRulesPage />} />
         <Route path="don-tu/lich-vang" element={<AbsenceCalendarPage />} />
         <Route path="yeu-cau" element={<Moved to="/don-tu" />} />
@@ -118,6 +117,7 @@ export function App() {
         <Route path="tuyen-dung/ung-vien" element={<CandidatesPage />} />
         <Route path="tuyen-dung/ho-so/:id" element={<ApplicationPage />} />
         <Route path="tuyen-dung/phong-van" element={<InterviewsPage />} />
+        <Route path="tuyen-dung/phong-van/:id/phieu" element={<ScorecardPage />} />
         <Route path="tuyen-dung/bao-cao" element={<Moved to="/bao-cao/tuyen-dung" />} />
         <Route path="bao-cao/nhan-su" element={<WorkforceReportPage />} />
         <Route path="bao-cao/cham-cong" element={<AttendanceReportPage />} />

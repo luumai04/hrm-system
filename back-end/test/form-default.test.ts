@@ -23,8 +23,7 @@ after(async () => {
 const BASES = ['onsite', 'ot', 'adjustment', 'shift-change', 'late-early', 'resignation', 'proposal'] as const;
 
 async function proposalType(code: string) {
-  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'proposal')!.id;
-  return core().workflows.saveType(await actorOf('hr@test.vn'), null, { code, name: `Đề xuất ${code}`, base: 'proposal', workflowId, description: null, status: 'ACTIVE' });
+  return core().workflows.saveType(await actorOf('hr@test.vn'), null, { code, name: `Đề xuất ${code}`, base: 'proposal', description: null, status: 'ACTIVE' });
 }
 const keys = async (typeId: number) => (await versions().current(typeId))!.form.fields.map((f) => f.key);
 

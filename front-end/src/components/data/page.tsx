@@ -101,22 +101,23 @@ export interface KpiItem {
 // Chia đều để không có thẻ lẻ cuối hàng; 6 thẻ thành 3 x 2.
 const KPI_COLS: Record<number, string> = { 3: 'sm:grid-cols-3', 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-3 xl:grid-cols-5', 6: 'sm:grid-cols-3', 8: 'sm:grid-cols-2' };
 
-// Thẻ KPI có icon trong ô tròn màu nhạt; màu theo ý nghĩa dữ liệu (đủ, muộn, vắng...).
+// Nhãn trên, số giữa, ghi chú dưới: số của mọi thẻ cùng hàng luôn thẳng nhau dù ghi chú dài ngắn khác nhau.
+// Icon trong ô tròn màu nhạt; màu theo ý nghĩa dữ liệu (đủ, muộn, vắng...).
 export function KpiStrip({ items }: { items: KpiItem[] }) {
   return (
-    <div className={cn('grid grid-cols-2 gap-3', KPI_COLS[items.length] ?? 'sm:grid-cols-3')}>
+    <div className={cn('grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2', KPI_COLS[items.length] ?? 'sm:grid-cols-3')}>
       {items.map(({ label, value, note, icon: Icon, tone = 'info' }) => (
-        <div key={label} className="bg-card flex items-center gap-3 rounded-xl border p-4 shadow-xs">
-          {Icon ? (
-            <span className={cn('flex size-10 flex-none items-center justify-center rounded-full', `tone-${tone}`)}>
-              <Icon aria-hidden className="size-5" />
-            </span>
-          ) : null}
-          <div className="min-w-0">
-            <div className="num text-[28px] leading-none font-semibold">{value}</div>
-            <div className="text-muted-foreground mt-1 text-xs">{label}</div>
-            {note ? <div className="text-muted-foreground mt-0.5 text-xs">{note}</div> : null}
+        <div key={label} className="bg-card min-w-0 rounded-xl border p-3 shadow-xs sm:p-4">
+          <div className="flex min-h-8 items-center gap-2">
+            {Icon ? (
+              <span className={cn('flex size-8 flex-none items-center justify-center rounded-full', `tone-${tone}`)}>
+                <Icon aria-hidden className="size-4" />
+              </span>
+            ) : null}
+            <span className="text-muted-foreground min-w-0 text-xs font-medium">{label}</span>
           </div>
+          <div className="num mt-2 text-[22px] leading-none font-semibold whitespace-nowrap sm:text-[28px]">{value}</div>
+          {note ? <div className="text-muted-foreground mt-1.5 text-xs">{note}</div> : null}
         </div>
       ))}
     </div>

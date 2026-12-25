@@ -6,7 +6,7 @@ import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, SYSTEM_H
 
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
-let interviewer: { id: number };
+let interviewer: { id: number; fullName: string };
 let jobId: number;
 let applicationId: number;
 let interviewId: number;
@@ -101,6 +101,8 @@ test('BR-REC-07, 09, 10 và phiếu phỏng vấn (chốt 13/12/2026): HR giao p
   await expectCode('VALIDATION', () => rec().interviews.assignScorecards(actor, interviewId));
 
   const mine = await rec().interviews.myScorecard(person, interviewId);
+  // Đầu phiếu dạng biểu mẫu (chốt 24/12/2026): ứng viên, vị trí, người phỏng vấn.
+  assert.deepEqual([mine.interview.fullName, mine.interview.jobTitle, mine.interviewerName], ['Phạm Gia Hân', 'Lập trình viên Backend', interviewer.fullName]);
   assert.deepEqual(mine.items.map((i) => i.criterionName), ['Backend', 'SQL']);
   assert.deepEqual(mine.questions.map((q) => [q.section, q.source]), [['GENERAL', 'JOB']]);
   assert.deepEqual([mine.canEdit, mine.canScore], [true, false]);

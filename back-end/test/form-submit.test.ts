@@ -84,10 +84,9 @@ test('Chọn người ngoài phạm vi hoặc file của người khác bị ch�
 
 test('Loại đơn chưa có form hoặc đã ngừng dùng thì không tạo đơn được', async () => {
   const hr = await actorOf('hr@test.vn');
-  const workflowId = (await core().workflows.listWorkflows()).find((w) => w.defaultFor === 'proposal')!.id;
-  const bare = await core().workflows.saveType(hr, null, { code: 'TRONG', name: 'Tạm ngừng', base: 'proposal', workflowId, description: null, status: 'INACTIVE' });
+  const bare = await core().workflows.saveType(hr, null, { code: 'TRONG', name: 'Tạm ngừng', base: 'proposal', description: null, status: 'INACTIVE' });
   await expectCode('VALIDATION', () => submit({ title: 'a', reason: 'b' }, 'TRONG'));
-  await core().workflows.saveType(hr, bare.id, { code: 'TRONG', name: 'Tạm ngừng', base: 'proposal', workflowId, description: null, status: 'ACTIVE' });
+  await core().workflows.saveType(hr, bare.id, { code: 'TRONG', name: 'Tạm ngừng', base: 'proposal', description: null, status: 'ACTIVE' });
   assert.ok(await submit({ title: 'a', reason: 'b' }, 'TRONG'));
   // Cập nhật hồ sơ không có form nên không gửi theo form được.
   const profile = (await core().workflows.listTypes()).find((x) => x.base === 'profile')!;

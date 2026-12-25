@@ -129,7 +129,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
         rows={rows}
         rowKey={(r) => r.id}
         columns={columns}
-        empty={manage ? 'Chưa có hợp đồng phù hợp. Bấm Thêm hợp đồng để nhập.' : 'Chưa có hợp đồng nào.'}
+        empty={manage ? 'Chưa có hợp đồng phù hợp.' : 'Chưa có hợp đồng nào.'}
         actions={
           manage
             ? (r) => (
@@ -188,7 +188,7 @@ export function ContractsPage() {
   const statusOptions = Object.entries(CONTRACT_STATUSES).map(([value, s]) => ({ value, label: s.label }));
   return (
     <>
-      <PageHeader title="Hợp đồng" note="Việc cần xử lý hiện trước: hợp đồng đã hết hạn, sắp hết hạn." actions={can('core.contract', 'create') ? <Button onClick={() => setAdding(true)}><Plus />Thêm hợp đồng</Button> : null} />
+      <PageHeader title="Hợp đồng" actions={can('core.contract', 'create') ? <Button onClick={() => setAdding(true)}><Plus />Thêm hợp đồng</Button> : null} />
       <DataBlock query={query} rows={8}>
         {(all) => {
           const count = (...codes: string[]) => all.filter((r) => codes.includes(r.status)).length;

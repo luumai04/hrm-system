@@ -4,7 +4,7 @@ import { ACCOUNTS, login } from './helpers';
 // Ở xa mọi địa điểm của công ty trong dữ liệu mẫu.
 const FAR_AWAY = { latitude: 10.7769, longitude: 106.7009 };
 // Vũ Hải Yến có Onsite đã duyệt đúng hôm nay (seed-demo).
-const ONSITE_TODAY = 'yen.vu@saomai.vn';
+const ONSITE_TODAY = 'yen.vu@future.vn';
 
 test.use({ permissions: ['geolocation'], geolocation: FAR_AWAY });
 
@@ -53,7 +53,7 @@ test.describe('Chế độ làm việc', () => {
     await expect(page.getByText('Từ xa', { exact: true })).toBeVisible();
 
     await page.context().clearCookies();
-    await login(page, 'bach.dinh@saomai.vn');
+    await login(page, 'bach.dinh@future.vn');
     await page.goto('/cham-cong');
     await expect(tab(page, 'Online')).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('button', { name: 'Chấm công', exact: true }).click();

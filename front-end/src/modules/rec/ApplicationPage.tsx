@@ -1,6 +1,6 @@
 import { MoreHorizontal } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { FormDialog, ReasonDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, KeyValues, PageHeader, Panel, StatusBadge } from '@/components/data/page';
@@ -19,7 +19,7 @@ import { InterviewSummary } from '@/modules/aie/InterviewSummary';
 import { employeeFields } from '@/modules/core/EmployeesPage';
 import { CANDIDATE_PROFILE_KEYS, CONSENT_FIELD, candidateProfileFields, RETAIN_FIELD } from './candidateFields';
 import { InterviewSlots } from './InterviewSlots';
-import { ScorecardDialog, type CardQuestion, type ScoreItem } from './ScorecardDialog';
+import type { CardQuestion, ScoreItem } from './ScorecardPage';
 import { InviteDialog, OfferPanel, RejectionDialog } from './Letters';
 import { AiScore, ConsiderDialog, needsConsiderWarning, OutcomeTag as OutcomeBadge } from './PipelineBoard';
 
@@ -208,6 +208,7 @@ function Evaluations({ id }: { id: number }) {
 
 export function ApplicationPage() {
   const { can, hasRole, actsAsHr, me } = useAuth();
+  const navigate = useNavigate();
   const seesAll = actsAsHr || hasRole('BOARD');
   const seesCards = seesAll || hasRole('MANAGER');
   const { id } = useParams();
@@ -218,7 +219,6 @@ export function ApplicationPage() {
   const [resulting, setResulting] = useState<Interview | null>(null);
   const [rescheduling, setRescheduling] = useState<Interview | null>(null);
   const [cancelling, setCancelling] = useState<Interview | null>(null);
-  const [scoring, setScoring] = useState<number | null>(null);
   const [force, setForce] = useState<FormValues | null>(null);
   const [tagging, setTagging] = useState(false);
   const [rejectionMail, setRejectionMail] = useState(false);
@@ -408,7 +408,7 @@ export function ApplicationPage() {
                   if (!isHr) {
                     return mine || app.canRecordResult ? (
                       <>
-                        {mine ? <Button size="sm" variant="ghost" onClick={() => setScoring(i.id)}>Phiếu của tôi</Button> : null}
+                        {mine ? <Button size="sm" variant="ghost" onClick={() => navigate(`/tuyen-dung/phong-van/${i.id}/phieu`)}>Phiếu của tôi</Button> : null}
                         {app.canRecordResult ? <Button size="sm" variant="ghost" onClick={() => setResulting(i)}>Chốt kết quả</Button> : null}
                       </>
                     ) : null;
@@ -421,7 +421,7 @@ export function ApplicationPage() {
                   const main = unassigned ? assignStep : !i.invitedAt ? inviteStep : resultStep;
                   const rest = [
                     ...[inviteStep, resultStep].filter((s) => s !== main),
-                    ...(mine ? [{ label: 'Phiếu của tôi', run: () => setScoring(i.id) }] : []),
+                    ...(mine ? [{ label: 'Phiếu của tôi', run: () => navigate(`/tuyen-dung/phong-van/${i.id}/phieu`) }] : []),
                     { label: 'Đổi lịch', run: () => setRescheduling(i) },
                     { label: 'Ứng viên vắng', run: () => noShow.mutate(i.id) },
                     { label: 'Hủy vòng', run: () => setCancelling(i) },
@@ -570,7 +570,6 @@ export function ApplicationPage() {
               open={dialog === 'confirm'}
               onOpenChange={close}
               title="Xác nhận hồ sơ"
-              description="Kiểm tra thông tin ứng viên trước khi đưa vào pipeline."
               wide
               busy={confirm.isPending}
               initial={{ fullName: app.fullName, email: app.email, phone: app.phone, ...profileOf(app) }}
@@ -611,7 +610,6 @@ export function ApplicationPage() {
             />
             {inviting ? <InviteDialog interviewId={inviting} onClose={() => setInviting(null)} /> : null}
             {rejectionMail ? <RejectionDialog applicationId={app.id} onClose={() => setRejectionMail(false)} /> : null}
-            {scoring ? <ScorecardDialog interviewId={scoring} onClose={() => setScoring(null)} /> : null}
             <FormDialog
               open={tagging}
               onOpenChange={setTagging}

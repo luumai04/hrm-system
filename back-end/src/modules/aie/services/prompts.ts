@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { ChatPrompt } from '../../../shared/adapters/llm.ts';
 import { today } from '../../../shared/clock.ts';
 import type { RecCriterion, RecJob } from '../../rec/models/schema.ts';
+import { OUTCOME_LABELS, type Outcome } from '../../rec/index.ts';
 import { jobAnalysisSchema, profileSchema, type CvProfile, type JobAnalysis } from '../models/ai-output.ts';
 import type { MatchLevel } from '../models/policy.ts';
 
@@ -104,6 +105,9 @@ const timeRule = () => {
 };
 const EVIDENCE_RULE = 'Mỗi dòng CV có số thứ tự trong ngoặc vuông, ví dụ [12]. evidenceLines là số thứ tự các dòng chứng minh trực tiếp kết luận; EXCEEDS, MEETS, PARTIAL, NOT_MET bắt buộc có ít nhất một dòng; UNKNOWN thì để rỗng.';
 
+// Đánh số để mô hình trả về theo số: thử Gemini 25/12/2026, trả theo tên thì nó chép kèm nhóm "Tên (Nhóm)" và không khớp được.
+const criteriaList = (criteria: RecCriterion[]) => criteria.map((c, i) => `${i + 1}. Tên: ${c.name} | Nhóm: ${c.groupName} | Mức yêu cầu: ${c.level}`).join('\n');
+
 export function matchPrompt(criteria: RecCriterion[], cv: string, experience: CvProfile['experience'], analysis: JobAnalysis): ChatPrompt {
   return {
     system: `Bạn đối chiếu CV với ${criteria.length > 1 ? 'từng tiêu chí trong danh sách' : 'một tiêu chí tuyển dụng'}, chỉ dựa trên nội dung CV được cung cấp. ${DATA_RULE}
@@ -115,7 +119,7 @@ Trả về đúng một phần tử cho mỗi tiêu chí, number là số thứ 
 reason gồm 1 đến 2 câu tiếng Việt có dấu, nêu việc cụ thể trong CV; không ghi số dòng như [12] vào reason.
 ${EXPERIENCE_RULE}`,
     user: `Tiêu chí:
-${criteria.map((c, i) => `${i + 1}. Tên: ${c.name} | Nhóm: ${c.groupName} | Mức yêu cầu: ${c.level}`).join('\n')}
+${criteriaList(criteria)}
 
 Bối cảnh vị trí: ${[...analysis.technologies, ...analysis.domains, ...analysis.keywords].join(', ')}
 
@@ -162,17 +166,15 @@ ${criteria.map((c, i) => `${i + 1}. Tên: ${c.name} | Nhóm: ${c.groupName} | M�
 }
 
 // AIE-04: một lần gọi cho cả bộ tiêu chí.
-export const quickMatchSchema = z.object({ criteria: z.array(criterionDecision.extend({ name: z.string() })) });
-
 export function quickMatchPrompt(criteria: RecCriterion[], cvText: string, experience: CvProfile['experience']): ChatPrompt {
   return {
     system: `Bạn chấm nhanh CV theo bộ tiêu chí tuyển dụng. ${DATA_RULE}
 Không dựa vào họ tên, tuổi, giới tính, hôn nhân, địa chỉ. ${LEVEL_GUIDE}
 ${MATCH_RULES}
 ${timeRule()}
-Trả về đúng một phần tử cho mỗi tiêu chí, name chép đúng tên tiêu chí. ${EVIDENCE_RULE} reason gồm 1 câu tiếng Việt có dấu; không ghi số dòng như [12] vào reason.
+Trả về đúng một phần tử cho mỗi tiêu chí, number là số thứ tự của tiêu chí. ${EVIDENCE_RULE} reason gồm 1 câu tiếng Việt có dấu; không ghi số dòng như [12] vào reason.
 ${EXPERIENCE_RULE}`,
-    user: `Bộ tiêu chí:\n${criteria.map((c) => `- ${c.name} (${c.groupName}): ${c.level}`).join('\n')}
+    user: `Bộ tiêu chí:\n${criteriaList(criteria)}
 
 Các mục kinh nghiệm:
 ${experienceList(experience)}
@@ -186,7 +188,7 @@ ${cvText}
 // AIE-05: người phỏng vấn được gọi bằng chữ cái, không gửi tên ai cho mô hình.
 export function interviewSummaryPrompt(cards: { label: string; recommendation: string | null; comment: string | null; items: { criterionName: string; score: number; note: string | null }[] }[]): ChatPrompt {
   const body = cards
-    .map((c) => `Người phỏng vấn ${c.label} (đề xuất ${c.recommendation ?? 'chưa có'}):\nNhận xét: ${c.comment ?? ''}\n${c.items.map((i) => `- ${i.criterionName}: ${i.score}/5${i.note ? `. ${i.note}` : ''}`).join('\n')}`)
+    .map((c) => `Người phỏng vấn ${c.label} (đề xuất ${c.recommendation ? (OUTCOME_LABELS[c.recommendation as Outcome] ?? c.recommendation) : 'chưa có'}):\nNhận xét: ${c.comment ?? ''}\n${c.items.map((i) => `- ${i.criterionName}: ${i.score}/5${i.note ? `. ${i.note}` : ''}`).join('\n')}`)
     .join('\n\n');
   return {
     system: `Bạn tổng hợp nhận xét phỏng vấn cho HR bằng tiếng Việt, 3 đến 5 câu: điểm mạnh, điểm cần lưu ý, chỗ các người phỏng vấn đồng ý hoặc khác nhau. Chỉ dựa trên phiếu được cung cấp. Không kết luận tuyển hay loại. Không nhắc tuổi, giới tính, hôn nhân, quê quán, địa chỉ của ứng viên.`,

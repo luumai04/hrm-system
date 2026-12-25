@@ -13,6 +13,7 @@ import { fmtDateTime } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { AGT_CALL_STATUSES } from '@/lib/labels';
 import { cn } from '@/lib/utils';
+import { parseMarkdown, type Block } from './markdown';
 
 interface Citation {
   n: number;
@@ -188,9 +189,11 @@ function Welcome({ problem, pending, busy, onAsk }: { problem: string | null; pe
   const suggestions = [
     me?.employeeId && can('lvo.balance') ? 'Tôi còn bao nhiêu ngày phép năm?' : null,
     me?.employeeId && can('att.schedule') ? 'Tuần này tôi làm ca nào?' : null,
-    me?.employeeId && can('lvo.leave', 'create') ? 'Tạo đơn nghỉ phép năm cho tôi ngày mai' : null,
+    me?.employeeId && can('lvo.leave', 'create') ? 'Tạo giúp tôi đơn nghỉ phép năm' : null,
     'Nghỉ cưới được nghỉ mấy ngày?',
     can('lvo.leave', 'approve') ? 'Có đơn nào đang chờ tôi duyệt không?' : null,
+    can('att.report') ? 'Báo cáo chấm công tháng này theo phòng ban' : null,
+    can('core.report') ? 'Báo cáo nhân sự tháng này' : null,
     can('rec.job') ? 'Các vị trí đang tuyển có bao nhiêu hồ sơ?' : null,
   ].filter((s): s is string => Boolean(s));
   return (
@@ -200,7 +203,7 @@ function Welcome({ problem, pending, busy, onAsk }: { problem: string | null; pe
       </span>
       <h2 className="mt-3">Bạn cần tra cứu gì?</h2>
       <p className="text-muted-foreground mt-1">
-        Hỏi về công, phép, OT, Onsite, tuyển dụng hoặc nội quy công ty. Trợ lý chỉ trả lời trong phạm vi bạn được xem, và chỉ gửi đơn khi bạn bấm Xác nhận.
+        Hỏi về công, phép, OT, Onsite, tuyển dụng hoặc nội quy công ty, nhờ làm báo cáo nhanh hay tạo đơn. Trợ lý chỉ trả lời trong phạm vi bạn được xem, và chỉ gửi đơn khi bạn bấm Xác nhận.
       </p>
       {problem ? (
         <div className="mt-5 w-full text-left"><ErrorBlock message={`Trợ lý AI chưa dùng được: ${problem} Hãy báo System Admin.`} /></div>
@@ -281,31 +284,58 @@ function AssistantMessage({ message, calls }: { message: Message; calls: Map<num
   );
 }
 
-// Mô hình trả Markdown đơn giản: in đậm, gạch đầu dòng, số trích dẫn [n].
+// Chữ trong một dòng: in đậm, in nghiêng, số trích dẫn [n].
+function Inline({ text }: { text: string }) {
+  return text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[\d+\])/g).map((part, i) => {
+    if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i} className="font-semibold">{part.slice(2, -2)}</strong>;
+    if (/^\*[^*]+\*$/.test(part)) return <em key={i}>{part.slice(1, -1)}</em>;
+    if (/^\[\d+\]$/.test(part)) return <sup key={i} className="text-primary ml-0.5 font-medium">{part}</sup>;
+    return <Fragment key={i}>{part}</Fragment>;
+  });
+}
+
+// Cột toàn số thì căn phải dù mô hình không ghi căn lề.
+const isNumeric = (value: string) => /^[*\s]*[-+]?[\d.,]+\s*[%h]?(\s*\/\s*[\d.,]+)?[*\s]*$/.test(value) || value === '' || value === '–';
+const INDENT = ['pl-0', 'pl-5', 'pl-10', 'pl-14'];
+
+function AnswerTable({ table }: { table: Extract<Block, { type: 'table' }> }) {
+  const side = table.header.map((_, c) => (table.align[c] === 'right' || table.rows.every((r) => isNumeric(r[c])) ? 'num text-right' : 'text-left'));
+  return (
+    <div className="overflow-x-auto rounded-lg border" tabIndex={0} role="region" aria-label="Bảng số liệu, cuộn ngang được">
+      <table className="w-full border-collapse text-sm">
+        <thead className="bg-muted text-muted-foreground text-xs">
+          <tr>{table.header.map((h, c) => <th key={c} scope="col" className={cn('px-3 py-2 font-medium whitespace-nowrap', side[c])}><Inline text={h} /></th>)}</tr>
+        </thead>
+        <tbody className="divide-rule divide-y">
+          {table.rows.map((row, r) => (
+            <tr key={r}>{row.map((value, c) => <td key={c} className={cn('px-3 py-2 align-top', side[c], c === 0 ? 'whitespace-nowrap' : 'min-w-20')}><Inline text={value} /></td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function RichText({ text }: { text: string }) {
-  const inline = (line: string) =>
-    line.split(/(\*\*[^*]+\*\*|\[\d+\])/g).map((part, i) => {
-      if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>;
-      if (/^\[\d+\]$/.test(part)) return <sup key={i} className="text-primary ml-0.5 font-medium">{part}</sup>;
-      return <Fragment key={i}>{part}</Fragment>;
-    });
-  const blocks: ReactNode[] = [];
-  let items: string[] = [];
-  const flush = () => {
-    if (items.length) blocks.push(<ul key={blocks.length} className="list-disc space-y-0.5 pl-5">{items.map((item, i) => <li key={i}>{inline(item)}</li>)}</ul>);
-    items = [];
-  };
-  for (const line of text.split('\n')) {
-    const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
-    if (bullet) {
-      items.push(bullet[1]);
-      continue;
-    }
-    flush();
-    if (line.trim()) blocks.push(<p key={blocks.length}>{inline(line.replace(/^#+\s*/, ''))}</p>);
-  }
-  flush();
-  return <div className="space-y-1.5">{blocks}</div>;
+  return (
+    <div className="space-y-2">
+      {parseMarkdown(text).map((block, i) => {
+        if (block.type === 'table') return <AnswerTable key={i} table={block} />;
+        if (block.type === 'heading') return <h3 key={i} className="pt-2 text-[15px] font-semibold first:pt-0">{block.text}</h3>;
+        if (block.type === 'text') return <p key={i}><Inline text={block.text} /></p>;
+        return (
+          <ul key={i} className="space-y-1">
+            {block.items.map((item, k) => (
+              <li key={k} className={cn('flex gap-2', INDENT[item.depth])}>
+                <span aria-hidden={!item.marker} className="text-muted-foreground num flex-none">{item.marker ?? '•'}</span>
+                <span className="min-w-0"><Inline text={item.text} /></span>
+              </li>
+            ))}
+          </ul>
+        );
+      })}
+    </div>
+  );
 }
 
 function Sources({ citations }: { citations: Citation[] }) {

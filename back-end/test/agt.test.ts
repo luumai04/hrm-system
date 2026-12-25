@@ -141,6 +141,13 @@ test('AGT-02: tạo đơn nghỉ chỉ hiện thẻ xác nhận; bấm Xác nh�
   await expectCode('FORBIDDEN', async () => agt().chat.detail(await manager(), conversationId));
 });
 
+test('AGT-02: loại tính là đi làm (làm việc từ xa) thì thẻ không gọi là đơn nghỉ', async () => {
+  const { reply } = await ask(await staff(), 'Cho tôi làm từ xa ngày 25/11', [call('create_leave_request', { leaveType: 'WFH', fromDate: '2026-11-25', toDate: '2026-11-25', reason: 'Chờ thợ sửa điện' })]);
+  const { card } = reply.data!.proposals![0];
+  assert.equal(card.title, 'Đơn làm việc từ xa');
+  assert.deepEqual(card.fields.map((x) => x.label), ['Loại đơn', 'Từ ngày', 'Đến ngày', 'Số ngày', 'Lý do', 'Người duyệt']);
+});
+
 test('AGT-02: vi phạm BR thì không có thẻ, mô hình nhận nguyên văn thông báo lỗi', async () => {
   // Còn khoảng 13 ngày phép: xin nghỉ hết tháng 12 là vượt số dư.
   const { reply, conversationId } = await ask(await staff(), 'Xin nghỉ hết tháng 12', [
@@ -318,7 +325,10 @@ test('Prompt theo style HRM: có phiên bản; quy tắc cố định đứng tr
   assert.match(ruleA, /ngoài nghiệp vụ nhân sự/);
   // Eval 18/12/2026: "Mã nguồn lưu ở đâu" bị từ chối nhầm; câu về quy định của công ty, kể cả CNTT, bảo mật, phải tìm tài liệu trước.
   assert.match(ruleA, /kể cả CNTT/);
-  assert.equal(PROMPT_VERSION, 'agt-5');
+  assert.equal(PROMPT_VERSION, 'agt-6');
+  // Chạy thử 25/12/2026: mô hình bảo người dùng tự tạo đơn làm việc từ xa, và chép mã APPROVED vào câu trả lời.
+  assert.match(ruleA, /làm việc từ xa/);
+  assert.match(ruleA, /PENDING là Chờ duyệt/);
   assert.match(PROMPT_VERSION, /^agt-\d+$/);
 });
 
@@ -369,4 +379,72 @@ test('Bấm Xác nhận hai lần cùng lúc chỉ gửi một đơn', async () 
   const { messages, toolCalls } = await agt().chat.detail(actor, conversationId);
   assert.equal(messages.filter((m) => m.content.startsWith('Đã gửi') || m.content.startsWith('Chưa gửi')).length, 1);
   assert.equal(toolCalls[0].status, 'DONE');
+});
+
+// Chủ dự án chốt 25/12/2026: trợ lý đọc được 4 báo cáo của mục Báo cáo, cùng quyền và công thức với các trang đó.
+test('Báo cáo qua trợ lý: mỗi vai trò chỉ được đưa báo cáo mình có quyền', async () => {
+  const offeredTo = async (actor: Awaited<ReturnType<typeof staff>>) => {
+    await ask(actor, 'Làm báo cáo', [say('-')]);
+    return fake.state.agentRequests.at(-1)!.tools.filter((t) => /^get_(workforce|attendance|leave|recruitment)_report$/.test(t));
+  };
+  assert.deepEqual(await offeredTo(await staff()), []);
+  assert.deepEqual(await offeredTo(await manager()), ['get_attendance_report', 'get_leave_report']);
+  assert.deepEqual(await offeredTo(await hr()), ['get_attendance_report', 'get_leave_report', 'get_recruitment_report', 'get_workforce_report']);
+});
+
+test('Báo cáo qua trợ lý: số liệu khớp trang Báo cáo, có dòng từng phòng ban, không kèm dữ liệu từng người của pivot', async () => {
+  const range = { from: '2026-11-01', to: '2026-11-30' };
+  const actor = await hr();
+  await ask(actor, 'Báo cáo chấm công tháng 11', [call('get_attendance_report', range), say('-')]);
+  const attendance = JSON.parse(lastToolResult());
+  const page = await c.modules.att.services.periodReport.report(actor, range);
+  assert.equal(attendance.total.people, page.total.people);
+  assert.equal(attendance.total.otApproved, page.total.otApproved);
+  assert.deepEqual(attendance.departments.map((d: { name: string }) => d.name), page.departments.map((d) => d.name));
+  assert.ok(!('facts' in attendance) && !('people' in attendance));
+
+  await ask(actor, 'Báo cáo nhân sự tháng 11', [call('get_workforce_report', range), say('-')]);
+  const workforce = JSON.parse(lastToolResult());
+  assert.equal(workforce.totals.end, (await c.modules.core.services.workforceReport.report(actor, range.from, range.to)).totals.end);
+  assert.ok(!('facts' in workforce));
+
+  await ask(actor, 'Báo cáo phép tháng 11', [call('get_leave_report', { year: 2026, month: 11 }), say('-')]);
+  const leave = JSON.parse(lastToolResult());
+  assert.equal(leave.totals.granted, (await lvo().leaveReport.report(actor, 2026)).totals.granted);
+  assert.equal(leave.month, 11);
+  assert.ok(!('facts' in leave) && !('balances' in leave));
+
+  await ask(actor, 'Báo cáo tuyển dụng', [call('get_recruitment_report'), say('-')]);
+  assert.equal(JSON.parse(lastToolResult()).total, 0);
+});
+
+test('Manager xem báo cáo chấm công qua trợ lý chỉ thấy người mình quản lý', async () => {
+  await ask(await manager(), 'Báo cáo chấm công nhóm tôi', [call('get_attendance_report', { from: '2026-11-01', to: '2026-11-30' }), say('-')]);
+  const mine = JSON.parse(lastToolResult());
+  await ask(await hr(), 'Báo cáo chấm công', [call('get_attendance_report', { from: '2026-11-01', to: '2026-11-30' }), say('-')]);
+  assert.ok(mine.total.people < JSON.parse(lastToolResult()).total.people);
+});
+
+test('Hết số vòng tra cứu thì yêu cầu mô hình trả lời bằng dữ liệu đã có, không đưa thêm công cụ', async () => {
+  const { reply } = await ask(await staff(), 'Hỏi vòng vo', [...Array.from({ length: 4 }, () => call('get_leave_types')), say('Tóm tắt phần đã có.')]);
+  const last = fake.state.agentRequests.at(-1)!;
+  assert.deepEqual(last.tools, []);
+  assert.match(last.messages.at(-1)!.content!, /dữ liệu đã có/);
+  assert.equal(reply.content, 'Tóm tắt phần đã có.');
+});
+
+test('Câu xác nhận viết đúng chữ hoa của "OT"', async () => {
+  const { reply } = await ask(await staff(), 'Đăng ký OT', [call('create_ot_request', { date: '2026-11-10', startTime: '18:30', endTime: '20:00', reason: 'Phát hành' }), say('-')]);
+  assert.match(reply.content, /yêu cầu OT/);
+  fake.state.agentSteps.length = 0;
+});
+
+test('Đơn đang chờ cho tháng 1 năm sau vẫn hiện khi hỏi không nêu năm', async () => {
+  const typeId = (await lvo().leaves.types()).find((t) => t.code === 'KL')!.id;
+  setClock('2026-12-21 09:00:00');
+  await c.modules.att.services.scheduleService.runDailyJobs();
+  const row = await lvo().leaves.createDefault(await staff(), { typeId, fromDate: '2027-01-05', toDate: '2027-01-05', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc riêng' });
+  await ask(await manager(), 'Đơn nghỉ nào đang chờ tôi duyệt?', [call('get_leave_requests', { status: 'PENDING' }), say('Có đơn.')]);
+  assert.match(lastToolResult(), new RegExp(row.code));
+  setClock(NOW);
 });

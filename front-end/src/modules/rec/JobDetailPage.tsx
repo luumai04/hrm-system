@@ -53,7 +53,7 @@ function Candidates({ jobId, view, onView }: { jobId: number; view: string; onVi
       {view === 'table' && can('aie.result') ? (
         <AiRanking jobId={jobId} />
       ) : (
-        <DataBlock query={query}>{(data) => <PipelineBoard applications={data.applications} showJob={false} view={view === 'table' ? 'table' : 'kanban'} empty="Chưa có hồ sơ nào. Bấm Thêm ứng viên để tải một hoặc nhiều CV." />}</DataBlock>
+        <DataBlock query={query}>{(data) => <PipelineBoard applications={data.applications} showJob={false} view={view === 'table' ? 'table' : 'kanban'} empty="Chưa có hồ sơ nào." />}</DataBlock>
       )}
       <Dialog open={talent} onOpenChange={setTalent}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
@@ -99,7 +99,7 @@ function JobQuestions({ job }: { job: JobDetail }) {
   const change = (index: number, patch: Partial<JobQuestion>) => setRows((list) => list.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   return (
     <Panel title="Câu hỏi chung" actions={canEdit ? <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>Lưu câu hỏi</Button> : null}>
-      <p className="text-muted-foreground mb-2 text-xs">Hỏi mọi ứng viên của vị trí để so sánh công bằng. Câu hỏi được chép vào phiếu phỏng vấn khi HR giao phiếu; người phỏng vấn vẫn sửa được trên phiếu của mình.</p>
+      <p className="text-muted-foreground mb-2 text-xs">Câu hỏi được chép vào phiếu phỏng vấn khi HR giao phiếu; người phỏng vấn vẫn sửa được trên phiếu của mình.</p>
       <ol className="space-y-2">
         {rows.map((row, index) => (
           <li key={index} className="grid gap-2 sm:grid-cols-[24px_3fr_2fr_auto] sm:items-start">

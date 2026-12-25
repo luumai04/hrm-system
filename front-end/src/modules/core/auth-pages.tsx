@@ -84,7 +84,7 @@ export function LoginPage() {
     login.mutate();
   };
   return (
-    <AuthCard title="Đăng nhập" note="Dùng email công ty của bạn.">
+    <AuthCard title="Đăng nhập">
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email công ty" type="email" value={email} onChange={setEmail} autoComplete="username" />
         <Field label="Mật khẩu" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
@@ -104,7 +104,7 @@ export function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const send = useAction(() => api.post('/auth/forgot-password', { email }), { onDone: () => setSent(true) });
   return (
-    <AuthCard title="Quên mật khẩu" note="Hệ thống gửi link đặt lại vào email công ty.">
+    <AuthCard title="Quên mật khẩu">
       {sent ? (
         <p>Nếu email có trong hệ thống, link đặt lại mật khẩu sẽ được gửi tới hộp thư của bạn.</p>
       ) : (

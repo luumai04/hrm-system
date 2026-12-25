@@ -1,4 +1,4 @@
-import { chatJson, embed } from '../../../shared/adapters/llm.ts';
+import { chatJson, embed, ModelError } from '../../../shared/adapters/llm.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { nowStr } from '../../../shared/clock.ts';
@@ -9,12 +9,12 @@ import { seesEverything } from '../../core/index.ts';
 import { criteriaProblem, type RecApi } from '../../rec/index.ts';
 import * as aieRepo from '../models/aie.repo.ts';
 import * as repo from '../models/talent.repo.ts';
-import { cleanReason, cosine, cvCriteria, evidenceOf, experienceDecision, maskPersonal, numberLines, profileText, requiredWarnings, settleLevel, talentMachine, totalScore, type MatchLevel } from '../models/policy.ts';
+import { cleanReason, cosine, cvCriteria, evidenceOf, experienceDecision, maskPersonal, numberLines, profileText, requiredWarnings, settleLevel, talentMachine, totalScore } from '../models/policy.ts';
 import type { AieTalentMatch } from '../models/schema.ts';
 import type { ModelService, UsableModel } from './ai-model.service.ts';
 import { askModel, currentScoreMap, usableModels } from './model-call.ts';
 import type { Pipeline } from './pipeline.service.ts';
-import { quickMatchPrompt, quickMatchSchema } from './prompts.ts';
+import { matchSchema, quickMatchPrompt } from './prompts.ts';
 import { REFERENCE_NOTE } from './review.service.ts';
 
 const TOP = 5; // Chủ dự án chốt 18/11/2026.
@@ -98,13 +98,17 @@ export function createTalentService({ rec, models, pipeline }: { rec: RecApi; mo
     if (!doc || criteriaProblem(all)) return repo.finishIfPending(row.id, { errorCode: doc ? 'MSG-AIE-03' : 'MSG-AIE-01', attempts: row.attempts + 1 });
     const masked = setting<boolean>('aie.anonymize') || external ? maskPersonal(doc.text, [doc.profile.fullName]) : doc.text;
     const cvLines = numberLines(masked.slice(0, MAX_TEXT));
-    const reply = await askModel((signal) => chatJson(llm, quickMatchPrompt(criteria, cvLines.text, doc.profile.experience), quickMatchSchema, signal)).catch(() => null);
+    // Thiếu tiêu chí nào thì gọi lại, hết lượt thì báo lỗi; không chấm 0 điểm cho người mô hình chưa chấm xong.
+    const reply = await askModel(async (signal) => {
+      const result = await chatJson(llm, quickMatchPrompt(criteria, cvLines.text, doc.profile.experience), matchSchema, signal);
+      if (criteria.some((_, i) => !result.criteria.some((d) => d.number === i + 1))) throw new ModelError('SCHEMA', 'Mô hình trả thiếu tiêu chí');
+      return result;
+    }).catch(() => null);
     if (!reply) return repo.finishIfPending(row.id, { errorCode: 'MSG-AIE-04', attempts: row.attempts + 1 });
 
     const month = nowStr().slice(0, 7);
-    const matched = criteria.map((c) => {
-      const decision = reply.criteria.find((d) => d.name.trim() === c.name);
-      if (!decision) return { name: c.name, kind: c.kind, weight: c.weight, level: 'UNKNOWN' as MatchLevel, reason: 'Mô hình không trả kết quả cho tiêu chí này.' };
+    const matched = criteria.map((c, i) => {
+      const decision = reply.criteria.find((d) => d.number === i + 1)!;
       const evidence = evidenceOf(decision.evidenceLines, cvLines.lines);
       const years = experienceDecision(decision, doc.profile.experience, month, c.level);
       return { name: c.name, kind: c.kind, weight: c.weight, level: years?.level ?? settleLevel(decision.level, evidence), reason: years?.reason ?? cleanReason(maskPersonal(decision.reason, [doc.profile.fullName])) };

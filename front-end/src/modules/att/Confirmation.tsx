@@ -149,7 +149,7 @@ export function MyConfirmation({ onPickDay, onShowPeriod }: { onPickDay: (date: 
         open={Boolean(reporting)}
         onOpenChange={(open) => !open && setReporting(null)}
         title={`Báo sai bảng công ${reporting ? periodName(reporting.period) : ''}`}
-        description="Chọn các ngày bị sai và ghi rõ sai thế nào. HR sẽ kiểm tra và trả lời; ngày thiếu lượt chấm thì bạn gửi thêm đơn điều chỉnh."
+        description="Ngày thiếu lượt chấm thì bạn gửi thêm đơn điều chỉnh."
         fields={[
           { name: 'dates', label: 'Ngày bị sai', type: 'dates', required: true },
           { name: 'content', label: 'Nội dung', type: 'textarea', required: true, placeholder: 'Ví dụ: ngày 05/11 em có chấm ra lúc 12:00 nhưng không thấy' },
@@ -248,7 +248,6 @@ export function ConfirmationReview({ period, open, onOpenChange, onPickDay }: { 
         open={Boolean(resolving)}
         onOpenChange={(next) => !next && setResolving(null)}
         title="Xử lý phản hồi bảng công"
-        description="Sửa ô công hoặc điều chỉnh trực tiếp nếu cần (bấm vào ngày), rồi trả lời nhân viên."
         fields={[{ name: 'reply', label: 'Trả lời nhân viên', type: 'textarea', required: true, placeholder: 'Ví dụ: đã điều chỉnh lượt ra ca sáng 05/11' }]}
         submitLabel="Đánh dấu đã xử lý"
         busy={resolve.isPending}

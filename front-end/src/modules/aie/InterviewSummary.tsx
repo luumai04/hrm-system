@@ -52,10 +52,10 @@ export function InterviewSummary({ applicationId, interviews }: { applicationId:
         {(d) => (
           <div className="space-y-4">
             {!d.summary ? (
-              <p className="text-muted-foreground">{d.blind ? 'Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Tổng hợp hiện sau khi bạn nộp phiếu.' : d.available ? `Có ${d.available} phiếu đã nộp. Bấm Tổng hợp để xem nhận xét chung và tiêu chí chấm lệch.` : 'Chưa có phiếu đánh giá nào đã nộp.'}</p>
+              <p className="text-muted-foreground">{d.blind ? 'Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Tổng hợp hiện sau khi bạn nộp phiếu.' : d.available ? `Có ${d.available} phiếu đã nộp.` : 'Chưa có phiếu đánh giá nào đã nộp.'}</p>
             ) : (
               <>
-                {d.summary.stale ? <p role="status" className="tone-warn rounded-lg px-3 py-2 text-xs">Có phiếu mới nộp hoặc được mở lại sau lần tổng hợp này. Bấm Tổng hợp lại để cập nhật.</p> : null}
+                {d.summary.stale ? <p role="status" className="tone-warn rounded-lg px-3 py-2 text-xs">Có phiếu mới nộp hoặc được mở lại sau lần tổng hợp này.</p> : null}
                 <p>{d.summary.summary}</p>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
                   <span className="text-muted-foreground">{d.summary.scorecardCount} phiếu:</span>

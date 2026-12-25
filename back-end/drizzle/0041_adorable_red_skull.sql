@@ -1,0 +1,1 @@
+ALTER TABLE "approval_workflows" DROP CONSTRAINT "approval_workflows_name_unique";

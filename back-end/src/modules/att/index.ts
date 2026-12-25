@@ -150,6 +150,8 @@ export function createAttModule({ core, absence, location, events, notifier }: D
   // Nhắc người duyệt yêu cầu chờ quá 2 ngày làm việc (NTF-ATT-06) nằm ở module home để gom chung các loại.
   const jobs: Job[] = [
     { name: 'att.schedule', run: scheduleService.runDailyJobs },
+    // Tạo kết quả cho ca hôm nay ngay khi sang ngày hoặc bật server, để Tổng quan không trống tới nhịp 5 phút đầu tiên.
+    { name: 'att.today', run: processing.finalizeDue },
     { name: 'att.finalize', everyMinutes: 5, run: processing.finalizeDue },
   ];
 
@@ -190,7 +192,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     attendance,
     punching,
     // ATT mục 9.1: tool cho AI HR Agent.
-    tools: createAttTools({ core, scheduleService, timesheet, shiftChanges, adjustments, ot }),
+    tools: createAttTools({ core, scheduleService, timesheet, periodReport, shiftChanges, adjustments, ot }),
     services: { calendar, periods, processing, shiftService, scheduleService, punchService, shiftChanges, adjustments, ot, lateEarly, timesheet, confirmations, devices, periodReport },
     api: {
       // LVO gom đơn sửa công cho màn Đơn từ.

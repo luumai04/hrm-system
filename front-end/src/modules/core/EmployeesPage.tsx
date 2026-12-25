@@ -260,9 +260,7 @@ export function EmployeesPage() {
                 <FilterSelect value={get('employeeType')} onChange={(employeeType) => set({ employeeType })} options={toOptions(EMPLOYEE_TYPES)} placeholder="Loại nhân viên" />
                 <FilterSelect value={get('workType')} onChange={(workType) => set({ workType })} options={toOptions(WORK_TYPES)} placeholder="Hình thức" />
               </>
-            ) : (
-              <p className="text-muted-foreground">Bấm vào phòng ban để xem cấp dưới, bấm tên ở dòng trên để quay lại.</p>
-            )}
+            ) : null}
             <div className="ml-auto">
               <ViewSwitch value={view} onChange={(value) => set({ view: value })} options={VIEWS} />
             </div>

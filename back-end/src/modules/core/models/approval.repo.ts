@@ -26,8 +26,6 @@ export const listPolicies = () => db().select().from(approvalPolicies);
 export const listWorkflows = () => db().select().from(approvalWorkflows).orderBy(asc(approvalWorkflows.name));
 export const findWorkflow = (id: number) => first(db().select().from(approvalWorkflows).where(eq(approvalWorkflows.id, id)));
 export const findDefaultWorkflow = (type: ApprovalType) => first(db().select().from(approvalWorkflows).where(eq(approvalWorkflows.defaultFor, type)));
-export const workflowNameTaken = async (name: string, exceptId?: number) =>
-  Boolean(await first(db().select({ id: approvalWorkflows.id }).from(approvalWorkflows).where(and(sql`lower(${approvalWorkflows.name}) = lower(${name})`, exceptId ? ne(approvalWorkflows.id, exceptId) : undefined))));
 export async function insertWorkflow(values: { name: string; description: string | null; levels: WorkflowLevel[]; defaultFor?: ApprovalType }) {
   const [row] = await db().insert(approvalWorkflows).values(values).returning();
   return row;
@@ -40,7 +38,6 @@ export const deleteWorkflow = (id: number) => db().delete(approvalWorkflows).whe
 export const listRequestTypes = () => db().select().from(requestTypes).orderBy(asc(requestTypes.base), asc(requestTypes.name));
 export const findRequestType = (id: number) => first(db().select().from(requestTypes).where(eq(requestTypes.id, id)));
 export const findSystemType = (base: ApprovalType) => first(db().select().from(requestTypes).where(and(eq(requestTypes.base, base), eq(requestTypes.isSystem, true))));
-export const requestTypesUsing = async (workflowId: number) => (await db().select({ name: requestTypes.name }).from(requestTypes).where(eq(requestTypes.workflowId, workflowId))).map((r) => r.name);
 export const typeTaken = async (field: 'code' | 'name', value: string, exceptId?: number) =>
   Boolean(await first(db().select({ id: requestTypes.id }).from(requestTypes).where(and(sql`lower(${requestTypes[field]}) = lower(${value})`, exceptId ? ne(requestTypes.id, exceptId) : undefined))));
 export async function insertRequestType(values: { code: string; name: string; base: ApprovalType; workflowId: number; description: string | null; isSystem?: boolean }) {
@@ -56,8 +53,9 @@ export async function typeUsedInCore(id: number) {
 }
 export const deleteRequestType = (id: number) => db().delete(requestTypes).where(eq(requestTypes.id, id));
 
-export const updateRequestType = (id: number, values: { code: string; name: string; workflowId: number; description: string | null; status: ActiveStatus }) =>
+export const updateRequestType = (id: number, values: { code: string; name: string; description: string | null; status: ActiveStatus }) =>
   db().update(requestTypes).set(values).where(eq(requestTypes.id, id));
+export const setRequestTypeWorkflow = (id: number, workflowId: number) => db().update(requestTypes).set({ workflowId }).where(eq(requestTypes.id, id));
 
 // --- Vai trò dùng làm người duyệt -------------------------------------------------
 

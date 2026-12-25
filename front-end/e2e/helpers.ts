@@ -3,12 +3,12 @@ import { expect, type Page } from '@playwright/test';
 // Tài khoản của dữ liệu mẫu (back-end/src/seed-demo.ts), cùng mật khẩu.
 export const PASSWORD = 'Demo@123';
 export const ACCOUNTS = {
-  board: 'tung.phan@saomai.vn',
-  hr: 'ha.le@saomai.vn',
-  manager: 'bao.tran@saomai.vn',
-  employee: 'anh.nguyen@saomai.vn',
+  board: 'tung.phan@future.vn',
+  hr: 'ha.le@future.vn',
+  manager: 'bao.tran@future.vn',
+  employee: 'anh.nguyen@future.vn',
   // Nhân viên thứ hai để các project chạy trên cùng một database mà không giẫm lên lượt chấm của nhau.
-  employee2: 'long.pham@saomai.vn',
+  employee2: 'long.pham@future.vn',
 } as const;
 
 export async function login(page: Page, email: string) {

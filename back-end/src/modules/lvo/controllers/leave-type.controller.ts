@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { controller, idParam, optionalId, optionalText, parse } from '../../../shared/http.ts';
+import { controller, idParam, optionalText, parse } from '../../../shared/http.ts';
+import { levelsSchema } from '../../core/index.ts';
 import type { LeaveFormService } from '../services/leave-form.service.ts';
 import type { LeaveTypeService } from '../services/leave-type.service.ts';
 
@@ -20,7 +21,6 @@ const typeSchema = z
     backdateDays: z.coerce.number().int().min(0).max(30).default(0),
     maxDays: z.coerce.number().min(0.5).max(365).nullish().transform((v) => v ?? null),
     requireAttachment: z.boolean().default(false),
-    workflowId: optionalId,
     form: formSchema.optional(),
     description: optionalText(500),
   })
@@ -50,6 +50,12 @@ export function createLeaveTypeController({ types, leaveForms }: { types: LeaveT
     },
     async setStatus(req, res) {
       res.json(await types.setStatus(req.user, idParam(req), parse(statusSchema, req.body).status));
+    },
+    async workflow(req, res) {
+      res.json(await types.workflow(idParam(req)));
+    },
+    async saveWorkflow(req, res) {
+      res.json(await types.saveWorkflow(req.user, idParam(req), parse(levelsSchema, req.body).levels));
     },
     async formTemplate(_req, res) {
       res.json(leaveForms.template());

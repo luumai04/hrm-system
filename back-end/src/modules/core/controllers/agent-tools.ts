@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { defineTool } from '../../../shared/agent-tool.ts';
-import { id } from '../../../shared/http.ts';
+import { lastDayOfMonth, today } from '../../../shared/clock.ts';
+import { dateStr, id } from '../../../shared/http.ts';
 import { employeeIdOf } from '../services/access.ts';
 import type { EmployeeService } from '../services/employee.service.ts';
+import type { WorkforceReportService } from '../services/workforce-report.service.ts';
 import type { createOrgService } from '../services/org.service.ts';
 
 // CORE mục 9.1: chỉ mở tool Đọc. get_headcount_report thuộc phần hỏi số liệu (AGT-04) đã bỏ (chủ dự án chốt 13/12/2026).
 // Các hàm service tự cắt trường theo vai trò và tự kiểm tra phạm vi, nên tool trả đúng những gì người hỏi xem được trên màn hình.
-export function createCoreTools({ employees, org }: { employees: EmployeeService; org: ReturnType<typeof createOrgService> }) {
+export function createCoreTools({ employees, org, workforceReport }: { employees: EmployeeService; org: ReturnType<typeof createOrgService>; workforceReport: WorkforceReportService }) {
   return [
     defineTool({
       name: 'get_my_profile',
@@ -53,6 +55,21 @@ export function createCoreTools({ employees, org }: { employees: EmployeeService
       action: 'view',
       input: z.object({ employeeId: id }),
       run: (actor, { employeeId }) => employees.history(actor, employeeId),
+    }),
+    // Chủ dự án chốt 25/12/2026: mở báo cáo cho trợ lý, cùng số liệu và quyền với trang Báo cáo nhân sự.
+    defineTool({
+      name: 'get_workforce_report',
+      description: 'Báo cáo nhân sự toàn công ty trong khoảng ngày (mặc định tháng này): quân số đầu và cuối kỳ, vào, nghỉ, điều chuyển, tỷ lệ nghỉ việc, từng phòng ban, hình thức làm việc, thâm niên, người vào, người nghỉ, hợp đồng sắp hết hạn trong 90 ngày.',
+      kind: 'READ',
+      fn: 'core.report',
+      action: 'view',
+      input: z.object({ from: dateStr.optional(), to: dateStr.optional() }),
+      async run(actor, input) {
+        const month = today().slice(0, 7);
+        const lastDay = lastDayOfMonth(Number(month.slice(0, 4)), Number(month.slice(5)));
+        const { facts: _facts, structure, expiring, ...report } = await workforceReport.report(actor, input.from ?? `${month}-01`, input.to ?? `${month}-${lastDay}`);
+        return { ...report, workTypes: structure.workTypes, tenure: structure.tenure, expiringCount: expiring.length, expiring: expiring.slice(0, 15).map((c) => ({ fullName: c.fullName, department: c.departmentName, endDate: c.endDate, daysLeft: c.daysLeft })) };
+      },
     }),
   ];
 }

@@ -8,10 +8,10 @@ import { parse } from '../../../shared/http.ts';
 import { setting } from '../../../shared/settings.ts';
 import { has } from '../../core/index.ts';
 import * as repo from '../models/agt.repo.ts';
-import { CARD_MINUTES, citedOnly, HISTORY_MESSAGES, MAX_TOOL_ROUNDS, SUMMARIZE_AFTER, titleOf, toolCallMachine, toolResultText, type Citation, type Proposal, type ToolCallStatus } from '../models/policy.ts';
+import { CARD_MINUTES, citedOnly, HISTORY_MESSAGES, MAX_TOOL_ROUNDS, midSentence, SUMMARIZE_AFTER, titleOf, toolCallMachine, toolResultText, type Citation, type Proposal, type ToolCallStatus } from '../models/policy.ts';
 import type { AgtConversation, AgtToolCall } from '../models/schema.ts';
 import type { KnowledgeService } from './knowledge.service.ts';
-import { PROMPT_VERSION, SEARCH_TOOL, SUMMARY_PROMPT, summaryData, systemPrompt, toolData } from './prompts.ts';
+import { FINISH_PROMPT, PROMPT_VERSION, SEARCH_TOOL, SUMMARY_PROMPT, summaryData, systemPrompt, toolData } from './prompts.ts';
 
 type Usable = { problem: string; llm?: undefined; embedding?: undefined } | { problem: null; llm: Endpoint; embedding: Endpoint };
 type Endpoint = { baseUrl: string; name: string; apiKey: string | null };
@@ -138,7 +138,7 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
   }
 
   const proposalText = (cards: ConfirmCard[]) =>
-    `Mình đã chuẩn bị ${cards.map((c) => c.title.toLowerCase()).join(', ')}. Bạn kiểm tra thông tin bên dưới rồi bấm Xác nhận để gửi, hoặc Hủy nếu chưa đúng.`;
+    `Mình đã chuẩn bị ${cards.map((c) => midSentence(c.title)).join(', ')}. Bạn kiểm tra thông tin bên dưới rồi bấm Xác nhận để gửi, hoặc Hủy nếu chưa đúng.`;
 
   async function summarize(conversation: AgtConversation, llm: Endpoint) {
     const rows = await repo.unsummarized(conversation.id, conversation.summarizedUntil);
@@ -169,7 +169,9 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
     try {
       // Vòng cuối không đưa công cụ để mô hình buộc phải trả lời bằng những gì đã có.
       for (let round = 0; round < MAX_TOOL_ROUNDS && answer === null; round += 1) {
-        const reply = await chatWithTools(llm, messages, round === MAX_TOOL_ROUNDS - 1 ? [] : specs, signal());
+        const last = round === MAX_TOOL_ROUNDS - 1;
+        if (last) messages.push({ role: 'user', content: FINISH_PROMPT });
+        const reply = await chatWithTools(llm, messages, last ? [] : specs, signal());
         usage.input += reply.usage.input;
         usage.output += reply.usage.output;
         if (!reply.toolCalls.length) {
@@ -246,12 +248,12 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
       const { ref } = (await tool.run(actor, parse(tool.input, call.input))) as { ref: string };
       status = toolCallMachine.next('CONFIRMED', 'finish');
       await repo.updateToolCall(call.id, { status, resultRef: ref });
-      content = `Đã gửi ${title.toLowerCase()} ${ref}. Bạn theo dõi trạng thái ở mục Đơn từ.`;
+      content = `Đã gửi ${midSentence(title)} ${ref}. Bạn theo dõi trạng thái ở mục Đơn từ.`;
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       status = toolCallMachine.next('CONFIRMED', error.code === 'FORBIDDEN' ? 'deny' : 'fail');
       await repo.updateToolCall(call.id, { status, error: error.message });
-      content = `Chưa gửi được ${title.toLowerCase()}: ${error.message}`;
+      content = `Chưa gửi được ${midSentence(title)}: ${error.message}`;
     }
     const message = call.conversationId ? await reply(call.conversationId, content) : null;
     return { toolCall: await repo.findToolCall(call.id), message };

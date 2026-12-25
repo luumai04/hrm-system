@@ -38,7 +38,7 @@ export function StaffingRulesPage() {
     <>
       <PageHeader
         title="Ngưỡng nhân sự"
-        note="Khi duyệt đơn nghỉ, Onsite, đổi ca, người duyệt thấy số người còn làm từng ca. Dưới ngưỡng thì hiện cảnh báo, vẫn duyệt được."
+        note="Dưới ngưỡng chỉ cảnh báo, vẫn duyệt được."
         actions={can('lvo.staffing', 'create') ? <Button onClick={() => setEditing('new')}><Plus />Thêm ngưỡng</Button> : null}
       />
       <Panel>

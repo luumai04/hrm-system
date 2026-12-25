@@ -184,7 +184,7 @@ export function JobsPage() {
                 {rows.map((job) => <li key={job.id}><JobCard job={job} onOpen={() => open(job)} /></li>)}
               </ul>
             ) : (
-              <EmptyBlock>Chưa có vị trí phù hợp. Bấm Mở vị trí để bắt đầu tuyển.</EmptyBlock>
+              <EmptyBlock>Chưa có vị trí phù hợp.</EmptyBlock>
             );
           }
           return (

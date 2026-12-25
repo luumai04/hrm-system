@@ -154,10 +154,8 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/notifications/:id/read', c.system.readNotification);
   router.get('/files/:id', c.system.file);
 
-  router.get('/approval-workflows', can('core.approval'), c.workflow.list);
-  router.post('/approval-workflows', can('core.approval', 'update'), c.workflow.create);
-  router.put('/approval-workflows/:id', can('core.approval', 'update'), c.workflow.update);
-  router.delete('/approval-workflows/:id', can('core.approval', 'update'), c.workflow.remove);
+  router.get('/approval-workflows/recruitment/:type', can('core.approval'), c.workflow.recWorkflow);
+  router.put('/approval-workflows/recruitment/:type', can('core.approval', 'update'), c.workflow.saveRecWorkflow);
   router.get('/approval-workflows/roles', can('core.approval'), c.workflow.roles);
   router.get('/request-types', can('core.approval'), c.workflow.types);
   router.get('/request-types/active', c.workflow.activeTypes);
@@ -166,6 +164,8 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/request-types', can('core.approval', 'update'), c.workflow.createType);
   router.put('/request-types/:id', can('core.approval', 'update'), c.workflow.updateType);
   router.delete('/request-types/:id', can('core.approval', 'update'), c.workflow.deleteType);
+  router.get('/request-types/:id/workflow', can('core.approval'), c.workflow.typeWorkflow);
+  router.put('/request-types/:id/workflow', can('core.approval', 'update'), c.workflow.saveTypeWorkflow);
   router.get('/request-types/form-template/:base', can('core.approval'), c.formVersion.template);
   router.get('/request-types/:id/form', can('core.approval'), c.formVersion.current);
   router.put('/request-types/:id/form', can('core.approval', 'update'), c.formVersion.save);

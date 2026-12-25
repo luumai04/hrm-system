@@ -163,7 +163,7 @@
 .tone-info { background: var(--primary-soft); color: #1d4ed8; }
 
 /* Trên điện thoại: vùng bấm tối thiểu 44px, chữ ô nhập 16px để iOS không tự phóng to khi chạm. */
-@media (max-width: 767px) {
+@media screen and (max-width: 767px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   textarea,
   button[role="combobox"] {

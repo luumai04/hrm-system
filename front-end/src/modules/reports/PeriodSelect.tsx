@@ -9,6 +9,11 @@ interface Period {
   endDate: string;
 }
 
+// Hàng lọc của trang báo cáo: trên điện thoại xếp hai cột để không đẩy số liệu xuống dưới màn hình.
+export function FilterBar({ children }: { children: ReactNode }) {
+  return <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">{children}</div>;
+}
+
 // Chọn từ kỳ đến kỳ (tối đa 12 kỳ) để pivot, biểu đồ có chiều thời gian; mặc định là kỳ đang chạy.
 export function usePeriodRange(): { range: { from: string; to: string }; running: boolean; select: ReactNode } {
   const [fromId, setFromId] = useState('');
@@ -26,11 +31,11 @@ export function usePeriodRange(): { range: { from: string; to: string }; running
     range,
     running: range.to >= today,
     select: (
-      <div className="flex flex-wrap items-center gap-2">
-        <FilterSelect value={fromId} onChange={setFromId} options={options} placeholder="Từ kỳ hiện tại" className="w-56" />
-        <span className="text-muted-foreground text-sm">đến</span>
-        <FilterSelect value={toId} onChange={setToId} options={options} placeholder="Kỳ hiện tại" className="w-56" />
-      </div>
+      <>
+        <FilterSelect value={fromId} onChange={setFromId} options={options} placeholder="Từ kỳ hiện tại" className="w-full sm:w-56" />
+        <span className="text-muted-foreground hidden text-sm sm:inline">đến</span>
+        <FilterSelect value={toId} onChange={setToId} options={options} placeholder="Đến kỳ hiện tại" className="w-full sm:w-56" />
+      </>
     ),
   };
 }

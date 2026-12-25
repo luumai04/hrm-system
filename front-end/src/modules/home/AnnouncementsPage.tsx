@@ -67,7 +67,7 @@ export function AnnouncementsPage() {
 
   return (
     <>
-      <PageHeader title="Bảng tin" note="Thông báo của công ty. Bấm vào tin để đọc." actions={manage ? <Button onClick={() => setEditing('new')}><Plus />Đăng tin</Button> : null} />
+      <PageHeader title="Bảng tin" actions={manage ? <Button onClick={() => setEditing('new')}><Plus />Đăng tin</Button> : null} />
       <Panel>
         <DataBlock query={query} rows={5}>
           {(rows) =>
@@ -110,7 +110,7 @@ export function AnnouncementsPage() {
           { name: 'files', label: current?.files.length ? 'Thêm file' : 'File đính kèm', type: 'files', accept: '.jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx', full: true, help: 'Ảnh JPG, PNG hoặc PDF, Word, Excel; mỗi tin tối đa 5 file, mỗi file 10 MB' },
           ...(current?.files.length ? [{ name: 'removeFileIds', label: 'Bỏ file đã đính kèm', type: 'multi' as const, full: true, options: current.files.map((f) => ({ value: String(f.id), label: f.name })) }] : []),
           { name: 'departmentIds', label: 'Phòng ban nhận', type: 'multi', options: departments, help: 'Không chọn là gửi cả công ty; chọn phòng ban thì gồm cả phòng con', full: true },
-          { name: 'visibleUntil', label: 'Hiện đến ngày', type: 'date', help: 'Bỏ trống là hiện cho tới khi gỡ' },
+          { name: 'visibleUntil', label: 'Hiện đến ngày', type: 'date', help: 'Sau ngày này tin rời Tổng quan, xuống cuối Bảng tin. Bỏ trống là luôn hiện' },
           { name: 'pinned', label: 'Ghim lên đầu', type: 'bool' },
         ]}
         onSubmit={(v) => save.mutate(v)}

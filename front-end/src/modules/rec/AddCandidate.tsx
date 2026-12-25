@@ -45,7 +45,7 @@ function Reading({ id, onReady, onManual, onCancel, cancelling }: { id: number; 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>AI đang đọc CV</DialogTitle>
-          <DialogDescription>Thông tin đọc được sẽ điền sẵn vào hồ sơ để bạn kiểm tra.</DialogDescription>
+          <DialogDescription className="sr-only">Thông tin đọc được sẽ điền sẵn vào hồ sơ để bạn kiểm tra.</DialogDescription>
         </DialogHeader>
         {problem || query.error ? (
           <p className="text-sm">Chưa dùng được AI: {problem ?? query.error?.message}. Bạn có thể tự nhập thông tin ứng viên, CV vẫn được giữ.</p>
@@ -82,7 +82,7 @@ function Review({ id, prefilled, progress, sources, onSaved, onCancel, onDuplica
       open={Boolean(app)}
       onOpenChange={(open) => !open && onCancel()}
       title={`Kiểm tra thông tin ứng viên${progress}`}
-      description={prefilled ? 'AI đã điền sẵn từ CV. Kiểm tra, sửa nếu cần rồi lưu.' : 'Nhập thông tin ứng viên. CV đã được tải lên.'}
+      description={prefilled ? 'AI đã điền sẵn từ CV.' : 'CV đã được tải lên.'}
       wide
       submitLabel={progress ? 'Lưu và sang hồ sơ tiếp' : 'Lưu'}
       busy={confirm.isPending}
@@ -172,7 +172,6 @@ export function AddCandidate({ jobId, open, onOpenChange }: { jobId: number; ope
         open={current?.kind === 'pick'}
         onOpenChange={(o) => !o && finish()}
         title="Thêm ứng viên"
-        description="Chọn một hoặc nhiều CV. AI đọc và điền sẵn thông tin để bạn kiểm tra lần lượt trước khi lưu."
         submitLabel="Đọc CV"
         busy={read.isPending}
         fields={[{ name: 'files', label: 'CV', type: 'files', required: true, accept: '.pdf,.docx', help: `PDF hoặc DOCX, tối đa ${MAX_BULK_CV} file một lần` }]}
