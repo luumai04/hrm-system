@@ -1,9 +1,9 @@
 import type { Actor } from '../../../shared/actor.ts';
-import { addDays, diffDays, toMin, today } from '../../../shared/clock.ts';
+import { addDays, diffDays, eachDay, today } from '../../../shared/clock.ts';
 import { setting } from '../../../shared/settings.ts';
 import { scopeIds, type CoreApi } from '../../core/index.ts';
 import type { PeriodService } from './period.service.ts';
-import { NEEDS_ATTENTION, PRESENT } from '../models/policy.ts';
+import { liveLateMinutes, NEEDS_ATTENTION, PRESENT, presenceOf, type Presence } from '../models/policy.ts';
 import * as punches from '../models/punch.repo.ts';
 import * as requests from '../models/request.repo.ts';
 
@@ -15,11 +15,7 @@ export function createOverviewService({ core, periods }: { core: CoreApi; period
   // HOME-03: ai nghỉ, Onsite, làm ngoài văn phòng, chưa chấm công, đi muộn hôm nay, trong phạm vi Kết quả chấm công của người xem.
   async function todayPeople(actor: Actor) {
     const scope = await scopeIds(actor, 'att.result');
-    // Kết quả trong ngày chưa chốt nên phút muộn tính thẳng từ giờ vào so với giờ bắt đầu ca (vượt thời gian cho phép).
-    const rows = (await punches.resultsInRange(scope, today(), today())).map(({ result, shift }) => {
-      const late = result.checkIn ? toMin(result.checkIn) - toMin(shift.startTime) : 0;
-      return { ...result, lateMinutes: Math.max(result.lateMinutes, late > shift.flexMinutes ? late : 0) };
-    });
+    const rows = (await punches.resultsInRange(scope, today(), today())).map(({ result, shift }) => ({ ...result, lateMinutes: liveLateMinutes(result, shift) }));
     const groups = Map.groupBy(rows, (r) => r.employeeId);
     const people = new Map((await core.employeesByIds([...groups.keys()])).map((e) => [e.id, e]));
     const pick = (test: (rows: Result[]) => boolean) =>
@@ -34,6 +30,23 @@ export function createOverviewService({ core, periods }: { core: CoreApi; period
       notIn: pick((rows) => rows.every((r) => !r.checkIn && NEEDS_ATTENTION.includes(r.status))),
       late: pick((rows) => rows.some((r) => r.lateMinutes > 0)),
     };
+  }
+
+  // Biểu đồ chấm công trên Tổng quan: số người theo nhóm của từng ngày, đủ mọi ngày kể cả ngày không có ca.
+  async function presenceByDay(actor: Actor, from: string, to: string) {
+    const scope = await scopeIds(actor, 'att.result');
+    const rows = (await punches.resultsInRange(scope, from, to)).map(({ result, shift }) =>
+      result.date === today() ? { ...result, lateMinutes: liveLateMinutes(result, shift) } : result,
+    );
+    const byDate = Map.groupBy(rows, (r) => r.date);
+    return eachDay(from, to).map((date) => {
+      const counts: Record<Presence, number> = { onTime: 0, outside: 0, leave: 0, late: 0, notIn: 0 };
+      for (const person of Map.groupBy(byDate.get(date) ?? [], (r) => r.employeeId).values()) {
+        const presence = presenceOf(person);
+        if (presence) counts[presence] += 1;
+      }
+      return { date, ...counts };
+    });
   }
 
   // HOME-02: ca đã chốt thiếu chấm công mà nhân viên còn điều chỉnh được (trong hạn BR-ATT-14 hoặc đang mở xác nhận bảng công).
@@ -68,5 +81,5 @@ export function createOverviewService({ core, periods }: { core: CoreApi; period
     return dates;
   }
 
-  return { todayPeople, missingShifts, otMinutes, workedDates };
+  return { todayPeople, presenceByDay, missingShifts, otMinutes, workedDates };
 }

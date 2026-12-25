@@ -10,7 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtDateTime, initials } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
-import { isRequestItem } from '@/modules/home/InboxPage';
+import { isRequestItem } from '@/modules/home/inbox';
 import { MOBILE_NAV, NAV, type NavItem } from './nav';
 
 // Mục đã lọc theo quyền; `to` là trang đầu tiên người dùng được vào.
@@ -303,7 +303,7 @@ export function AppShell() {
   const trail = useTrail(tree);
   return (
     <div className="md:bg-rail flex h-dvh print:block print:h-auto print:bg-transparent">
-      <aside className="hidden w-[256px] flex-none flex-col [--ring:#fff] md:flex print:hidden">
+      <aside className="hidden w-[224px] flex-none xl:w-[256px] flex-col [--ring:#fff] md:flex print:hidden">
         <Brand />
         <NavList joined />
         <UserMenu />

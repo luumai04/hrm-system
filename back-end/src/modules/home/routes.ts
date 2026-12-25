@@ -11,6 +11,7 @@ export function createHomeRoutes(home: HomeController) {
   router.get('/home/board', can('home.board'), home.board);
   router.get('/home/todos', home.todos);
   router.get('/home/absent-today', home.absentToday);
+  router.get('/home/attendance-trend', home.attendanceTrend);
   router.get('/home/alerts', home.alerts);
   router.get('/home/celebrations', home.celebrations);
   router.get('/home/hr', can('core.contract', 'create'), home.hrTasks);

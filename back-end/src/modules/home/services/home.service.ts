@@ -187,6 +187,12 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     return att.todayPeople(actor);
   }
 
+  // Chấm công 14 ngày gần nhất tính cả hôm nay, cùng phạm vi với danh sách ai vắng hôm nay.
+  async function attendanceTrend(actor: Actor) {
+    if (actor.perms['att.result']?.scope === 'SELF' || !has(actor, 'att.result')) forbidden();
+    return att.presenceByDay(actor, addDays(today(), -13), today());
+  }
+
   async function computeAlerts(employeeIds: number[]) {
     const now = today();
     return overloadAlerts({
@@ -236,7 +242,12 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
   // Việc của HR ngoài hộp duyệt: hợp đồng, đề nghị sửa hồ sơ, xác nhận bảng công, offer chờ ứng viên, hồ sơ chưa đủ, đơn nghỉ việc chờ cho nghỉ.
   async function hrTasks(actor: Actor) {
     const contracts = await core.contracts(actor);
+    const everyone = (await core.activeEmployees()).map((e) => e.id);
     return {
+      headcount: (await core.workforce(today(), today())).total.end,
+      openJobs: (await rec.listJobs(actor)).filter((j) => j.status === 'OPEN').length,
+      // Chỉ đếm đơn nằm ở trang Đơn từ, để bấm vào số thì thấy đúng danh sách.
+      pendingRequests: (await collect(everyone)).filter((i) => i.type !== 'hiring-request' && i.type !== 'offer').length,
       incompleteProfiles: (await incompleteProfiles()).length,
       resignationsWaiting: await core.resignationsWaiting(),
       contractsExpiring: contracts.filter((c) => c.status === 'EXPIRING').length,
@@ -247,5 +258,5 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     };
   }
 
-  return { inbox, summary, board, incompleteProfiles, remindOverdue, todos, absentToday, alerts, runAlerts, hrTasks, celebrations: core.celebrations, adminOverview: core.adminOverview };
+  return { inbox, summary, board, incompleteProfiles, remindOverdue, todos, absentToday, attendanceTrend, alerts, runAlerts, hrTasks, celebrations: core.celebrations, adminOverview: core.adminOverview };
 }

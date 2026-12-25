@@ -216,6 +216,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
       myToday: timesheet.myToday,
       // Trang Tổng quan: HOME-02, HOME-03, SHR-04 và tiến độ xác nhận bảng công (ATT-06).
       todayPeople: overview.todayPeople,
+      presenceByDay: overview.presenceByDay,
       missingShifts: overview.missingShifts,
       otMinutes: overview.otMinutes,
       workedDates: overview.workedDates,

@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, BriefcaseBusiness, CalendarClock, ClipboardList, FileClock, Minus, Timer, UserCheck, UserMinus, Users, UserX, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarClock, Minus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { DataBlock, KpiStrip, Panel } from '@/components/data/page';
+import { DataBlock, Panel } from '@/components/data/page';
 import type { Dimension, Measure } from '@/components/report/pivot';
 import { ReportExplorer } from '@/components/report/ReportExplorer';
 import { fmtDate, fmtNumber } from '@/lib/format';
@@ -45,8 +45,8 @@ function Delta({ value, before, better, unit }: { value: number | null; before: 
   const good = better === 'none' || change === 0 ? null : change > 0 === (better === 'up');
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
-      <span className={cn('inline-flex items-center gap-0.5 font-medium', good === null ? 'text-muted-foreground' : good ? 'text-[var(--good-ink)]' : 'text-[var(--bad-ink)]')}>
-        <Icon aria-hidden className="size-3.5" />
+      <span className={cn('num inline-flex h-5 items-center gap-0.5 rounded-full px-1.5 font-medium', good === null ? 'tone-none' : good ? 'tone-good' : 'tone-bad')}>
+        <Icon aria-hidden className="size-3" />
         {change === 0 ? 'Không đổi' : `${change > 0 ? '+' : '−'}${fmtNumber(Math.abs(change), 1)}${unit}`}
       </span>
       <span>kỳ trước {unit === '%' ? pct(before) : fmtNumber(before, 1)}</span>
@@ -54,25 +54,32 @@ function Delta({ value, before, better, unit }: { value: number | null; before: 
   );
 }
 
-type Tone = 'info' | 'good' | 'warn' | 'bad' | 'off';
-
+// Tám chỉ số trong một khung, ngăn bằng kẻ mảnh; hàng dưới gồm OT bình quân và ba số tình trạng hiện tại.
 function Indicators({ data }: { data: BoardData }) {
   const { company: c } = data;
   const b = c.before;
-  const item = (label: string, value: string | number, icon: LucideIcon, tone: Tone, note: ReactNode) => ({ label, value, icon, tone, note });
+  const items: { label: string; value: string | number; note: ReactNode }[] = [
+    { label: 'Tổng nhân sự', value: c.headcount, note: <Delta value={c.headcount} before={b.headcount} better="none" unit="" /> },
+    { label: 'Tỷ lệ nghỉ việc', value: pct(c.turnoverRate), note: <Delta value={c.turnoverRate} before={b.turnoverRate} better="down" unit="%" /> },
+    { label: 'Công / định mức', value: pct(c.workRate), note: <Delta value={c.workRate} before={b.workRate} better="up" unit="%" /> },
+    { label: 'Tỷ lệ vắng', value: pct(c.absenceRate), note: <Delta value={c.absenceRate} before={b.absenceRate} better="down" unit="%" /> },
+    { label: 'OT bình quân (giờ/người)', value: hours(c.otPerPerson), note: <Delta value={c.otPerPerson} before={b.otPerPerson} better="none" unit="" /> },
+    { label: 'Vị trí đang mở', value: c.openJobs, note: 'hiện tại' },
+    { label: 'Hợp đồng hết hạn trong 90 ngày', value: c.contractsExpiring, note: data.expiredContracts ? `và ${data.expiredContracts} đã hết hạn chưa ký mới` : 'hiện tại' },
+    { label: 'Đơn chờ duyệt quá hạn', value: c.overdue, note: `quá 2 ngày làm việc, ${data.pending} đơn đang chờ` },
+  ];
   return (
-    <KpiStrip
-      items={[
-        item('Tổng nhân sự', c.headcount, Users, 'info', <Delta value={c.headcount} before={b.headcount} better="none" unit="" />),
-        item('Tỷ lệ nghỉ việc', pct(c.turnoverRate), UserMinus, 'off', <Delta value={c.turnoverRate} before={b.turnoverRate} better="down" unit="%" />),
-        item('Công / định mức', pct(c.workRate), UserCheck, 'good', <Delta value={c.workRate} before={b.workRate} better="up" unit="%" />),
-        item('OT bình quân (giờ/người)', hours(c.otPerPerson), Timer, 'info', <Delta value={c.otPerPerson} before={b.otPerPerson} better="none" unit="" />),
-        item('Tỷ lệ vắng', pct(c.absenceRate), UserX, 'bad', <Delta value={c.absenceRate} before={b.absenceRate} better="down" unit="%" />),
-        item('Vị trí đang mở', c.openJobs, BriefcaseBusiness, 'info', 'tình trạng hiện tại'),
-        item('Hợp đồng hết hạn trong 90 ngày', c.contractsExpiring, FileClock, 'warn', data.expiredContracts ? `và ${data.expiredContracts} đã hết hạn chưa ký mới` : 'tình trạng hiện tại'),
-        item('Đơn chờ duyệt quá hạn', c.overdue, ClipboardList, c.overdue ? 'bad' : 'good', `quá 2 ngày làm việc, ${data.pending} đơn đang chờ`),
-      ]}
-    />
+    <div className="@container -m-4">
+    <dl className="bg-rule grid grid-cols-2 gap-px overflow-hidden rounded-b-xl @lg:grid-cols-4">
+      {items.map((i) => (
+        <div key={i.label} className="bg-card flex flex-col p-4">
+          <dt className="text-muted-foreground text-xs font-medium">{i.label}</dt>
+          <dd className="num mt-2 text-[22px] leading-none font-semibold sm:text-[26px]">{i.value}</dd>
+          <dd className="text-muted-foreground mt-2 text-xs">{i.note}</dd>
+        </div>
+      ))}
+    </dl>
+    </div>
   );
 }
 
@@ -151,55 +158,66 @@ function DepartmentTable({ data }: { data: BoardData }) {
   );
 }
 
-// Phần "Tổng quan điều hành" của Ban giám đốc trên trang Tổng quan: 8 chỉ số so với kỳ trước, bảng phòng ban × chỉ số.
-export function BoardFigures() {
+// Trang Tổng quan của Ban giám đốc: children đặt khung 8 chỉ số vào cột chính, bảng phòng ban × chỉ số nằm dưới cùng và rộng cả trang.
+export function BoardFigures({ children }: { children: (figures: ReactNode) => ReactNode }) {
   const { range, select } = usePeriod();
   const query = useFetch<BoardData>('/home/board', range);
+  const figures = (
+      <Panel
+        title={
+          <>
+            Số liệu công ty
+            <span className="text-muted-foreground ml-2 text-xs font-normal">{`${fmtDate(range.from)} đến ${fmtDate(range.to)}`}</span>
+          </>
+        }
+        actions={select}
+      >
+        <DataBlock query={query} rows={4}>{(data) => <Indicators data={data} />}</DataBlock>
+      </Panel>
+  );
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground text-sm">{`${fmtDate(range.from)} đến ${fmtDate(range.to)}`}</p>
-        {select}
-      </div>
-      <DataBlock query={query} rows={8}>
-        {(data) => (
-          <div className="space-y-4">
-            <Indicators data={data} />
-            <ReportExplorer
-              id="tong-quan-dieu-hanh"
-              title="Tổng quan điều hành"
-              facts={data.departments}
-              dimensions={DEPARTMENT}
-              measures={FIGURES}
-              modes={['table', 'chart']}
-              defaults={{ rows: 'department', cols: null, measure: 'headcount', agg: 'sum', kind: 'bar' }}
-              table={
-                <Panel
-                  title="Theo phòng ban"
-                  actions={
-                    <Link className="text-primary text-sm font-medium hover:underline" to="/bao-cao/nhan-su">
-                      Báo cáo nhân sự
-                    </Link>
-                  }
-                >
-                  <DepartmentTable data={data} />
-                </Panel>
-              }
-            />
-            <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
-              <CalendarClock aria-hidden className="mt-0.5 size-4 flex-none" />
-              <span>
-                {data.running
-                  ? data.through
-                    ? `Kỳ đang chạy: công và OT tính từ đầu kỳ đến hết ${fmtDate(data.through)}, so với cùng số ngày đầu kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`
-                    : 'Kỳ vừa bắt đầu, chưa có số công. Công và OT sẽ có từ ngày mai.'
-                  : `So với kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`}{' '}
-                Vắng gồm vắng không phép, nghỉ không lương và nghỉ phép có lương; loại đơn tính là đi làm (làm việc từ xa, đào tạo, hội nghị) không tính là vắng. Vị trí đang mở, hợp đồng và đơn quá hạn là tình trạng hiện tại nên không có số kỳ trước.
-              </span>
-            </p>
-          </div>
-        )}
-      </DataBlock>
+      {children(figures)}
+      {query.data ? <BoardDetails data={query.data} /> : null}
+    </div>
+  );
+}
+
+function BoardDetails({ data }: { data: BoardData }) {
+  return (
+    <div className="space-y-4">
+      <ReportExplorer
+        id="tong-quan-dieu-hanh"
+        title="Tổng quan điều hành"
+        facts={data.departments}
+        dimensions={DEPARTMENT}
+        measures={FIGURES}
+        modes={['table', 'chart']}
+        defaults={{ rows: 'department', cols: null, measure: 'headcount', agg: 'sum', kind: 'bar' }}
+        table={
+          <Panel
+            title="Theo phòng ban"
+            actions={
+              <Link className="text-primary text-sm font-medium hover:underline" to="/bao-cao/nhan-su">
+                Báo cáo nhân sự
+              </Link>
+            }
+          >
+            <DepartmentTable data={data} />
+          </Panel>
+        }
+      />
+      <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
+        <CalendarClock aria-hidden className="mt-0.5 size-4 flex-none" />
+        <span>
+          {data.running
+            ? data.through
+              ? `Kỳ đang chạy: công và OT tính từ đầu kỳ đến hết ${fmtDate(data.through)}, so với cùng số ngày đầu kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`
+              : 'Kỳ vừa bắt đầu, chưa có số công. Công và OT sẽ có từ ngày mai.'
+            : `So với kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`}{' '}
+          Vắng gồm vắng không phép, nghỉ không lương và nghỉ phép có lương; loại đơn tính là đi làm (làm việc từ xa, đào tạo, hội nghị) không tính là vắng. Vị trí đang mở, hợp đồng và đơn quá hạn là tình trạng hiện tại nên không có số kỳ trước.
+        </span>
+      </p>
     </div>
   );
 }

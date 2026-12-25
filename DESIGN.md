@@ -50,7 +50,7 @@ Không gradient trang trí, không glass, không chế độ tối. Không đặ
 
 ## Bố cục
 
-- Thanh menu 256px nền xanh đậm một màu (`--rail`, không gradient); cả trang gồm top bar là một khung sáng bo 24px, cách mép màn hình 12px (chốt 25/12/2026, lấy ý tưởng từ Midone Rubick).
+- Thanh menu 256px (224px khi màn hẹp hơn 1280px) nền xanh đậm một màu (`--rail`, không gradient); cả trang gồm top bar là một khung sáng bo 24px, cách mép màn hình 12px (chốt 25/12/2026, lấy ý tưởng từ Midone Rubick).
 - Menu dạng cây drill-down, chia nhóm Cá nhân, Quản lý, Hệ thống (`group` trong `nav.ts`): mục cấp 1 có icon, bấm để mở mục con trong hộp `--rail-raised`; mục chứa trang đang xem mở sẵn, đóng/mở được nhớ lại. Mục cấp 1 đang chọn là viên sáng nối liền vào khung trang, chữ xanh; mục con đang chọn nền `--rail-on`, chữ trắng.
 - Tài khoản (hồ sơ, đổi mật khẩu, đăng xuất) ở chân thanh menu.
 - Các trang cùng chủ đề gộp vào một mục menu (khai báo `tabs` trong `nav.ts`) và hiện thanh tab gạch chân phía trên trang; không thêm mục menu mới cho trang chỉ là một góc nhìn khác của cùng dữ liệu.
@@ -61,6 +61,7 @@ Không gradient trang trí, không glass, không chế độ tối. Không đặ
 - Thẻ có bóng rất nhẹ (`shadow-sm`) để tách khỏi nền; không bóng đậm.
 - Chiều cao: ô lọc và nút trong thanh công cụ 32px, ô nhập trong form 36px, hàng bảng 44px.
 - KPI là các thẻ riêng có icon trong ô tròn màu nhạt, số lớn, nhãn nhỏ.
+- Trang Tổng quan ít khung, không lặp số. Hai cột bất đối xứng (2/3 và 1/3), mỗi cột xếp liền từ trên xuống, không tách hàng để không hở khoảng trống giữa các khung; hai cột không cần dài bằng nhau, không kéo khung cho có. (1) Cột chính: khung của tôi (chấm công, phép năm, hàng lối tắt, không có dòng phụ), rồi dải số liệu, rồi Tình hình chấm công (số hôm nay đứng trên và làm luôn chú thích cho biểu đồ cột 14 ngày; biểu đồ cao thêm khi cột phụ dài hơn), Ai vắng. Dải số liệu: Ban giám đốc 8 chỉ số, HR 4 số bấm được (Tổng nhân sự, Hợp đồng sắp hết hạn, Vị trí đang tuyển, Đơn chờ duyệt), ngăn bằng kẻ mảnh, không tách thẻ. (2) Cột phụ: Bảng tin (luôn hiện, 2 tin, chỉ ghi ngày đăng, tin ghim và chưa đọc trước), Việc cần làm (gộp đơn chờ duyệt, việc của HR, việc của tôi; bấm vào mới sang trang xử lý, không duyệt tại đây), Công tháng này, các khối của riêng vai trò. (3) Nhân viên: Công tháng này lên cột chính (4 số, dải ngày công, cột giờ có mặt 14 ngày), cột phụ có Đơn của tôi và Lịch 7 ngày tới. (4) Bảng rộng (Theo phòng ban) nằm dưới cùng, rộng cả trang. Từ 1024px trở lên giữ nguyên hai cột, màn hẹp thì co nội dung chứ không xếp lại; dưới 1024px mới về một cột: khung của tôi, bảng tin, số liệu, việc cần làm, biểu đồ. Màu biểu đồ lấy từ `--series-1` đến `--series-8` trong index.css, xanh dương của hệ thống dẫn đầu, dùng chung cho Tổng quan và Báo cáo. Nhóm chấm công cố định, giống nhau ở biểu đồ của quản lý và của nhân viên: đúng giờ `--series-1`, ngoài văn phòng `--series-2`, đi muộn `--series-3`, nghỉ `--series-4`, chưa chấm hoặc thiếu chấm `--series-8`.
 - Nhãn trạng thái là viên tròn có chấm màu phía trước, để không chỉ dựa vào màu.
 
 ## Trên điện thoại

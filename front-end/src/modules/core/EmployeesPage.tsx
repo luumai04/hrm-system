@@ -139,7 +139,8 @@ export function EmployeesPage() {
   const navigate = useNavigate();
   const incomplete = useFetch<{ id: number }[]>(can('core.employee', 'create') ? '/home/incomplete-profiles' : null);
   const [params, setParams] = useSearchParams();
-  const [creating, setCreating] = useState(false);
+  // Nút Thêm nhân viên ở Tổng quan mở thẳng form (?tao=1).
+  const [creating, setCreating] = useState(params.get('tao') === '1');
   const [importing, setImporting] = useState(false);
   const [bulk, setBulk] = useState(false);
   const get = (key: string) => params.get(key) ?? '';

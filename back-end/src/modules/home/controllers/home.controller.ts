@@ -20,6 +20,9 @@ export function createHomeController({ home }: { home: ReturnType<typeof createH
     async absentToday(req, res) {
       res.json(await home.absentToday(req.user));
     },
+    async attendanceTrend(req, res) {
+      res.json(await home.attendanceTrend(req.user));
+    },
     async alerts(req, res) {
       res.json(await home.alerts(req.user));
     },

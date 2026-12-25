@@ -13,6 +13,8 @@ export interface CalendarDay {
   type: string;
   future: boolean;
   plannedShifts: string[];
+  // Từ đầu ca sớm nhất đến cuối ca muộn nhất theo lịch đã công bố.
+  plannedTime: { start: string; end: string } | null;
   shifts: { code: string; checkIn: string | null; checkOut: string | null; status: string; final: boolean; onsite: boolean; adjusted: boolean; leaveCode: string | null }[];
   workValue: number;
   unit: 'WORK' | 'SHIFT';
@@ -25,22 +27,24 @@ export interface CalendarDay {
 export type DayTone = Exclude<Tone, 'info'>;
 export const toneLabels: Record<DayTone, string> = { good: 'Đủ công', warn: 'Đi muộn, về sớm', bad: 'Thiếu chấm công, vắng', off: 'Nghỉ phép, lễ', none: 'Không có ca' };
 
-// Dải công: yếu tố riêng của sản phẩm, nhìn một giây biết tháng này ổn hay không (DESIGN.md).
+// Dải công: yếu tố riêng của sản phẩm, nhìn một giây biết tháng này ổn hay không (DESIGN.md). Khung hẹp thì xếp hai, ba hàng để luôn thấy đủ tháng.
 export function AttendanceStrip({ days, onPick }: { days: CalendarDay[]; onPick?: (date: string) => void }) {
   return (
-    <div className="flex gap-0.5 overflow-x-auto pb-1" role="list" aria-label="Dải công trong kỳ">
-      {days.map((day) => (
-        <button
-          key={day.date}
-          type="button"
-          role="listitem"
-          title={`${weekdayOf(day.date)} ${fmtDate(day.date)}: ${day.future ? 'Chưa tới' : toneLabels[day.tone]}`}
-          onClick={() => onPick?.(day.date)}
-          className={cn('flex h-9 min-w-5 flex-1 flex-col items-center justify-center rounded-md text-[11px] leading-none', `tone-${day.tone}`, day.future && 'opacity-50')}
-        >
-          <span className="num">{Number(day.date.slice(8, 10))}</span>
-        </button>
-      ))}
+    <div className="@container">
+      <div className="grid grid-cols-11 gap-0.5 pb-1 @2xs:grid-cols-16 @xl:flex" role="list" aria-label="Dải công trong kỳ">
+        {days.map((day) => (
+          <button
+            key={day.date}
+            type="button"
+            role="listitem"
+            title={`${weekdayOf(day.date)} ${fmtDate(day.date)}: ${day.future ? 'Chưa tới' : toneLabels[day.tone]}`}
+            onClick={() => onPick?.(day.date)}
+            className={cn('flex h-9 min-w-0 flex-1 flex-col items-center justify-center rounded-md text-[11px] leading-none', `tone-${day.tone}`, day.future && 'opacity-50')}
+          >
+            <span className="num">{Number(day.date.slice(8, 10))}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

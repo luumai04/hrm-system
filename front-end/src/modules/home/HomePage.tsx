@@ -1,16 +1,18 @@
-import { Building2, BriefcaseBusiness, CalendarCheck, CalendarClock, CalendarOff, CalendarPlus, Clock, ClipboardList, FileSpreadsheet, Fingerprint, MapPin, ShieldCheck, UserCheck, UserPlus, UserRound, Users, UsersRound, UserX, type LucideIcon } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { DataBlock, KpiStrip, PageHeader, Panel } from '@/components/data/page';
+import { BriefcaseBusiness, CalendarClock, CalendarPlus, ClipboardList, FileSpreadsheet, Fingerprint, MapPin, UserPlus, type LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { DataBlock, PageHeader, Panel } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
-import { fmtDay, fmtLongDate, fmtNumber, fmtTime, monthRange, todayText } from '@/lib/format';
+import { fmtDay, fmtLongDate, fmtNumber, fmtTime, todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
-import { TodaySummary, usePunch, type TodayPunch } from '@/modules/att/punch';
-import { AttendanceStrip, ToneLegend, type CalendarDay } from '@/modules/att/shared';
-import { AbsentTodayBlock, AdminBlock, AlertsBlock, AnnouncementsBlock, CelebrationsBlock, HrTasksBlock, MoreLink, TodosBlock } from './blocks';
+import { cn } from '@/lib/utils';
+import { usePunch, type TodayPunch } from '@/modules/att/punch';
+import { AttendancePanel } from './AttendancePanel';
+import { AbsentTodayBlock, AdminBlock, AlertsBlock, AnnouncementsBlock, CelebrationsBlock, HrFigures, MoreLink, TasksPanel, type Task } from './blocks';
+import { MonthPanel, MyMonthPanel, MyRequestsPanel, UpcomingPanel } from './MyWork';
 import { BoardFigures } from './BoardPage';
-import { InboxList, isRequestItem, type InboxItem } from './InboxPage';
+import { isRequestItem, type InboxItem } from './inbox';
 
 interface HomeData {
   today: string;
@@ -22,7 +24,10 @@ interface HomeData {
   jobs: { id: number; title: string; quantity: number; stageCounts: Record<string, number> }[];
 }
 
-const PUNCH_BUTTON = 'h-12 w-full px-6 sm:w-auto';
+const PUNCH_BUTTON = 'h-12 w-full px-6 sm:w-auto lg:max-xl:h-10 lg:max-xl:px-4';
+
+// Mọi hàng hai cột của trang dùng chung một tỷ lệ để các khung thẳng cột. Màn 1024–1279px vẫn giữ hai cột, cột phụ cố định 17rem.
+const TWO_COLUMNS = 'grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]';
 
 // Nút theo cấu hình công ty: Onsite chấm ở màn GPS, có máy thì không có nút, bật camera thì sang trang Chấm công để chụp.
 function PunchAction({ data }: { data: TodayPunch }) {
@@ -56,34 +61,39 @@ function PunchAction({ data }: { data: TodayPunch }) {
   );
 }
 
-// Việc chính của nhân viên mỗi ngày: nút lớn, ngay đầu trang (hrm-code mục 6).
-function PunchPanel({ data }: { data: TodayPunch }) {
-  const done = data.required > 0 && data.punches.length >= data.required;
+// Khung đầu trang, giống nhau ở mọi vai trò: chấm công, phép năm và lối tắt gộp một khung. Ca, giờ đã chấm và chi tiết phép xem ở trang riêng.
+function MyDay({ punch, balance }: { punch: TodayPunch | null; balance: HomeData['balance'] }) {
+  const shortcuts = useShortcuts();
+  if (!punch && !balance && !shortcuts.length) return null;
   return (
-    <section className="bg-card flex flex-col gap-4 rounded-xl border p-5 shadow-xs sm:flex-row sm:items-center">
-      <span className={`flex size-12 flex-none items-center justify-center rounded-full ${done ? 'tone-good' : 'tone-info'}`}>
-        <Fingerprint aria-hidden className="size-6" />
-      </span>
-      <div className="min-w-0 flex-1"><TodaySummary data={data} /></div>
-      <PunchAction data={data} />
+    <section aria-label="Hôm nay của tôi" className="bg-card divide-rule flex flex-col divide-y rounded-xl border shadow-xs">
+      {punch || balance ? (
+        <div className="flex flex-1 flex-col gap-4 p-5 lg:flex-row lg:items-center xl:gap-6">
+          {punch ? (
+            <div className="flex min-w-0 flex-1 flex-col gap-4 sm:flex-row sm:items-center">
+              <h2 className="min-w-0 flex-1">Chấm công hôm nay</h2>
+              <PunchAction data={punch} />
+            </div>
+          ) : null}
+          {balance ? (
+            <Link to="/phep-cua-toi" className="group flex flex-none items-baseline gap-2 lg:block lg:border-l lg:pl-4 lg:max-xl:w-20 xl:pl-6">
+              <span className="num text-[28px] leading-none font-semibold">{fmtNumber(balance.available, 1)}</span>
+              <span className="group-hover:text-primary block text-xs font-medium lg:mt-1">ngày phép còn lại</span>
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      {shortcuts.length ? (
+        <nav aria-label="Lối tắt trang đầu" className="grid grid-cols-2 gap-1 px-3 py-2 sm:flex sm:flex-wrap">
+          {shortcuts.map((s) => (
+            <Link key={s.to} to={s.to} className="hover:bg-primary-soft hover:text-primary flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors duration-150 md:min-h-9">
+              <s.icon aria-hidden className="text-primary size-4 flex-none" />
+              {s.label}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
     </section>
-  );
-}
-
-function MonthPanel({ employeeId }: { employeeId: number }) {
-  const navigate = useNavigate();
-  const query = useFetch<CalendarDay[]>(`/att/timesheet/calendar/${employeeId}`, monthRange(todayText()));
-  return (
-    <Panel title="Công tháng này" actions={<MoreLink to="/cham-cong/cua-toi" />}>
-      <DataBlock query={query} rows={1}>
-        {(days) => (
-          <div className="space-y-3">
-            <AttendanceStrip days={days} onPick={() => navigate('/cham-cong/cua-toi')} />
-            <ToneLegend />
-          </div>
-        )}
-      </DataBlock>
-    </Panel>
   );
 }
 
@@ -100,59 +110,27 @@ interface Shortcut {
 const SHORTCUTS: Shortcut[] = [
   { label: 'Tạo đơn từ', to: '/don-tu?tao=1', icon: CalendarPlus, fn: 'lvo.leave', action: 'create', needsEmployee: true },
   { label: 'Yêu cầu OT', to: '/don-tu/ot', icon: ClipboardList, fn: 'att.ot', action: 'create', needsEmployee: true },
-  { label: 'Thêm nhân viên', to: '/nhan-vien', icon: UserPlus, fn: 'core.employee', action: 'create' },
+  { label: 'Thêm nhân viên', to: '/nhan-vien?tao=1', icon: UserPlus, fn: 'core.employee', action: 'create' },
   { label: 'Phân ca', to: '/cham-cong/phan-ca', icon: CalendarClock, fn: 'att.assign', action: 'create' },
   { label: 'Bảng công', to: '/cham-cong/bang-cong', icon: FileSpreadsheet, fn: 'att.export' },
   { label: 'Mở vị trí tuyển', to: '/tuyen-dung/vi-tri', icon: BriefcaseBusiness, fn: 'rec.job', action: 'create' },
 ];
 
-function Shortcuts() {
+function useShortcuts() {
   const { can, me } = useAuth();
-  const items = SHORTCUTS.filter((s) => can(s.fn, s.action) && (!s.needsEmployee || Boolean(me?.employeeId)));
-  if (!items.length) return null;
-  return (
-    <Panel title="Lối tắt">
-      <ul className="grid grid-cols-2 gap-2">
-        {items.map((s) => (
-          <li key={s.to}>
-            <Link to={s.to} className="hover:border-primary/40 hover:bg-primary-soft flex h-full flex-col items-start gap-2 rounded-lg border p-3 transition-colors duration-150">
-              <span className="tone-info flex size-8 items-center justify-center rounded-lg">
-                <s.icon aria-hidden className="size-4" />
-              </span>
-              <span className="text-sm font-medium">{s.label}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
+  return SHORTCUTS.filter((s) => can(s.fn, s.action) && (!s.needsEmployee || Boolean(me?.employeeId)));
 }
 
-function InboxPanel({ items }: { items: InboxItem[] }) {
-  if (!items.length) return null;
-  // Việc tuyển dụng không có ở trang Đơn từ nên luôn hiện ở đây; đơn từ chỉ lấp cho đủ 4 dòng.
-  const elsewhere = items.filter((i) => !isRequestItem(i));
-  const requests = items.filter(isRequestItem).slice(0, Math.max(0, 4 - elsewhere.length));
-  return (
-    <Panel title={`Cần bạn duyệt (${items.length})`} actions={<MoreLink to="/don-tu?xem=can-duyet" />}>
-      <InboxList items={[...elsewhere, ...requests]} />
-    </Panel>
-  );
-}
-
-function TodayKpis({ data }: { data: NonNullable<HomeData['attendance']> }) {
-  return (
-    <KpiStrip
-      items={[
-        { label: 'Có lịch hôm nay', value: data.scheduled, icon: CalendarCheck, tone: 'info' },
-        { label: 'Có mặt', value: data.present, icon: UserCheck, tone: 'good' },
-        { label: 'Đi muộn', value: data.late, icon: Clock, tone: 'warn' },
-        { label: 'Chưa chấm', value: data.notIn, icon: UserX, tone: 'bad' },
-        { label: 'Nghỉ phép', value: data.leave, icon: CalendarOff, tone: 'off' },
-        { label: 'Onsite', value: data.onsite, icon: MapPin, tone: 'info' },
-      ]}
-    />
-  );
+// Tổng quan chỉ báo có việc chờ duyệt; xem và duyệt ở trang Đơn từ, việc tuyển dụng ở trang của nó.
+function approvalTasks(items: InboxItem[]): Task[] {
+  const requests = items.filter(isRequestItem);
+  const senders = [...new Set(requests.map((i) => i.employeeName))];
+  return [
+    ...(requests.length
+      ? [{ to: '/don-tu?xem=can-duyet', title: `${requests.length} đơn đang chờ bạn duyệt`, detail: `${senders.slice(0, 3).join(', ')}${senders.length > 3 ? ` và ${senders.length - 3} người khác` : ''}` }]
+      : []),
+    ...items.filter((i) => !isRequestItem(i)).map((i) => ({ to: i.link ?? '/tuyen-dung/vi-tri', title: `${i.title} chờ bạn duyệt`, detail: i.employeeName })),
+  ];
 }
 
 function InterviewsPanel({ items, title }: { items: HomeData['interviews']; title: string }) {
@@ -206,127 +184,82 @@ function JobsPanel({ jobs }: { jobs: HomeData['jobs'] }) {
   );
 }
 
-// Mỗi vai trò một phần riêng; người giữ nhiều vai trò thấy các phần gộp trên một trang, sắp theo vai trò chính (quyết định của chủ dự án).
-function Section({ icon: Icon, title, note, children }: { icon: LucideIcon; title: string; note: string; children: ReactNode }) {
+// Hai cột bất đối xứng, mỗi cột xếp liền từ trên xuống, không ép bằng nhau; riêng biểu đồ cao thêm khi cột phụ dài hơn.
+// Trên điện thoại hai cột nhập một, bốn khung đầu theo thứ tự: của tôi, bảng tin, số liệu, việc cần làm.
+function Columns({ mine, news, figures, tasks, main, side }: Record<'mine' | 'news' | 'figures' | 'tasks' | 'main' | 'side', ReactNode>) {
+  const column = 'flex min-w-0 flex-col gap-4 max-lg:contents';
   return (
-    <section aria-label={title} className="space-y-3">
-      <header className="flex flex-wrap items-baseline gap-x-2 border-b pb-2">
-        <Icon aria-hidden className="text-primary size-5 self-center" />
-        <h2>{title}</h2>
-        <span className="text-muted-foreground text-sm">{note}</span>
-      </header>
-      {children}
-    </section>
+    <div className={TWO_COLUMNS}>
+      <div className={column}>
+        <div className="min-w-0 empty:hidden max-lg:-order-4">{mine}</div>
+        <div className="min-w-0 empty:hidden max-lg:-order-2">{figures}</div>
+        {main}
+      </div>
+      <div className={column}>
+        <div className="min-w-0 max-lg:-order-3">{news}</div>
+        <div className="min-w-0 max-lg:-order-1">{tasks}</div>
+        {side}
+      </div>
+    </div>
   );
 }
 
-const ROLE_ORDER = ['BOARD', 'HR', 'MANAGER', 'INTERVIEWER', 'EMPLOYEE', 'ADMIN'] as const;
-type RoleKey = (typeof ROLE_ORDER)[number];
+// Vai trò quản lý cao nhất quyết định phần đầu trang; người giữ nhiều vai trò thấy các phần gộp trên một trang (quyết định của chủ dự án).
+const ABSENT_TITLE = { BOARD: 'Toàn công ty hôm nay', HR: 'Ai vắng hôm nay', MANAGER: 'Team hôm nay' };
 
+// Thứ tự trang: cột chính là khung của tôi, số liệu, chấm công; cột phụ là bảng tin, việc cần làm rồi khối của riêng mình.
 export function HomePage() {
   const { me, can, hasRole } = useAuth();
   const query = useFetch<HomeData>('/home');
   const inbox = useFetch<InboxItem[]>('/home/inbox');
   const firstName = me?.name.trim().split(/\s+/).at(-1);
-  // Phần "Của tôi" dành cho ai có hồ sơ nhân viên; các phần khác theo vai trò hệ thống đang giữ.
-  const holds: Record<RoleKey, boolean> = {
-    BOARD: can('home.board'),
-    HR: hasRole('HR'),
-    MANAGER: hasRole('MANAGER'),
-    INTERVIEWER: hasRole('INTERVIEWER'),
-    EMPLOYEE: Boolean(me?.employeeId),
-    ADMIN: hasRole('ADMIN'),
-  };
-  const sections = ROLE_ORDER.filter((r) => holds[r]);
-  // Khối dùng chung chỉ hiện một lần, ở phần đầu tiên cần nó.
-  const leader = sections.find((r) => r === 'BOARD' || r === 'HR' || r === 'MANAGER');
-  const recruiting = holds.HR ? 'HR' : 'INTERVIEWER';
+  const isHr = hasRole('HR');
+  const leader = can('home.board') ? 'BOARD' : isHr ? 'HR' : hasRole('MANAGER') ? 'MANAGER' : null;
 
   return (
     <>
       <PageHeader title={firstName ? `Xin chào, ${firstName}` : 'Tổng quan'} note={fmtLongDate(todayText())} />
       <DataBlock query={query} rows={6}>
         {(data) => {
-          const sharedTop = (role: RoleKey, absentTitle: string) =>
-            leader === role ? (
-              <>
-                <InboxPanel items={inbox.data ?? []} />
-                {data.attendance ? <TodayKpis data={data.attendance} /> : null}
-                <AbsentTodayBlock title={absentTitle} link="/don-tu/lich-vang" />
-                <AlertsBlock title={role === 'MANAGER' ? 'Cảnh báo quá tải trong team' : 'Cảnh báo quá tải'} />
-              </>
-            ) : null;
-          const parts: Record<RoleKey, ReactNode> = {
-            BOARD: (
-              <Section icon={Building2} title="Số liệu công ty" note="Ban giám đốc, chỉ xem">
-                {sharedTop('BOARD', 'Toàn công ty hôm nay')}
-                <BoardFigures />
-              </Section>
-            ),
-            HR: (
-              <Section icon={Users} title="Nhân sự" note="Việc của HR hôm nay">
-                {sharedTop('HR', 'Ai vắng hôm nay')}
-                <HrTasksBlock />
-                <div className="grid gap-4 md:grid-cols-2">
-                  <InterviewsPanel items={data.interviews} title="Phỏng vấn 7 ngày tới" />
-                  <JobsPanel jobs={data.jobs} />
-                </div>
-              </Section>
-            ),
-            MANAGER: (
-              <Section icon={UsersRound} title="Team của bạn" note="Duyệt đơn và tình hình team">
-                {sharedTop('MANAGER', 'Team hôm nay')}
-              </Section>
-            ),
-            INTERVIEWER:
-              recruiting === 'INTERVIEWER' ? (
-                <Section icon={BriefcaseBusiness} title="Phỏng vấn" note="Lịch được phân công, phiếu cần nộp nằm ở Việc cần làm">
-                  <InterviewsPanel items={data.interviews} title="Lịch phỏng vấn 7 ngày tới" />
-                </Section>
-              ) : null,
-            EMPLOYEE: (
-              <Section icon={UserRound} title="Của tôi" note="Chấm công, công, việc cần làm">
-                {data.me ? <PunchPanel data={data.me} /> : null}
-                {!leader ? <InboxPanel items={inbox.data ?? []} /> : null}
-                <TodosBlock />
-                {!leader ? <AlertsBlock title="Cảnh báo của tôi" mineOnly employeeId={me?.employeeId} /> : null}
-                {me?.employeeId ? <MonthPanel employeeId={me.employeeId} /> : null}
-              </Section>
-            ),
-            ADMIN: (
-              <Section icon={ShieldCheck} title="Quản trị hệ thống" note="Tài khoản, phân quyền, nhật ký">
-                <AdminBlock />
-              </Section>
-            ),
-          };
-          return (
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-              <div className="min-w-0 space-y-6">
-                <AnnouncementsBlock />
-                {sections.map((role) => <Fragment key={role}>{parts[role]}</Fragment>)}
-              </div>
-              <div className="min-w-0 space-y-4">
-                <Shortcuts />
-                {data.balance ? (
-                <Panel title="Phép năm" actions={<MoreLink to="/phep-cua-toi" />}>
-                  <div className="flex items-end gap-2">
-                    <span className="num text-primary text-[32px] leading-none font-semibold">{fmtNumber(data.balance.available, 1)}</span>
-                    <span className="text-muted-foreground pb-0.5">ngày khả dụng</span>
-                  </div>
-                  <p className="text-muted-foreground mt-2 text-xs">
-                    Tạm giữ {fmtNumber(data.balance.held, 1)} ngày
-                    {data.balance.carryValid ? `, phép chuyển năm ${data.balance.carryValid} ngày đến ${data.balance.carryExpiry}` : ''}
-                  </p>
-                  {can('lvo.leave', 'create') ? (
-                    <Button asChild variant="outline" size="sm" className="mt-3 w-full">
-                      <Link to="/don-tu?tao=1">Tạo đơn từ</Link>
-                    </Button>
+          const month = me?.employeeId ? <MonthPanel employeeId={me.employeeId} /> : null;
+          // Nhân viên không có khối quản lý nên xem đủ công, lịch và đơn của chính mình.
+          const personal = leader ? null : me?.employeeId;
+          const absent = leader ? <AbsentTodayBlock title={ABSENT_TITLE[leader]} link="/don-tu/lich-vang" /> : null;
+          const columns = (figures: ReactNode) => (
+            <Columns
+              mine={<MyDay punch={data.me} balance={data.balance} />}
+              news={<AnnouncementsBlock />}
+              figures={figures}
+              tasks={<TasksPanel approvals={approvalTasks(inbox.data ?? [])} hr={isHr} />}
+              main={
+                <>
+                  {leader && data.attendance ? <AttendancePanel /> : personal ? <MyMonthPanel employeeId={personal} /> : null}
+                  {leader && leader !== 'BOARD' ? absent : null}
+                  {leader ? (
+                    <AlertsBlock title={leader === 'MANAGER' ? 'Cảnh báo quá tải trong team' : 'Cảnh báo quá tải'} />
+                  ) : personal ? (
+                    <AlertsBlock title="Cảnh báo của tôi" mineOnly employeeId={personal} />
                   ) : null}
-                </Panel>
-                ) : null}
-                <CelebrationsBlock />
-              </div>
-            </div>
+                  {hasRole('ADMIN') ? <AdminBlock /> : null}
+                </>
+              }
+              side={
+                <>
+                  {personal ? <MyRequestsPanel /> : month}
+                  {leader === 'BOARD' ? absent : null}
+                  {me?.employeeId && (personal || leader === 'BOARD') ? <UpcomingPanel employeeId={me.employeeId} /> : null}
+                  {isHr || hasRole('INTERVIEWER') ? <InterviewsPanel items={data.interviews} title="Phỏng vấn 7 ngày tới" /> : null}
+                  {isHr ? <JobsPanel jobs={data.jobs} /> : null}
+                  <CelebrationsBlock />
+                </>
+              }
+            />
+          );
+          if (leader !== 'BOARD') return columns(leader === 'HR' ? <HrFigures /> : null);
+          return (
+            <BoardFigures>
+              {columns}
+            </BoardFigures>
           );
         }}
       </DataBlock>

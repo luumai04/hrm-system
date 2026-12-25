@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import { and, eq } from 'drizzle-orm';
 import { findUserByEmail, has } from '../src/modules/core/index.ts';
 import { celebrations } from '../src/modules/core/models/policy.ts';
+import { presenceOf } from '../src/modules/att/models/policy.ts';
 import { overloadAlerts, workStreak } from '../src/modules/home/models/policy.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
@@ -121,6 +122,34 @@ test('HOME-03: Manager, HR thấy danh sách ai vắng, đi muộn hôm nay; nh�
   await expectCode('FORBIDDEN', async () => home().absentToday(await staff()));
 });
 
+test('HOME-03: ô số Đi muộn hôm nay khớp danh sách đi muộn dù ngày công chưa chốt', async () => {
+  const summary = await home().summary(await manager());
+  assert.equal(summary.attendance!.late, (await home().absentToday(await manager())).late.length);
+  assert.ok(summary.attendance!.late >= 1);
+});
+
+test('Tổng quan: chấm công 14 ngày gần nhất, mỗi người mỗi ngày thuộc đúng một nhóm; nhân viên không xem được', async () => {
+  const days = await home().attendanceTrend(await manager());
+  assert.equal(days.length, 14);
+  assert.deepEqual([days[0].date, days.at(-1)!.date], ['2026-10-22', '2026-11-04']);
+  const last = days.at(-1)!;
+  const { attendance } = await home().summary(await manager());
+  assert.deepEqual([last.late, last.notIn], [attendance!.late, attendance!.notIn]);
+  assert.equal(last.onTime + last.outside + last.leave + last.late + last.notIn, attendance!.scheduled);
+  await expectCode('FORBIDDEN', async () => home().attendanceTrend(await staff()));
+});
+
+test('Nhóm chấm công trong ngày: muộn trước, rồi chưa chấm, nghỉ, ngoài văn phòng, đúng giờ; ngày lễ không tính', () => {
+  const row = (over: object) => ({ status: 'FULL' as const, checkIn: '08:00', lateMinutes: 0, leaveCode: null, onsite: false, ...over });
+  assert.equal(presenceOf([row({})]), 'onTime');
+  assert.equal(presenceOf([row({ lateMinutes: 10 }), row({ status: 'LEAVE', checkIn: null, leaveCode: 'AL' })]), 'late');
+  assert.equal(presenceOf([row({ status: 'MISSING_IN', checkIn: null })]), 'notIn');
+  assert.equal(presenceOf([row({}), row({ status: 'LEAVE', checkIn: null, leaveCode: 'AL' })]), 'leave');
+  assert.equal(presenceOf([row({ onsite: true })]), 'outside');
+  assert.equal(presenceOf([row({ checkIn: null, leaveCode: 'WFH' })]), 'outside');
+  assert.equal(presenceOf([row({ status: 'HOLIDAY', checkIn: null })]), null);
+});
+
 test('SHR-04: làm liền quá ngưỡng thì hiện trên Tổng quan theo phạm vi và chỉ báo một lần', async () => {
   await saveSetting('alerts.streak_days', 3);
   // 04/11 đi muộn (vẫn là ngày đi làm), 05 và 06/11 đủ công: chuỗi 3 ngày.
@@ -137,6 +166,17 @@ test('SHR-04: làm liền quá ngưỡng thì hiện trên Tổng quan theo ph�
   const staffNotices = (await notices('staff@test.vn')).filter((t) => t.startsWith('Cảnh báo: Đã làm'));
   assert.equal(staffNotices.length, 1);
   assert.equal((await notices('manager@test.vn')).filter((t) => t.includes('ngày liền không nghỉ')).length, 1);
+});
+
+test('Tổng quan của HR: dải số liệu khớp số của Ban giám đốc; đơn chờ duyệt tính cả công ty dù không chờ HR', async () => {
+  const figures = await home().hrTasks(await hr());
+  const board = await home().board(await hr(), '2026-11-01', '2026-11-30');
+  assert.equal(figures.headcount, board.company.headcount);
+  assert.ok(figures.headcount! > 0);
+  assert.equal(figures.openJobs, board.company.openJobs);
+  // Đơn điều chỉnh công ở test HOME-02 đang chờ quản lý, không nằm trong hộp duyệt của HR.
+  assert.equal((await home().inbox(await hr())).length, 0);
+  assert.equal(figures.pendingRequests, 1);
 });
 
 test('Trang Tổng quan của HR và System Admin', async () => {

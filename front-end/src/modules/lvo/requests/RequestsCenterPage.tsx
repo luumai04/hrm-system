@@ -10,7 +10,7 @@ import { fmtDateTime, fmtMonth, fmtNumber, fold, monthRange, shiftDate, shiftMon
 import { useFetch } from '@/lib/hooks';
 import { REQUEST_STATUSES, STATUS, toOptions, type StatusCode } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-import { INBOX_ENDPOINTS, isRequestItem, type InboxItem } from '@/modules/home/InboxPage';
+import { INBOX_ENDPOINTS, isRequestItem, type InboxItem } from '@/modules/home/inbox';
 import { CreateRequest } from './CreateRequest';
 import { GROUPS, groupOf } from './groups';
 import { keyOf, useRequests, type RequestItem, type RequestKind } from './model';
@@ -128,7 +128,7 @@ export function RequestsCenterPage() {
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(params.get('tao') === '1');
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(params.get('trang-thai') ?? '');
   const [group, setGroup] = useState('');
   const [view, setView] = useState('list');
   const query = useRequests();

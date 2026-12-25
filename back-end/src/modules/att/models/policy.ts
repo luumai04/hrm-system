@@ -168,6 +168,26 @@ export const requiredPunches = (shifts: ShiftTimes[], holiday: boolean, absences
 export const NEEDS_ATTENTION: ResultStatus[] = ['MISSING_IN', 'MISSING_OUT', 'ABSENT'];
 export const PRESENT: ResultStatus[] = ['FULL', 'LATE', 'EARLY', 'LATE_EARLY'];
 
+// Trang Tổng quan: kết quả trong ngày chưa chốt nên phút muộn tính thẳng từ giờ vào so với giờ bắt đầu ca (vượt thời gian cho phép).
+export function liveLateMinutes(result: { checkIn: string | null; lateMinutes: number }, shift: { startTime: string; flexMinutes: number }): number {
+  const late = result.checkIn ? toMin(result.checkIn) - toMin(shift.startTime) : 0;
+  return Math.max(result.lateMinutes, late > shift.flexMinutes ? late : 0);
+}
+
+export type Presence = 'onTime' | 'outside' | 'leave' | 'late' | 'notIn';
+type PresenceRow = { status: ResultStatus; checkIn: string | null; lateMinutes: number; leaveCode: string | null; onsite: boolean };
+
+// Mỗi người mỗi ngày thuộc đúng một nhóm, xét việc cần để ý trước; null là ngày lễ, không tính.
+export function presenceOf(rows: PresenceRow[]): Presence | null {
+  const onLeave = (r: PresenceRow) => r.status === 'LEAVE' || r.status === 'UNPAID';
+  if (rows.every((r) => r.status === 'HOLIDAY')) return null;
+  if (rows.some((r) => r.lateMinutes > 0)) return 'late';
+  if (rows.every((r) => !r.checkIn && NEEDS_ATTENTION.includes(r.status))) return 'notIn';
+  if (rows.some(onLeave)) return 'leave';
+  if (rows.some((r) => r.onsite || r.leaveCode)) return 'outside';
+  return 'onTime';
+}
+
 // Bán thời gian tính theo ca: chỉ ca thực sự đi làm (chấm đủ hoặc được điều chỉnh) mới là 1 ca; mọi loại nghỉ, kể cả có lương, là 0 ca.
 type ShiftDone = { status: ResultStatus; leaveCode: string | null; checkIn: string | null; checkOut: string | null };
 export const workedShift = (r: ShiftDone) => PRESENT.includes(r.status) && (!r.leaveCode || Boolean(r.checkIn || r.checkOut));

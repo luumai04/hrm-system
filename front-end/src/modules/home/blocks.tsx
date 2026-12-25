@@ -1,7 +1,7 @@
-import { AlertTriangle, Cake, CalendarHeart, CheckCircle2, ChevronRight, FileClock, KeyRound, ListTodo, Lock, Megaphone, Paperclip, Pin, ShieldCheck, Sparkles, UserPlus, UserX } from 'lucide-react';
+import { AlertTriangle, Cake, CalendarHeart, ChevronRight, KeyRound, Lock, Paperclip, Pin, ShieldCheck, Sparkles, UserPlus, UserX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { DataBlock, KpiStrip, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
+import { DataBlock, ErrorBlock, KpiStrip, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMonth, todayText } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
@@ -10,7 +10,7 @@ import { Attachments, LinkedText, type AttachedFile } from './Attachments';
 
 export function MoreLink({ to, label = 'Xem tất cả' }: { to: string; label?: string }) {
   return (
-    <Link className="text-primary inline-flex items-center gap-0.5 text-sm font-medium hover:underline" to={to}>
+    <Link className="text-primary inline-flex flex-none items-center gap-0.5 text-sm font-medium whitespace-nowrap hover:underline" to={to}>
       {label} <ChevronRight aria-hidden className="size-4" />
     </Link>
   );
@@ -35,7 +35,7 @@ export interface Announcement {
   link: string | null;
 }
 
-// compact: trang Tổng quan chỉ hiện ảnh đầu tiên để trang không dài; đủ file xem ở Bảng tin.
+// compact: trang Tổng quan chỉ hiện ngày đăng và ảnh đầu tiên để trang không dài; đủ file xem ở Bảng tin.
 export function AnnouncementItem({ item, actions, compact }: { item: Announcement; actions?: ReactNode; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const read = useAction(() => api.post(`/announcements/${item.id}/read`), { refresh: '/announcements' });
@@ -50,10 +50,14 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
         <span className="min-w-0 flex-1">
           <span className={cn('block', !item.read && 'font-semibold')}>{item.title}</span>
           <span className="text-muted-foreground block text-xs">
-            {item.createdBy}, {fmtDateTime(item.createdAt)}
-            {item.departmentIds.length ? ' · gửi một số phòng ban' : ''}
-            {item.expired ? ' · đã hết hiển thị' : ''}
-            {item.files.length ? <>{' · '}<span className="inline-flex items-center gap-0.5"><Paperclip aria-hidden className="size-3" />{item.files.length} file</span></> : null}
+            {compact ? fmtDate(item.createdAt.slice(0, 10)) : (
+              <>
+                {item.createdBy}, {fmtDateTime(item.createdAt)}
+                {item.departmentIds.length ? ' · gửi một số phòng ban' : ''}
+                {item.expired ? ' · đã hết hiển thị' : ''}
+                {item.files.length ? <>{' · '}<span className="inline-flex items-center gap-0.5"><Paperclip aria-hidden className="size-3" />{item.files.length} file</span></> : null}
+              </>
+            )}
           </span>
         </span>
       </button>
@@ -73,52 +77,62 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
 export function AnnouncementsBlock() {
   const query = useFetch<Announcement[]>('/announcements');
   // Tổng quan chỉ giữ tin còn hiện; tin ghim và chưa đọc lên đầu.
-  const items = (query.data ?? []).filter((a) => !a.expired).sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(a.read) - Number(b.read)).slice(0, 4);
-  if (!items.length) return null;
+  const items = (query.data ?? []).filter((a) => !a.expired).sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(a.read) - Number(b.read)).slice(0, 2);
   const unread = (query.data ?? []).filter((a) => !a.expired && !a.read).length;
   return (
-    <Panel title={<span className="inline-flex items-center gap-2"><Megaphone aria-hidden className="size-4" />Bảng tin{unread ? <StatusBadge label={`${unread} chưa đọc`} tone="info" /> : null}</span>} actions={<MoreLink to="/bang-tin" />}>
-      <ul className="divide-rule divide-y">
-        {items.map((a) => <AnnouncementItem key={a.id} item={a} compact />)}
-      </ul>
+    <Panel title={<span className="inline-flex items-center gap-2">Bảng tin{unread ? <StatusBadge label={`${unread} mới`} tone="info" /> : null}</span>} actions={<MoreLink to="/bang-tin" />}>
+      <DataBlock query={query} rows={2}>
+        {() =>
+          items.length ? (
+            <ul className="divide-rule divide-y">
+              {items.map((a) => <AnnouncementItem key={a.id} item={a} compact />)}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground text-sm">Chưa có tin nào đang hiển thị.</p>
+          )
+        }
+      </DataBlock>
     </Panel>
   );
 }
 
-// --- HOME-02: việc cần làm của tôi ------------------------------------------------
+// --- HOME-02: việc cần làm ------------------------------------------------
 
-interface Todo {
-  kind: string;
+export interface Task {
   title: string;
   detail: string;
-  link: string;
+  to: string;
 }
 
-export function TodosBlock() {
-  const query = useFetch<Todo[]>('/home/todos');
+// Một danh sách cho mọi việc đang chờ người dùng: duyệt đơn, việc của HR, rồi việc của chính mình.
+export function TasksPanel({ approvals, hr }: { approvals: Task[]; hr: boolean }) {
+  const todos = useFetch<{ title: string; detail: string; link: string }[]>('/home/todos');
+  const hrTasks = useFetch<HrTasks>(hr ? '/home/hr' : null);
   return (
-    <Panel title={<span className="inline-flex items-center gap-2"><ListTodo aria-hidden className="size-4" />Việc cần làm của tôi</span>}>
-      <DataBlock query={query} rows={2}>
-        {(items) =>
-          items.length ? (
-            <ul className="divide-rule divide-y">
-              {items.map((t) => (
-                <li key={`${t.kind}-${t.title}`}>
-                  <Link to={t.link} className="hover:bg-muted/60 -mx-2 flex items-center gap-3 rounded-md px-2 py-2">
-                    <span className="tone-warn flex size-8 flex-none items-center justify-center rounded-full"><AlertTriangle aria-hidden className="size-4" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium">{t.title}</span>
-                      <span className="text-muted-foreground block truncate text-xs">{t.detail}</span>
-                    </span>
-                    <ChevronRight aria-hidden className="text-muted-foreground size-4 flex-none" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground flex items-center gap-2 text-sm"><CheckCircle2 aria-hidden className="text-primary size-4" />Không có việc nào đang chờ bạn.</p>
-          )
-        }
+    <Panel title="Việc cần làm">
+      <DataBlock query={todos} rows={2}>
+        {(mine) => {
+          const tasks = [...approvals, ...(hrTasks.data ? hrTaskList(hrTasks.data) : []), ...mine.map((t) => ({ title: t.title, detail: t.detail, to: t.link }))];
+          if (!tasks.length && !hrTasks.error) return <p className="text-muted-foreground text-sm">Không có việc nào đang chờ bạn.</p>;
+          return (
+            <>
+              {hrTasks.error ? <ErrorBlock message={hrTasks.error.message} onRetry={() => hrTasks.refetch()} /> : null}
+              <ul className="divide-rule -my-2 divide-y">
+                {tasks.map((t, i) => (
+                  <li key={`${i}-${t.title}`}>
+                    <Link to={t.to} className="group flex items-center gap-3 py-2.5">
+                      <span className="min-w-0 flex-1">
+                        <span className="group-hover:text-primary block text-sm font-medium transition-colors duration-150">{t.title}</span>
+                        {t.detail ? <span className="text-muted-foreground block text-xs">{t.detail}</span> : null}
+                      </span>
+                      <ChevronRight aria-hidden className="text-muted-foreground size-4 flex-none" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          );
+        }}
       </DataBlock>
     </Panel>
   );
@@ -148,7 +162,11 @@ const ABSENT_GROUPS: { key: keyof AbsentToday; label: string; tone: 'off' | 'inf
   { key: 'away', label: 'Làm ngoài văn phòng', tone: 'info' },
 ];
 
+// Nhóm đông người chỉ hiện vài tên đầu để khung không kéo dài trang.
+const NAMES_SHOWN = 8;
+
 export function AbsentTodayBlock({ title, link }: { title: string; link?: string }) {
+  const [expanded, setExpanded] = useState<keyof AbsentToday | null>(null);
   const query = useFetch<AbsentToday>('/home/absent-today');
   return (
     <Panel title={title} actions={link ? <MoreLink to={link} label="Lịch vắng mặt" /> : undefined}>
@@ -157,21 +175,26 @@ export function AbsentTodayBlock({ title, link }: { title: string; link?: string
           const groups = ABSENT_GROUPS.filter((g) => data[g.key].length);
           if (!groups.length) return <p className="text-muted-foreground text-sm">Hôm nay mọi người đều đi làm đúng giờ.</p>;
           return (
+            <div className="@container">
             <dl className="space-y-3">
               {groups.map((g) => (
-                <div key={g.key} className="grid gap-1.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
+                <div key={g.key} className="grid gap-1.5 @md:grid-cols-[10rem_minmax(0,1fr)]">
                   <dt><StatusBadge label={`${g.label} · ${data[g.key].length}`} tone={g.tone} /></dt>
                   <dd className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-                    {data[g.key].map((p) => (
+                    {data[g.key].slice(0, expanded === g.key ? undefined : NAMES_SHOWN).map((p) => (
                       <Link key={p.employeeId} to={`/nhan-vien/${p.employeeId}`} title={p.departmentName} className="hover:text-primary hover:underline">
                         {p.fullName}
                         {g.key === 'late' ? <span className="num text-muted-foreground"> {p.lateMinutes}p</span> : null}
                       </Link>
                     ))}
+                    {data[g.key].length > NAMES_SHOWN && expanded !== g.key ? (
+                      <button type="button" className="text-primary font-medium hover:underline" onClick={() => setExpanded(g.key)}>và {data[g.key].length - NAMES_SHOWN} người khác</button>
+                    ) : null}
                   </dd>
                 </div>
               ))}
             </dl>
+            </div>
           );
         }}
       </DataBlock>
@@ -265,6 +288,9 @@ export function CelebrationsBlock() {
 // --- Việc của HR ngoài hộp duyệt ---------------------------------------------------
 
 interface HrTasks {
+  headcount: number;
+  openJobs: number;
+  pendingRequests: number;
   incompleteProfiles: number;
   resignationsWaiting: number;
   contractsExpiring: number;
@@ -274,42 +300,48 @@ interface HrTasks {
   offersWaiting: number;
 }
 
-export function HrTasksBlock() {
+// Dải số liệu của HR: một khung ngăn bằng kẻ mảnh như Số liệu công ty của Ban giám đốc, bấm vào số thì sang danh sách tương ứng.
+export function HrFigures() {
   const query = useFetch<HrTasks>('/home/hr');
   return (
-    <Panel title={<span className="inline-flex items-center gap-2"><FileClock aria-hidden className="size-4" />Việc của HR</span>}>
-      <DataBlock query={query} rows={3}>
-        {(t) => {
-          const rows = [
-            { show: t.resignationsWaiting > 0, text: `${t.resignationsWaiting} đơn xin nghỉ việc đã duyệt, chờ HR cho nghỉ việc`, to: '/don-tu?xem=tat-ca' },
-            { show: t.incompleteProfiles > 0, text: `${t.incompleteProfiles} nhân viên chưa đủ hồ sơ (tài khoản, hợp đồng, lịch làm việc, quản lý)`, to: '/nhan-vien/can-hoan-tat' },
-            { show: t.contractsExpiring + t.contractsExpired > 0, text: `${t.contractsExpiring} hợp đồng sắp hết hạn, ${t.contractsExpired} đã hết hạn chưa ký mới`, to: '/hop-dong' },
-            { show: t.profileRequests > 0, text: `${t.profileRequests} đề nghị cập nhật hồ sơ chờ duyệt`, to: '/nhan-vien' },
-            ...t.confirmations.map((c) => ({
-              show: true,
-              text: `Xác nhận bảng công ${fmtMonth(c.period.startDate).toLowerCase()}: ${c.counts.CONFIRMED}/${c.total} đã xác nhận${c.openFeedback ? `, ${c.openFeedback} báo sai chờ xử lý` : ''}`,
-              to: '/cham-cong/bang-cong?xem=xac-nhan',
-            })),
-            { show: t.offersWaiting > 0, text: `${t.offersWaiting} thư mời nhận việc chờ ứng viên trả lời`, to: '/tuyen-dung/ung-vien' },
-          ].filter((r) => r.show);
-          return rows.length ? (
-            <ul className="divide-rule divide-y">
-              {rows.map((r) => (
-                <li key={r.text}>
-                  <Link to={r.to} className="hover:bg-muted/60 -mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2 text-sm">
-                    {r.text}
-                    <ChevronRight aria-hidden className="text-muted-foreground size-4 flex-none" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground text-sm">Không có hợp đồng, đề nghị hay đợt xác nhận nào cần xử lý.</p>
-          );
-        }}
+    <section aria-label="Số liệu nhân sự" className="bg-card @container overflow-hidden rounded-xl border shadow-xs">
+      <DataBlock query={query} rows={1}>
+        {(t) => (
+          <ul className="bg-rule grid grid-cols-2 gap-px @md:grid-cols-4">
+            {[
+              { label: 'Tổng nhân sự', value: t.headcount, to: '/nhan-vien' },
+              { label: 'Hợp đồng sắp hết hạn', value: t.contractsExpiring, to: '/hop-dong' },
+              { label: 'Vị trí đang tuyển', value: t.openJobs, to: '/tuyen-dung/vi-tri?status=OPEN' },
+              { label: 'Đơn chờ duyệt', value: t.pendingRequests, to: '/don-tu?xem=tat-ca&trang-thai=PENDING' },
+            ].map((i) => (
+              <li key={i.label} className="bg-card">
+                <Link to={i.to} className="group focus-visible:ring-ring flex h-full flex-col px-4 py-3 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset">
+                  <span className="text-muted-foreground group-hover:text-primary text-xs font-medium transition-colors duration-150">{i.label}</span>
+                  <span className="num mt-1.5 text-[22px] leading-none font-semibold">{i.value}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </DataBlock>
-    </Panel>
+    </section>
   );
+}
+
+function hrTaskList(t: HrTasks): Task[] {
+  const contracts = [t.contractsExpiring ? `${t.contractsExpiring} sắp hết hạn` : '', t.contractsExpired ? `${t.contractsExpired} đã hết hạn chưa ký mới` : ''].filter(Boolean);
+  return [
+    ...(t.resignationsWaiting ? [{ title: `${t.resignationsWaiting} đơn xin nghỉ việc đã duyệt`, detail: 'Chờ HR cho nghỉ việc', to: '/don-tu?xem=tat-ca' }] : []),
+    ...(t.incompleteProfiles ? [{ title: `${t.incompleteProfiles} nhân viên chưa đủ hồ sơ`, detail: 'Tài khoản, hợp đồng, lịch làm việc hoặc quản lý', to: '/nhan-vien/can-hoan-tat' }] : []),
+    ...(contracts.length ? [{ title: `${t.contractsExpiring + t.contractsExpired} hợp đồng cần xử lý`, detail: contracts.join(', '), to: '/hop-dong' }] : []),
+    ...(t.profileRequests ? [{ title: `${t.profileRequests} đề nghị cập nhật hồ sơ`, detail: 'Chờ duyệt', to: '/nhan-vien' }] : []),
+    ...t.confirmations.map((c) => ({
+      title: `Xác nhận bảng công ${fmtMonth(c.period.startDate).toLowerCase()}`,
+      detail: `${c.counts.CONFIRMED}/${c.total} đã xác nhận${c.openFeedback ? `, ${c.openFeedback} báo sai chờ xử lý` : ''}`,
+      to: '/cham-cong/bang-cong?xem=xac-nhan',
+    })),
+    ...(t.offersWaiting ? [{ title: `${t.offersWaiting} thư mời nhận việc`, detail: 'Chờ ứng viên trả lời', to: '/tuyen-dung/ung-vien' }] : []),
+  ];
 }
 
 // --- System Admin ------------------------------------------------------------------

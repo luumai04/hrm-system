@@ -53,15 +53,16 @@
   --none-bg: #eef0f1;
   --none-ink: #55585a;
 
-  /* Màu biểu đồ phân loại, theo thứ tự cố định của bảng màu đã kiểm tra (nền sáng). Dùng đúng ô cho từng loại, không xoay vòng. */
-  --series-1: #2a78d6;
-  --series-2: #eb6834;
-  --series-3: #1baf7a;
-  --series-4: #eda100;
-  --series-5: #e87ba4;
-  --series-6: #008300;
-  --series-7: #6250d6;
-  --series-8: #e34948;
+  /* Màu biểu đồ phân loại: xanh dương của hệ thống dẫn đầu, các màu sau cùng độ tươi. Thứ tự cố định đã kiểm tra độ phân biệt giữa hai ô liền nhau
+     (nền sáng, kể cả mù màu). Dùng đúng ô cho từng loại, không xoay vòng; đỏ để cuối vì chỉ nên báo thiếu. */
+  --series-1: #2563eb;
+  --series-2: #38bdf8;
+  --series-3: #f59e0b;
+  --series-4: #a78bfa;
+  --series-5: #65a30d;
+  --series-6: #f472b6;
+  --series-7: #0d9488;
+  --series-8: #dc2626;
   --series-other: #94a3b8;
 }
 

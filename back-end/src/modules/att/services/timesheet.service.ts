@@ -10,7 +10,7 @@ import * as periodRepo from '../models/period.repo.ts';
 import type { OnlineService } from './online.service.ts';
 import type { PeriodService } from './period.service.ts';
 import type { WorkType } from '../../core/models/schema.ts';
-import { dayToneOf, dedupePunches, NEEDS_ATTENTION, PRESENT, requiredPunches, shiftCount, webPunchOn, workedShift, type OtType } from '../models/policy.ts';
+import { dayToneOf, dedupePunches, liveLateMinutes, NEEDS_ATTENTION, PRESENT, requiredPunches, shiftCount, webPunchOn, workedShift, type OtType } from '../models/policy.ts';
 import type { AbsencePort } from '../ports.ts';
 import * as punches from '../models/punch.repo.ts';
 import * as lateEarly from '../models/late-early.repo.ts';
@@ -195,12 +195,14 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
     const planned = await schedule.entriesInRange([employeeId], from, to);
     return eachDay(from, to).map((date) => {
       const day = results.filter((r) => r.result.date === date).sort((a, b) => a.shift.startTime.localeCompare(b.shift.startTime));
+      const shiftsOfDay = planned.filter((p) => p.date === date && p.status === 'PUBLISHED').map((p) => p.shift);
       const edit = edits.find((e) => e.date === date && e.field === 'WORK');
       return {
         date,
         type: typeOf(date),
         future: date > today(),
-        plannedShifts: planned.filter((p) => p.date === date && p.status === 'PUBLISHED').map((p) => p.shift.code),
+        plannedShifts: shiftsOfDay.map((s) => s.code),
+        plannedTime: shiftsOfDay.length ? { start: shiftsOfDay.map((s) => s.startTime).sort()[0], end: shiftsOfDay.map((s) => s.endTime).sort().at(-1)! } : null,
         shifts: day.map(({ result: r, shift }) => ({ code: shift.code, checkIn: r.checkIn, checkOut: r.checkOut, status: r.status, final: r.final, onsite: r.onsite, adjusted: r.adjusted, leaveCode: r.leaveCode })),
         otHours: round2(ot.filter((o) => o.date === date).reduce((sum, o) => sum + o.minutes, 0) / 60),
         ...dayOutcome(date, day, edit, partTime),
@@ -251,7 +253,7 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
   // ATT mục 8.4: tình hình chấm công hôm nay.
   async function todaySummary(actor: Actor) {
     const scope = await scopeIds(actor, 'att.result');
-    const results = (await punches.resultsInRange(scope, today(), today())).map((r) => r.result);
+    const results = (await punches.resultsInRange(scope, today(), today())).map(({ result, shift }) => ({ ...result, lateMinutes: liveLateMinutes(result, shift) }));
     const people = new Map<number, typeof results>();
     for (const r of results) people.set(r.employeeId, [...(people.get(r.employeeId) ?? []), r]);
     const groups = [...people.values()];

@@ -78,6 +78,10 @@ test('Công ngày và màu khớp lịch của nhân viên; HR sửa ô thì hi�
   await att().processing.finalizeDue();
   const { cells } = await staffRow();
   const calendar = await att().timesheet.calendarView(await hr(), f.staff.id, RANGE.from, RANGE.to);
+  const scheduled = calendar.find((d) => d.plannedShifts.length)!;
+  assert.match(scheduled.plannedTime!.start, /^\d\d:\d\d$/);
+  assert.ok(scheduled.plannedTime!.start < scheduled.plannedTime!.end);
+  assert.ok(calendar.every((d) => Boolean(d.plannedTime) === d.plannedShifts.length > 0));
   for (const day of calendar) assert.deepEqual([cells[day.date].workValue, cells[day.date].tone, cells[day.date].edited], [day.workValue, day.tone, day.edited], day.date);
   await att().timesheet.editCell(await hr(), { employeeId: f.staff.id, date: MONDAY, field: 'WORK', value: 0.75, reason: 'Duyệt ngoại lệ' });
   assert.deepEqual([(await staffRow()).cells[MONDAY].workValue, (await staffRow()).cells[MONDAY].edited], [0.75, true]);
