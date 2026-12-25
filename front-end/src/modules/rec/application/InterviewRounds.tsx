@@ -1,0 +1,106 @@
+import { MoreHorizontal } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Dash, Panel, StatusBadge } from '@/components/data/page';
+import { DataTable } from '@/components/data/table';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useAuth } from '@/lib/auth';
+import { fmtDateTime } from '@/lib/format';
+import { INTERVIEW_MODES } from '@/lib/labels';
+import { InterviewQuestions } from '@/modules/aie/InterviewQuestions';
+import { InterviewSummary } from '@/modules/aie/InterviewSummary';
+import { OutcomeTag } from '../PipelineBoard';
+import { Evaluations } from './Evaluations';
+import { OPEN_STAGES, type ApplicationDetail, type Interview } from './types';
+import { useRoundCards, type ApplicationActions } from './useApplicationActions';
+
+export function InterviewRounds({ app, actions }: { app: ApplicationDetail; actions: ApplicationActions }) {
+  const { can, hasRole, actsAsHr, me } = useAuth();
+  const navigate = useNavigate();
+  const { open, assign, noShow } = actions;
+  const roundCards = useRoundCards(app.id);
+  const isHr = can('rec.pipeline', 'update');
+  const seesAll = actsAsHr || hasRole('BOARD');
+  const seesCards = seesAll || hasRole('MANAGER');
+  return (
+    <div className="space-y-4">
+      <Panel title="Vòng phỏng vấn">
+        <DataTable
+          rows={app.interviews}
+          rowKey={(i) => i.id}
+          empty="Chưa có vòng phỏng vấn."
+          columns={[
+            { header: 'Vòng', cell: (i) => `${i.round}. ${i.name}`, primary: true },
+            {
+              header: 'Thời gian',
+              cell: (i) => (
+                <span className="block">
+                  <span className="num">{fmtDateTime(i.startAt)}</span>
+                  {isHr && i.invitedAt ? <span className="text-muted-foreground block text-xs">Đã gửi thư mời {fmtDateTime(i.invitedAt)}</span> : null}
+                </span>
+              ),
+            },
+            { header: 'Hình thức', cell: (i) => INTERVIEW_MODES[i.mode] },
+            { header: 'Kết quả', cell: (i) => (i.result ? <OutcomeTag outcome={i.result} /> : <Dash />) },
+            ...(seesCards
+              ? [
+                  {
+                    header: 'Phiếu',
+                    cell: (i: Interview) => {
+                      const cards = roundCards(i.id) ?? [];
+                      const given = cards.filter((c) => c.status).length;
+                      if (!given) return <span className="text-muted-foreground text-xs">Chưa giao</span>;
+                      return <span className="num text-xs" title={cards.map((c) => `${c.name}: ${c.status === 'SUBMITTED' ? 'đã nộp' : c.status ? 'chưa nộp' : 'chưa giao'}`).join('\n')}>{cards.filter((c) => c.status === 'SUBMITTED').length}/{cards.length} đã nộp</span>;
+                    },
+                  },
+                ]
+              : []),
+            { header: 'Trạng thái', cell: (i) => <StatusBadge code={i.status} /> },
+          ]}
+          actions={(i) => {
+            if (i.status !== 'SCHEDULED') return null;
+            const mine = can('rec.evaluation', 'create') && (!roundCards(i.id) || roundCards(i.id)!.some((c) => c.employeeId === me?.employeeId && c.status));
+            if (!isHr) {
+              return mine || app.canRecordResult ? (
+                <>
+                  {mine ? <Button size="sm" variant="ghost" onClick={() => navigate(`/tuyen-dung/phong-van/${i.id}/phieu`)}>Phiếu của tôi</Button> : null}
+                  {app.canRecordResult ? <Button size="sm" variant="ghost" onClick={() => open({ kind: 'result', interview: i })}>Chốt kết quả</Button> : null}
+                </>
+              ) : null;
+            }
+            // Mỗi vòng một nút theo việc còn thiếu: giao phiếu, gửi thư mời, rồi chốt kết quả; việc khác vào menu.
+            const unassigned = (roundCards(i.id) ?? []).some((c) => !c.status);
+            const assignStep = { label: 'Giao phiếu', run: () => assign.mutate(i.id) };
+            const inviteStep = { label: i.invitedAt ? 'Gửi lại thư mời' : 'Gửi thư mời', run: () => open({ kind: 'invite', interviewId: i.id }) };
+            const resultStep = { label: 'Chốt kết quả', run: () => open({ kind: 'result', interview: i }) };
+            const main = unassigned ? assignStep : !i.invitedAt ? inviteStep : resultStep;
+            const rest = [
+              ...[inviteStep, resultStep].filter((s) => s !== main),
+              ...(mine ? [{ label: 'Phiếu của tôi', run: () => navigate(`/tuyen-dung/phong-van/${i.id}/phieu`) }] : []),
+              { label: 'Đổi lịch', run: () => open({ kind: 'reschedule', interview: i }) },
+              { label: 'Ứng viên vắng', run: () => noShow.mutate(i.id) },
+              { label: 'Hủy vòng', run: () => open({ kind: 'cancelRound', interview: i }) },
+            ];
+            return (
+              <>
+                <Button size="sm" variant="ghost" disabled={assign.isPending} onClick={main.run}>{main.label}</Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="size-8" aria-label={`Thao tác khác với ${i.name}`}><MoreHorizontal /></Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {rest.map((item) => <DropdownMenuItem key={item.label} onSelect={item.run}>{item.label}</DropdownMenuItem>)}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            );
+          }}
+        />
+      </Panel>
+      {/* AIE-03, AIE-05: HR và Ban giám đốc; Manager, Interviewer không thấy (AC-03.11, 05.8). */}
+      {seesAll && can('aie.result') && OPEN_STAGES.includes(app.stage) ? <InterviewQuestions applicationId={app.id} jobId={app.jobId} /> : null}
+      {seesCards && app.interviews.length ? <Evaluations id={app.id} /> : null}
+      {seesAll && can('aie.result') && app.interviews.length ? <InterviewSummary applicationId={app.id} interviews={app.interviews} /> : null}
+    </div>
+  );
+}
