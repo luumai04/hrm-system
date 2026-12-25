@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { readCv, UnreadableFile } from '../../../shared/adapters/cv-reader.ts';
 import { chatJson, embed, ModelError, type ModelEndpoint } from '../../../shared/adapters/llm.ts';
 import type { Actor } from '../../../shared/actor.ts';
@@ -9,13 +8,14 @@ import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import { readStoredFile } from '../../../shared/files.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
+import { withRetry } from '../../../shared/retry.ts';
 import { claimOnce } from '../../../shared/scheduler.ts';
 import { setting } from '../../../shared/settings.ts';
 import { criteriaProblem, type RecApi, type RecCriterion, type RecJob } from '../../rec/index.ts';
 import * as repo from '../models/aie.repo.ts';
 import type { ModelService, UsableModel } from './ai-model.service.ts';
 import { createJdService } from './jd.service.ts';
-import { currentScoreMap } from './model-call.ts';
+import { currentScoreMap, modelTimeout, modelWaitMs } from './model-call.ts';
 import {
   detectLanguage,
   EVALUATION_ERRORS,
@@ -301,24 +301,20 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
   // Timeout và thử lại tính theo cả lượt (AIE mục 4); văn bản đã trích và nhóm tiêu chí đã chấm giữ lại nên lần sau không làm lại từ đầu.
   async function execute(evaluation: AieEvaluation, llm: UsableModel, embedding: UsableModel) {
     const startedAt = Date.now();
-    const retries = setting<number>('aie.retries');
     const done = new Map<string, CriterionMatch[]>();
-    for (let attempt = 0; ; attempt += 1) {
-      await repo.updateEvaluation(evaluation.id, { attempts: attempt + 1 });
-      try {
-        await evaluate(evaluation, llm, embedding, AbortSignal.timeout(setting<number>('aie.timeout_seconds') * 1000), done);
-        break;
-      } catch (error) {
-        if (error instanceof UnreadableFile) {
-          await failed(evaluation, 'MSG-AIE-01', 'CV_UNREADABLE');
-          break;
-        }
-        if (attempt >= retries) {
-          console.error(`Lượt đánh giá ${evaluation.id} lỗi:`, (error as Error).message);
-          await failed(evaluation, 'MSG-AIE-04', error instanceof ModelError ? error.type : 'INTERNAL');
-          break;
-        }
-        await sleep((error instanceof ModelError && error.retryAfterMs) || 2 ** attempt * 1000);
+    try {
+      await withRetry(
+        async (attempt) => {
+          await repo.updateEvaluation(evaluation.id, { attempts: attempt + 1 });
+          await evaluate(evaluation, llm, embedding, modelTimeout(), done);
+        },
+        { retries: setting<number>('aie.retries'), waitMs: modelWaitMs, canRetry: (error) => !(error instanceof UnreadableFile) },
+      );
+    } catch (error) {
+      if (error instanceof UnreadableFile) await failed(evaluation, 'MSG-AIE-01', 'CV_UNREADABLE');
+      else {
+        console.error(`Lượt đánh giá ${evaluation.id} lỗi:`, (error as Error).message);
+        await failed(evaluation, 'MSG-AIE-04', error instanceof ModelError ? error.type : 'INTERNAL');
       }
     }
     await repo.updateEvaluation(evaluation.id, { durationMs: Date.now() - startedAt });
