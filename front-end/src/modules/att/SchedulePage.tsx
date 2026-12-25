@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Clock3, GripVertical, Search, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock3, GripVertical, House, Search, Trash2 } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
 import { FilterSelect, FormDialog, type FormValues } from '@/components/data/form';
@@ -34,6 +34,8 @@ interface Matrix {
   employees: Employee[];
   days: { date: string; type: string }[];
   cells: Record<string, Cell[]>;
+  // Ô "Hình thức chấm: Online", khóa `nhân viên:ngày`.
+  online: string[];
 }
 
 interface ShiftOption {
@@ -64,6 +66,7 @@ interface Target {
 type DayInput = { dayTemplateId?: number; shiftIds?: number[] };
 
 const AUTO_REASON = 'Sửa trên ma trận phân ca';
+const PUNCH_MODES = [{ value: 'DEFAULT', label: 'Theo chế độ làm việc' }, { value: 'ONLINE', label: 'Online' }];
 
 interface BulkSummary {
   created: number;
@@ -178,7 +181,8 @@ export function SchedulePage() {
   const [departmentId, setDepartmentId] = useState('');
   const [bulkOpen, setBulkOpen] = useState(false);
   const [preview, setPreview] = useState<{ input: FormValues; summary: BulkSummary } | null>(null);
-  const [picking, setPicking] = useState<(Target & { name: string; shiftIds: number[] }) | null>(null);
+  const [picking, setPicking] = useState<(Target & { name: string; shiftIds: number[]; online: boolean }) | null>(null);
+  const [punchModeOpen, setPunchModeOpen] = useState(false);
   const [overCell, setOverCell] = useState<string | null>(null);
   const { from, to } = monthRange(month);
   const query = useFetch<Matrix>('/att/schedule', { from, to, departmentId });
@@ -188,6 +192,9 @@ export function SchedulePage() {
   const people = useEmployeeOptions();
   const { data: scheduleTemplates } = useFetch<{ id: number; name: string }[]>('/att/schedule-templates');
   const templateOptions = (templates.data ?? []).filter((t) => t.status === 'ACTIVE').map((t) => ({ value: String(t.id), label: `${t.name} (${t.shifts.map(timeOf).join(', ')})` }));
+  const idsKey = (ids: number[]) => [...ids].sort((a, b) => a - b).join();
+  // Ô đang có nhiều ca thì chọn sẵn mẫu khung giờ khớp, để chỉ đổi hình thức chấm không làm mất ca.
+  const templateOf = (ids: number[]) => (ids.length > 1 ? (templates.data ?? []).find((t) => idsKey(t.shifts.map((s) => s.id)) === idsKey(ids)) : undefined);
   const shiftOptions = (shifts.data ?? []).filter((s) => s.status === 'ACTIVE').map((s) => ({ value: String(s.id), label: `${s.name} ${timeOf(s)}` }));
 
   const refresh = '/att/schedule';
@@ -198,6 +205,14 @@ export function SchedulePage() {
       draft ? api.put('/att/schedule/cell', { employeeId, date, ...input }) : api.put('/att/schedule/day', { employeeId, date, ...input, reason: AUTO_REASON }),
     { refresh, onDone: () => setPicking(null) },
   );
+  const punchMode = useAction((input: { employeeId: number; date: string; online: boolean }) => api.put('/att/schedule/punch-mode', input), { refresh, onDone: () => setPicking(null) });
+  const bulkPunchMode = useAction((input: FormValues) => api.post<{ count: number }>('/att/schedule/punch-mode/bulk', input), {
+    refresh,
+    onDone: (r: { count: number }) => {
+      setPunchModeOpen(false);
+      toast.success(`Đã đặt hình thức chấm cho ${r.count} ngày.`);
+    },
+  });
   const publish = useAction(() => api.post<{ count: number }>('/att/schedule/publish', { from, to, departmentId: departmentId || null }), {
     refresh,
     onDone: (r: { count: number }) => toast.success(`Đã xuất bản ${r.count} ca.`),
@@ -239,9 +254,9 @@ export function SchedulePage() {
   }
 
   // Bấm ô thay cho kéo thả (dùng được trên điện thoại và bàn phím).
-  function openCell(employee: Employee, date: string, cells: Cell[]) {
+  function openCell(employee: Employee, date: string, cells: Cell[], online: boolean) {
     const draft = isDraftCell(cells);
-    if (mayEdit(draft)) setPicking({ employeeId: employee.id, date, draft, name: employee.fullName, shiftIds: cells.map((c) => c.shiftId) });
+    if (mayEdit(draft)) setPicking({ employeeId: employee.id, date, draft, name: employee.fullName, shiftIds: cells.map((c) => c.shiftId), online });
   }
 
   return (
@@ -252,6 +267,7 @@ export function SchedulePage() {
           canAssign ? (
             <>
               <Button variant="outline" onClick={() => setBulkOpen(true)}>Phân ca hàng loạt</Button>
+              {canEditDay ? <Button variant="outline" onClick={() => setPunchModeOpen(true)}>Đặt hình thức chấm</Button> : null}
               <Button disabled={publish.isPending} onClick={() => publish.mutate()}>Xuất bản tháng này</Button>
             </>
           ) : null
@@ -269,6 +285,7 @@ export function SchedulePage() {
           <span className="inline-flex items-center gap-1.5"><span className="border-primary/60 inline-block h-3 w-5 rounded-sm border border-dashed" />Bản nháp</span>
           <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-slate-700" />Đã xuất bản</span>
           <span className="inline-flex items-center gap-1.5"><span className="tone-warn inline-block h-3 w-5 rounded-sm" />Đã sửa riêng</span>
+          <span className="inline-flex items-center gap-1.5"><House aria-hidden className="size-3.5" />Chấm Online</span>
         </div>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -323,16 +340,30 @@ export function SchedulePage() {
         onOpenChange={() => setPicking(null)}
         title={`Phân ca ngày ${picking ? fmtDay(picking.date) : ''}`}
         description={`${picking?.name ?? ''}. ${picking?.draft ? 'Bỏ trống để xóa ca nháp.' : 'Ngày đã xuất bản: lưu là áp dụng ngay và báo cho nhân viên. Bỏ trống để đặt ngày nghỉ.'}`}
-        busy={save.isPending}
-        initial={picking?.shiftIds.length === 1 ? { shiftId: String(picking.shiftIds[0]) } : undefined}
+        busy={save.isPending || punchMode.isPending}
+        initial={{
+          ...(picking?.shiftIds.length === 1 ? { shiftId: String(picking.shiftIds[0]) } : {}),
+          ...(picking && templateOf(picking.shiftIds) ? { dayTemplateId: String(templateOf(picking.shiftIds)!.id) } : {}),
+          punchMode: picking?.online ? 'ONLINE' : 'DEFAULT',
+        }}
         fields={[
           { name: 'dayTemplateId', label: 'Mẫu khung giờ', type: 'select', options: templateOptions },
           { name: 'shiftId', label: 'Hoặc một ca', type: 'select', options: shiftOptions, when: (v) => !v.dayTemplateId },
+          ...(canEditDay ? [{ name: 'punchMode', label: 'Hình thức chấm', type: 'select' as const, required: true, options: PUNCH_MODES, help: 'Online: ngày này chấm Online, không cần đơn Làm việc từ xa' }] : []),
         ]}
-        onSubmit={(v) => {
+        onSubmit={async (v) => {
           if (!picking) return;
           const { employeeId, date, draft } = picking;
-          save.mutate({ employeeId, date, draft, ...(v.dayTemplateId ? { dayTemplateId: Number(v.dayTemplateId) } : { shiftIds: v.shiftId ? [Number(v.shiftId)] : [] }) });
+          const online = v.punchMode === 'ONLINE';
+          // Chỉ đổi hình thức chấm thì không lưu lại ca, để ngày đã xuất bản không bị tính là sửa ca.
+          const shiftIds = v.shiftId ? [Number(v.shiftId)] : [];
+          const chosen = v.dayTemplateId ? (templates.data ?? []).find((t) => t.id === Number(v.dayTemplateId))?.shifts.map((s) => s.id) ?? [] : shiftIds;
+          // Ô nhiều ca không khớp mẫu nào thì hộp thoại không hiện được ca hiện tại: bỏ trống là giữ nguyên (xóa bằng cách kéo vào thùng rác).
+          const unknown = picking.shiftIds.length > 1 && !templateOf(picking.shiftIds) && !v.dayTemplateId && !v.shiftId;
+          const sameShifts = unknown || idsKey(chosen) === idsKey(picking.shiftIds);
+          if (canEditDay && online !== picking.online) await punchMode.mutateAsync({ employeeId, date, online });
+          if (sameShifts) return setPicking(null);
+          save.mutate({ employeeId, date, draft, ...(v.dayTemplateId ? { dayTemplateId: Number(v.dayTemplateId) } : { shiftIds }) });
         }}
       />
       <FormDialog
@@ -357,6 +388,34 @@ export function SchedulePage() {
         onSubmit={(v) =>
           bulkPreview.mutate({
             ...v,
+            weekdays: (v.weekdays as string[]).map(Number),
+            employeeIds: (v.employeeIds as string[]).map(Number),
+            departmentIds: (v.departmentIds as string[]).map(Number),
+          })
+        }
+      />
+      <FormDialog
+        open={punchModeOpen}
+        onOpenChange={setPunchModeOpen}
+        title="Đặt hình thức chấm"
+        description="Áp cho cả người theo lịch cố định; ca của các ngày giữ nguyên. Ngày đã chốt công hoặc ngoài thời gian làm việc được bỏ qua."
+        wide
+        submitLabel="Áp dụng"
+        busy={bulkPunchMode.isPending}
+        initial={{ from, to, weekdays: [], employeeIds: [], departmentIds: [], punchMode: 'ONLINE' }}
+        fields={[
+          { name: 'punchMode', label: 'Hình thức chấm', type: 'select', required: true, options: PUNCH_MODES },
+          { name: 'from', label: 'Từ ngày', type: 'date', required: true },
+          { name: 'to', label: 'Đến ngày', type: 'date', required: true },
+          { name: 'weekdays', label: 'Các thứ trong tuần', type: 'multi', options: WEEKDAYS, help: 'Bỏ trống là mọi ngày' },
+          { name: 'employeeIds', label: 'Nhân viên', type: 'multi', options: people },
+          { name: 'departmentIds', label: 'Hoặc cả phòng ban', type: 'multi', options: departments },
+        ]}
+        onSubmit={(v) =>
+          bulkPunchMode.mutate({
+            from: v.from,
+            to: v.to,
+            online: v.punchMode === 'ONLINE',
             weekdays: (v.weekdays as string[]).map(Number),
             employeeIds: (v.employeeIds as string[]).map(Number),
             departmentIds: (v.departmentIds as string[]).map(Number),
@@ -390,7 +449,7 @@ interface GroupProps {
   onOver: (key: string | null) => void;
   onDrop: (event: DragEvent, employee: Employee, date: string, cells: Cell[]) => void;
   onDragStart: (event: DragEvent, payload: DragPayload) => void;
-  onOpen: (employee: Employee, date: string, cells: Cell[]) => void;
+  onOpen: (employee: Employee, date: string, cells: Cell[], online: boolean) => void;
 }
 
 // Một phòng ban: dòng tiêu đề kèm số người, rồi mỗi nhân viên một dòng.
@@ -424,6 +483,7 @@ function GroupRows({ name, people, matrix, overCell, canDrop, isDraftCell, onOve
               const key = `${employee.id}:${day.date}`;
               const cells = matrix.cells[key] ?? [];
               const draft = isDraftCell(cells);
+              const online = matrix.online.includes(key);
               return (
                 <td
                   key={day.date}
@@ -438,7 +498,7 @@ function GroupRows({ name, people, matrix, overCell, canDrop, isDraftCell, onOve
                   }
                   onDragLeave={() => onOver(null)}
                   onDrop={canDrop ? (e) => onDrop(e, employee, day.date, cells) : undefined}
-                  onClick={canDrop ? () => onOpen(employee, day.date, cells) : undefined}
+                  onClick={canDrop ? () => onOpen(employee, day.date, cells, online) : undefined}
                   className={cn(
                     'h-14 border-b border-l p-1 align-middle transition-colors duration-100',
                     day.type !== 'WORK' && 'bg-muted/50',
@@ -446,6 +506,11 @@ function GroupRows({ name, people, matrix, overCell, canDrop, isDraftCell, onOve
                     overCell === key && 'bg-primary-soft outline-primary outline-2 -outline-offset-2 outline-dashed',
                   )}
                 >
+                  {online ? (
+                    <div className="text-primary mb-0.5 flex items-center justify-center gap-1 text-[11px] leading-none font-medium" title="Hình thức chấm: Online">
+                      <House aria-hidden className="size-3" />Online
+                    </div>
+                  ) : null}
                   {cells.length ? (
                     <div
                       draggable={canDrop}

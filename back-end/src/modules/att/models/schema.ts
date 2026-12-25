@@ -83,6 +83,17 @@ export const attSchedule = pgTable(
   (t) => [unique('att_schedule_cell').on(t.employeeId, t.date, t.shiftId), index('idx_att_schedule_date').on(t.date)],
 );
 
+// "Hình thức chấm: Online" HR đánh dấu trên ô bảng phân ca (lịch Hybrid, chốt 25/12/2026): ngày đó chấm Online không cần đơn.
+// Bảng riêng, không nằm trên dòng ca, để không mất khi ca tự động được sinh lại hoặc đơn đổi ca thay ca.
+export const attOnlineDays = pgTable(
+  'att_online_days',
+  {
+    employeeId: integer('employee_id').notNull().references(() => employees.id),
+    date: day('date').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.employeeId, t.date] })],
+);
+
 export const attShiftChanges = pgTable('att_shift_changes', {
   id: serial('id').primaryKey(),
   code: text('code').notNull().unique(),

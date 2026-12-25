@@ -17,6 +17,16 @@ const bulkSchema = z.object({
   commit: z.boolean().default(false),
 });
 
+const punchModeSchema = z.object({ employeeId: id, date: dateStr, online: z.boolean() });
+const punchModeBulkSchema = z.object({
+  from: dateStr,
+  to: dateStr,
+  weekdays: z.array(z.number().int().min(1).max(7)).default([]),
+  employeeIds: z.array(id).default([]),
+  departmentIds: z.array(id).default([]),
+  online: z.boolean(),
+});
+
 const publishSchema = z.object({ from: dateStr, to: dateStr, employeeIds: z.array(id).default([]), departmentId: optionalId });
 
 // Ma trận phân ca: gán ca, phân hàng loạt, xuất bản, sửa ngày đã xuất bản.
@@ -33,6 +43,13 @@ export function createScheduleController({ scheduleService }: { scheduleService:
     async bulkAssign(req, res) {
       const { commit, ...input } = parse(bulkSchema, req.body);
       res.json(await scheduleService.bulkAssign(req.user, input, commit));
+    },
+    async setPunchMode(req, res) {
+      await scheduleService.setPunchMode(req.user, parse(punchModeSchema, req.body));
+      res.json({ ok: true });
+    },
+    async bulkPunchMode(req, res) {
+      res.json(await scheduleService.bulkPunchMode(req.user, parse(punchModeBulkSchema, req.body)));
     },
     async publish(req, res) {
       res.json(await scheduleService.publish(req.user, parse(publishSchema, req.body)));

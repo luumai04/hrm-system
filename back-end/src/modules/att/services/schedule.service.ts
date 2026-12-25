@@ -20,6 +20,15 @@ const HORIZON_DAYS = 45;
 
 type ScheduleTemplate = NonNullable<Awaited<ReturnType<typeof shifts.findScheduleTemplate>>>;
 
+export interface PunchModeBulkInput {
+  from: string;
+  to: string;
+  weekdays: number[];
+  employeeIds: number[];
+  departmentIds: number[];
+  online: boolean;
+}
+
 export interface BulkInput {
   scheduleTemplateId: number | null;
   dayTemplateId: number | null;
@@ -150,11 +159,17 @@ export function createScheduleService({ core, calendar, periods, processing, shi
     return input.shiftIds?.length ? shifts.shiftsByIds(input.shiftIds) : [];
   }
 
-  // BR-ATT-03. Trả lý do thay vì ném lỗi để phân ca hàng loạt liệt kê được từng ngày.
-  async function cellViolation(employeeId: number, date: string, next: Shift[]): Promise<string | null> {
+  async function dayViolation(employeeId: number, date: string): Promise<string | null> {
     const employee = (await core.employee(employeeId)) ?? notFound('Nhân viên');
     if (date < employee.joinDate || (employee.resignDate && date > employee.resignDate)) return 'Ngoài thời gian làm việc';
     if (await periods.isDateClosed(date)) return 'Thuộc kỳ công đã chốt';
+    return null;
+  }
+
+  // BR-ATT-03. Trả lý do thay vì ném lỗi để phân ca hàng loạt liệt kê được từng ngày.
+  async function cellViolation(employeeId: number, date: string, next: Shift[]): Promise<string | null> {
+    const outside = await dayViolation(employeeId, date);
+    if (outside) return outside;
     const clash = findOverlap(next);
     if (clash) return `Ca ${clash[0].code} chồng giờ với ca ${clash[1].code} ngày ${dm(date)}.`;
     return null;
@@ -260,6 +275,47 @@ export function createScheduleService({ core, calendar, periods, processing, shi
     });
   }
 
+  // Lịch Hybrid (chốt 25/12/2026): "Hình thức chấm" của một ô, đánh dấu trên ô chứ không thay ca. Có hiệu lực ngay như sửa ca một ngày.
+  async function setPunchMode(actor: Actor, input: { employeeId: number; date: string; online: boolean }) {
+    await assertInScope(actor, 'att.assign', input.employeeId);
+    const violation = await dayViolation(input.employeeId, input.date);
+    if (violation) fail('MSG-ATT-06', violation);
+    await tx(async () => {
+      if (input.online) await repo.insertOnlineDays([{ employeeId: input.employeeId, date: input.date }]);
+      else await repo.deleteOnlineDays(input.employeeId, [input.date]);
+      await audit(actor, 'Đặt hình thức chấm', 'att.assign', input.employeeId, null, input);
+      await notifier.toEmployees([input.employeeId], { code: 'NTF-ATT-05', title: `Hình thức chấm ngày ${dm(input.date)}: ${input.online ? 'Online' : 'Theo chế độ làm việc'}`, link: '/cham-cong' });
+    });
+  }
+
+  // Đánh dấu hàng loạt theo khoảng ngày và thứ; áp cho cả người lịch cố định, ngày ngoài thời gian làm việc hoặc đã chốt thì bỏ qua.
+  async function bulkPunchMode(actor: Actor, input: PunchModeBulkInput) {
+    if (input.from > input.to) fail('VALIDATION', 'Từ ngày phải trước hoặc bằng Đến ngày.');
+    if (diffDays(input.from, input.to) / 30 > setting('att.bulk_max_months')) fail('VALIDATION', `Khoảng ngày tối đa ${setting('att.bulk_max_months')} tháng.`);
+    const fromDepartments: number[] = [];
+    for (const id of input.departmentIds) fromDepartments.push(...(await core.activeIdsInDepartments(await departmentTree(id))));
+    const allowed = await scopeIds(actor, 'att.assign');
+    const ids = [...new Set([...input.employeeIds, ...fromDepartments])].filter((id) => !allowed || allowed.includes(id));
+    if (!ids.length) fail('VALIDATION', 'Chọn ít nhất 1 nhân viên hoặc phòng ban trong phạm vi của bạn.');
+    const dates = eachDay(input.from, input.to).filter((d) => !input.weekdays.length || input.weekdays.includes(weekday(d)));
+    let count = 0;
+    const affected: number[] = [];
+    await tx(async () => {
+      for (const employeeId of ids) {
+        const valid: string[] = [];
+        for (const date of dates) if (!(await dayViolation(employeeId, date))) valid.push(date);
+        if (!valid.length) continue;
+        if (input.online) await repo.insertOnlineDays(valid.map((date) => ({ employeeId, date })));
+        else await repo.deleteOnlineDays(employeeId, valid);
+        count += valid.length;
+        affected.push(employeeId);
+      }
+      await audit(actor, 'Đặt hình thức chấm hàng loạt', 'att.assign', null, null, { ...input, count });
+      await notifier.toEmployees(affected, { code: 'NTF-ATT-05', title: `Hình thức chấm từ ${dm(input.from)} đến ${dm(input.to)} đã thay đổi`, link: '/cham-cong' });
+    });
+    return { count };
+  }
+
   // F05.4: ma trận lịch. Nhân viên thường không thấy bản Nháp.
   async function matrix(actor: Actor, { from, to, departmentId }: { from: string; to: string; departmentId?: number }) {
     const scope = await scopeIds(actor, 'att.schedule');
@@ -283,12 +339,13 @@ export function createScheduleService({ core, calendar, periods, processing, shi
     }
     for (const o of overrides) (cells[`${o.employeeId}:${o.date}`] ??= []).push(cell(o.shift, 'PUBLISHED', true));
     const employees = await Promise.all(people.map(async (p) => ({ id: p.id, code: p.code, fullName: p.fullName, departmentName: p.departmentName, mode: await shiftService.modeOf(p.id, modes) })));
-    return { employees, days: eachDay(from, to).map((date) => ({ date, type: typeOf(date) })), cells };
+    const online = (await repo.onlineDaysInRange(ids, from, to)).map((o) => `${o.employeeId}:${o.date}`);
+    return { employees, days: eachDay(from, to).map((date) => ({ date, type: typeOf(date) })), cells, online };
   }
 
   async function runDailyJobs() {
     await generateFixed(null, today(), horizon());
   }
 
-  return { generateFixed, saveDayTemplate, saveScheduleTemplate, changeCompanyMode, changeEmployeeMode, onEmployeeChanged, onCalendarChanged, setCell, bulkAssign, publish, editDay, matrix, runDailyJobs, shiftsFromInput, effectiveShifts: repo.effectiveShifts };
+  return { generateFixed, saveDayTemplate, saveScheduleTemplate, changeCompanyMode, changeEmployeeMode, onEmployeeChanged, onCalendarChanged, setCell, bulkAssign, setPunchMode, bulkPunchMode, publish, editDay, matrix, runDailyJobs, shiftsFromInput, effectiveShifts: repo.effectiveShifts };
 }

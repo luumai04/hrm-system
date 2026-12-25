@@ -15,7 +15,7 @@ import type { BalanceService } from './balance.service.ts';
 import * as forms from '../models/leave-form.repo.ts';
 import * as repo from '../models/leave.repo.ts';
 import * as onsite from '../models/onsite.repo.ts';
-import { sessionsClash, type DaySession } from '../models/policy.ts';
+import { overQuota, periodEnd, periodStart, sessionsClash, usedInPeriod, type DaySession, type QuotaPeriod } from '../models/policy.ts';
 import type { LeaveRequest, LeaveType } from '../models/schema.ts';
 
 export interface LeaveInput {
@@ -82,6 +82,20 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
 
   const violation = (code: string, message: string) => ({ code, message });
 
+  // Quỹ làm từ xa (chốt 25/12/2026): Tại văn phòng theo tháng dương lịch; Hybrid "Theo lịch và đơn" theo tuần. 0 là không giới hạn.
+  async function remoteQuotaOf(employeeId: number, type: LeaveType): Promise<{ period: QuotaPeriod; max: number } | null> {
+    if (!type.remoteWork) return null;
+    const mode = (await core.employee(employeeId))?.workMode;
+    const quota = mode === 'OFFICE' ? { period: 'MONTH' as const, max: setting<number>('att.office_max_days_month') }
+      : mode === 'HYBRID' && setting<string>('att.hybrid_mode') === 'SCHEDULE' ? { period: 'WEEK' as const, max: setting<number>('att.hybrid_max_days') }
+      : null;
+    return quota?.max ? quota : null;
+  }
+
+  // Ngày làm từ xa đã đăng ký (đơn chờ duyệt, đã duyệt) trong các kỳ chứa khoảng ngày; nửa ngày tính 0,5.
+  const remoteDays = async (employeeId: number, period: QuotaPeriod, from: string, to: string) =>
+    (await repo.activeDaysInRange(employeeId, periodStart(period, from), periodEnd(period, to))).filter((d) => d.remote).map((d) => ({ date: d.date, value: d.session === 'ALL' ? 1 : 0.5 }));
+
   // BR-LVO-04, 05, 06: thứ tự theo mục 6.1, dừng ở lỗi đầu tiên.
   const rules: Rule<LeaveContext>[] = [
     (c) => (c.fromDate > c.toDate ? violation('VALIDATION', 'Từ ngày phải trước hoặc bằng Đến ngày.') : null),
@@ -113,8 +127,25 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       if (c.fromDate < employee.joinDate || (employee.resignDate && c.toDate > employee.resignDate)) return violation('VALIDATION', 'Ngày nghỉ nằm ngoài thời gian làm việc.');
       return null;
     },
-    async (c) =>
-      c.type.remoteWork && (await att.alwaysOnline(c.employeeId)) ? violation('VALIDATION', 'Nhân viên đang làm việc từ xa nên chấm công Online, không cần đơn này.') : null,
+    async (c) => {
+      if (!c.type.remoteWork) return null;
+      if (await att.alwaysOnline(c.employeeId)) return violation('VALIDATION', 'Nhân viên đang làm việc từ xa nên chấm công Online, không cần đơn này.');
+      for (const d of c.days) {
+        if (await att.isOnlineDay(c.employeeId, d.date)) return violation('VALIDATION', `Ngày ${dm(d.date)} đã được đặt hình thức chấm Online, chấm công Online không cần đơn này.`);
+      }
+      return null;
+    },
+    // Quỹ làm từ xa (chốt 25/12/2026); HR tạo hộ không áp.
+    async (c) => {
+      const quota = c.onBehalf ? null : await remoteQuotaOf(c.employeeId, c.type);
+      if (!quota) return null;
+      const over = overQuota(await remoteDays(c.employeeId, quota.period, c.fromDate, c.toDate), c.days, quota.max, quota.period);
+      if (!over) return null;
+      const used = String(over.used).replace('.', ',');
+      return violation('VALIDATION', quota.period === 'WEEK'
+        ? `Mỗi tuần được làm từ xa tối đa ${quota.max} ngày, tuần từ ${dm(over.start)} đã đăng ký ${used} ngày.`
+        : `Tháng ${over.start.slice(5, 7)}/${over.start.slice(0, 4)} được làm từ xa tối đa ${quota.max} ngày, đã đăng ký ${used} ngày.`);
+    },
     async (c) => {
       for (const d of c.days) if (await att.isDateClosed(d.date)) return violation('MSG-ATT-01', `Kỳ công chứa ngày ${dm(d.date)} đã chốt, không thể thay đổi.`);
       return null;
@@ -160,7 +191,9 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     const year = Number(input.fromDate.slice(0, 4));
     const free = await balance.available(await balance.ensureBalance(employeeId, year));
     const workflowId = context.type.workflowId ?? (await defaultWorkflowId('leave'));
-    return { days: context.days, total: context.total, available: free, afterLeave: context.type.deductAnnual ? free - context.total : free, approvers: await core.approverNames(workflowId, employeeId, undefined, { days: context.total }) };
+    const quota = await remoteQuotaOf(employeeId, context.type);
+    const remoteQuota = quota ? { ...quota, used: usedInPeriod(await remoteDays(employeeId, quota.period, input.fromDate, input.fromDate), quota.period, input.fromDate) } : null;
+    return { days: context.days, total: context.total, available: free, afterLeave: context.type.deductAnnual ? free - context.total : free, remoteQuota, approvers: await core.approverNames(workflowId, employeeId, undefined, { days: context.total }) };
   }
 
   // AGT-02: kiểm tra đủ BR trước khi trợ lý hiện thẻ xác nhận. Trợ lý không đính kèm được file,

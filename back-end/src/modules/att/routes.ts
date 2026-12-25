@@ -65,6 +65,8 @@ export function createAttRoutes(c: AttControllers) {
   router.post('/att/schedule/bulk', can('att.assign', 'create'), c.schedule.bulkAssign);
   router.post('/att/schedule/publish', can('att.assign', 'update'), c.schedule.publish);
   router.put('/att/schedule/day', can('att.assign', 'update'), c.schedule.editDay);
+  router.put('/att/schedule/punch-mode', can('att.assign', 'update'), c.schedule.setPunchMode);
+  router.post('/att/schedule/punch-mode/bulk', can('att.assign', 'update'), c.schedule.bulkPunchMode);
 
   router.post('/att/punch', can('att.punch', 'create'), upload.single('photo'), c.punch.punch);
   router.get('/att/punches', can('att.punch'), c.punch.list);

@@ -1,6 +1,32 @@
-import { roundHalf } from '../../../shared/clock.ts';
+import { addDays, roundHalf, weekday } from '../../../shared/clock.ts';
 
 export type DaySession = 'ALL' | 'AM' | 'PM';
+
+export const weekStart = (date: string) => addDays(date, 1 - weekday(date));
+
+// Quỹ làm từ xa (chốt 25/12/2026): Tại văn phòng tính theo tháng dương lịch, Hybrid theo tuần Thứ 2 đến Chủ nhật.
+export type QuotaPeriod = 'WEEK' | 'MONTH';
+export const periodStart = (period: QuotaPeriod, date: string) => (period === 'WEEK' ? weekStart(date) : `${date.slice(0, 7)}-01`);
+export function periodEnd(period: QuotaPeriod, date: string) {
+  if (period === 'WEEK') return addDays(weekStart(date), 6);
+  const [year, month] = [Number(date.slice(0, 4)), Number(date.slice(5, 7))];
+  const next = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  return addDays(next, -1);
+}
+
+const daysIn = (days: { date: string; value: number }[], period: QuotaPeriod, start: string) =>
+  days.filter((d) => periodStart(period, d.date) === start).reduce((total, d) => total + d.value, 0);
+
+export const usedInPeriod = (existing: { date: string; value: number }[], period: QuotaPeriod, date: string) => daysIn(existing, period, periodStart(period, date));
+
+// Kỳ đầu tiên mà số ngày đã đăng ký cộng đơn mới vượt mức tối đa.
+export function overQuota(existing: { date: string; value: number }[], next: { date: string; value: number }[], max: number, period: QuotaPeriod) {
+  for (const start of new Set(next.map((d) => periodStart(period, d.date)))) {
+    const used = daysIn(existing, period, start);
+    if (used + daysIn(next, period, start) > max) return { start, used };
+  }
+  return null;
+}
 export type OnsiteKind = 'CUSTOMER' | 'CONFERENCE' | 'TRAINING';
 export type GrantMethod = 'MONTHLY' | 'YEARLY';
 export type LedgerKind = 'GRANT' | 'CARRY' | 'EXPIRE' | 'APPROVE' | 'CANCEL' | 'ADJUST';

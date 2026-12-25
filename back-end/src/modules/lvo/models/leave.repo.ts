@@ -97,7 +97,7 @@ export const historyOf = (requestId: number) => db().select().from(leaveHistory)
 // Các ngày đã đăng ký của một nhân viên, phục vụ kiểm tra trùng (BR-LVO-06).
 export const activeDaysInRange = (employeeId: number, from: string, to: string, exceptRequestId?: number) =>
   db()
-    .select({ date: leaveRequestDays.date, session: leaveRequestDays.session, code: leaveRequests.code, status: leaveRequests.status, typeName: leaveTypes.name })
+    .select({ date: leaveRequestDays.date, session: leaveRequestDays.session, code: leaveRequests.code, status: leaveRequests.status, typeName: leaveTypes.name, remote: leaveTypes.remoteWork })
     .from(leaveRequestDays)
     .innerJoin(leaveRequests, eq(leaveRequests.id, leaveRequestDays.requestId))
     .innerJoin(leaveTypes, eq(leaveTypes.id, leaveRequests.typeId))

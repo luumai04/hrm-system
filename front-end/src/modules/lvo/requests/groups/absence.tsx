@@ -35,6 +35,8 @@ interface Preview {
   total: number;
   available: number;
   afterLeave: number;
+  // Quỹ làm từ xa của tuần hoặc tháng chứa ngày đầu đơn; null khi không giới hạn.
+  remoteQuota: { period: 'WEEK' | 'MONTH'; used: number; max: number } | null;
   approvers: string[];
 }
 
@@ -135,6 +137,11 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
           {computed ? (
             <p className="bg-muted rounded-lg px-3 py-2 text-sm">
               Số ngày nghỉ: <b className="num">{fmtNumber(computed.total, 1)}</b>. Số dư phép sau khi nghỉ: <b className="num">{fmtNumber(computed.afterLeave, 1)}</b> ngày.
+              {computed.remoteQuota ? (
+                <span className="block">
+                  Làm từ xa {computed.remoteQuota.period === 'WEEK' ? 'trong tuần' : 'trong tháng'}: đã đăng ký <b className="num">{fmtNumber(computed.remoteQuota.used, 1)}</b>/<span className="num">{computed.remoteQuota.max}</span> ngày.
+                </span>
+              ) : null}
               {autoApprove ? null : <span className="text-muted-foreground block">Người duyệt: {computed.approvers.join(', sau đó ')}</span>}
             </p>
           ) : null}

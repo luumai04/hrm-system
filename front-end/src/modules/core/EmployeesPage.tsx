@@ -58,7 +58,7 @@ export function employeeFields(departments: Opt, positions: Opt, managers: Opt):
     { name: 'employeeType', label: 'Loại nhân viên', type: 'select', required: true, options: toOptions(EMPLOYEE_TYPES), section: job },
     { name: 'officialDate', label: 'Ngày chính thức', type: 'date', section: job },
     { name: 'workType', label: 'Hình thức làm việc', type: 'select', required: true, options: toOptions(WORK_TYPES), section: job },
-    { name: 'workMode', label: 'Chế độ làm việc', type: 'select', required: true, options: toOptions(WORK_PLACES), help: 'Từ xa, Hybrid được chấm Online, không cần đứng tại công ty', section: job },
+    { name: 'workMode', label: 'Chế độ làm việc', type: 'select', required: true, options: toOptions(WORK_PLACES), help: 'Từ xa chấm Online mọi ngày; Hybrid theo cài đặt Nhân viên Hybrid làm từ xa trong Tham số chấm công', section: job },
     { name: 'departmentId', label: 'Phòng ban', type: 'select', required: true, options: departments, section: job },
     { name: 'positionId', label: 'Chức danh', type: 'select', required: true, options: positions, section: job },
     { name: 'managerId', label: 'Quản lý trực tiếp', type: 'select', options: managers, help: 'Bỏ trống để lấy Trưởng phòng', section: job },

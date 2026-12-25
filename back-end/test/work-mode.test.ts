@@ -11,7 +11,9 @@ let f: Awaited<ReturnType<typeof orgFixture>>;
 let remote: { id: number };
 let hybrid: { id: number };
 let partTime: { id: number };
+let office: { id: number };
 let wfh: number;
+let unpaid: number;
 
 const att = () => c.modules.att.services;
 const lvo = () => c.modules.lvo.services;
@@ -26,6 +28,9 @@ const hr = () => actorOf('hr@test.vn');
 const punch = async (email: string, position = HOME, ip = '203.0.113.9') => att().punchService.webPunch(await actorOf(email), ip, position);
 const results = async (employeeId: number, date: string) => (await att().timesheet.dayDetail(await hr(), employeeId, date)).shifts;
 const wfhInput = (date: string) => ({ typeId: wfh, fromDate: date, toDate: date, firstSession: 'ALL' as const, lastSession: 'ALL' as const, reason: 'Làm ở nhà' });
+
+// HR đặt "Hình thức chấm: Online" cho ô của một ngày trên bảng phân ca; ca của ngày giữ nguyên.
+const markOnline = async (employeeId: number, date: string, online = true) => att().scheduleService.setPunchMode(await hr(), { employeeId, date, online });
 
 async function approvedWfh(email: string, date: string) {
   const row = await lvo().leaves.createDefault(await actorOf(email), wfhInput(date));
@@ -48,9 +53,11 @@ before(async () => {
   remote = await f.person('remote@test.vn', 'EMPLOYEE', { ...under, workMode: 'REMOTE' });
   hybrid = await f.person('hybrid@test.vn', 'EMPLOYEE', { ...under, workMode: 'HYBRID' });
   partTime = await f.person('part@test.vn', 'EMPLOYEE', { ...under, workType: 'PART_TIME' });
+  office = await f.person('office@test.vn', 'EMPLOYEE', under);
   wfh = (await findTypeByCode('WFH'))!.id;
+  unpaid = (await findTypeByCode('KL'))!.id;
   await lvo().locations.create(SYSTEM_HR, { name: 'Văn phòng chính', address: '1 Tràng Tiền, Hà Nội', lat: OFFICE.lat, lng: OFFICE.lng, radius: 150, forAttendance: true });
-  await att().scheduleService.generateFixed(null, '2026-11-02', '2026-11-30');
+  await att().scheduleService.generateFixed(null, '2026-11-02', '2027-01-31');
 });
 
 after(async () => {
@@ -70,14 +77,52 @@ test('người tại văn phòng phải đứng trong bán kính; người Từ 
   assert.equal((await punch('remote@test.vn', OFFICE)).place, 'Văn phòng chính');
 });
 
-test('Hybrid chấm Online không cần đơn; công ty tắt thì chấm như người tại văn phòng', async () => {
+// Lịch Hybrid (chốt 25/12/2026): HR đánh dấu "Hình thức chấm: Online" trên ô bảng phân ca, hoặc nhân viên làm đơn WFH trong quỹ làm từ xa.
+test('ngày đánh dấu Hình thức chấm Online thì chấm Online không cần đơn, ca của ngày giữ nguyên; ngày khác phải ở công ty', async () => {
   setClock('2026-11-04 08:00:00');
-  assert.equal((await punch('hybrid@test.vn')).place, 'Online');
-  await saveSetting('att.hybrid_online', false);
-  setClock('2026-11-04 12:00:00');
+  await markOnline(hybrid.id, '2026-11-05');
   await expectCode('MSG-LVO-05', () => punch('hybrid@test.vn'));
-  await expectCode('MSG-LVO-05', () => punch('remote@test.vn').then(() => punch('hybrid@test.vn')));
-  await saveSetting('att.hybrid_online', true);
+  setClock('2026-11-05 08:00:00');
+  assert.equal((await punch('hybrid@test.vn')).place, 'Online');
+  assert.equal((await att().scheduleService.effectiveShifts(hybrid.id, '2026-11-05')).length, 2);
+  // Ngày khác vẫn phải làm đơn WFH nên không phải người "luôn Online".
+  assert.deepEqual(await att().punchService.profile(hybrid.id), { app: true, alwaysOnline: false, otMakeup: false });
+});
+
+test('ngày đánh dấu Online: đơn WFH bị chặn, nghỉ nửa ngày vẫn tạo được; bỏ dấu thì tạo được WFH', async () => {
+  setClock('2026-11-06 09:00:00');
+  await markOnline(hybrid.id, '2026-11-12');
+  const actor = await actorOf('hybrid@test.vn');
+  await expectCode('VALIDATION', () => lvo().leaves.createDefault(actor, wfhInput('2026-11-12')));
+  const halfDay = { ...wfhInput('2026-11-12'), typeId: unpaid, firstSession: 'AM' as const, lastSession: 'AM' as const };
+  assert.equal((await lvo().leaves.createDefault(actor, halfDay)).status, 'PENDING');
+  assert.equal((await lvo().leaves.createDefault(actor, wfhInput('2026-11-11'))).status, 'PENDING');
+  await markOnline(hybrid.id, '2026-11-13');
+  await markOnline(hybrid.id, '2026-11-13', false);
+  assert.equal((await lvo().leaves.createDefault(actor, wfhInput('2026-11-13'))).status, 'PENDING');
+});
+
+test('đánh dấu Online hàng loạt theo thứ cho người lịch cố định; sinh lại ca thì dấu vẫn còn', async () => {
+  setClock('2026-11-06 09:00:00');
+  const input = { from: '2026-11-16', to: '2026-11-22', weekdays: [4], employeeIds: [hybrid.id], departmentIds: [], online: true };
+  assert.equal((await att().scheduleService.bulkPunchMode(await hr(), input)).count, 1);
+  await att().scheduleService.onCalendarChanged(['2026-11-19']);
+  assert.equal((await att().scheduleService.effectiveShifts(hybrid.id, '2026-11-19')).length, 2);
+  setClock('2026-11-18 08:00:00');
+  await expectCode('MSG-LVO-05', () => punch('hybrid@test.vn'));
+  setClock('2026-11-19 08:00:00');
+  assert.equal((await punch('hybrid@test.vn')).place, 'Online');
+});
+
+test('Hybrid tự do mọi ngày: chấm Online mọi ngày, đến văn phòng thì ghi tên địa điểm, không cần đơn WFH', async () => {
+  await saveSetting('att.hybrid_mode', 'FREE');
+  setClock('2026-11-06 08:00:00');
+  assert.equal((await punch('hybrid@test.vn')).place, 'Online');
+  setClock('2026-11-06 12:00:00');
+  assert.equal((await punch('hybrid@test.vn', OFFICE)).place, 'Văn phòng chính');
+  assert.equal((await att().punchService.profile(hybrid.id)).alwaysOnline, true);
+  await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await actorOf('hybrid@test.vn'), wfhInput('2026-11-17')));
+  await saveSetting('att.hybrid_mode', 'SCHEDULE');
 });
 
 test('công ty dùng máy chấm công: người văn phòng chấm máy, người Từ xa vẫn chấm trên ứng dụng', async () => {
@@ -90,15 +135,10 @@ test('công ty dùng máy chấm công: người văn phòng chấm máy, ngư�
   await saveSetting('core.attendance_mode', 'SYSTEM');
 });
 
-test('người đã chấm Online không tạo đơn Làm việc từ xa, kể cả HR tạo hộ', async () => {
+test('người Từ xa không tạo đơn Làm việc từ xa, kể cả HR tạo hộ', async () => {
   setClock('2026-11-06 09:00:00');
   await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await actorOf('remote@test.vn'), wfhInput('2026-11-12')));
-  await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await actorOf('hybrid@test.vn'), wfhInput('2026-11-12')));
   await expectCode('VALIDATION', async () => lvo().leaves.createDefault(await hr(), wfhInput('2026-11-12'), { employeeId: remote.id }));
-  await saveSetting('att.hybrid_online', false);
-  const row = await lvo().leaves.createDefault(await actorOf('hybrid@test.vn'), wfhInput('2026-11-12'));
-  assert.equal(row.status, 'PENDING');
-  await saveSetting('att.hybrid_online', true);
 });
 
 test('đơn WFH được duyệt: được chấm Online hôm đó và phải chấm mới có công', async () => {
@@ -158,4 +198,47 @@ test('hồ sơ lưu chế độ làm việc, mặc định Tại văn phòng', a
   const { employees } = c.modules.core.services;
   assert.equal(((await employees.detail(actor, f.staff.id)) as { workMode?: string }).workMode, 'OFFICE');
   assert.equal(((await employees.detail(actor, hybrid.id)) as { workMode?: string }).workMode, 'HYBRID');
+});
+
+test('Hybrid làm đơn WFH: tối đa số ngày mỗi tuần, nửa ngày tính 0,5, tuần sau tính lại, HR tạo hộ không áp; có đơn duyệt mới chấm Online', async () => {
+  await saveSetting('att.hybrid_max_days', 2);
+  setClock('2026-11-13 09:00:00');
+  const actor = await actorOf('hybrid@test.vn');
+  const half = (date: string) => ({ ...wfhInput(date), firstSession: 'AM' as const, lastSession: 'AM' as const });
+  await approvedWfh('hybrid@test.vn', '2026-11-23');
+  await lvo().leaves.createDefault(actor, half('2026-11-24'));
+  await expectCode('VALIDATION', () => lvo().leaves.createDefault(actor, wfhInput('2026-11-25')));
+  await lvo().leaves.createDefault(actor, half('2026-11-25'));
+  await expectCode('VALIDATION', () => lvo().leaves.createDefault(actor, half('2026-11-26')));
+  assert.equal((await lvo().leaves.createDefault(actor, wfhInput('2026-11-30'))).status, 'PENDING');
+  assert.equal((await lvo().leaves.createDefault(await hr(), wfhInput('2026-11-27'), { employeeId: hybrid.id })).status, 'PENDING');
+  // Giới hạn chỉ áp cho người Hybrid.
+  await approvedWfh('staff@test.vn', '2026-11-24');
+  await approvedWfh('staff@test.vn', '2026-11-25');
+  assert.equal((await lvo().leaves.createDefault(await staff(), wfhInput('2026-11-26'))).status, 'PENDING');
+
+  setClock('2026-11-20 08:00:00');
+  await expectCode('MSG-LVO-05', () => punch('hybrid@test.vn'));
+  setClock('2026-11-23 08:00:00');
+  assert.equal((await punch('hybrid@test.vn')).place, 'Online');
+  await saveSetting('att.hybrid_max_days', 0);
+});
+
+test('quỹ làm từ xa của người Tại văn phòng tính theo tháng dương lịch: vượt bị chặn, xem trước hiện đã dùng, tháng sau tính lại, HR tạo hộ không áp, Hybrid không tính theo tháng', async () => {
+  await saveSetting('att.office_max_days_month', 2);
+  setClock('2026-11-23 09:00:00');
+  const actor = await actorOf('office@test.vn');
+  const half = (date: string) => ({ ...wfhInput(date), firstSession: 'AM' as const, lastSession: 'AM' as const });
+  await approvedWfh('office@test.vn', '2026-12-01');
+  await lvo().leaves.createDefault(actor, half('2026-12-02'));
+  await expectCode('VALIDATION', () => lvo().leaves.createDefault(actor, wfhInput('2026-12-03')));
+  await lvo().leaves.createDefault(actor, half('2026-12-03'));
+  assert.deepEqual((await lvo().leaves.preview(actor, half('2026-12-30'))).remoteQuota, { period: 'MONTH', used: 2, max: 2 });
+  await expectCode('VALIDATION', () => lvo().leaves.createDefault(actor, half('2026-12-30')));
+  assert.equal((await lvo().leaves.createDefault(actor, wfhInput('2027-01-04'))).status, 'PENDING');
+  assert.equal((await lvo().leaves.createDefault(await hr(), wfhInput('2026-12-30'), { employeeId: office.id })).status, 'PENDING');
+  const hybridActor = await actorOf('hybrid@test.vn');
+  await lvo().leaves.createDefault(hybridActor, wfhInput('2026-12-07'));
+  assert.equal((await lvo().leaves.createDefault(hybridActor, wfhInput('2026-12-08'))).status, 'PENDING');
+  await saveSetting('att.office_max_days_month', 0);
 });

@@ -1,6 +1,6 @@
 import { and, asc, between, eq, gte, inArray, lte } from 'drizzle-orm';
 import { db } from '../../../shared/db.ts';
-import { attOverrides, attSchedule, attShifts, type Shift } from './schema.ts';
+import { attOnlineDays, attOverrides, attSchedule, attShifts, type Shift } from './schema.ts';
 
 export interface ScheduleRow {
   employeeId: number;
@@ -82,3 +82,17 @@ export const deleteOverridesOfRequest = (requestId: number) => db().delete(attOv
 
 export const scheduledEmployeeDays = (from: string, to: string) =>
   db().selectDistinct({ employeeId: attSchedule.employeeId, date: attSchedule.date }).from(attSchedule).where(and(eq(attSchedule.status, 'PUBLISHED'), gte(attSchedule.date, from), lte(attSchedule.date, to)));
+
+// Ô được đánh dấu "Hình thức chấm: Online" (lịch Hybrid, chốt 25/12/2026).
+export const isOnlineDay = async (employeeId: number, date: string) =>
+  (await db().select({ date: attOnlineDays.date }).from(attOnlineDays).where(and(eq(attOnlineDays.employeeId, employeeId), eq(attOnlineDays.date, date)))).length > 0;
+
+export const onlineDaysInRange = (employeeIds: number[], from: string, to: string) =>
+  employeeIds.length
+    ? db().select().from(attOnlineDays).where(and(inArray(attOnlineDays.employeeId, employeeIds), between(attOnlineDays.date, from, to)))
+    : Promise.resolve([]);
+
+export const insertOnlineDays = (rows: { employeeId: number; date: string }[]) => (rows.length ? db().insert(attOnlineDays).values(rows).onConflictDoNothing() : Promise.resolve());
+
+export const deleteOnlineDays = (employeeId: number, dates: string[]) =>
+  dates.length ? db().delete(attOnlineDays).where(and(eq(attOnlineDays.employeeId, employeeId), inArray(attOnlineDays.date, dates))) : Promise.resolve();
