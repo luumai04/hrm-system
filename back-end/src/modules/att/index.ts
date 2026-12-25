@@ -4,7 +4,7 @@ import { guardFiles } from '../../shared/files.ts';
 import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings, isSaved, saveSetting, setting } from '../../shared/settings.ts';
-import { createApprovalController, inScope, type AttendancePort, type ApprovalType, type CoreApi } from '../core/index.ts';
+import { createApprovalController, has, inScope, type AttendancePort, type ApprovalType, type CoreApi } from '../core/index.ts';
 import { attEffects } from './effects/index.ts';
 import { otLimitsFor } from './services/ot-limits.ts';
 import { createCalendarController } from './controllers/calendar.controller.ts';
@@ -146,6 +146,8 @@ export function createAttModule({ core, absence, location, events, notifier }: D
 
   // Ảnh chấm công là của nhân viên, chỉ người xem được lượt chấm của họ mới mở được.
   guardFiles('att-punch', (actor, employeeId) => inScope(actor, 'att.punch', employeeId));
+  // File chấm công của cả công ty: chỉ người được nhập file đọc được.
+  guardFiles('att-import', (actor) => has(actor, 'att.import'));
 
   // Nhắc người duyệt yêu cầu chờ quá 2 ngày làm việc (NTF-ATT-06) nằm ở module home để gom chung các loại.
   const jobs: Job[] = [

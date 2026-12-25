@@ -4,11 +4,12 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import type { Response } from 'express';
 import { createApp } from '../src/app.ts';
 import { S3_FILE_TYPES } from '../src/container.ts';
 import { createMemoryStore } from '../src/shared/adapters/object-store.ts';
 import { setClock } from '../src/shared/clock.ts';
-import { configureObjectStore, deleteFile, moveToObjectStore, readStoredFile, saveFile } from '../src/shared/files.ts';
+import { configureObjectStore, deleteFile, moveToObjectStore, readStoredFile, saveFile, sendFile } from '../src/shared/files.ts';
 import { saveSetting } from '../src/shared/settings.ts';
 import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
 
@@ -131,4 +132,19 @@ test('HTTP: thiết bị gửi bằng Bearer key; /auth/me cho biết cách thu 
   const me = (await (await fetch(`${base}/api/auth/me`, { headers: { Cookie: cookie } })).json()) as { attendanceMode: string };
   assert.equal(me.attendanceMode, 'DEVICE');
   await saveSetting('core.attendance_mode', 'SYSTEM');
+});
+
+test('File nhập chấm công và file kết quả: chỉ người có quyền nhập tải được', async () => {
+  configureObjectStore(null, []);
+  const source = await saveFile(SYSTEM_HR, upload('cham-cong.csv', 'text/csv'), 'att-import', null);
+  const result = await saveFile(SYSTEM_HR, upload('ket-qua.csv', 'text/csv'), 'att-import', 1);
+  const download = async (email: string, id: number) => {
+    const headers: string[] = [];
+    await sendFile(await actorOf(email), id, { setHeader: (name: string) => headers.push(name), send: () => {} } as unknown as Response);
+    return headers.length;
+  };
+  for (const id of [source, result]) {
+    await expectCode('FORBIDDEN', () => download('staff@test.vn', id));
+    assert.ok(await download('hr@test.vn', id));
+  }
 });

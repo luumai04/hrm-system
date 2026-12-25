@@ -118,7 +118,7 @@ export const guardFiles = (ownerType: string, guard: FileGuard) => {
 export async function sendFile(actor: Actor, id: number, res: Response) {
   const row = (await readStoredFile(id)) ?? notFound('File');
   const guard = guards[row.ownerType];
-  if (guard && row.ownerId !== null && !(await guard(actor, row.ownerId, row.id))) forbidden();
+  if (guard && !(await guard(actor, row.ownerId ?? 0, row.id))) forbidden();
   const content = await row.read();
   res.setHeader('Content-Type', row.mime);
   res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(row.name)}`);
