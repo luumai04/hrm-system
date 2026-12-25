@@ -2,11 +2,11 @@ import { z } from 'zod';
 import { controller, id, idParam, optionalText, parse, queryOf } from '../../../shared/http.ts';
 import type { ApprovalType } from '../models/schema.ts';
 import { requestPeople, uploadRequestFiles } from '../services/request-form.ts';
-import { APPROVAL_TYPES } from '../services/approval.ts';
+import { REQUEST_KINDS } from '../../../shared/request-bases.ts';
 import { MAX_LEVELS, type WorkflowService } from '../services/workflow.service.ts';
 
 // Offer duyệt theo quy trình mặc định của nó, không phải loại đơn nhân viên tạo.
-const baseSchema = z.enum(Object.keys(APPROVAL_TYPES).filter((t) => t !== 'offer' && t !== 'hiring-request') as [ApprovalType, ...ApprovalType[]]);
+const baseSchema = z.enum(REQUEST_KINDS);
 const approverSchema = z.object({
   kind: z.enum(['MANAGER', 'UPPER_MANAGER', 'HEAD', 'ROLE', 'EMPLOYEE']),
   roleId: id.nullish(),

@@ -8,8 +8,8 @@ import * as versions from '../models/form-version.repo.ts';
 import { defaultLevels, levelsFromSteps } from '../models/policy.ts';
 import type { ActiveStatus, ApprovalType, WorkflowLevel } from '../models/schema.ts';
 import { SEED_TYPES, type SeedType } from '../models/seed-types.ts';
-import { defaultVersion, FORM_BASES, type FormVersionService, type VersionInput } from './form-version.service.ts';
-import { APPROVAL_TYPES, GROUP_LABELS, GROUP_OF } from './approval.ts';
+import { defaultVersion, type FormVersionService, type VersionInput } from './form-version.service.ts';
+import { APPROVAL_TYPES, GROUP_LABELS, REQUEST_BASES } from '../../../shared/request-bases.ts';
 
 const FN = 'core.approval';
 export const MAX_LEVELS = 5;
@@ -107,11 +107,11 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
     const roles = await repo.roleList();
     const roleIdOf = (code: string) => roles.find((r) => r.code === code)!.id;
     const legacy = new Map((await repo.listPolicies()).map((p) => [p.requestType, p.steps]));
-    for (const type of Object.keys(APPROVAL_TYPES) as ApprovalType[]) {
+    for (const type of APPROVAL_TYPES) {
       if (await repo.findDefaultWorkflow(type)) continue;
       const steps = legacy.get(type);
       const levels = steps ? levelsFromSteps(steps, roleIdOf) : defaultLevels(type, roleIdOf('HR'), roleIdOf('BOARD'));
-      await repo.insertWorkflow({ name: `Mặc định: ${APPROVAL_TYPES[type]}`, description: null, levels, defaultFor: type });
+      await repo.insertWorkflow({ name: `Mặc định: ${REQUEST_BASES[type].label}`, description: null, levels, defaultFor: type });
     }
     for (const { base, system, extras = [] } of SEED_TYPES) {
       if (await repo.findSystemType(base)) continue;
@@ -154,9 +154,9 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
     return Promise.all(
       (await repo.listRequestTypes()).map(async (t) => ({
         ...t,
-        group: GROUP_OF[t.base],
-        groupLabel: GROUP_LABELS[GROUP_OF[t.base]],
-        baseLabel: APPROVAL_TYPES[t.base],
+        group: REQUEST_BASES[t.base].group,
+        groupLabel: GROUP_LABELS[REQUEST_BASES[t.base].group],
+        baseLabel: REQUEST_BASES[t.base].label,
         deletable: !t.isSystem && !(await typeUsed(t.id)),
       })),
     );
@@ -182,7 +182,7 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
     return Promise.all(
       list.map(async (t) => {
         const row = await versions.current(t.id);
-        return { id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, isSystem: t.isSystem, groupLabel: GROUP_LABELS[GROUP_OF[t.base]], version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null, effectConfig: row?.effectConfig ?? {} };
+        return { id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, isSystem: t.isSystem, groupLabel: GROUP_LABELS[REQUEST_BASES[t.base].group], version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null, effectConfig: row?.effectConfig ?? {} };
       }),
     );
   }
@@ -195,7 +195,7 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
     if (await repo.typeTaken('code', input.code, id ?? undefined)) fail('VALIDATION', 'Mã loại đơn đã có.');
     if (await repo.typeTaken('name', input.name, id ?? undefined)) fail('VALIDATION', 'Tên loại đơn đã có.');
     const values = { code: input.code, name: input.name, description: input.description, status: input.status };
-    const withForm = FORM_BASES.includes(input.base);
+    const withForm = REQUEST_BASES[input.base].hasForm;
     if (id === null) {
       return tx(async () => {
         // Loại mới bắt đầu bằng bản chép quy trình của loại gốc cùng đơn gốc.
@@ -237,7 +237,7 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
   }
   async function saveRecWorkflow(actor: Actor, type: ApprovalType, levels: WorkflowLevel[]) {
     if (!REC_FLOWS.includes(type)) notFound('Quy trình duyệt');
-    return saveWorkflowLevels(actor, (await repo.findDefaultWorkflow(type))!.id, levels, APPROVAL_TYPES[type].toLowerCase());
+    return saveWorkflowLevels(actor, (await repo.findDefaultWorkflow(type))!.id, levels, REQUEST_BASES[type].label.toLowerCase());
   }
 
   return { seed, typeWorkflow, saveTypeWorkflow, recWorkflow, saveRecWorkflow, listTypes, activeTypes, roles, saveType, deleteType, registerTypeUsage };

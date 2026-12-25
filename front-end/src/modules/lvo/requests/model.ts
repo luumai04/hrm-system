@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import type { RequestKind } from '@request-bases';
 import type { ProfileRequest } from '@/modules/core/ProfileRequests';
 
 // Màn Đơn từ đọc một danh sách từ LVO (GET /lvo/requests); dữ liệu và quy tắc của từng loại vẫn ở module của nó.
-export type RequestKind = 'leave' | 'adjustment' | 'shift-change' | 'ot' | 'late-early' | 'onsite' | 'resignation' | 'profile' | 'proposal' | 'hr-service';
+export type { RequestKind };
 
 export interface RequestItem {
   kind: RequestKind;

@@ -7,7 +7,6 @@ import { filesOf } from '../../../shared/files.ts';
 import type { EventBus } from '../../../shared/events.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
-import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { sessionOf, type AttApi } from '../../att/index.ts';
 import { answersOf, assertInScope, createApprovalFlow, defaultWorkflowId, submissionOf, pendingPick, employeeIdOf, has, actsAsHr, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
@@ -239,8 +238,9 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     const context = await buildContext(employeeId, input, files.length, onBehalf);
     await assertRules(rules, context);
     return tx(async () => {
-      const row = await repo.insertRequest({ ...input, code: await requestCode('NP'), employeeId, days: context.total, requirePunch: context.type.countsAsWork && context.type.requirePunch, formVersionId: version.id }, context.days);
-      await sent.save('leave', row.id);
+      const row = await flow.record(sent, 'NP', (code) =>
+        repo.insertRequest({ ...input, code, employeeId, days: context.total, requirePunch: context.type.countsAsWork && context.type.requirePunch, formVersionId: version.id }, context.days),
+      );
       await repo.addHistory(row.id, actor.name, onBehalf ? 'Tạo hộ' : 'Gửi đơn');
       await audit(actor, onBehalf ? 'Tạo hộ đơn nghỉ' : 'Tạo đơn nghỉ', 'lvo.leave', row.id, null, { ...input, employeeId });
       const employee = await core.employee(employeeId);

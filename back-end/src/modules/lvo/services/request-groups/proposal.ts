@@ -8,7 +8,7 @@ export function createProposalRequests(lists: CoreApi['requestLists']): RequestG
     async list(actor) {
       if (!has(actor, 'core.proposal')) return [];
       return (await lists.proposals(actor, {})).map(({ request: r, employeeName }) =>
-        requestRow('proposal', '/proposals', r, { code: r.code, title: 'Đơn đề xuất', employeeName, dates: [], when: r.title, reason: r.reason }),
+        requestRow('proposal', r, { code: r.code, title: 'Đơn đề xuất', employeeName, dates: [], when: r.title, reason: r.reason }),
       );
     },
   };

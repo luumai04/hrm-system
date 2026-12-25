@@ -1,11 +1,9 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { diffDays, dm, dmy, today, toMin } from '../../../shared/clock.ts';
-import { tx } from '../../../shared/db.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
-import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { createApprovalFlow, employeeIdOf, pendingPick, prepareSubmission, requestTypeFor, scopeWhere, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { createApprovalFlow, employeeIdOf, pendingPick, scopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import * as repo from '../models/late-early.repo.ts';
 import type { LateEarlyKind } from '../models/policy.ts';
 import * as schedule from '../models/schedule.repo.ts';
@@ -97,17 +95,16 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
   // Form hợp lệ rồi mới xét nghiệp vụ; các trường HR thêm nằm trong bản chụp theo phiên bản form.
   async function create(actor: Actor, input: { requestTypeId: number; answers: Record<string, unknown> }) {
     const employeeId = employeeIdOf(actor);
-    const requestTypeId = await requestTypeFor('late-early', input.requestTypeId);
-    const sent = await prepareSubmission(actor, input.requestTypeId, input.answers, NATIVE);
+    const sent = await startSubmission(actor, 'late-early', input, NATIVE);
     const data = sent.params as unknown as LateEarlyInput;
     await periods.assertOpen(data.date);
     await assertRules(rules, { ...data, employeeId });
-    return tx(async () => {
-      const row = await repo.insert({ code: await requestCode('MS'), employeeId, requestTypeId, date: data.date, shiftId: data.shiftId, kind: data.kind, minutes: data.minutes, reason: data.reason });
-      await sent.save('late-early', row.id);
-      const employee = await core.employee(employeeId);
-      await flow.notifySubmitted(row, { code: 'NTF-ATT-01', title: `Có ${TITLE.toLowerCase()} mới`, body: `${employee?.fullName} vừa gửi đơn.`, link: '/don-tu', email: true });
-      return row;
+    const { date, shiftId, kind, minutes, reason } = data;
+    const employee = await core.employee(employeeId);
+    return flow.submit(actor, sent, {
+      prefix: 'MS',
+      insert: (code) => repo.insert({ code, employeeId, requestTypeId: sent.requestTypeId, date, shiftId, kind, minutes, reason }),
+      notice: () => ({ code: 'NTF-ATT-01', title: `Có ${TITLE.toLowerCase()} mới`, body: `${employee?.fullName} vừa gửi đơn.`, link: '/don-tu', email: true }),
     });
   }
 

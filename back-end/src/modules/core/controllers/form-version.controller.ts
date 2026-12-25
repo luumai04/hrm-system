@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { controller, idParam, parse } from '../../../shared/http.ts';
 import type { ApprovalType } from '../models/schema.ts';
-import { APPROVAL_TYPES } from '../services/approval.ts';
+import { APPROVAL_TYPES } from '../../../shared/request-bases.ts';
 import type { FormVersionService } from '../services/form-version.service.ts';
 
 const saveSchema = z.object({
@@ -10,7 +10,7 @@ const saveSchema = z.object({
   effectConfig: z.record(z.string(), z.string()).default({}),
 });
 
-const baseSchema = z.enum(Object.keys(APPROVAL_TYPES) as [ApprovalType, ...ApprovalType[]]);
+const baseSchema = z.enum(APPROVAL_TYPES);
 const versionParam = (value: string | string[] | undefined) => parse(z.coerce.number().int().min(1), value);
 
 // Form của loại đơn: phiên bản hiện tại, lịch sử, lưu mới, khôi phục.

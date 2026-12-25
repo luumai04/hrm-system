@@ -1,5 +1,5 @@
 import type { Actor } from '../../../shared/actor.ts';
-import { GROUP_LABELS } from '../../core/index.ts';
+import { GROUP_LABELS } from '../../../shared/request-bases.ts';
 import type { RequestGroupStrategy } from '../models/request-center.ts';
 
 // Danh sách của màn Đơn từ. Thêm loại đơn mới là thêm vào strategy của nhóm, không sửa chỗ này.

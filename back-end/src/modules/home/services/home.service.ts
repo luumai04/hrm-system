@@ -2,6 +2,7 @@ import type { Actor } from '../../../shared/actor.ts';
 import { addDays, dm, dmy, my, today, weekday } from '../../../shared/clock.ts';
 import { forbidden } from '../../../shared/errors.ts';
 import { firstTime } from '../../../shared/once.ts';
+import { isRequestKind } from '../../../shared/request-bases.ts';
 import { setting } from '../../../shared/settings.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { has, hasRole, scopeIds, type ApprovalType, type CoreApi } from '../../core/index.ts';
@@ -253,7 +254,7 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
       headcount: (await core.workforce(today(), today())).total.end,
       openJobs: (await rec.listJobs(actor)).filter((j) => j.status === 'OPEN').length,
       // Chỉ đếm đơn nằm ở trang Đơn từ, để bấm vào số thì thấy đúng danh sách.
-      pendingRequests: (await collectAll()).filter((i) => i.type !== 'hiring-request' && i.type !== 'offer').length,
+      pendingRequests: (await collectAll()).filter((i) => isRequestKind(i.type)).length,
       incompleteProfiles: (await incompleteProfiles()).length,
       resignationsWaiting: await core.resignationsWaiting(),
       contractsExpiring: contracts.filter((c) => c.status === 'EXPIRING').length,

@@ -8,10 +8,9 @@ import type { EventBus } from '../../../shared/events.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { firstViolation, type Rule, type Violation } from '../../../shared/rules.ts';
 import { claimOnce } from '../../../shared/scheduler.ts';
-import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
 import { windowOf, type AttApi } from '../../att/index.ts';
-import { answersFromParams, createApprovalFlow, editForm as editFormOf, prepareEdit, employeeIdOf, actsAsHr, prepareSubmission, requestTypeFor, scopeIds, scopeWhere, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { answersFromParams, createApprovalFlow, editForm as editFormOf, prepareEdit, employeeIdOf, actsAsHr, requestTypeFor, scopeIds, scopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import * as leaves from '../models/leave.repo.ts';
 import * as repo from '../models/onsite.repo.ts';
@@ -152,8 +151,7 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
   // nên tách làm hai yêu cầu riêng.
   async function create(actor: Actor, form: { requestTypeId: number; answers: Record<string, unknown> }) {
     const self = employeeIdOf(actor);
-    const requestTypeId = (await requestTypeFor('onsite', form.requestTypeId)) ?? fail('VALIDATION', 'Loại đơn không đúng.');
-    const sent = await prepareSubmission(actor, requestTypeId, form.answers, NATIVE);
+    const sent = await startSubmission(actor, 'onsite', form, NATIVE);
     const input = inputOf(sent.params);
     await assertInput(input);
     const chosen = [...new Set(input.memberIds.length ? input.memberIds : [self])];
@@ -161,21 +159,22 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     const { kept: memberIds, skipped } = await splitMembers(chosen, input.fromDate, input.toDate);
     const team = memberIds.filter((id) => id !== self);
     const { memberIds: _ignored, ...rest } = input;
-    const fields = { ...rest, requestTypeId };
+    const fields = { ...rest, employeeId: self, requestTypeId: sent.requestTypeId };
     return tx(async () => {
       const created: OnsiteRequest[] = [];
       if (team.length) {
-        const row = await repo.insertOnsite({ ...fields, code: await requestCode('OS'), employeeId: self, status: 'APPROVED', deciderId: self, decidedAt: nowStr() }, team);
-        created.push(row);
-        await sent.save('onsite', row.id);
+        created.push(await flow.record(sent, 'OS', (code) => repo.insertOnsite({ ...fields, code, status: 'APPROVED', deciderId: self, decidedAt: nowStr() }, team)));
         await events.emit('onsite.changed', { employeeIds: team, dates: eachDay(input.fromDate, input.toDate) });
         await notifier.toEmployees(team, { code: 'NTF-LVO-06', title: `Bạn được phân công Onsite: ${input.title}`, link: '/onsite', email: true });
       }
       if (memberIds.includes(self)) {
-        const row = await repo.insertOnsite({ ...fields, code: await requestCode('OS'), employeeId: self, status: 'PENDING' }, [self]);
-        created.push(row);
-        await sent.save('onsite', row.id);
-        await flow.notifySubmitted(row, { code: 'NTF-LVO-05', title: 'Có yêu cầu Onsite chờ duyệt', body: `${actor.name}: ${row.code}`, link: '/don-tu', email: true });
+        created.push(
+          await flow.submit(actor, sent, {
+            prefix: 'OS',
+            insert: (code) => repo.insertOnsite({ ...fields, code, status: 'PENDING' }, [self]),
+            notice: (row) => ({ code: 'NTF-LVO-05', title: 'Có yêu cầu Onsite chờ duyệt', body: `${actor.name}: ${row.code}`, link: '/don-tu', email: true }),
+          }),
+        );
       }
       await audit(actor, 'Tạo yêu cầu Onsite', 'lvo.onsite', created[0].id, null, { ...input, memberIds, skipped: skipped.map((s) => s.employeeId) });
       return { created, skipped };

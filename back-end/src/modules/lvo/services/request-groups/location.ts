@@ -10,7 +10,7 @@ export function createLocationRequests({ onsite }: { onsite: Pick<OnsiteService,
       const trips = has(actor, 'lvo.onsite') ? await onsite.list(actor) : [];
       return [
         ...trips.map(({ onsite: r, employeeName, locationName }) =>
-          requestRow('onsite', '/lvo/onsite', r, {
+          requestRow('onsite', r, {
             code: r.code,
             title: `Onsite: ${r.title}`,
             employeeName,

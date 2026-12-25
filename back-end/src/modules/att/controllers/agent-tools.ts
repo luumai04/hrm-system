@@ -5,7 +5,9 @@ import { addDays, diffDays, dm, dmy, lastDayOfMonth, toMin, today } from '../../
 import { fail, forbidden } from '../../../shared/errors.ts';
 import { dateStr, id, parse, reason, timeStr } from '../../../shared/http.ts';
 import { assertInScope, employeeIdOf, has, type CoreApi } from '../../core/index.ts';
-import type { createAdjustmentService, createOtService, createShiftChangeService } from '../services/request.services.ts';
+import type { AdjustmentService } from '../services/adjustment.service.ts';
+import type { OtService } from '../services/ot.service.ts';
+import type { ShiftChangeService } from '../services/shift-change.service.ts';
 import type { createScheduleService } from '../services/schedule.service.ts';
 import type { PeriodReportService } from '../services/period-report.service.ts';
 import type { TimesheetService } from '../services/timesheet.service.ts';
@@ -16,9 +18,9 @@ interface Deps {
   scheduleService: ReturnType<typeof createScheduleService>;
   timesheet: TimesheetService;
   periodReport: PeriodReportService;
-  shiftChanges: ReturnType<typeof createShiftChangeService>;
-  adjustments: ReturnType<typeof createAdjustmentService>;
-  ot: ReturnType<typeof createOtService>;
+  shiftChanges: ShiftChangeService;
+  adjustments: AdjustmentService;
+  ot: OtService;
 }
 
 const MAX_RANGE_DAYS = 62;

@@ -1,12 +1,13 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { Field, FormValues, Option } from '@/components/data/form';
 import type { FormSchema } from '@form';
+import type { GROUP_LABELS } from '@request-bases';
 import type { Lookups } from '../form/schema-fields';
 import type { RequestItem, RequestKind } from '../model';
 
 // Strategy theo nhóm đơn: mỗi nhóm khai báo phần riêng của mình, các màn chỉ đọc từ đây.
 export interface RequestGroup {
-  label: 'Đơn vắng mặt' | 'Địa điểm làm việc' | 'Đơn sửa công' | 'Đơn nhân sự' | 'Đơn đề xuất';
+  label: (typeof GROUP_LABELS)[keyof typeof GROUP_LABELS];
   kinds: RequestKind[];
   // Phần riêng ở khung chi tiết đơn. Là component để mỗi nhóm tự tải thêm dữ liệu của nó.
   Detail: ComponentType<DetailProps>;

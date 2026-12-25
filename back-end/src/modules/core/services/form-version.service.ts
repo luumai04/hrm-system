@@ -4,6 +4,7 @@ import { audit } from '../../../shared/audit.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import { checkFormVersion, parseForm, type EffectSpec } from '../../../shared/form/index.ts';
+import { REQUEST_BASES } from '../../../shared/request-bases.ts';
 import type { EffectDef, FormTemplate } from '../effects/types.ts';
 import * as approvals from '../models/approval.repo.ts';
 import * as repo from '../models/form-version.repo.ts';
@@ -11,9 +12,6 @@ import type { ApprovalType } from '../models/schema.ts';
 
 const FN = 'core.approval';
 const NO_PARAMS: EffectSpec = { params: [] };
-
-// Đơn gốc tạo đơn bằng form mới (chủ dự án chốt 18/12/2026, bước 7). Đơn nghỉ lưu phiên bản ở bảng của LVO.
-export const FORM_BASES: ApprovalType[] = ['proposal', 'resignation', 'late-early', 'adjustment', 'shift-change', 'ot', 'onsite', 'leave', 'hr-service'];
 
 export interface VersionInput {
   form: unknown;
@@ -125,7 +123,7 @@ export function createFormVersionService() {
 
   // Cập nhật hồ sơ không có form tạo đơn nên không có form mặc định.
   function templateOf(base: ApprovalType) {
-    const template = FORM_BASES.includes(base) ? templateFor(base) : undefined;
+    const template = REQUEST_BASES[base].hasForm ? templateFor(base) : undefined;
     return template ? { ...template, effectConfig: {}, spec: specFor(base) } : null;
   }
 
@@ -140,7 +138,7 @@ export function createFormVersionService() {
 
   // Loại đơn chưa có form (HR tạo không kèm form, hoặc loại có sẵn) dùng form mặc định của đơn gốc.
   async function addDefault(typeId: number, base: ApprovalType) {
-    const template = FORM_BASES.includes(base) ? templateFor(base) : undefined;
+    const template = REQUEST_BASES[base].hasForm ? templateFor(base) : undefined;
     if (template && !(await repo.current(typeId))) await repo.insert(typeId, 1, defaultVersion(template), 'Hệ thống');
   }
 

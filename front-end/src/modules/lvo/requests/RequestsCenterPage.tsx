@@ -10,7 +10,8 @@ import { fmtDateTime, fmtMonth, fmtNumber, fold, monthRange, shiftDate, shiftMon
 import { useFetch } from '@/lib/hooks';
 import { REQUEST_STATUSES, STATUS, toOptions, type StatusCode } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-import { INBOX_ENDPOINTS, isRequestItem, type InboxItem } from '@/modules/home/inbox';
+import { isRequestItem, type InboxItem } from '@/modules/home/inbox';
+import { REQUEST_BASES } from '@request-bases';
 import { CreateRequest } from './CreateRequest';
 import { GROUPS, groupOf } from './groups';
 import { keyOf, useRequests, type RequestItem, type RequestKind } from './model';
@@ -25,7 +26,7 @@ const GROUP_FILTER = GROUPS.map((g) => ({ value: g.label, label: g.label }));
 // Người duyệt ngoài phạm vi xem dữ liệu (quản lý cấp trên, người cụ thể, vai trò trong quy trình) vẫn thấy đơn chờ mình duyệt: dựng từ hàng đợi.
 function fromInbox(i: InboxItem): RequestItem {
   const kind = i.type as RequestKind;
-  return { kind, id: i.id, code: i.code, title: i.title, group: groupOf(kind).label, employeeId: i.employeeId ?? 0, employeeName: i.employeeName, dates: [], when: i.detail, status: 'PENDING', reason: i.reason, decisionReason: null, createdAt: i.createdAt, path: `${INBOX_ENDPOINTS[i.type]}/${i.id}` };
+  return { kind, id: i.id, code: i.code, title: i.title, group: groupOf(kind).label, employeeId: i.employeeId, employeeName: i.employeeName, dates: [], when: i.detail, status: 'PENDING', reason: i.reason, decisionReason: null, createdAt: i.createdAt, path: `${REQUEST_BASES[i.type].path}/${i.id}` };
 }
 
 // Dòng quỹ phép gọn ở đầu danh sách; chi tiết và lịch sử ở trang Quỹ phép của tôi.

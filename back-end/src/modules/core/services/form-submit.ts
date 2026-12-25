@@ -7,6 +7,7 @@ import * as versions from '../models/form-version.repo.ts';
 import type { FieldValue, RawValue } from '../models/request-fields.ts';
 import * as values from '../models/request-value.repo.ts';
 import type { ApprovalType } from '../models/schema.ts';
+import { requestTypeFor } from './approval.ts';
 import { requestPeople } from './request-form.ts';
 
 const vi = (n: number) => n.toLocaleString('vi-VN');
@@ -46,6 +47,12 @@ export const answersOf = (binding: Binding, params: Record<string, unknown>): Re
 export async function answersFromParams(requestTypeId: number, params: Record<string, unknown>): Promise<Record<string, unknown>> {
   const row = (await versions.current(requestTypeId)) ?? fail('VALIDATION', NO_FORM);
   return answersOf(row.binding, params);
+}
+
+// Người gửi điền form của một loại đơn: loại phải đúng đơn gốc và đang dùng, câu trả lời đúng form.
+export async function startSubmission(actor: Actor, type: ApprovalType, input: { requestTypeId?: number | null; answers: Record<string, unknown> }, native: string[]) {
+  const requestTypeId = (await requestTypeFor(type, input.requestTypeId)) ?? fail('VALIDATION', 'Loại đơn không đúng.');
+  return { requestTypeId, ...(await prepareSubmission(actor, requestTypeId, input.answers, native)) };
 }
 
 // Kiểm tra câu trả lời theo phiên bản form hiện hành của loại đơn rồi dựng tham số và bản chụp.

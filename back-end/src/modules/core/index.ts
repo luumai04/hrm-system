@@ -20,8 +20,7 @@ import { createWorkforceReportController } from './controllers/workforce-report.
 import { createEmployeeController } from './controllers/employee.controller.ts';
 import { createOrgController } from './controllers/org.controller.ts';
 import { createProfileRequestController } from './controllers/profile-request.controller.ts';
-import { createProposalController } from './controllers/proposal.controller.ts';
-import { createHrServiceController } from './controllers/hr-service.controller.ts';
+import { createSimpleRequestController } from './controllers/simple-request.controller.ts';
 import { createResignationController } from './controllers/resignation.controller.ts';
 import { createRoleController } from './controllers/role.controller.ts';
 import { createSystemController } from './controllers/system.controller.ts';
@@ -51,8 +50,7 @@ import { createEmployeeImportService } from './services/employee-import.service.
 import { createEmployeeService } from './services/employee.service.ts';
 import { createOrgService } from './services/org.service.ts';
 import { createProfileRequestService } from './services/profile-request.service.ts';
-import { createProposalService } from './services/proposal.service.ts';
-import { createHrServiceService } from './services/hr-service.service.ts';
+import { createHrServiceService, createProposalService } from './services/simple-request.service.ts';
 import { createResignationService } from './services/resignation.service.ts';
 
 // Phần ổn định dùng cho mọi module: middleware HTTP, phân quyền và khung duyệt yêu cầu.
@@ -74,8 +72,8 @@ export {
   scopeWhere,
   seesEverything,
 } from './services/access.ts';
-export { APPROVAL_TYPES, createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, GROUP_LABELS, GROUP_OF, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
-export { answersFromParams, answersOf, editForm, prepareEdit, prepareSubmission, submissionOf } from './services/form-submit.ts';
+export { createApprovalFlow, defaultWorkflowId, expirePendingInRange, pendingPick, REQUEST_LABELS, requestMachine, requestTypeFor, workflowOfType } from './services/approval.ts';
+export { answersFromParams, answersOf, editForm, prepareEdit, prepareSubmission, startSubmission, submissionOf } from './services/form-submit.ts';
 import * as requestValues from './models/request-value.repo.ts';
 export { createVersioning, defaultVersion, type VersionInput, type VersionRow, type VersionStore } from './services/form-version.service.ts';
 export type { VersionContent } from './models/form-version.repo.ts';
@@ -172,9 +170,9 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
   const workforceReport = createWorkforceReportService({ contracts });
   const profileRequests = createProfileRequestService({ employeeService: employees, notifier });
   const resignations = createResignationService({ notifier });
-  const proposals = createProposalService({ notifier });
+  const proposals = createProposalService(notifier);
   events.on('employee.resigned', ({ employeeId }) => proposals.cancelAfterResignation(employeeId));
-  const hrServices = createHrServiceService({ notifier });
+  const hrServices = createHrServiceService(notifier);
   events.on('employee.resigned', ({ employeeId }) => hrServices.cancelAfterResignation(employeeId));
   const imports = createEmployeeImportService({ employeeService: employees, accounts });
   const announcements = createAnnouncementService({ notifier });
@@ -193,8 +191,8 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
     employee: createEmployeeController({ employees, imports }),
     profileRequest: createProfileRequestController({ requests: profileRequests }),
     resignation: createResignationController({ resignations }),
-    proposal: createProposalController({ proposals }),
-    hrService: createHrServiceController({ hrServices }),
+    proposal: createSimpleRequestController(proposals),
+    hrService: createSimpleRequestController(hrServices),
     announcement: createAnnouncementController({ announcements }),
     document: createDocumentController({ documents }),
     contract: createContractController({ contracts }),

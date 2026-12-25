@@ -4,6 +4,8 @@ import { nowStr } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import type { Notice, Notifier } from '../../../shared/notifier.ts';
+import { REQUEST_BASES } from '../../../shared/request-bases.ts';
+import { requestCode } from '../../../shared/sequence.ts';
 import { createStateMachine } from '../../../shared/state-machine.ts';
 import { inScope } from './access.ts';
 import * as repo from '../models/approval.repo.ts';
@@ -11,8 +13,9 @@ import * as employees from '../models/employee.repo.ts';
 import * as org from '../models/org.repo.ts';
 import * as fieldValues from '../models/request-value.repo.ts';
 import type { FieldValue } from '../models/request-fields.ts';
+import type { Submission } from './form-submit.ts';
 import { approvalProgress, approvedSlots, isLevelDone, pendingSlots, resolveLevels, type ApprovalLevel, type ApproverSlot } from '../models/policy.ts';
-import type { ApprovalType, ApproverKind, Decision, LevelMode, RequestGroup, RequestStatus, RequestValues } from '../models/schema.ts';
+import type { ApprovalType, ApproverKind, Decision, LevelMode, RequestStatus, RequestValues } from '../models/schema.ts';
 
 export type { Decision, RequestStatus };
 
@@ -27,10 +30,6 @@ export const REQUEST_LABELS: Record<RequestStatus, string> = {
 
 const RESIGNED_REASON = 'Nhân viên đã nghỉ việc';
 
-export const APPROVAL_TYPES: Record<ApprovalType, string> = { leave: 'Đơn nghỉ', ot: 'Yêu cầu OT', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', 'late-early': 'Đi muộn, về sớm', onsite: 'Onsite', resignation: 'Xin nghỉ việc', profile: 'Cập nhật hồ sơ', offer: 'Thư mời nhận việc', 'hiring-request': 'Nhu cầu tuyển dụng', proposal: 'Đơn đề xuất', 'hr-service': 'Dịch vụ nhân sự' };
-// Nhóm của từng loại gốc (chủ dự án chốt 13/12/2026).
-export const GROUP_OF: Record<ApprovalType, RequestGroup> = { leave: 'ABSENCE', onsite: 'LOCATION', ot: 'ATTENDANCE', adjustment: 'ATTENDANCE', 'shift-change': 'ATTENDANCE', 'late-early': 'ATTENDANCE', resignation: 'HR', profile: 'HR', offer: 'HR', 'hiring-request': 'HR', proposal: 'PROPOSAL', 'hr-service': 'HR' };
-export const GROUP_LABELS: Record<RequestGroup, string> = { ABSENCE: 'Đơn vắng mặt', LOCATION: 'Địa điểm làm việc', ATTENDANCE: 'Đơn sửa công', HR: 'Đơn nhân sự', PROPOSAL: 'Đơn đề xuất' };
 export const APPROVER_KINDS: Record<ApproverKind, string> = { MANAGER: 'Quản lý trực tiếp', UPPER_MANAGER: 'Quản lý cấp trên', HEAD: 'Trưởng phòng', ROLE: 'Vai trò', EMPLOYEE: 'Người cụ thể' };
 export const LEVEL_MODES: Record<LevelMode, string> = { SEQUENCE: 'Tất cả (lần lượt)', ANY: 'Hoặc (một người là đủ)', ALL: 'Song song (tất cả cùng duyệt)' };
 
@@ -116,10 +115,10 @@ const specs = new Map<ApprovalType, ApprovalSpec<ApprovalRequest>>();
 // Các trường chung của dòng hộp duyệt lấy thẳng từ bản ghi đơn.
 export const pendingPick = (r: { id: number; employeeId: number; code: string; reason: string | null; createdAt: string; requestTypeId?: number | null }) => ({ id: r.id, employeeId: r.employeeId, code: r.code, reason: r.reason, createdAt: r.createdAt, requestTypeId: r.requestTypeId });
 
-// Đơn thuộc loại HR tự tạo hiện tên loại đó thay cho tên đơn gốc; đơn Onsite giữ tiêu đề người gửi đặt.
+// Tên loại đơn hiện thay cho tên đơn gốc, theo typeName khai báo ở shared/request-bases.ts.
 export async function customTypeNames() {
-  // Đơn đề xuất chỉ phân biệt nhau bằng tên loại, kể cả loại hệ thống.
-  return new Map((await repo.listRequestTypes()).filter((t) => t.base === 'proposal' || t.base === 'hr-service' || (!t.isSystem && t.base !== 'onsite')).map((t) => [t.id, t.name]));
+  const named = (t: { base: ApprovalType; isSystem: boolean }) => REQUEST_BASES[t.base].typeName === 'ALWAYS' || (REQUEST_BASES[t.base].typeName === 'CUSTOM' && !t.isSystem);
+  return new Map((await repo.listRequestTypes()).filter(named).map((t) => [t.id, t.name]));
 }
 
 // Hộp duyệt đọc qua bảng đăng ký nên thêm loại gốc mới không phải sửa nơi đọc.
@@ -482,9 +481,28 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
     await notifyLevel(notifier, pendingSlots(state.levels[0], new Set()), notice);
   }
 
+  // Ghi đơn mới: đánh mã, lưu đơn rồi lưu câu trả lời theo form. Lưu trường trước khi báo người duyệt vì số tiền quyết định cấp duyệt.
+  const record = (sent: Submission, prefix: string, insert: (code: string) => Promise<R>) =>
+    tx(async () => {
+      const row = await insert(await requestCode(prefix));
+      await sent.save(spec.type, row.id);
+      return row;
+    });
+
+  // Khung gửi đơn chung: ghi đơn, báo người duyệt cấp đầu, ghi nhật ký nếu loại đơn cần.
+  const submit = (actor: Actor, sent: Submission, step: { prefix: string; insert(code: string): Promise<R>; notice(row: R): Notice; log?: { action: string; detail: Record<string, unknown> } }) =>
+    tx(async () => {
+      const row = await record(sent, step.prefix, step.insert);
+      await notifySubmitted(row, step.notice(row));
+      if (step.log) await audit(actor, step.log.action, spec.fn, row.id, null, { requestTypeId: row.requestTypeId, version: sent.version, ...step.log.detail });
+      return row;
+    });
+
   return {
     approve,
     approveOnBehalf,
+    record,
+    submit,
     reject,
     requestInfo,
     supplement,

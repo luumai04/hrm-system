@@ -12,7 +12,7 @@ export function createAbsenceRequests({ leaves }: { leaves: Pick<LeaveService, '
       const leaveRows = has(actor, 'lvo.leave') ? await leaves.list(actor, { from: addDays(today(), -365) }) : [];
       return [
         ...leaveRows.map(({ request: r, typeName, employeeName }) =>
-          requestRow('leave', '/lvo/leave', r, {
+          requestRow('leave', r, {
             code: r.code,
             title: typeName,
             employeeName,

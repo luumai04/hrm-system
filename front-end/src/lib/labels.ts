@@ -150,4 +150,3 @@ export const AGT_DOCUMENT_STATUSES: Record<string, { label: string; tone: Tone }
 export const APPROVER_KINDS: Record<string, string> = { MANAGER: 'Quản lý trực tiếp', UPPER_MANAGER: 'Quản lý cấp trên', HEAD: 'Trưởng phòng', ROLE: 'Vai trò', EMPLOYEE: 'Người cụ thể' };
 // Cách duyệt của một cấp có nhiều người duyệt (chủ dự án chốt 24/12/2026).
 export const LEVEL_MODES: Record<string, string> = { SEQUENCE: 'Tất cả (lần lượt)', ANY: 'Hoặc (một người là đủ)', ALL: 'Song song (tất cả cùng duyệt)' };
-export const REQUEST_BASES: Record<string, string> = { leave: 'Nghỉ', onsite: 'Onsite', adjustment: 'Điều chỉnh chấm công', 'shift-change': 'Đổi ca', ot: 'Làm thêm giờ', 'late-early': 'Đi muộn, về sớm', resignation: 'Xin nghỉ việc', profile: 'Cập nhật hồ sơ', proposal: 'Đề xuất', 'hr-service': 'Dịch vụ nhân sự' };

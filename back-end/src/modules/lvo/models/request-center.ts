@@ -1,10 +1,8 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { dmy, eachDay } from '../../../shared/clock.ts';
-import type { RequestGroup } from '../../core/index.ts';
+import { REQUEST_BASES, type RequestGroup, type RequestKind } from '../../../shared/request-bases.ts';
 
 // Một dạng chung cho mọi đơn ở màn Đơn từ, để giao diện không phải biết bảng của từng loại.
-export type RequestKind = 'leave' | 'onsite' | 'adjustment' | 'shift-change' | 'ot' | 'late-early' | 'resignation' | 'profile' | 'proposal' | 'hr-service';
-
 export interface RequestRow {
   kind: RequestKind;
   id: number;
@@ -46,10 +44,9 @@ interface Source {
 
 export const requestRow = (
   kind: RequestKind,
-  base: string,
   r: Source,
   view: Pick<RequestRow, 'code' | 'title' | 'employeeName' | 'dates' | 'when' | 'reason' | 'profile' | 'summary'>,
-): RequestRow => ({ kind, id: r.id, employeeId: r.employeeId, status: r.status, decisionReason: r.decisionReason, createdAt: r.createdAt, requestTypeId: r.requestTypeId, path: `${base}/${r.id}`, ...view });
+): RequestRow => ({ kind, id: r.id, employeeId: r.employeeId, status: r.status, decisionReason: r.decisionReason, createdAt: r.createdAt, requestTypeId: r.requestTypeId, path: `${REQUEST_BASES[kind].path}/${r.id}`, ...view });
 
 export const rangeText = (from: string, to: string) => (from === to ? dmy(from) : `${dmy(from)} – ${dmy(to)}`);
 

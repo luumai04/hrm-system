@@ -12,10 +12,10 @@ export function createHrRequests(lists: CoreApi['requestLists']): RequestGroupSt
       const services = has(actor, 'core.hr_service') ? await lists.hrServices(actor, {}) : [];
       return [
         ...resignations.map(({ request: r, employeeName }) =>
-          requestRow('resignation', '/resignations', r, { code: r.code, title: 'Xin nghỉ việc', employeeName, dates: [r.lastDate], when: `Ngày nghỉ việc dự kiến ${dmy(r.lastDate)}`, reason: r.reason }),
+          requestRow('resignation', r, { code: r.code, title: 'Xin nghỉ việc', employeeName, dates: [r.lastDate], when: `Ngày nghỉ việc dự kiến ${dmy(r.lastDate)}`, reason: r.reason }),
         ),
         ...profiles.map((r) =>
-          requestRow('profile', '/profile-requests', r, {
+          requestRow('profile', r, {
             code: r.code ?? r.employeeCode,
             title: 'Cập nhật hồ sơ',
             employeeName: r.employeeName,
@@ -26,7 +26,7 @@ export function createHrRequests(lists: CoreApi['requestLists']): RequestGroupSt
           }),
         ),
         ...services.map(({ request: r, employeeName }) =>
-          requestRow('hr-service', '/hr-services', r, { code: r.code, title: 'Dịch vụ nhân sự', employeeName, dates: [], when: r.title, reason: r.reason }),
+          requestRow('hr-service', r, { code: r.code, title: 'Dịch vụ nhân sự', employeeName, dates: [], when: r.title, reason: r.reason }),
         ),
       ];
     },

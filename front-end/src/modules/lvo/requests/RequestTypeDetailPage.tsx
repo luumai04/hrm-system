@@ -11,7 +11,7 @@ import { api } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
-import { REQUEST_BASES } from '@/lib/labels';
+import { REQUEST_BASES } from '@request-bases';
 import { checkFormVersion } from '@form';
 import { EffectBinding } from './form/EffectBinding';
 import { boundFields } from './form/effect-binding';
@@ -89,7 +89,7 @@ function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean
             <TypeTag row={{ isSystem: type.isSystem, base }} />
             <StatusBadge code={type.status} label={active ? 'Hoạt động' : undefined} />
             <span className="text-muted-foreground">
-              Mã <span className="code">{type.code}</span> · Đơn gốc {REQUEST_BASES[base]}
+              Mã <span className="code">{type.code}</span> · Đơn gốc {REQUEST_BASES[base].shortLabel}
             </span>
           </span>
         }
@@ -108,7 +108,7 @@ function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean
           </>
         }
       />
-      {type.isSystem ? <p className="tone-good mb-4 rounded-lg px-3 py-2 text-sm">Loại gốc của đơn gốc {REQUEST_BASES[base]}: luôn dùng được, không ngừng và không xóa. Đơn cũ và đơn không chọn loại thuộc loại này.</p> : null}
+      {type.isSystem ? <p className="tone-good mb-4 rounded-lg px-3 py-2 text-sm">Loại gốc của đơn gốc {REQUEST_BASES[base].shortLabel}: luôn dùng được, không ngừng và không xóa. Đơn cũ và đơn không chọn loại thuộc loại này.</p> : null}
       {!type.isSystem && !type.deletable ? <p className="bg-muted mb-4 rounded-lg px-3 py-2 text-sm">Loại này đã có đơn sử dụng nên không xóa được, chỉ ngừng dùng để giữ lịch sử.</p> : null}
 
       <Tabs defaultValue="info">

@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { controller, dateStr, id, optionalId, parse, queryOf, reason, timeStr } from '../../../shared/http.ts';
 import type { RequestStatus } from '../../core/index.ts';
-import type { createAdjustmentService, createOtService, createShiftChangeService } from '../services/request.services.ts';
+import type { AdjustmentService } from '../services/adjustment.service.ts';
+import type { OtService } from '../services/ot.service.ts';
+import type { ShiftChangeService } from '../services/shift-change.service.ts';
 import { rangeFrom } from './range.ts';
 
 // Đơn đổi ca gửi theo câu trả lời của form loại đơn.
@@ -23,9 +25,9 @@ const directAdjustmentSchema = z.object({
 const otSchema = z.object({ requestTypeId: id, answers: z.record(z.string(), z.unknown()) });
 
 interface Deps {
-  shiftChanges: ReturnType<typeof createShiftChangeService>;
-  adjustments: ReturnType<typeof createAdjustmentService>;
-  ot: ReturnType<typeof createOtService>;
+  shiftChanges: ShiftChangeService;
+  adjustments: AdjustmentService;
+  ot: OtService;
 }
 
 // Ba loại yêu cầu của ATT: đổi ca, điều chỉnh chấm công, OT. Duyệt nằm ở approval.controller.ts.

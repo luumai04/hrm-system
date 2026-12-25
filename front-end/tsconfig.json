@@ -11,7 +11,7 @@
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
-    "paths": { "@/*": ["./src/*"], "@form": ["../back-end/src/shared/form/index.ts"] },
+    "paths": { "@/*": ["./src/*"], "@form": ["../back-end/src/shared/form/index.ts"], "@request-bases": ["../back-end/src/shared/request-bases.ts"] },
     "types": ["vite/client"]
   },
   "include": ["src", "vite.config.ts"]

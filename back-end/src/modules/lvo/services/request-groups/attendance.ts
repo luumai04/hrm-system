@@ -16,7 +16,7 @@ export function createAttendanceRequests(lists: AttApi['requestLists']): Request
       const lateEarly = has(actor, 'att.late_early') ? await lists.lateEarly(actor, from, to) : [];
       return [
         ...adjustments.map(({ request: r, employeeName, shiftCode }) =>
-          requestRow('adjustment', '/att/adjustments', r, {
+          requestRow('adjustment', r, {
             code: r.code,
             title: 'Điều chỉnh chấm công',
             employeeName,
@@ -26,13 +26,13 @@ export function createAttendanceRequests(lists: AttApi['requestLists']): Request
           }),
         ),
         ...changes.map(({ request: r, employeeName, dates }) =>
-          requestRow('shift-change', '/att/shift-changes', r, { code: r.code, title: 'Đổi ca', employeeName, dates, when: dates.map(dm).join(', '), reason: r.reason }),
+          requestRow('shift-change', r, { code: r.code, title: 'Đổi ca', employeeName, dates, when: dates.map(dm).join(', '), reason: r.reason }),
         ),
         ...ot.map(({ request: r, employeeName }) =>
-          requestRow('ot', '/att/ot', r, { code: r.code, title: 'Làm thêm giờ', employeeName, dates: [r.date], when: `${dmy(r.date)}, ${r.startTime}–${r.endTime}${r.makeupDate ? `, làm bù cho ngày ${dmy(r.makeupDate)}` : ''}`, reason: r.reason }),
+          requestRow('ot', r, { code: r.code, title: 'Làm thêm giờ', employeeName, dates: [r.date], when: `${dmy(r.date)}, ${r.startTime}–${r.endTime}${r.makeupDate ? `, làm bù cho ngày ${dmy(r.makeupDate)}` : ''}`, reason: r.reason }),
         ),
         ...lateEarly.map(({ request: r, employeeName, shiftCode }) =>
-          requestRow('late-early', '/att/late-early', r, {
+          requestRow('late-early', r, {
             code: r.code,
             title: `${r.kind === 'LATE' ? 'Đi muộn' : 'Về sớm'} ${r.minutes} phút`,
             summary: `${r.kind === 'LATE' ? 'Đi muộn' : 'Về sớm'} ${r.minutes} phút`,

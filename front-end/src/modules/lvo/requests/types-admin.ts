@@ -1,4 +1,4 @@
-import { REQUEST_BASES } from '@/lib/labels';
+import { REQUEST_BASES } from '@request-bases';
 import type { RequestKind } from './model';
 
 // Màn quản lý loại đơn (chủ dự án chốt 22/12/2026): một bảng chung gồm loại nghỉ (LVO) và các loại đơn khác (CORE).
@@ -70,7 +70,7 @@ export function typeRows(leaves: LeaveType[], others: RequestType[], groups: Gro
   });
 }
 
-export const tagOf = (r: TypeRow) => (r.isSystem ? 'Đơn gốc' : `Theo đơn gốc: ${REQUEST_BASES[r.base]}`);
+export const tagOf = (r: TypeRow) => (r.isSystem ? 'Đơn gốc' : `Theo đơn gốc: ${REQUEST_BASES[r.base].shortLabel}`);
 
 export const typePath = (r: { kind: 'leave' | 'request'; id: number }) => `/don-tu/loai-don/${r.kind === 'leave' ? 'nghi' : 'don'}/${r.id}`;
 

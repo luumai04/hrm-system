@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useAction, useFetch } from '@/lib/hooks';
-import { REQUEST_BASES } from '@/lib/labels';
+import { REQUEST_BASES } from '@request-bases';
 import { GROUPS } from './groups';
 import { LEAVE_DEFAULTS } from './type-form';
 import { filterRows, tagOf, typePath, typeRows, type LeaveType, type RequestType, type TypeRow } from './types-admin';
@@ -40,7 +40,7 @@ export function RequestTypesPage() {
     },
   };
   const set = (patch: Partial<typeof filters>) => setFilters((f) => ({ ...f, ...patch }));
-  const bases: Option[] = GROUPS.flatMap((g) => g.kinds.filter(() => !filters.group || g.label === filters.group).map((k) => ({ value: k, label: REQUEST_BASES[k] })));
+  const bases: Option[] = GROUPS.flatMap((g) => g.kinds.filter(() => !filters.group || g.label === filters.group).map((k) => ({ value: k, label: REQUEST_BASES[k].shortLabel })));
 
   return (
     <>
@@ -89,7 +89,7 @@ export function RequestTypesPage() {
 // Thêm loại: chọn đơn gốc, nhập mã và tên rồi vào trang chi tiết để làm tiếp form, liên kết, quy trình.
 function AddTypeDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (path: string) => void }) {
   // Cập nhật hồ sơ gửi từ trang hồ sơ nên chỉ có loại gốc.
-  const bases: Option[] = GROUPS.flatMap((g) => g.kinds.filter((k) => k !== 'profile').map((k) => ({ value: k, label: REQUEST_BASES[k], group: g.label })));
+  const bases: Option[] = GROUPS.flatMap((g) => g.kinds.filter((k) => k !== 'profile').map((k) => ({ value: k, label: REQUEST_BASES[k].shortLabel, group: g.label })));
   const create = useAction(
     async (v: FormValues) => {
       if (v.base === 'leave') return { kind: 'leave' as const, id: (await api.post<{ id: number }>('/lvo/types', { ...LEAVE_DEFAULTS, code: v.code, name: v.name })).id };
