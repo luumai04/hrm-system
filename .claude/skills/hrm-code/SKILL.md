@@ -48,7 +48,7 @@ Một repo, một process, một database. Môi trường production chỉ chạ
 ```
 back-end/src/
   server.ts  app.ts  container.ts  seed-demo.ts
-  shared/      db, clock, errors, http, audit, settings, files, scheduler, notifier, sequence
+  shared/      db, clock, errors, http, audit, settings, files, scheduler, notifier, sequence, retry, request-bases
                events (Observer), state-machine, rules (Chain of Responsibility)
   shared/adapters/  mailer, geocoder, spreadsheet, object-store, llm, cv-reader
   modules/<core|att|lvo|rec|aie|home>/      MVC trong từng module (chủ dự án chốt 18/11/2026)
@@ -83,7 +83,7 @@ Bên trong module, chiều gọi là `routes.ts` → `controllers/` → `service
 
 - Controller không import `*.repo.ts`; cần dữ liệu thì thêm hàm vào service, kể cả hàm chỉ chuyển tiếp.
 - Service và model không import `express`, không đọc `req`/`res`. Model không import service, kể cả kiểu: kiểu dùng chung đặt ở `models/`.
-- Mỗi controller ứng với một service cùng tên. Thêm chức năng: schema + hàm ở controller, nghiệp vụ ở service, một dòng ở `routes.ts`.
+- Mỗi controller ứng với một service cùng tên; service quá 300 dòng thì tách theo việc và ghép lại ở `index.ts`. Thêm chức năng: schema + hàm ở controller, nghiệp vụ ở service, một dòng ở `routes.ts`.
 - Middleware chung (`session`, `requireLogin`, `can`) ở `core/controllers/middleware.ts`, module khác lấy qua `core/index.ts`.
 
 ## 4. SOLID và design pattern
@@ -106,7 +106,10 @@ Chỉ dùng pattern khi đúng vấn đề của nó:
 | Port & Adapter | Đổi SMTP, dịch vụ bản đồ, Excel không đụng nghiệp vụ | `shared/adapters/` |
 | Observer | Đơn nghỉ được duyệt thì ATT tính lại công, LVO không cần biết ATT làm gì | `shared/events.ts` |
 | State Machine | Các bảng "chuyển trạng thái" trong spec | `shared/state-machine.ts` |
-| Template Method | 5 loại yêu cầu cùng quy trình duyệt, khác nhau vài bước | `core/approval.ts` |
+| Template Method | Mọi loại đơn cùng khung gửi và duyệt, khác nhau vài bước | `core/services/approval.ts` (`submit`, `approve`...) |
+| Registry | Thêm loại đơn chỉ khai báo một chỗ, front-end đọc chung qua `@request-bases` | `shared/request-bases.ts` |
+| Transactional Outbox | Email không mất khi gửi lỗi, không gửi khi transaction rollback | `shared/notifier.ts`, `afterCommit` trong `shared/db.ts` |
+| Decorator | Thử lại có chờ khi gọi dịch vụ ngoài hay lỗi tạm thời | `shared/retry.ts` |
 | Strategy | Cách cấp phép, cách tính OT, chế độ làm việc, nguồn chấm công | `policy.ts` |
 | Chain of Responsibility | Chuỗi điều kiện có thứ tự, dừng ở lỗi đầu tiên (GPS, đơn nghỉ) | `shared/rules.ts` |
 
