@@ -29,6 +29,7 @@ export async function insertLocation(data: LocationInput, createdBy: number | nu
   return row;
 }
 export const updateLocation = (id: number, data: Partial<LocationInput> & { status?: ActiveStatus }) => db().update(workLocations).set(data).where(eq(workLocations.id, id));
+export const deleteLocation = (id: number) => db().delete(workLocations).where(eq(workLocations.id, id));
 export const openOnsiteAtLocation = async (locationId: number, date: string) =>
   (await db().select({ n: count() }).from(onsiteRequests).where(and(eq(onsiteRequests.locationId, locationId), inArray(onsiteRequests.status, ['PENDING', 'APPROVED']), gte(onsiteRequests.toDate, date))))[0].n;
 

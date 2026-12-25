@@ -1,7 +1,7 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { today } from '../../../shared/clock.ts';
-import { tx } from '../../../shared/db.ts';
+import { deleteUnlessUsed, tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import { saveSetting, setting } from '../../../shared/settings.ts';
 import type { ActiveStatus } from '../../core/models/schema.ts';
@@ -66,6 +66,33 @@ export function createShiftService() {
     return repo.findScheduleTemplate(saved);
   }
 
+  // Ca đã nằm trong mẫu khung giờ hoặc đã có lịch, chấm công thì khóa ngoại chặn: chỉ ngừng dùng.
+  async function removeShift(actor: Actor, id: number) {
+    const before = (await repo.findShift(id)) ?? notFound('Ca mẫu');
+    await deleteUnlessUsed('Ca đã nằm trong mẫu khung giờ hoặc đã có lịch, chấm công, chỉ ngừng dùng được.', async () => {
+      await repo.deleteShift(id);
+      await audit(actor, 'Xóa ca mẫu', 'att.setup', id, before, null);
+    });
+  }
+
+  async function removeDayTemplate(actor: Actor, id: number) {
+    const before = (await repo.findDayTemplate(id)) ?? notFound('Mẫu khung giờ');
+    await deleteUnlessUsed('Mẫu khung giờ đang nằm trong lịch mẫu hoặc đơn đổi ca, không xóa được.', async () => {
+      await repo.deleteDayTemplate(id);
+      await audit(actor, 'Xóa mẫu khung giờ', 'att.setup', id, before, null);
+    });
+  }
+
+  // Lịch mẫu mặc định lưu trong cấu hình, không có khóa ngoại nên kiểm tra tay.
+  async function removeScheduleTemplate(actor: Actor, id: number) {
+    const before = (await repo.findScheduleTemplate(id)) ?? notFound('Lịch mẫu');
+    if (setting<number | null>('att.default_schedule') === id) fail('IN_USE', 'Đây là lịch mẫu mặc định của công ty, hãy chọn lịch mặc định khác trước khi xóa.');
+    await deleteUnlessUsed('Lịch mẫu đang được dùng, không xóa được.', async () => {
+      await repo.deleteScheduleTemplate(id);
+      await audit(actor, 'Xóa lịch mẫu', 'att.setup', id, before, null);
+    });
+  }
+
   async function modeOf(employeeId: number, cached?: Map<number, WorkMode>): Promise<WorkMode> {
     const company = setting<CompanyMode>('att.work_mode');
     if (company !== 'MIXED') return company;
@@ -97,6 +124,9 @@ export function createShiftService() {
     createShift,
     updateShift,
     setShiftStatus,
+    removeShift,
+    removeDayTemplate,
+    removeScheduleTemplate,
     listDayTemplates: repo.listDayTemplates,
     saveDayTemplate,
     setDayTemplateStatus: repo.setDayTemplateStatus,

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { fail } from './errors.ts';
 
 export type Database = PgDatabase<PgQueryResultHKT>;
 
@@ -54,6 +55,18 @@ export function afterCommit(run: () => void) {
   const store = currentTx.getStore();
   if (store) store.committed.push(run);
   else run();
+}
+
+// Xóa một dòng danh mục: dòng đã được bảng khác trỏ tới (khóa ngoại, mã 23503) thì báo IN_USE.
+// Database tự biết dòng đã dùng chưa nên module không phải đọc bảng của module khác (chủ dự án chốt 25/12/2026).
+export async function deleteUnlessUsed(message: string, run: () => Promise<unknown>) {
+  try {
+    await tx(run);
+  } catch (error) {
+    const code = (error as { code?: string; cause?: { code?: string } }).cause?.code ?? (error as { code?: string }).code;
+    if (code === '23503') fail('IN_USE', message);
+    throw error;
+  }
 }
 
 export const first = async <T>(query: PromiseLike<T[]>): Promise<T | undefined> => (await query)[0];

@@ -42,6 +42,13 @@ export function createStaffingService({ core, att }: { core: CoreApi; att: AttAp
     return repo.findRule(id);
   }
 
+  // Ngưỡng chỉ dùng để cảnh báo, không có lịch sử nào trỏ tới nên xóa thẳng.
+  async function removeRule(actor: Actor, id: number) {
+    const before = (await repo.findRule(id)) ?? notFound('Ngưỡng nhân sự');
+    await repo.deleteRule(id);
+    await audit(actor, 'Xóa ngưỡng nhân sự', 'lvo.staffing', id, before, null);
+  }
+
   // --- Vắng mặt ---------------------------------------------------------------
 
   async function absencesIn(employeeIds: number[], from: string, to: string, withShiftChanges: boolean): Promise<Absence[]> {
@@ -172,5 +179,5 @@ export function createStaffingService({ core, att }: { core: CoreApi; att: AttAp
       .flatMap((s) => shiftWindows(s.shift).map((w) => ({ employeeId: s.employeeId, date: s.date, ...w })));
   }
 
-  return { listRules: repo.listRules, createRule, updateRule, impact, warning, calendar, workingWindows };
+  return { listRules: repo.listRules, createRule, updateRule, removeRule, impact, warning, calendar, workingWindows };
 }

@@ -62,10 +62,12 @@ export function createCoreRoutes(c: CoreControllers) {
   router.post('/departments', can('core.department', 'create'), c.org.createDepartment);
   router.put('/departments/:id', can('core.department', 'update'), c.org.updateDepartment);
   router.post('/departments/:id/status', can('core.department', 'update'), c.org.setDepartmentStatus);
+  router.delete('/departments/:id', can('core.department', 'update'), c.org.removeDepartment);
   router.get('/positions', can('core.position'), c.org.listPositions);
   router.post('/positions', can('core.position', 'create'), c.org.createPosition);
   router.put('/positions/:id', can('core.position', 'update'), c.org.updatePosition);
   router.post('/positions/:id/status', can('core.position', 'update'), c.org.setPositionStatus);
+  router.delete('/positions/:id', can('core.position', 'update'), c.org.removePosition);
 
   // CORE-06. Đăng ký trước /employees/:id để "import" không bị hiểu là mã nhân viên.
   router.get('/employees/import/template', can('core.employee', 'create'), c.employee.importTemplate);

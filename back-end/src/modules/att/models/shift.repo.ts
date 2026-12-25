@@ -8,6 +8,7 @@ export type ShiftInput = Omit<typeof attShifts.$inferInsert, 'id' | 'status'>;
 
 export const listShifts = (status?: ActiveStatus) => db().select().from(attShifts).where(status ? eq(attShifts.status, status) : undefined).orderBy(asc(attShifts.code));
 export const findShift = (id: number) => first(db().select().from(attShifts).where(eq(attShifts.id, id)));
+export const deleteShift = (id: number) => db().delete(attShifts).where(eq(attShifts.id, id));
 export const shiftsByIds = (ids: number[]) => db().select().from(attShifts).where(inArray(attShifts.id, ids));
 export const shiftCodeTaken = async (code: string, exceptId?: number) =>
   Boolean(await first(db().select({ id: attShifts.id }).from(attShifts).where(and(eq(attShifts.code, code), exceptId ? ne(attShifts.id, exceptId) : undefined))));
@@ -45,6 +46,7 @@ export async function saveDayTemplate(id: number | null, name: string, shiftIds:
   return templateId;
 }
 export const setDayTemplateStatus = (id: number, status: ActiveStatus) => db().update(attDayTemplates).set({ status }).where(eq(attDayTemplates.id, id));
+export const deleteDayTemplate = (id: number) => db().delete(attDayTemplates).where(eq(attDayTemplates.id, id));
 
 export async function listScheduleTemplates() {
   const rows = await db().select().from(attScheduleTemplates).orderBy(asc(attScheduleTemplates.name));
@@ -52,6 +54,7 @@ export async function listScheduleTemplates() {
   return rows.map((row) => ({ ...row, days: days.filter((d) => d.scheduleId === row.id).map(({ dayIndex, dayTemplateId }) => ({ dayIndex, dayTemplateId })) }));
 }
 export const findScheduleTemplate = async (id: number) => (await listScheduleTemplates()).find((t) => t.id === id);
+export const deleteScheduleTemplate = (id: number) => db().delete(attScheduleTemplates).where(eq(attScheduleTemplates.id, id));
 export const scheduleTemplateNameTaken = async (name: string, exceptId?: number) =>
   Boolean(await first(db().select({ id: attScheduleTemplates.id }).from(attScheduleTemplates).where(and(eq(attScheduleTemplates.name, name), exceptId ? ne(attScheduleTemplates.id, exceptId) : undefined))));
 

@@ -1,5 +1,6 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
+import { deleteUnlessUsed } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import { saveFile, type UploadedFile } from '../../../shared/files.ts';
 import { setting } from '../../../shared/settings.ts';
@@ -91,6 +92,14 @@ export function createOrgService() {
     return repo.findDepartmentView(id);
   }
 
+  async function removeDepartment(actor: Actor, id: number) {
+    const before = (await repo.findDepartment(id)) ?? notFound('Phòng ban');
+    await deleteUnlessUsed('Phòng ban đã có nhân viên, phòng con hoặc dữ liệu khác, chỉ ngừng dùng được.', async () => {
+      await repo.deleteDepartment(id);
+      await audit(actor, 'Xóa phòng ban', 'department', id, before, null);
+    });
+  }
+
   async function createPosition(actor: Actor, data: { name: string; description: string | null }) {
     if (await repo.positionNameTaken(data.name)) fail('VALIDATION', 'Tên chức danh đã tồn tại.');
     const id = await repo.insertPosition(data);
@@ -117,6 +126,14 @@ export function createOrgService() {
     return repo.findPosition(id);
   }
 
+  async function removePosition(actor: Actor, id: number) {
+    const before = (await repo.findPosition(id)) ?? notFound('Chức danh');
+    await deleteUnlessUsed('Chức danh đã có nhân viên hoặc dữ liệu khác, chỉ ngừng dùng được.', async () => {
+      await repo.deletePosition(id);
+      await audit(actor, 'Xóa chức danh', 'position', id, before, null);
+    });
+  }
+
   return {
     company: repo.getCompany,
     updateCompany,
@@ -126,9 +143,11 @@ export function createOrgService() {
     createDepartment,
     updateDepartment,
     setDepartmentStatus,
+    removeDepartment,
     listPositions: repo.listPositions,
     createPosition,
     updatePosition,
     setPositionStatus,
+    removePosition,
   };
 }

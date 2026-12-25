@@ -75,6 +75,7 @@ export async function insertDepartment(data: DepartmentInput & { code: string })
   return row.id;
 }
 export const updateDepartment = (id: number, data: DepartmentInput) => db().update(departments).set(data).where(eq(departments.id, id));
+export const deleteDepartment = (id: number) => db().delete(departments).where(eq(departments.id, id));
 export const setDepartmentStatus = (id: number, status: ActiveStatus) => db().update(departments).set({ status }).where(eq(departments.id, id));
 export const countActiveStaff = async (departmentId: number) =>
   (await db().select({ n: count() }).from(employees).where(and(eq(employees.departmentId, departmentId), ne(employees.status, 'RESIGNED'))))[0].n;
@@ -104,6 +105,7 @@ export async function insertPosition(data: { name: string; description: string |
   return row.id;
 }
 export const updatePosition = (id: number, data: { name: string; description: string | null }) => db().update(positions).set(data).where(eq(positions.id, id));
+export const deletePosition = (id: number) => db().delete(positions).where(eq(positions.id, id));
 export const setPositionStatus = (id: number, status: ActiveStatus) => db().update(positions).set({ status }).where(eq(positions.id, id));
 export const countPositionStaff = async (positionId: number) =>
   (await db().select({ n: count() }).from(employees).where(and(eq(employees.positionId, positionId), ne(employees.status, 'RESIGNED'))))[0].n;

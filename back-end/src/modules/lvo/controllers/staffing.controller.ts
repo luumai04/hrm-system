@@ -23,6 +23,10 @@ export function createStaffingController({ staffing }: { staffing: StaffingServi
     async updateRule(req, res) {
       res.json(await staffing.updateRule(req.user, idParam(req), parse(ruleSchema, req.body)));
     },
+    async removeRule(req, res) {
+      await staffing.removeRule(req.user, idParam(req));
+      res.status(204).end();
+    },
     async impact(req, res) {
       res.json(await staffing.impact(req.user, parse(requestTypeSchema, req.params.type), idParam(req)));
     },

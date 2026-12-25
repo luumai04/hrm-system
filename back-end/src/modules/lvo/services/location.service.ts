@@ -1,5 +1,6 @@
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
+import { deleteUnlessUsed } from '../../../shared/db.ts';
 import { today } from '../../../shared/clock.ts';
 import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import { setting } from '../../../shared/settings.ts';
@@ -50,6 +51,15 @@ export function createLocationService() {
     return repo.findLocation(id);
   }
 
+  async function remove(actor: Actor, id: number) {
+    const before = (await repo.findLocation(id)) ?? notFound('Địa điểm');
+    assertEditable(actor, before.createdBy);
+    await deleteUnlessUsed('Địa điểm đã có yêu cầu Onsite, chỉ ngừng dùng được.', async () => {
+      await repo.deleteLocation(id);
+      await audit(actor, 'Xóa địa điểm', 'lvo.location', id, before, null);
+    });
+  }
+
   // Employee chỉ thấy địa điểm hoạt động (F09.1).
   const list = (actor: Actor, q?: string) => repo.listLocations(q, has(actor, 'lvo.location', 'create') ? undefined : 'ACTIVE');
 
@@ -70,5 +80,5 @@ export function createLocationService() {
     return nearest && nearest.distance <= nearest.site.radius ? { name: nearest.site.name, distance: Math.round(nearest.distance) } : { name: 'Online', distance: null };
   }
 
-  return { list, create, update, setStatus, matchSite, placeOf };
+  return { list, create, update, setStatus, remove, matchSite, placeOf };
 }

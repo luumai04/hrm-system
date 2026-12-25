@@ -53,6 +53,11 @@ export function createOrgController({ org }: { org: ReturnType<typeof createOrgS
       res.json(await org.setDepartmentStatus(req.user, idParam(req), parse(statusSchema, req.body).status));
     },
 
+    async removeDepartment(req, res) {
+      await org.removeDepartment(req.user, idParam(req));
+      res.status(204).end();
+    },
+
     async listPositions(req, res) {
       res.json(await org.listPositions(queryOf(req).status as ActiveStatus | undefined));
     },
@@ -64,6 +69,11 @@ export function createOrgController({ org }: { org: ReturnType<typeof createOrgS
     },
     async setPositionStatus(req, res) {
       res.json(await org.setPositionStatus(req.user, idParam(req), parse(statusSchema, req.body).status));
+    },
+
+    async removePosition(req, res) {
+      await org.removePosition(req.user, idParam(req));
+      res.status(204).end();
     },
   });
 }

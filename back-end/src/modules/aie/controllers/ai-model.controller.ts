@@ -27,6 +27,10 @@ export function createAiModelController({ models }: { models: ModelService }) {
     async activate(req, res) {
       res.json(await models.activate(req.user, idParam(req)));
     },
+    async remove(req, res) {
+      await models.remove(req.user, idParam(req));
+      res.status(204).end();
+    },
     async ops(_req, res) {
       res.json(await models.ops());
     },

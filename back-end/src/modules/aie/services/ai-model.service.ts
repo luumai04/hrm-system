@@ -92,11 +92,19 @@ export function createModelService() {
     return publicModel((await repo.findModel(id))!);
   }
 
+  // Mô hình đang dùng phải chọn mô hình khác trước, để AI không dừng giữa chừng.
+  async function remove(actor: Actor, id: number) {
+    const model = (await repo.findModel(id)) ?? notFound('Mô hình');
+    if (model.active) fail('IN_USE', 'Mô hình đang được dùng, hãy chọn mô hình khác trước khi xóa.');
+    await repo.deleteModel(id);
+    await audit(actor, 'Xóa mô hình AI', 'aie.model', id, { kind: model.kind, name: model.name }, null);
+  }
+
   async function ops() {
     await checkVector();
     const [statuses, errors, averageMs, recent, state] = await Promise.all([repo.statusCounts(), repo.errorCounts(), repo.averageDuration(), repo.recentRuns(), usable()]);
     return { problem: state.problem, pgvector: vectorReady, statuses, errors, averageSeconds: averageMs === null ? null : Math.round(Number(averageMs) / 100) / 10, recent };
   }
 
-  return { list: async () => (await repo.listModels()).map(publicModel), create, update, test, activate, ops, usable, checkVector };
+  return { list: async () => (await repo.listModels()).map(publicModel), create, update, test, activate, remove, ops, usable, checkVector };
 }

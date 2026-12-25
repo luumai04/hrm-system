@@ -295,7 +295,7 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     if (!changed || !job) return;
     const notice = { code: 'NTF-AIE-02', title: `Đánh giá AI lỗi ở vị trí ${job.title}`, body: EVALUATION_ERRORS[code], link: `/tuyen-dung/ho-so/${evaluation.applicationId}` };
     await notifyOwner(job, notice);
-    if (code === 'MSG-AIE-04') await notifier.toRole('ADMIN', { ...notice, body: `Loại lỗi: ${type}`, link: '/he-thong/mo-hinh-ai' });
+    if (code === 'MSG-AIE-04') await notifier.toRole('ADMIN', { ...notice, body: `Loại lỗi: ${type}`, link: '/cau-hinh/mo-hinh-ai' });
   }
 
   // Timeout và thử lại tính theo cả lượt (AIE mục 4); văn bản đã trích và nhóm tiêu chí đã chấm giữ lại nên lần sau không làm lại từ đầu.

@@ -53,6 +53,7 @@ export function createAieRoutes(c: AieControllers) {
   router.put('/aie/models/:id', can('aie.model', 'update'), c.model.update);
   router.post('/aie/models/:id/test', can('aie.model', 'update'), c.model.test);
   router.post('/aie/models/:id/activate', can('aie.model', 'update'), c.model.activate);
+  router.delete('/aie/models/:id', can('aie.model', 'update'), c.model.remove);
   router.get('/aie/ops', can('aie.model'), c.model.ops);
 
   return router;

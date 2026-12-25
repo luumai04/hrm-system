@@ -70,6 +70,7 @@ export function createLvoRoutes(c: LvoControllers) {
   router.post('/lvo/locations', can('lvo.location', 'create'), c.location.create);
   router.put('/lvo/locations/:id', can('lvo.location', 'update'), c.location.update);
   router.post('/lvo/locations/:id/status', can('lvo.location', 'update'), c.location.setStatus);
+  router.delete('/lvo/locations/:id', can('lvo.location', 'update'), c.location.remove);
   router.get('/lvo/geocode', can('lvo.location'), c.location.geocode);
 
   router.get('/lvo/onsite', can('lvo.onsite'), c.onsite.list);
@@ -86,6 +87,7 @@ export function createLvoRoutes(c: LvoControllers) {
   router.get('/lvo/staffing-rules', can('lvo.staffing'), c.staffing.listRules);
   router.post('/lvo/staffing-rules', can('lvo.staffing', 'create'), c.staffing.createRule);
   router.put('/lvo/staffing-rules/:id', can('lvo.staffing', 'update'), c.staffing.updateRule);
+  router.delete('/lvo/staffing-rules/:id', can('lvo.staffing', 'update'), c.staffing.removeRule);
   router.get('/lvo/staffing/:type/:id', c.staffing.impact);
   router.get('/lvo/absence-calendar', can('lvo.leave'), c.staffing.absenceCalendar);
 

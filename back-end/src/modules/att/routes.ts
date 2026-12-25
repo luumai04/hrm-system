@@ -47,12 +47,15 @@ export function createAttRoutes(c: AttControllers) {
   router.post('/att/shifts', can('att.setup', 'create'), c.shift.createShift);
   router.put('/att/shifts/:id', can('att.setup', 'update'), c.shift.updateShift);
   router.post('/att/shifts/:id/status', can('att.setup', 'update'), c.shift.setShiftStatus);
+  router.delete('/att/shifts/:id', can('att.setup', 'update'), c.shift.removeShift);
   router.get('/att/day-templates', c.shift.listDayTemplates);
   router.post('/att/day-templates', can('att.setup', 'create'), c.shift.createDayTemplate);
   router.put('/att/day-templates/:id', can('att.setup', 'update'), c.shift.updateDayTemplate);
+  router.delete('/att/day-templates/:id', can('att.setup', 'update'), c.shift.removeDayTemplate);
   router.get('/att/schedule-templates', can('att.setup'), c.shift.listScheduleTemplates);
   router.post('/att/schedule-templates', can('att.setup', 'create'), c.shift.createScheduleTemplate);
   router.put('/att/schedule-templates/:id', can('att.setup', 'update'), c.shift.updateScheduleTemplate);
+  router.delete('/att/schedule-templates/:id', can('att.setup', 'update'), c.shift.removeScheduleTemplate);
   router.get('/att/work-mode', can('att.setup'), c.shift.workMode);
   router.put('/att/work-mode', can('att.setup', 'update'), c.shift.changeCompanyMode);
   router.put('/att/work-mode/:id', can('att.setup', 'update'), c.shift.changeEmployeeMode);

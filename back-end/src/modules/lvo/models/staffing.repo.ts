@@ -34,6 +34,7 @@ export async function insertRule(data: RuleInput, updatedBy: string) {
   return row;
 }
 export const updateRule = (id: number, data: RuleInput, updatedBy: string) => db().update(staffingRules).set({ ...data, updatedBy, updatedAt: nowStr() }).where(eq(staffingRules.id, id));
+export const deleteRule = (id: number) => db().delete(staffingRules).where(eq(staffingRules.id, id));
 
 // --- Vắng mặt trong khoảng ngày (LVO-05, LVO-06) ------------------------------
 

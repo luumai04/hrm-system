@@ -33,6 +33,10 @@ export function createLocationController({ locations, geocoder }: Deps) {
     async setStatus(req, res) {
       res.json(await locations.setStatus(req.user, idParam(req), parse(statusSchema, req.body).status));
     },
+    async remove(req, res) {
+      await locations.remove(req.user, idParam(req));
+      res.status(204).end();
+    },
     async geocode(req, res) {
       res.json(await geocoder.search(queryOf(req).q ?? ''));
     },

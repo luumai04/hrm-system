@@ -13,6 +13,7 @@ export async function insertModel(values: Pick<typeof aieModels.$inferInsert, 'k
   return row;
 }
 export const updateModel = (id: number, data: Partial<typeof aieModels.$inferInsert>) => db().update(aieModels).set(data).where(eq(aieModels.id, id));
+export const deleteModel = (id: number) => db().delete(aieModels).where(eq(aieModels.id, id));
 export const clearActive = (kind: ModelKind) => db().update(aieModels).set({ active: false }).where(eq(aieModels.kind, kind));
 
 export const enableVector = () => db().execute(sql`CREATE EXTENSION IF NOT EXISTS vector`);

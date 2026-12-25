@@ -522,7 +522,7 @@ test('MSG-AIE-04, NTF-AIE-02: mô hình lỗi sau khi thử lại thì báo HR p
   assert.deepEqual([evaluation.status, evaluation.errorCode, evaluation.errorType], ['FAILED', 'MSG-AIE-04', 'HTTP_503']);
   const notices = await noticesOf('NTF-AIE-02');
   assert.equal(notices.filter((n) => n.body?.includes("Bấm 'Chạy lại'")).length, 1);
-  assert.ok(notices.some((n) => n.body?.includes('HTTP_503') && n.link === '/he-thong/mo-hinh-ai'));
+  assert.ok(notices.some((n) => n.body?.includes('HTTP_503') && n.link === '/cau-hinh/mo-hinh-ai'));
   assert.equal(JSON.stringify(notices).includes('Nguyen'), false);
 
   await aie().pipeline.rerun(await hr(), row.id);

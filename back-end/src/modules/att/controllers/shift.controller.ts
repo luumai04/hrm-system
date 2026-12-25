@@ -53,6 +53,11 @@ export function createShiftController({ shiftService, scheduleService }: { shift
       res.json(await shiftService.setShiftStatus(req.user, idParam(req), parse(statusSchema, req.body).status));
     },
 
+    async removeShift(req, res) {
+      await shiftService.removeShift(req.user, idParam(req));
+      res.status(204).end();
+    },
+
     async listDayTemplates(_req, res) {
       res.json(await shiftService.listDayTemplates());
     },
@@ -63,6 +68,11 @@ export function createShiftController({ shiftService, scheduleService }: { shift
       res.json(await scheduleService.saveDayTemplate(req.user, idParam(req), parse(dayTemplateSchema, req.body)));
     },
 
+    async removeDayTemplate(req, res) {
+      await shiftService.removeDayTemplate(req.user, idParam(req));
+      res.status(204).end();
+    },
+
     async listScheduleTemplates(_req, res) {
       res.json(await shiftService.listScheduleTemplates());
     },
@@ -71,6 +81,11 @@ export function createShiftController({ shiftService, scheduleService }: { shift
     },
     async updateScheduleTemplate(req, res) {
       res.json(await scheduleService.saveScheduleTemplate(req.user, idParam(req), parse(scheduleTemplateSchema, req.body)));
+    },
+
+    async removeScheduleTemplate(req, res) {
+      await shiftService.removeScheduleTemplate(req.user, idParam(req));
+      res.status(204).end();
     },
 
     async workMode(_req, res) {
