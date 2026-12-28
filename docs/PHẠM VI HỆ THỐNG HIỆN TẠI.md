@@ -216,7 +216,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 - **[Bổ sung] Tinh chỉnh chấm điểm (15/12 đến 16/12/2026), sau khi chạy thật với Gemini và so với bộ đáp án 10 CV:** ngành hoặc vai trò gần tối đa "Một phần"; kỹ năng mềm phải có việc làm cụ thể làm bằng chứng; số năm kinh nghiệm do code cộng từ các mục đúng vai trò, không tính thực tập trừ khi tiêu chí ghi rõ; tiêu chí bắt buộc hoặc trọng số từ 15% chấm riêng, tiêu chí ưu tiên còn lại gộp tối đa 4 tiêu chí một lượt gọi để giảm số lượt; bảng quy đổi mặc định Vượt 100, Đáp ứng 80, Một phần 40; cảnh báo HR khi CV có câu lệnh nhắm vào AI, CV dạng ảnh scan, không thấy họ tên.
 - **[Thay đổi] Quy tắc chấm (chủ dự án chốt 28/12/2026), áp dụng cho mọi vị trí:**
   - **AI tìm bằng chứng, hệ thống xếp mức:** AI chỉ ra dòng CV, các mục đã làm, con số và công cụ; hệ thống đếm, so với mốc rồi chốt mức. Lý do ghi rõ khi một quy tắc làm đổi mức.
-  - **Bằng chứng:** chỉ có tên trong mục kỹ năng hoặc giới thiệu thì tối đa "Một phần"; "Vượt" phải có số liệu, chứng chỉ hoặc vai trò dẫn dắt; số năm tự khai dài hơn mốc thời gian trên CV thì không được "Vượt".
+  - **Bằng chứng:** chỉ có tên trong mục kỹ năng hoặc giới thiệu thì tối đa "Một phần"; "Vượt" phải có số liệu, chứng chỉ, vai trò dẫn dắt, hoặc đủ số năm khi mức Vượt ghi mốc số năm; số năm tự khai dài hơn mốc thời gian trên CV thì không được "Vượt".
   - **Tương đương:** công cụ cùng loại tính như công cụ JD nêu, trừ khi JD bắt buộc đúng công cụ; mọi nhánh chuyên môn của nghề đều tính kinh nghiệm.
   - **Điểm:** "Đáp ứng một phần" là 50 điểm. Mốc số lượng do AI đề xuất được nhận từ 90%, mốc JD ghi rõ thì giữ đúng.
   - **Đổi tiêu chí** không tự chấm lại; HR chọn hồ sơ cần chấm lại.

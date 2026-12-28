@@ -79,6 +79,21 @@ test('Quy tắc 4: Vượt phải có số liệu, chứng chỉ hoặc vai trò
   assert.equal(decide('CPA', { level: 'EXCEEDS', evidenceLines: [13] }, { experience: short }).level, 'EXCEEDS');
 });
 
+test('Quy tắc 4: mức Vượt ghi mốc số năm thì số năm đi làm trên CV là căn cứ, không đòi thêm số liệu', () => {
+  const level = 'Đã làm kế toán ở 1 trong các mảng: sản xuất, bán lẻ. Vượt: Có từ 3 năm làm kế toán mảng sản xuất. Một phần: Mảng dịch vụ.';
+  const cv = CV.toSpliced(1, 1, 'Kế toán mảng sản xuất');
+  const domain = (experience: typeof EXPERIENCE, change: Partial<ModelDecision> = {}) => decide(level, { level: 'EXCEEDS', evidenceLines: [6], ...change }, { cv, experience });
+  assert.equal(domain([job('Kế toán kho', 2021, 2023)]).level, 'EXCEEDS');
+  assert.equal(domain([job('Kế toán kho', 2022, 2023)]).level, 'MEETS');
+  // Mô hình chỉ ra mục đúng mảng thì chỉ cộng các mục đó; thực tập và mục không ghi năm không được cộng.
+  const mixed = [job('Kế toán bán lẻ', 2017, 2021), job('Kế toán kho', 2022, 2023)];
+  assert.equal(domain(mixed, { relevantExperience: [2] }).level, 'MEETS');
+  assert.equal(domain([job('Thực tập kế toán', 2019, 2023)]).level, 'MEETS');
+  // Không nâng mức mô hình đã xếp, và CV khai số năm mâu thuẫn vẫn tối đa Đáp ứng.
+  assert.equal(domain([job('Kế toán kho', 2016, 2023)], { level: 'MEETS' }).level, 'MEETS');
+  assert.equal(decide(level, { level: 'EXCEEDS', evidenceLines: [6] }, { experience: [job('Kế toán kho', 2020, 2023)] }).level, 'MEETS');
+});
+
 test('Quy tắc 5: tên công cụ phải có trên CV; công cụ đa dụng quy đổi phải kèm việc đã làm', () => {
   assert.equal(decide('Đã dùng Bravo', { level: 'MEETS', evidenceLines: [7], tools: [{ name: 'Bravo', line: 7 }] }).level, 'PARTIAL');
   const excel = { level: 'MEETS', evidenceLines: [7], tools: [{ name: 'Excel', line: 7 }] } as const;

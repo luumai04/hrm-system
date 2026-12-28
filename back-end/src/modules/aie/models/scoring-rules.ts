@@ -1,4 +1,4 @@
-import { claimedYearsConflict, evidenceOf, experienceDecision, proposedNumbers, settleLevel, type ExperiencePeriod, type MatchLevel } from './policy.ts';
+import { claimedYearsConflict, evidenceOf, experienceDecision, proposedNumbers, settleLevel, workMonths, type ExperiencePeriod, type MatchLevel } from './policy.ts';
 
 // Chốt 28/12/2026 (aie-10): mô hình chỉ tìm bằng chứng và đọc số trên CV, code quyết định mức theo các quy tắc cố định dưới đây.
 // Mức bị đổi thì lý do ghi rõ quy tắc đã áp dụng để HR kiểm tra.
@@ -161,7 +161,11 @@ export function decideCriterion(criterion: Criterion, decision: ModelDecision, {
     const certified = cited.some((n) => sections[n - 1] === 'CERT');
     const working = cited.filter((n) => !listedOnly(n)).map((n) => lines[n - 1]);
     const manyTools = new Set(tools.filter((t) => !listedOnly(t.line)).map((t) => t.name.toLowerCase())).size >= 2;
-    if (!proven && !certified && !manyTools && !working.some((line) => hasFigure(line) || LEADERSHIP.test(line))) cap('MEETS', 'chưa có số liệu, chứng chỉ hoặc vai trò dẫn dắt làm căn cứ cho mức Vượt');
+    // Mức Vượt ghi mốc số năm ("từ 3 năm trong mảng Fintech"): đủ số năm đi làm là căn cứ. Mô hình không chỉ ra mục KN thì cộng mọi mục.
+    const years = Number(/(\d+)\s*năm/iu.exec(exceeds)?.[1] ?? Infinity);
+    const own = experience.filter((_, i) => !decision.relevantExperience.length || decision.relevantExperience.includes(i + 1));
+    const enoughYears = workMonths(own, month) >= years * 12;
+    if (!proven && !certified && !manyTools && !enoughYears && !working.some((line) => hasFigure(line) || LEADERSHIP.test(line))) cap('MEETS', 'chưa có số liệu, chứng chỉ, vai trò dẫn dắt hoặc đủ số năm làm căn cứ cho mức Vượt');
     if (!certified && claimedYearsConflict(lines.join('\n'), experience, month)) cap('MEETS', 'số năm kinh nghiệm tự khai dài hơn các mốc thời gian trên CV');
   }
 
