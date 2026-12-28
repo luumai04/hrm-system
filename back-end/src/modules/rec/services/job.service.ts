@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { nowStr } from '../../../shared/clock.ts';
@@ -30,7 +31,7 @@ export function createJobService({ events, notifier, closeOpenApplications }: De
     const request = (await repo.findRequest(requestId)) ?? notFound('Yêu cầu tuyển dụng');
     if (request.status !== 'APPROVED') fail('VALIDATION', 'Chỉ mở vị trí từ yêu cầu tuyển dụng đã duyệt.');
     if ((await repo.allocatedQuantity(requestId, exceptJobId)) + quantity > request.quantity) {
-      fail('VALIDATION', `Tổng số lượng các vị trí vượt số lượng của yêu cầu tuyển dụng (${request.quantity}).`);
+      fail('VALIDATION', t('Tổng số lượng các vị trí vượt số lượng của yêu cầu tuyển dụng ({quantity}).', { quantity: request.quantity }));
     }
   }
 
@@ -54,7 +55,7 @@ export function createJobService({ events, notifier, closeOpenApplications }: De
     const inherited = request ? await repo.requestCriteriaOf(request.id) : [];
     if (inherited.length) await replaceCriteria(row, inherited.map(({ name, groupName, level, weight, kind, interviewOnly }) => ({ name, groupName, level, weight, kind, interviewOnly })));
     await audit(actor, 'Tạo vị trí tuyển dụng', 'rec.job', row.id, null, data);
-    if (request) await notifier.toEmployees([request.createdById], { code: 'NTF-REC-02', title: `Vị trí ${row.title} đã được mở từ yêu cầu tuyển dụng của bạn` });
+    if (request) await notifier.toEmployees([request.createdById], () => ({ code: 'NTF-REC-02', title: t('Vị trí {title} đã được mở từ yêu cầu tuyển dụng của bạn', { title: row.title }) }));
     return row;
   }
 
@@ -86,7 +87,7 @@ export function createJobService({ events, notifier, closeOpenApplications }: De
       await audit(actor, 'Đổi trạng thái vị trí', 'rec.job', id, job.status, status);
       if (action === 'CLOSE' && job.requestId) {
         const request = await repo.findRequest(job.requestId);
-        await notifier.toEmployees([request?.createdById], { code: 'NTF-REC-02', title: `Vị trí ${job.title} đã đóng` });
+        await notifier.toEmployees([request?.createdById], () => ({ code: 'NTF-REC-02', title: t('Vị trí {title} đã đóng', { title: job.title }) }));
       }
       return repo.findJob(id);
     });
@@ -96,7 +97,7 @@ export function createJobService({ events, notifier, closeOpenApplications }: De
   async function tellRequestCreator(job: RecJob, what: string) {
     if (!job.requestId || job.status === 'DRAFT') return;
     const request = await repo.findRequest(job.requestId);
-    await notifier.toEmployees([request?.createdById], { code: 'NTF-REC-15', title: `Vị trí ${job.title} ${what}`, body: `Vị trí mở từ yêu cầu tuyển dụng ${request?.code}.`, link: '/tuyen-dung/vi-tri' });
+    await notifier.toEmployees([request?.createdById], () => ({ code: 'NTF-REC-15', title: t('Vị trí {title} {what}', { title: job.title, what }), body: t('Vị trí mở từ yêu cầu tuyển dụng {code}.', { code: request?.code }), link: '/tuyen-dung/vi-tri' }));
   }
 
   // Mỗi lần đổi bộ tiêu chí là một phiên bản mới; AIE nghe sự kiện để chấm lại (BR-REC-03, BR-AIE-10).
@@ -139,7 +140,7 @@ export function createJobService({ events, notifier, closeOpenApplications }: De
   // Câu hỏi chung: chép vào mọi phiếu phỏng vấn của vị trí khi HR giao phiếu (chốt 13/12/2026).
   async function saveQuestions(actor: Actor, jobId: number, items: { question: string; expected: string | null }[]) {
     (await repo.findJob(jobId)) ?? notFound('Vị trí');
-    if (items.length > MAX_JOB_QUESTIONS) fail('VALIDATION', `Tối đa ${MAX_JOB_QUESTIONS} câu hỏi chung.`);
+    if (items.length > MAX_JOB_QUESTIONS) fail('VALIDATION', t('Tối đa {MAX_JOB_QUESTIONS} câu hỏi chung.', { MAX_JOB_QUESTIONS }));
     await tx(() => repo.replaceJobQuestions(jobId, items));
     await audit(actor, 'Sửa câu hỏi chung', 'rec.criteria', jobId, null, items);
     return repo.jobQuestions(jobId);

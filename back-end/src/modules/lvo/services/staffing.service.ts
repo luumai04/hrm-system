@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { dm, eachDay } from '../../../shared/clock.ts';
@@ -141,7 +142,7 @@ export function createStaffingService({ core, att }: { core: CoreApi; att: AttAp
     for (const department of departments) {
       for (const day of department.days) {
         const shift = day.shifts.find((s) => s.warn);
-        if (shift) return `Thiếu người: ${dm(day.date)} ca ${shift.code} còn ${shift.remaining}/${shift.min} người`;
+        if (shift) return t('Thiếu người: {date} ca {code} còn {remaining}/{min} người', { date: dm(day.date), code: shift.code, remaining: shift.remaining, min: shift.min });
       }
     }
     return null;
@@ -149,7 +150,7 @@ export function createStaffingService({ core, att }: { core: CoreApi; att: AttAp
 
   // LVO-06: Employee thấy phòng ban mình, Manager thêm team, HR và Ban giám đốc cả công ty (lọc được theo phòng ban).
   async function calendar(actor: Actor, filter: { from: string; to: string; departmentId?: number }) {
-    if (eachDay(filter.from, filter.to).length > MAX_CALENDAR_DAYS) fail('VALIDATION', `Xem tối đa ${MAX_CALENDAR_DAYS} ngày.`);
+    if (eachDay(filter.from, filter.to).length > MAX_CALENDAR_DAYS) fail('VALIDATION', t('Xem tối đa {MAX_CALENDAR_DAYS} ngày.', { MAX_CALENDAR_DAYS }));
     const scope = await scopeIds(actor, 'lvo.leave');
     const own = actor.departmentId ? await core.activeIdsInDepartments([actor.departmentId]) : [];
     let ids = scope === null ? (await core.activeEmployees()).map((e) => e.id) : [...new Set([...scope, ...own])];

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { round2 } from '../../../shared/clock.ts';
 import { createStateMachine } from '../../../shared/state-machine.ts';
 
@@ -90,12 +91,12 @@ export interface CriterionInput {
 
 // BR-REC-03: 1 đến 20 tiêu chí, tên duy nhất, tổng trọng số 100.
 export function criteriaProblem(items: { name: string; weight: number; interviewOnly?: boolean }[]) {
-  if (!items.length || items.length > 20) return 'Bộ tiêu chí gồm 1 đến 20 tiêu chí.';
-  if (new Set(items.map((i) => i.name.trim().toLowerCase())).size !== items.length) return 'Tên tiêu chí phải khác nhau.';
+  if (!items.length || items.length > 20) return t('Bộ tiêu chí gồm 1 đến 20 tiêu chí.');
+  if (new Set(items.map((i) => i.name.trim().toLowerCase())).size !== items.length) return t('Tên tiêu chí phải khác nhau.');
   const total = items.reduce((sum, i) => sum + i.weight, 0);
-  if (total !== 100) return `Tổng trọng số hiện là ${total}%, phải bằng 100%.`;
+  if (total !== 100) return t('Tổng trọng số hiện là {total}%, phải bằng 100%.', { total });
   // Chốt 13/12/2026: AI chấm CV trên các tiêu chí không có cờ "Chỉ PV", nên phải còn ít nhất một tiêu chí như vậy.
-  return items.every((i) => i.interviewOnly) ? 'Cần ít nhất 1 tiêu chí đánh giá được từ CV (không đánh dấu "Chỉ PV").' : null;
+  return items.every((i) => i.interviewOnly) ? t('Cần ít nhất 1 tiêu chí đánh giá được từ CV (không đánh dấu "Chỉ PV").') : null;
 }
 
 // BR-REC-10.
@@ -117,11 +118,11 @@ export const scorecardCoverage = (items: ScoreItem[]) => ({ rated: rated(items).
 // Chốt 13/12/2026: mỗi điểm phải có ghi chú bằng chứng; phiếu nộp phải đủ kết luận.
 export function scorecardProblem(items: (ScoreItem & { criterionName: string; note: string | null })[], comment: string | null, recommendation: string | null) {
   const missing = items.find((i) => i.score === null && !i.unrated);
-  if (missing) return `Chưa chấm tiêu chí "${missing.criterionName}". Chọn điểm 1–5 hoặc "Chưa đánh giá được".`;
+  if (missing) return t('Chưa chấm tiêu chí "{criterionName}". Chọn điểm 1–5 hoặc "Chưa đánh giá được".', { criterionName: missing.criterionName });
   const noNote = rated(items).find((i) => !i.note?.trim());
-  if (noNote) return `Tiêu chí "${noNote.criterionName}" cần ghi chú dẫn chứng cho điểm đã chấm.`;
-  if (!comment?.trim()) return 'Vui lòng nhập nhận xét chung.';
-  if (!recommendation) return 'Vui lòng chọn đề xuất.';
+  if (noNote) return t('Tiêu chí "{criterionName}" cần ghi chú dẫn chứng cho điểm đã chấm.', { criterionName: noNote.criterionName });
+  if (!comment?.trim()) return t('Vui lòng nhập nhận xét chung.');
+  if (!recommendation) return t('Vui lòng chọn đề xuất.');
   return null;
 }
 const averageScore = (scores: number[]) => (scores.length ? round2(scores.reduce((sum, s) => sum + s, 0) / scores.length) : null);
@@ -266,7 +267,7 @@ export function recruitmentReport(apps: ReportApplication[], history: { applicat
     avgDaysToHire: daysToHire(apps),
     funnel: FUNNEL.map((stage) => {
       const count = apps.filter((a) => passed(a, stage)).length;
-      return { stage, label: STAGE_LABELS[stage], count, rate: rate(count, apps.length) };
+      return { stage, label: t(STAGE_LABELS[stage]), count, rate: rate(count, apps.length) };
     }),
     offers: { sent: offers.length, accepted: offerCount('ACCEPTED'), declined: offerCount('DECLINED'), expired: offerCount('EXPIRED'), pending: offerCount('SENT'), acceptRate: rate(offerCount('ACCEPTED'), answered) },
     sources: [...bySource.entries()]

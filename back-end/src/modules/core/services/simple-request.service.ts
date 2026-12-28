@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { fail } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
@@ -27,7 +28,7 @@ interface SimpleRequestKind {
 }
 
 // Đơn đề xuất: mua thiết bị, công tác phí, đào tạo...
-const PROPOSAL: SimpleRequestKind = { type: 'proposal', fn: 'core.proposal', title: 'Đơn đề xuất', resultLabel: 'Đề xuất', notice: 'NTF-CORE-10', prefix: 'DX', repo: proposalRepo };
+const PROPOSAL: SimpleRequestKind = { type: 'proposal', fn: 'core.proposal', title: 'Đơn đề xuất', resultLabel: 'Đề xuất@@đơn', notice: 'NTF-CORE-10', prefix: 'DX', repo: proposalRepo };
 // Dịch vụ nhân sự (chủ dự án chốt 22/12/2026): giấy xác nhận, thiết bị, tài khoản, bảo hiểm, hành chính; HR xử lý việc thật ngoài hệ thống.
 const HR_SERVICE: SimpleRequestKind = { type: 'hr-service', fn: 'core.hr_service', title: 'Yêu cầu dịch vụ nhân sự', resultLabel: 'Yêu cầu dịch vụ', notice: 'NTF-CORE-11', prefix: 'DV', repo: hrServiceRepo };
 
@@ -36,7 +37,7 @@ export type SimpleRequestService = ReturnType<typeof createSimpleRequestService>
 function createSimpleRequestService(notifier: Notifier, { type, fn, title, resultLabel, notice, prefix, repo }: SimpleRequestKind) {
   const lower = title.charAt(0).toLowerCase() + title.slice(1);
   const result = (r: SimpleRequest, outcome: string, body?: string) =>
-    notifier.toEmployees([r.employeeId], { code: notice, title: `${resultLabel} ${r.code} ${outcome}`, body, link: LINK, email: true });
+    notifier.toEmployees([r.employeeId], () => ({ code: notice, title: `${t(resultLabel)} ${r.code} ${t(outcome)}`, body, link: LINK, email: true }));
 
   const flow = createApprovalFlow<SimpleRequest>(
     {
@@ -74,7 +75,7 @@ function createSimpleRequestService(notifier: Notifier, { type, fn, title, resul
     return flow.submit(actor, sent, {
       prefix,
       insert: (code) => repo.insert({ title: subject, reason, requestTypeId, code, employeeId }),
-      notice: () => ({ code: notice, title: `Có ${lower} chờ duyệt`, body: `${actor.name}: ${subject}`, link: '/don-tu', email: true }),
+      notice: () => () => ({ code: notice, title: t('Có {title} chờ duyệt', { title: t(title).toLowerCase() }), body: `${actor.name}: ${subject}`, link: '/don-tu', email: true }),
       log: { action: `Gửi ${lower}`, detail: { title: subject } },
     });
   }

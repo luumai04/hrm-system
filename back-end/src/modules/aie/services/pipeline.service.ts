@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { t } from '../../../shared/i18n/index.ts';
 import { readCv, UnreadableFile } from '../../../shared/adapters/cv-reader.ts';
 import { chatJson, embed, ModelError, type ModelEndpoint } from '../../../shared/adapters/llm.ts';
 import type { Actor } from '../../../shared/actor.ts';
@@ -221,7 +222,7 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
   async function notifyDone(job: RecJob) {
     const minutes = Math.floor(Date.parse(`${nowStr().replace(' ', 'T')}Z`) / 60000 / NOTICE_WINDOW_MINUTES);
     if (await claimOnce('aie.done', `${job.id}:${minutes}`)) {
-      await notifyOwner(job, { code: 'NTF-AIE-01', title: `Đã có kết quả đánh giá AI cho vị trí ${job.title}`, link: `/tuyen-dung/vi-tri/${job.id}?view=table` });
+      await notifyOwner(job, () => ({ code: 'NTF-AIE-01', title: t('Đã có kết quả đánh giá AI cho vị trí {title}', { title: job.title }), link: `/tuyen-dung/vi-tri/${job.id}?view=table` }));
     }
   }
 
@@ -292,9 +293,9 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     const changed = await repo.updateIfStatus(evaluation.id, 'PROCESSING', { status: evaluationMachine.next('PROCESSING', 'ERROR'), errorCode: code, errorType: type, finishedAt: nowStr() });
     const job = await rec.findJob(evaluation.jobId);
     if (!changed || !job) return;
-    const notice = { code: 'NTF-AIE-02', title: `Đánh giá AI lỗi ở vị trí ${job.title}`, body: EVALUATION_ERRORS[code], link: `/tuyen-dung/ho-so/${evaluation.applicationId}` };
+    const notice = () => ({ code: 'NTF-AIE-02', title: t('Đánh giá AI lỗi ở vị trí {title}', { title: job.title }), body: EVALUATION_ERRORS[code], link: `/tuyen-dung/ho-so/${evaluation.applicationId}` });
     await notifyOwner(job, notice);
-    if (code === 'MSG-AIE-04') await notifier.toRole('ADMIN', { ...notice, body: `Loại lỗi: ${type}`, link: '/cau-hinh/mo-hinh-ai' });
+    if (code === 'MSG-AIE-04') await notifier.toRole('ADMIN', () => ({ ...notice(), body: t('Loại lỗi: {type}', { type }), link: '/cau-hinh/mo-hinh-ai' }));
   }
 
   // Timeout và thử lại tính theo cả lượt (AIE mục 4); văn bản đã trích và nhóm tiêu chí đã chấm giữ lại nên lần sau không làm lại từ đầu.

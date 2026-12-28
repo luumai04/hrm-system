@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { dm, dmy, my, today } from '../../../shared/clock.ts';
@@ -25,8 +26,8 @@ export function createConfirmationService({ timesheet, notifier }: { timesheet: 
   const people = async (actor: Actor, period: Period) => (await timesheet.list(actor, { from: period.startDate, to: period.endDate })).filter((r) => r.standard > 0);
 
   function assertWindow(period: Period) {
-    if (period.status === 'CLOSED') fail('VALIDATION', `Kỳ công ${my(period.startDate)} đã chốt.`);
-    if (!confirmationOpen(period, today())) fail('VALIDATION', `Đợt xác nhận bảng công kỳ ${my(period.startDate)} chưa mở hoặc đã hết hạn.`);
+    if (period.status === 'CLOSED') fail('VALIDATION', t('Kỳ công {startDate} đã chốt.', { startDate: my(period.startDate) }));
+    if (!confirmationOpen(period, today())) fail('VALIDATION', t('Đợt xác nhận bảng công kỳ {startDate} chưa mở hoặc đã hết hạn.', { startDate: my(period.startDate) }));
   }
 
   async function progress(actor: Actor, periodId: number) {
@@ -72,13 +73,13 @@ export function createConfirmationService({ timesheet, notifier }: { timesheet: 
     await audit(actor, extend ? 'Đổi hạn xác nhận bảng công' : 'Mở xác nhận bảng công', 'att.closing', periodId, period.confirmDeadline, { deadline });
     const state = await progress(actor, periodId);
     const targets = state.rows.filter((r) => !extend || r.status === 'WAITING').map((r) => r.employeeId);
-    await notifier.toEmployees(targets, {
+    await notifier.toEmployees(targets, () => ({
       code: 'NTF-ATT-07',
-      title: `Bảng công kỳ ${my(period.startDate)} chờ bạn xác nhận`,
-      body: `Hạn xác nhận ${dmy(deadline)}. Quá hạn mà chưa xác nhận thì coi như bạn đồng ý.`,
+      title: t('Bảng công kỳ {startDate} chờ bạn xác nhận', { startDate: my(period.startDate) }),
+      body: t('Hạn xác nhận {deadline}. Quá hạn mà chưa xác nhận thì coi như bạn đồng ý.', { deadline: dmy(deadline) }),
       link: CONFIRM_LINK,
       email: true,
-    });
+    }));
     return state;
   }
 
@@ -86,13 +87,13 @@ export function createConfirmationService({ timesheet, notifier }: { timesheet: 
     const state = await progress(actor, periodId);
     assertWindow(state.period);
     const targets = state.rows.filter((r) => r.status === 'WAITING').map((r) => r.employeeId);
-    await notifier.toEmployees(targets, {
+    await notifier.toEmployees(targets, () => ({
       code: 'NTF-ATT-07',
-      title: `Nhắc: xác nhận bảng công kỳ ${my(state.period.startDate)}`,
-      body: `Hạn xác nhận ${dmy(state.deadline!)}.`,
+      title: t('Nhắc: xác nhận bảng công kỳ {startDate}', { startDate: my(state.period.startDate) }),
+      body: t('Hạn xác nhận {deadline}.', { deadline: dmy(state.deadline!) }),
       link: CONFIRM_LINK,
       email: true,
-    });
+    }));
     return { count: targets.length };
   }
 
@@ -136,15 +137,15 @@ export function createConfirmationService({ timesheet, notifier }: { timesheet: 
     assertWindow(period);
     if (await repo.findConfirmation(periodId, employeeId)) fail('VALIDATION', 'Bạn đã xác nhận bảng công kỳ này.');
     const dates = [...new Set(input.dates)].sort();
-    if (dates.some((d) => d < period.startDate || d > period.endDate)) fail('VALIDATION', `Chỉ chọn ngày trong kỳ ${dmy(period.startDate)} – ${dmy(period.endDate)}.`);
+    if (dates.some((d) => d < period.startDate || d > period.endDate)) fail('VALIDATION', t('Chỉ chọn ngày trong kỳ {startDate} – {endDate}.', { startDate: dmy(period.startDate), endDate: dmy(period.endDate) }));
     const row = await repo.insertFeedback({ periodId, employeeId, dates, content: input.content });
     await audit(actor, 'Báo sai bảng công', 'att.timesheet', row.id, null, { periodId, dates, content: input.content });
-    await notifier.toRole('HR', {
+    await notifier.toRole('HR', () => ({
       code: 'NTF-ATT-08',
-      title: `${actor.name} báo sai bảng công kỳ ${my(period.startDate)}`,
+      title: t('{name} báo sai bảng công kỳ {startDate}', { name: actor.name, startDate: my(period.startDate) }),
       body: `${dates.map(dm).join(', ')}: ${input.content}`,
       link: REVIEW_LINK,
-    });
+    }));
     return row;
   }
 
@@ -153,7 +154,7 @@ export function createConfirmationService({ timesheet, notifier }: { timesheet: 
     if (feedback.status !== 'OPEN') fail('VALIDATION', 'Phản hồi này đã được xử lý.');
     await repo.resolveFeedback(feedbackId, reply, actor.name);
     await audit(actor, 'Xử lý phản hồi bảng công', 'att.closing', feedbackId, 'OPEN', { reply });
-    await notifier.toEmployees([feedback.employeeId], { code: 'NTF-ATT-09', title: 'HR đã xử lý phản hồi bảng công của bạn', body: reply, link: CONFIRM_LINK });
+    await notifier.toEmployees([feedback.employeeId], () => ({ code: 'NTF-ATT-09', title: t('HR đã xử lý phản hồi bảng công của bạn'), body: reply, link: CONFIRM_LINK }));
     return repo.findFeedback(feedbackId);
   }
 

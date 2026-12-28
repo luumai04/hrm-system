@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { chatJson } from '../../../shared/adapters/llm.ts';
 import { fail } from '../../../shared/errors.ts';
 import { setting } from '../../../shared/settings.ts';
@@ -12,7 +13,7 @@ const SUGGESTION_MAX = 15;
 export function createJdService({ models }: { models: ModelService }) {
   async function ask<T>(run: (llm: UsableModel, signal: AbortSignal) => Promise<T>) {
     const state = await models.usable();
-    if (state.problem !== null) fail('VALIDATION', `Chưa dùng được AI: ${state.problem}`);
+    if (state.problem !== null) fail('VALIDATION', t('Chưa dùng được AI: {problem}', { problem: t(state.problem) }));
     return askModel((signal) => run(state.llm, signal)).catch(modelFailed);
   }
 
@@ -54,9 +55,9 @@ export function createJdService({ models }: { models: ModelService }) {
     const parts = { description: dropBiased(reply.description.trim()), requirements: dropBiased(reply.requirements.trim()), benefits: dropBiased(reply.benefits.trim()) };
     const issues = reply.issues.map((i) => i.trim()).filter(Boolean).slice(0, 9);
     // Báo HR câu đã bỏ (lấy câu của bản nháp), trừ khi AI đã tự báo.
-    const dropped = [...new Set([jd.description, jd.requirements, jd.benefits].flatMap((t) => biasedSentences(t ?? '')))];
+    const dropped = [...new Set([jd.description, jd.requirements, jd.benefits].flatMap((item) => biasedSentences(item ?? '')))];
     const removed = dropped.length ? dropped : Object.values(parts).flatMap((p) => p.removed);
-    if (removed.length && !issues.some(isBiased)) issues.push(`Đã bỏ khỏi JD: ${removed.map((r) => `"${r}"`).join('; ')} vì không được dùng tuổi, giới tính, ngoại hình, hôn nhân, quê quán để chọn ứng viên.`);
+    if (removed.length && !issues.some(isBiased)) issues.push(t('Đã bỏ khỏi JD: {removed} vì không được dùng tuổi, giới tính, ngoại hình, hôn nhân, quê quán để chọn ứng viên.', { removed: removed.map((r) => `"${r}"`).join('; ') }));
     return { description: parts.description.text, requirements: parts.requirements.text, benefits: parts.benefits.text, issues };
   }
 

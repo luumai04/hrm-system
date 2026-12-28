@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { dmy, today } from '../../../shared/clock.ts';
@@ -109,7 +110,7 @@ export function createDocumentService({ announcements }: { announcements: Announ
     if (doc.status !== 'ACTIVE') fail('VALIDATION', 'Văn bản đã ngừng áp dụng. Hãy áp dụng lại trước khi thêm phiên bản.');
     assertFile(file);
     const [latest] = await repo.versionsOf(id);
-    if (latest && input.effectiveDate < latest.effectiveDate) fail('VALIDATION', `Ngày hiệu lực của phiên bản mới phải từ ${dmy(latest.effectiveDate)} trở đi.`);
+    if (latest && input.effectiveDate < latest.effectiveDate) fail('VALIDATION', t('Ngày hiệu lực của phiên bản mới phải từ {effectiveDate} trở đi.', { effectiveDate: dmy(latest.effectiveDate) }));
     return tx(async () => {
       const fileId = await saveFile(actor, file, FILE_TYPE, id);
       const version = await repo.insertVersion({ documentId: id, version: (latest?.version ?? 0) + 1, fileId, effectiveDate: input.effectiveDate, note: input.note, uploadedBy: actor.name });

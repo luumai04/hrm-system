@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { t } from '../../../shared/i18n/index.ts';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { dmy, nowStr, today } from '../../../shared/clock.ts';
@@ -28,6 +29,8 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 const linkOf = (token: string) => `${process.env.APP_URL || ''}/ung-vien/offer/${token}`;
 const money = (value: number) => `${value.toLocaleString('vi-VN')} đồng/tháng (gross)`;
 
+const said = (value: number) => t('{amount} đồng/tháng (gross)', { amount: value.toLocaleString('vi-VN') });
+
 type OfferRequest = RecOffer & { employeeId: number; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' };
 
 export type OfferService = ReturnType<typeof createOfferService>;
@@ -44,7 +47,7 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
   const departmentOf = async (offer: RecOffer) => (await applicationOf(offer.applicationId)).job.departmentId;
   const tellDrafter = async (offer: RecOffer, title: string, body: string | null) => {
     const { application } = await applicationOf(offer.applicationId);
-    await notifier.toEmployees([offer.draftedById!], { code: 'NTF-REC-11', title: `${title}: ${application.fullName}`, body, link: `/tuyen-dung/ho-so/${offer.applicationId}`, email: true });
+    await notifier.toEmployees([offer.draftedById!], () => ({ code: 'NTF-REC-11', title: `${t(title)}: ${application.fullName}`, body, link: `/tuyen-dung/ho-so/${offer.applicationId}`, email: true }));
   };
 
   const flow = createApprovalFlow<OfferRequest>(
@@ -67,8 +70,8 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
           employeeId: offer.draftedById!,
           code: `OF${offer.id}`,
           employeeName: candidateName,
-          title: `Thư mời nhận việc ${jobTitle}`,
-          detail: `Lương ${money(offer.salary!)}${offer.probationSalary ? `, thử việc ${money(offer.probationSalary)}` : ''}. ${OFFER_CONTRACTS[offer.contractType]}, nhận việc ${dmy(offer.startDate)}. Người soạn: ${offer.draftedBy}`,
+          title: t('Thư mời nhận việc {jobTitle}', { jobTitle }),
+          detail: t('Lương {salary}{probation}. {contract}, nhận việc {startDate}. Người soạn: {draftedBy}', { salary: said(offer.salary!), probation: offer.probationSalary ? t(', thử việc {salary}', { salary: said(offer.probationSalary) }) : '', contract: t(OFFER_CONTRACTS[offer.contractType]), startDate: dmy(offer.startDate), draftedBy: offer.draftedBy }),
           reason: offer.note,
           createdAt: offer.createdAt,
           link: `/tuyen-dung/ho-so/${offer.applicationId}`,
@@ -118,7 +121,7 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
       const request = asRequest(row);
       if (!(await core.currentApprovers('offer', request)).length) fail('VALIDATION', 'Chưa có ai duyệt được thư này. Hãy đặt trưởng phòng cho phòng đang tuyển hoặc sửa quy trình duyệt thư mời nhận việc.');
       await audit(actor, 'Gửi duyệt thư mời nhận việc', 'rec.pipeline', applicationId, null, { offerId: row.id, startDate: input.startDate, deadline: input.deadline });
-      await flow.notifySubmitted(request, { code: 'NTF-REC-10', title: `Thư mời nhận việc chờ bạn duyệt: ${application.fullName}, ${job.title}`, link: '/', email: true });
+      await flow.notifySubmitted(request, () => ({ code: 'NTF-REC-10', title: t('Thư mời nhận việc chờ bạn duyệt: {fullName}, {title}', { fullName: application.fullName, title: job.title }), link: '/', email: true }));
       return publicFields(row);
     });
   }
@@ -203,7 +206,7 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
     const status = offerMachine.next(offer.status, input.accept ? 'ACCEPT' : 'DECLINE');
     const { application, job } = await applicationOf(offer.applicationId);
     const candidate: Actor = { ...SYSTEM, name: `${application.fullName} (ứng viên)` };
-    let stageNote = '';
+    let stageNote = () => '';
     await tx(async () => {
       await repo.updateOffer(offer.id, { status, responseNote: input.note, respondedAt: nowStr() });
       await audit(candidate, input.accept ? 'Ứng viên nhận việc' : 'Ứng viên từ chối thư mời nhận việc', 'rec.pipeline', offer.applicationId, offer.status, { status, note: input.note });
@@ -215,23 +218,23 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
         await pipeline().move(candidate, offer.applicationId, 'HIRED');
       } catch (error) {
         if (!(error instanceof AppError)) throw error;
-        stageNote = ` Chưa chuyển được sang Đã tuyển: ${error.message}`;
+        stageNote = () => ` ${t('Chưa chuyển được sang Đã tuyển: {message}', { message: t(error.message) })}`;
       }
     }
-    await notifier.toRole('HR', {
+    await notifier.toRole('HR', () => ({
       code: 'NTF-REC-07',
-      title: `${application.fullName} ${input.accept ? 'đã nhận' : 'đã từ chối'} thư mời nhận việc ${job.title}`,
-      body: `${input.note ?? ''}${stageNote}`.trim() || null,
+      title: t('{fullName} {answer} thư mời nhận việc {title}', { fullName: application.fullName, answer: input.accept ? t('đã nhận') : t('đã từ chối'), title: job.title }),
+      body: `${input.note ?? ''}${stageNote()}`.trim() || null,
       link: `/tuyen-dung/ho-so/${offer.applicationId}`,
       email: true,
-    });
+    }));
     return publicView(token);
   }
 
   async function expire(offer: RecOffer) {
     await repo.updateOffer(offer.id, { status: offerMachine.next(offer.status, 'EXPIRE') });
     const { application, job } = await applicationOf(offer.applicationId);
-    await notifier.toRole('HR', { code: 'NTF-REC-08', title: `Thư mời nhận việc của ${application.fullName} (${job.title}) đã hết hạn chưa phản hồi`, link: `/tuyen-dung/ho-so/${offer.applicationId}` });
+    await notifier.toRole('HR', () => ({ code: 'NTF-REC-08', title: t('Thư mời nhận việc của {fullName} ({title}) đã hết hạn chưa phản hồi', { fullName: application.fullName, title: job.title }), link: `/tuyen-dung/ho-so/${offer.applicationId}` }));
   }
 
   async function expireOverdue() {

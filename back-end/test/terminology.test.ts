@@ -18,7 +18,7 @@ const OLD_TERMS: [RegExp, string][] = [
   [/mẫu khung giờ|lịch mẫu/iu, 'Mẫu ca trong ngày, Mẫu lịch làm việc'],
   [/mở chốt/iu, 'Mở lại kỳ công'],
   [/khử trùng|quân số|chế độ làm việc/iu, 'xem bảng thuật ngữ'],
-  [/xuất bản/iu, 'Công bố'],
+  [/xuất bản(?!g)/iu, 'Công bố'],
   [/cho nghỉ việc/iu, 'Xác nhận nghỉ việc'],
   [/phép chuyển năm|phép năm cũ|tạm giữ|khả dụng/iu, 'xem bảng thuật ngữ'],
   [/nhu cầu tuyển|phiếu phỏng vấn|bằng chứng|ngày nhận việc/iu, 'xem bảng thuật ngữ'],

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { addDays, eachDay, round2, today } from '../../../shared/clock.ts';
 import { setting } from '../../../shared/settings.ts';
@@ -65,7 +66,7 @@ export function createLeaveReportService({ core, att, balance }: { core: CoreApi
     // Nghỉ thật và làm việc ngoài văn phòng (loại tính là đi làm như làm từ xa, đào tạo; Onsite) là hai mục riêng.
     const leave = tally(year);
     const away = tally(year);
-    for (const r of await leaveRepo.approvedDaysByMonth(year, ids)) (r.work ? away : leave).add(Number(r.month), r.code, r.name, r.days, r.employeeId);
+    for (const r of await leaveRepo.approvedDaysByMonth(year, ids)) (r.work ? away : leave).add(Number(r.month), r.code, t(r.name), r.days, r.employeeId);
 
     // Onsite tính theo ngày làm việc của từng người tham gia (ngày nghỉ, lễ không tính).
     const typeOf = await att.dayTypeResolver(`${year}-01-01`, `${year}-12-31`);
@@ -73,7 +74,7 @@ export function createLeaveReportService({ core, att, balance }: { core: CoreApi
       const from = m.fromDate < `${year}-01-01` ? `${year}-01-01` : m.fromDate;
       const to = m.toDate > `${year}-12-31` ? `${year}-12-31` : m.toDate;
       for (const date of eachDay(from, to)) {
-        if (typeOf(date) === 'WORK' || typeOf(date) === 'MAKEUP') away.add(Number(date.slice(5, 7)), ONSITE.code, ONSITE.name, 1, m.employeeId);
+        if (typeOf(date) === 'WORK' || typeOf(date) === 'MAKEUP') away.add(Number(date.slice(5, 7)), ONSITE.code, t(ONSITE.name), 1, m.employeeId);
       }
     }
 

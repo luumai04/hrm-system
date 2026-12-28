@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { t } from '../../../shared/i18n/index.ts';
 import { fail } from '../../../shared/errors.ts';
 import { checkFiles } from '../../../shared/files.ts';
 import { controller, dateStr, id, idParam, optionalId, pageOf, parse, queryOf, reason, sendExcel } from '../../../shared/http.ts';
@@ -36,7 +37,7 @@ const IMPORT_MAX_MB = 5;
 
 function checkImportFile(file: Express.Multer.File | undefined) {
   if (!file) fail('FILE', 'Vui lòng chọn tệp.');
-  if (!/\.(xlsx|csv)$/i.test(file.originalname) || file.size > IMPORT_MAX_MB * 1024 * 1024) fail('FILE', `Tệp phải là .xlsx hoặc .csv, tối đa ${IMPORT_MAX_MB} MB.`);
+  if (!/\.(xlsx|csv)$/i.test(file.originalname) || file.size > IMPORT_MAX_MB * 1024 * 1024) fail('FILE', t('Tệp phải là .xlsx hoặc .csv, tối đa {IMPORT_MAX_MB} MB.', { IMPORT_MAX_MB }));
   return { buffer: file.buffer, name: file.originalname };
 }
 

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { diffDays, dmy, lastDayOfMonth, minutesBetween, nowStr, toMin, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
@@ -40,7 +41,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
       return r.status === 'PENDING' || `${r.date} ${r.startTime}:00` > nowStr();
     },
     pending: async (ids) =>
-      (await repo.pendingOtFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: 'Làm thêm giờ', detail: `${dmy(r.request.date)}, ${r.request.startTime}–${r.request.endTime}${r.request.makeupDate ? `, làm bù cho ngày ${dmy(r.request.makeupDate)}` : ''}` })),
+      (await repo.pendingOtFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: t('Làm thêm giờ'), detail: `${dmy(r.request.date)}, ${r.request.startTime}–${r.request.endTime}${r.request.makeupDate ? t(', làm bù cho ngày {makeupDate}', { makeupDate: dmy(r.request.makeupDate) }) : ''}` })),
     pendingInRange: repo.pendingOtInRange,
     async afterApprove(r) {
       await processing.processDays(r.employeeId, [r.date]);
@@ -71,41 +72,41 @@ export function createOtService({ core, calendar, periods, processing, notifier 
   const hours = (minutes: number) => Math.round((minutes / 60) * 10) / 10;
 
   const limitViolation = (scope: string, used: number, extra: number, maxHours: number) =>
-    used + extra > maxHours * 60 ? { code: 'MSG-ATT-04', message: `Vượt giới hạn giờ làm thêm ${scope}: đã có ${hours(used)} giờ, tối đa ${maxHours} giờ` } : null;
+    used + extra > maxHours * 60 ? { code: 'MSG-ATT-04', message: t('Vượt giới hạn giờ làm thêm {scope}: đã có {used} giờ, tối đa {maxHours} giờ', { scope, used: hours(used), maxHours }) } : null;
 
   // BR-ATT-15.
   const rules: Rule<OtContext>[] = [
     (c) => (toMin(c.endTime) <= toMin(c.startTime) ? { code: 'VALIDATION', message: 'Giờ kết thúc phải sau giờ bắt đầu.' } : null),
-    (c) => (minutesOf(c) < setting<number>('att.ot_min') ? { code: 'VALIDATION', message: `Thời lượng làm thêm tối thiểu ${setting('att.ot_min')} phút.` } : null),
+    (c) => (minutesOf(c) < setting<number>('att.ot_min') ? { code: 'VALIDATION', message: t('Thời lượng làm thêm tối thiểu {n} phút.', { n: setting('att.ot_min') }) } : null),
     (c) => {
       if (!setting<boolean>('att.ot_pre_approval')) return null;
       const late = minutesBetween(`${c.date} ${c.startTime}:00`, nowStr()) > 0 && diffDays(c.date, today()) > setting<number>('att.ot_late_days');
-      return late ? { code: 'VALIDATION', message: `Đơn làm thêm giờ phải tạo trước giờ bắt đầu hoặc tối đa ${setting('att.ot_late_days')} ngày sau.` } : null;
+      return late ? { code: 'VALIDATION', message: t('Đơn làm thêm giờ phải tạo trước giờ bắt đầu hoặc tối đa {n} ngày sau.', { n: setting('att.ot_late_days') }) } : null;
     },
     async (c) => {
       const overlaps = (s: { startTime: string; endTime: string }) => c.startTime < s.endTime && s.startTime < c.endTime;
       const shift = (await schedule.effectiveShifts(c.employeeId, c.date)).find(overlaps);
-      return shift ? { code: 'MSG-ATT-04', message: `Thời gian làm thêm trùng ca ${shift.code} (${shift.startTime}–${shift.endTime}).` } : null;
+      return shift ? { code: 'MSG-ATT-04', message: t('Thời gian làm thêm trùng ca {code} ({startTime}–{endTime}).', { code: shift.code, startTime: shift.startTime, endTime: shift.endTime }) } : null;
     },
     async (c) => {
       const clash = (await repo.otOfDay(c.employeeId, c.date)).find((r) => c.startTime < r.endTime && r.startTime < c.endTime);
-      return clash ? { code: 'MSG-ATT-04', message: `Thời gian làm thêm trùng đơn ${clash.code}.` } : null;
+      return clash ? { code: 'MSG-ATT-04', message: t('Thời gian làm thêm trùng đơn {code}.', { code: clash.code }) } : null;
     },
     async (c) => {
       const type = await calendar.dayType(c.date);
       const key = type === 'WORK' || type === 'MAKEUP' ? 'att.ot_limit_workday' : 'att.ot_limit_offday';
-      return limitViolation('ngày', await repo.otMinutesInRange(c.employeeId, c.date, c.date), minutesOf(c), setting(key));
+      return limitViolation(t('ngày@@giới hạn'), await repo.otMinutesInRange(c.employeeId, c.date, c.date), minutesOf(c), setting(key));
     },
     async (c) => {
       const year = Number(c.date.slice(0, 4));
       const month = Number(c.date.slice(5, 7));
       const start = `${c.date.slice(0, 7)}-01`;
       const end = `${c.date.slice(0, 7)}-${String(lastDayOfMonth(year, month)).padStart(2, '0')}`;
-      return limitViolation('tháng', await repo.otMinutesInRange(c.employeeId, start, end), minutesOf(c), (await limitsOf(c.employeeId)).month);
+      return limitViolation(t('tháng@@giới hạn'), await repo.otMinutesInRange(c.employeeId, start, end), minutesOf(c), (await limitsOf(c.employeeId)).month);
     },
     async (c) => {
       const year = c.date.slice(0, 4);
-      return limitViolation('năm', await repo.otMinutesInRange(c.employeeId, `${year}-01-01`, `${year}-12-31`), minutesOf(c), (await limitsOf(c.employeeId)).year);
+      return limitViolation(t('năm@@giới hạn'), await repo.otMinutesInRange(c.employeeId, `${year}-01-01`, `${year}-12-31`), minutesOf(c), (await limitsOf(c.employeeId)).year);
     },
   ];
 
@@ -119,7 +120,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     if (periods.rangeOf(date).start !== periods.rangeOf(input.date).start) fail('VALIDATION', 'Ngày làm bù phải cùng kỳ công với ngày làm thêm.');
     if (date > today()) fail('VALIDATION', 'Ngày làm bù phải là ngày đã qua.');
     await periods.assertOpen(date);
-    if (!(await processing.lateEarlyMinutes(self, date))) fail('VALIDATION', `Ngày ${dmy(date)} không có phút đi muộn, về sớm để làm bù.`);
+    if (!(await processing.lateEarlyMinutes(self, date))) fail('VALIDATION', t('Ngày {date} không có phút đi muộn, về sớm để làm bù.', { date: dmy(date) }));
   }
 
   // F15.1: Manager tạo cho nhân viên Team thì duyệt luôn; tạo cho mình vẫn chờ người duyệt.

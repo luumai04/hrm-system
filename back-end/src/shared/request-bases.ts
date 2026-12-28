@@ -23,7 +23,7 @@ type Preset = 'hasForm' | 'typeName' | 'recruitment';
 const base = (row: Omit<RequestBase, Preset> & Partial<Pick<RequestBase, Preset>>): RequestBase => ({ hasForm: true, typeName: 'CUSTOM', recruitment: false, ...row });
 
 export const REQUEST_BASES = {
-  leave: base({ label: 'Đơn nghỉ', shortLabel: 'Nghỉ', group: 'ABSENCE', path: '/lvo/leave' }),
+  leave: base({ label: 'Đơn nghỉ', shortLabel: 'Nghỉ@@đơn', group: 'ABSENCE', path: '/lvo/leave' }),
   ot: base({ label: 'Đơn làm thêm giờ', shortLabel: 'Làm thêm giờ', group: 'ATTENDANCE', path: '/att/ot' }),
   adjustment: base({ label: 'Điều chỉnh chấm công', shortLabel: 'Điều chỉnh chấm công', group: 'ATTENDANCE', path: '/att/adjustments' }),
   'shift-change': base({ label: 'Đổi ca', shortLabel: 'Đổi ca', group: 'ATTENDANCE', path: '/att/shift-changes' }),
@@ -33,7 +33,7 @@ export const REQUEST_BASES = {
   profile: base({ label: 'Cập nhật hồ sơ', shortLabel: 'Cập nhật hồ sơ', group: 'HR', path: '/profile-requests', hasForm: false }),
   offer: base({ label: 'Thư mời nhận việc', shortLabel: 'Thư mời nhận việc', group: 'HR', path: '/rec/offers', hasForm: false, recruitment: true }),
   'hiring-request': base({ label: 'Yêu cầu tuyển dụng', shortLabel: 'Yêu cầu tuyển dụng', group: 'HR', path: '/rec/requests', hasForm: false, recruitment: true }),
-  proposal: base({ label: 'Đơn đề xuất', shortLabel: 'Đề xuất', group: 'PROPOSAL', path: '/proposals', typeName: 'ALWAYS' }),
+  proposal: base({ label: 'Đơn đề xuất', shortLabel: 'Đề xuất@@đơn', group: 'PROPOSAL', path: '/proposals', typeName: 'ALWAYS' }),
   'hr-service': base({ label: 'Dịch vụ nhân sự', shortLabel: 'Dịch vụ nhân sự', group: 'HR', path: '/hr-services', typeName: 'ALWAYS' }),
 };
 

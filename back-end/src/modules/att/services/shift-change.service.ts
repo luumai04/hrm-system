@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { addDays, dm, today } from '../../../shared/clock.ts';
 import { fail } from '../../../shared/errors.ts';
@@ -61,10 +62,10 @@ export function createShiftChangeService({ core, absence, periods, processing, s
 
   // BR-ATT-06, xét từng ngày đổi theo thứ tự, dừng ở vi phạm đầu tiên.
   const dayRules: Rule<{ employeeId: number; date: string }>[] = [
-    (c) => (c.date < addDays(today(), setting('att.shift_change_deadline')) ? { code: 'VALIDATION', message: `Ngày ${dm(c.date)} đã quá hạn tạo yêu cầu đổi ca.` } : null),
-    async (c) => ((await repo.shiftChangeOnDate(c.employeeId, c.date)) ? { code: 'MSG-ATT-05', message: `Ngày ${dm(c.date)} đã có yêu cầu đổi ca đang chờ hoặc đã duyệt.` } : null),
-    async (c) => (!(await schedule.effectiveShifts(c.employeeId, c.date)).length ? { code: 'VALIDATION', message: `Ngày ${dm(c.date)} chưa có lịch làm việc.` } : null),
-    async (c) => ((await absence.absencesOn(c.employeeId, c.date)).some((a) => a.session === 'ALL') ? { code: 'VALIDATION', message: `Ngày ${dm(c.date)} đã có đơn nghỉ cả ngày được duyệt.` } : null),
+    (c) => (c.date < addDays(today(), setting('att.shift_change_deadline')) ? { code: 'VALIDATION', message: t('Ngày {date} đã quá hạn tạo yêu cầu đổi ca.', { date: dm(c.date) }) } : null),
+    async (c) => ((await repo.shiftChangeOnDate(c.employeeId, c.date)) ? { code: 'MSG-ATT-05', message: t('Ngày {date} đã có yêu cầu đổi ca đang chờ hoặc đã duyệt.', { date: dm(c.date) }) } : null),
+    async (c) => (!(await schedule.effectiveShifts(c.employeeId, c.date)).length ? { code: 'VALIDATION', message: t('Ngày {date} chưa có lịch làm việc.', { date: dm(c.date) }) } : null),
+    async (c) => ((await absence.absencesOn(c.employeeId, c.date)).some((a) => a.session === 'ALL') ? { code: 'VALIDATION', message: t('Ngày {date} đã có đơn nghỉ cả ngày được duyệt.', { date: dm(c.date) }) } : null),
   ];
 
   // Ngày đổi, mẫu khung giờ mới và lý do lưu ở bảng riêng của đơn; trường HR thêm nằm trong bản chụp theo phiên bản form.

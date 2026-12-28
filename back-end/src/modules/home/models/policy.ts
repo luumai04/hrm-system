@@ -1,11 +1,12 @@
 import { addDays, diffDays, dmy, round2 } from '../../../shared/clock.ts';
+import { t } from '../../../shared/i18n/index.ts';
 
 export type AlertKind = 'OT_MONTH' | 'OT_YEAR' | 'STREAK' | 'CARRY';
 
 export interface OverloadAlert {
   employeeId: number;
   kind: AlertKind;
-  text: string;
+  text: () => string;
   // Khóa để chỉ báo một lần cho mỗi lần chạm ngưỡng (tháng, năm, chuỗi ngày, năm phép).
   key: string;
 }
@@ -44,19 +45,19 @@ export function overloadAlerts(input: AlertInput): OverloadAlert[] {
     const month = round2((input.otMonth.get(id) ?? 0) / 60);
     const year = round2((input.otYear.get(id) ?? 0) / 60);
     if (limits.month && month >= (limits.month * limits.percent) / 100) {
-      alerts.push({ employeeId: id, kind: 'OT_MONTH', text: `Làm thêm tháng này ${month}/${limits.month} giờ`, key: `ot-month:${today.slice(0, 7)}:${id}` });
+      alerts.push({ employeeId: id, kind: 'OT_MONTH', text: () => t('Làm thêm tháng này {used}/{max} giờ', { used: month, max: limits.month }), key: `ot-month:${today.slice(0, 7)}:${id}` });
     }
     if (limits.year && year >= (limits.year * limits.percent) / 100) {
-      alerts.push({ employeeId: id, kind: 'OT_YEAR', text: `Làm thêm năm nay ${year}/${limits.year} giờ`, key: `ot-year:${today.slice(0, 4)}:${id}` });
+      alerts.push({ employeeId: id, kind: 'OT_YEAR', text: () => t('Làm thêm năm nay {used}/{max} giờ', { used: year, max: limits.year }), key: `ot-year:${today.slice(0, 4)}:${id}` });
     }
     const streak = workStreak(input.workedDates.get(id) ?? new Set(), today);
     if (input.streakDays && streak.length >= input.streakDays) {
-      alerts.push({ employeeId: id, kind: 'STREAK', text: `Đã làm ${streak.length} ngày liền không nghỉ`, key: `streak:${streak.start}:${id}` });
+      alerts.push({ employeeId: id, kind: 'STREAK', text: () => t('Đã làm {n} ngày liền không nghỉ', { n: streak.length }), key: `streak:${streak.start}:${id}` });
     }
   }
   for (const c of input.carry) {
     if (!input.employeeIds.includes(c.employeeId) || !c.expiry) continue;
-    alerts.push({ employeeId: c.employeeId, kind: 'CARRY', text: `Còn ${round2(c.remaining)} ngày phép năm trước, hết hạn ${dmy(c.expiry)}`, key: `carry:${c.expiry}:${c.employeeId}` });
+    alerts.push({ employeeId: c.employeeId, kind: 'CARRY', text: () => t('Còn {n} ngày phép năm trước, hết hạn {date}', { n: round2(c.remaining), date: dmy(c.expiry!) }), key: `carry:${c.expiry}:${c.employeeId}` });
   }
   return alerts;
 }

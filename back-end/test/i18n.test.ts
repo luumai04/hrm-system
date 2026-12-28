@@ -3,10 +3,12 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { eq } from 'drizzle-orm';
+import ExcelJS from 'exceljs';
 import { createApp } from '../src/app.ts';
 import { db } from '../src/shared/db.ts';
 import { t } from '../src/shared/i18n/index.ts';
 import { runInLanguage } from '../src/shared/language.ts';
+import { settingsOf } from '../src/shared/settings.ts';
 import { emailOutbox, notifications } from '../src/shared/schema.ts';
 import { users } from '../src/modules/core/models/schema.ts';
 import { actorOf, boot, closeDb, orgFixture } from './helpers.ts';
@@ -55,7 +57,7 @@ test('Hàm dịch: điền tham số, số ít và số nhiều, từ trùng ch�
   runInLanguage('en', () => {
     assert.equal(t('{n} đơn chờ duyệt', { n: 1 }), '1 pending request');
     assert.equal(t('{n} đơn chờ duyệt', { n: 2 }), '2 pending requests');
-    assert.equal(t('Công@@menu'), 'Attendance');
+    assert.equal(t('Công@@menu'), 'Timesheet');
   });
   assert.equal(t('Công@@menu'), 'Công');
 });
@@ -90,4 +92,56 @@ test('Một thông báo gửi hai người khác ngôn ngữ thì mỗi người
   const mail = await db().select().from(emailOutbox).where(eq(emailOutbox.toEmail, 'staff@test.vn'));
   assert.equal(mail.at(-1)!.subject, '1 pending request');
   assert.equal((await db().select().from(users).where(eq(users.id, hr.id!)))[0].language, 'vi');
+});
+
+const speaking = async (email: string, language: 'vi' | 'en') => {
+  await db().update(users).set({ language }).where(eq(users.email, email));
+  return actorOf(email);
+};
+const titlesOf = async (id: number) => (await db().select().from(notifications).where(eq(notifications.userId, id))).map((r) => r.title);
+
+test('Đơn gửi bằng tiếng Việt, người duyệt dùng tiếng Anh: thông báo và hộp duyệt của người duyệt là tiếng Anh, chữ người gửi nhập giữ nguyên', async () => {
+  const staff = await speaking('staff@test.vn', 'vi');
+  const manager = await speaking('manager@test.vn', 'en');
+  const { workflows, proposals } = c.modules.core.services;
+  const type = (await workflows.listTypes()).find((item) => item.name === 'Mua thiết bị')!;
+  await proposals.create(staff, { requestTypeId: type.id, answers: { title: 'Mua máy tính', reason: 'Máy cũ hỏng', amount: 5000000 } });
+  assert.ok((await titlesOf(manager.id!)).includes('New proposal awaiting approval'));
+  const rows = await runInLanguage('en', () => c.modules.home.services.home.inbox(manager));
+  assert.deepEqual([rows[0].title, rows[0].detail], ['Equipment purchase', 'Mua máy tính']);
+});
+
+test('Lỗi nghiệp vụ có tham số theo ngôn ngữ người gọi', async () => {
+  const wrong = () => c.modules.core.services.workforceReport.report(actor, '2020-01-01', '2026-12-31');
+  const actor = await speaking('hr@test.vn', 'vi');
+  await assert.rejects(wrong, /Chọn khoảng tối đa/);
+  await assert.rejects(runInLanguage('en', wrong), /Select a range of at most \d+ months/);
+});
+
+test('Excel theo ngôn ngữ người xuất; tệp mẫu nhập nhân viên tiếng Anh điền giá trị tiếng Anh thì đọc được', async () => {
+  const { imports } = c.modules.core.services;
+  const sheet = async (buffer: Buffer) => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as never);
+    return workbook.worksheets[0];
+  };
+  assert.equal((await sheet(await imports.template())).getRow(1).getCell(1).value, 'Họ và tên *');
+  const template = await runInLanguage('en', async () => sheet(await imports.template()));
+  assert.equal(template.name, 'Employees');
+  assert.equal(template.getRow(1).getCell(2).value, 'Gender * (Male/Female/Other)');
+
+  const row = ['Trần An', 'Female', '01/02/1995', '0901234599', 'an.tran@test.vn', '05/01/2026', 'KT', 'Lập trình viên', '', 'Probation', '', 'Part-time'];
+  const file = (cells: string[]) => ({ buffer: Buffer.from(`header\n${cells.join(',')}`), name: 'nv.csv' });
+  const done = await imports.preview(file(row));
+  assert.deepEqual([done.okCount, done.errors], [1, []]);
+  const bad = await runInLanguage('en', () => imports.preview(file(row.with(1, 'abc'))));
+  assert.equal(bad.errors[0].error, 'Invalid Gender: abc');
+});
+
+test('Cấu hình và danh mục chức năng hiện theo ngôn ngữ, giá trị đang lưu không đổi', async () => {
+  const label = () => settingsOf('att').find((s) => s.key === 'att.weekly_off')!;
+  const english = runInLanguage('en', label);
+  assert.deepEqual([label().label, english.label], ['Ngày nghỉ hằng tuần', 'Weekly days off']);
+  assert.deepEqual(english.value, label().value);
+  assert.ok(runInLanguage('en', () => c.modules.core.services.accounts.functions()).some((fn) => fn.name === 'Timesheet'));
 });

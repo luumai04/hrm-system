@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { addDays, dm, dmy, my, today, weekday } from '../../../shared/clock.ts';
 import { forbidden } from '../../../shared/errors.ts';
@@ -156,7 +157,7 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     }
     for (const [id, { count, offer }] of byApprover) {
       // Thư mời nhận việc không nằm ở trang Đơn từ nên mở Trang đầu.
-      await notifier.toEmployees([id], { code: 'NTF-ATT-06', title: `${count} yêu cầu chờ duyệt quá 2 ngày làm việc`, link: offer ? '/' : '/don-tu', email: true });
+      await notifier.toEmployees([id], () => ({ code: 'NTF-ATT-06', title: t('{count} yêu cầu chờ duyệt quá 2 ngày làm việc', { count }), link: offer ? '/' : '/don-tu', email: true }));
     }
   }
 
@@ -170,21 +171,21 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     if (has(actor, 'att.adjustment', 'create')) {
       const missing = await att.missingShifts(id);
       if (missing.length) {
-        const shown = missing.slice(0, 4).map((m) => `${dm(m.date)} ca ${m.shiftCode}`).join(', ');
-        items.push({ kind: 'missing', title: `${missing.length} ca thiếu chấm công chưa điều chỉnh`, detail: missing.length > 4 ? `${shown} và ${missing.length - 4} ca khác` : shown, link: '/cham-cong/cua-toi' });
+        const shown = missing.slice(0, 4).map((m) => t('{date} ca {shiftCode}', { date: dm(m.date), shiftCode: m.shiftCode })).join(', ');
+        items.push({ kind: 'missing', title: t('{n} ca thiếu chấm công chưa điều chỉnh', { n: missing.length }), detail: missing.length > 4 ? t('{shown} và {n} ca khác', { shown, n: missing.length - 4 }) : shown, link: '/cham-cong/cua-toi' });
       }
     }
     if (has(actor, 'att.timesheet')) {
       for (const c of (await att.myConfirmations(actor)).filter((c) => c.windowOpen && c.status === 'WAITING')) {
-        items.push({ kind: 'confirm', title: `Xác nhận bảng công kỳ ${my(c.period.startDate)}`, detail: `Hạn ${dmy(c.deadline!)}; quá hạn coi như đồng ý`, link: '/cham-cong/cua-toi' });
+        items.push({ kind: 'confirm', title: t('Xác nhận bảng công kỳ {startDate}', { startDate: my(c.period.startDate) }), detail: t('Hạn {deadline}; quá hạn coi như đồng ý', { deadline: dmy(c.deadline!) }), link: '/cham-cong/cua-toi' });
       }
     }
     for (const { row: item, needsInfo } of await core.withProgress(await collect([id]))) {
-      if (needsInfo) items.push({ kind: 'supplement', title: `${item.title} cần bổ sung thông tin`, detail: item.detail, link: '/don-tu?xem=cua-toi' });
+      if (needsInfo) items.push({ kind: 'supplement', title: t('{title} cần bổ sung thông tin', { title: item.title }), detail: item.detail, link: '/don-tu?xem=cua-toi' });
     }
     if (has(actor, 'rec.evaluation', 'create')) {
       const cards = await rec.pendingScorecards(id);
-      if (cards.length) items.push({ kind: 'scorecard', title: `${cards.length} phiếu đánh giá phỏng vấn chưa nộp`, detail: cards.slice(0, 3).map((c) => `${c.candidateName}, ${c.name}`).join('; '), link: '/tuyen-dung/phong-van' });
+      if (cards.length) items.push({ kind: 'scorecard', title: t('{n} phiếu đánh giá phỏng vấn chưa nộp', { n: cards.length }), detail: cards.slice(0, 3).map((c) => `${c.candidateName}, ${c.name}`).join('; '), link: '/tuyen-dung/phong-van' });
     }
     return items;
   }
@@ -223,7 +224,7 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     const scope = await scopeIds(actor, 'att.result');
     const active = (await core.activeEmployees()).filter((e) => !scope || scope.includes(e.id));
     const people = new Map((await core.employeesByIds(active.map((e) => e.id))).map((e) => [e.id, e]));
-    return (await computeAlerts(active.map((e) => e.id))).map(({ key: _key, ...a }) => ({ ...a, fullName: people.get(a.employeeId)?.fullName ?? '', departmentName: people.get(a.employeeId)?.departmentName ?? '' }));
+    return (await computeAlerts(active.map((e) => e.id))).map(({ key: _key, ...a }) => ({ ...a, text: a.text(), fullName: people.get(a.employeeId)?.fullName ?? '', departmentName: people.get(a.employeeId)?.departmentName ?? '' }));
   }
 
   // Báo nhân viên và quản lý trực tiếp một lần khi vừa chạm ngưỡng (quyết định của chủ dự án).
@@ -233,8 +234,8 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     for (const alert of await computeAlerts(active.map((e) => e.id))) {
       if (!(await firstTime(alert.key))) continue;
       const person = byId.get(alert.employeeId)!;
-      await notifier.toEmployees([alert.employeeId], { code: 'NTF-SHR-04', title: `Cảnh báo: ${alert.text}`, link: '/' });
-      if (person.managerId) await notifier.toEmployees([person.managerId], { code: 'NTF-SHR-04', title: `${person.fullName}: ${alert.text}`, link: '/' });
+      await notifier.toEmployees([alert.employeeId], () => ({ code: 'NTF-SHR-04', title: t('Cảnh báo: {text}', { text: alert.text() }), link: '/' }));
+      if (person.managerId) await notifier.toEmployees([person.managerId], () => ({ code: 'NTF-SHR-04', title: `${person.fullName}: ${alert.text()}`, link: '/' }));
     }
   }
 

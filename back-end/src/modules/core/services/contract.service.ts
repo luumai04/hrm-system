@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { diffDays, dmy, today } from '../../../shared/clock.ts';
@@ -25,7 +26,7 @@ export interface ContractInput {
 type ContractRow = Awaited<ReturnType<typeof repo.listContracts>>[number];
 
 const CONTRACT_FILE = { types: ATTACHMENT.types, maxMb: 10 };
-const period = (c: Pick<Contract, 'startDate' | 'endDate'>) => `${dmy(c.startDate)} đến ${c.endDate ? dmy(c.endDate) : 'không thời hạn'}`;
+const period = (c: Pick<Contract, 'startDate' | 'endDate'>) => t('{startDate} đến {endDate}', { startDate: dmy(c.startDate), endDate: c.endDate ? dmy(c.endDate) : t('không thời hạn') });
 
 export type ContractService = ReturnType<typeof createContractService>;
 
@@ -56,11 +57,11 @@ export function createContractService({ notifier }: { notifier: Notifier }) {
     if (input.type === 'INDEFINITE' && input.endDate) fail('VALIDATION', 'Hợp đồng không xác định thời hạn không có ngày hết hạn.');
     if (input.type !== 'INDEFINITE' && !input.endDate) fail('VALIDATION', 'Vui lòng nhập ngày hết hạn.');
     if (input.endDate && input.endDate < input.startDate) fail('VALIDATION', 'Ngày hết hạn phải từ ngày hiệu lực trở đi.');
-    if (input.startDate < employee.joinDate) fail('VALIDATION', `Ngày hiệu lực phải từ ngày vào làm ${dmy(employee.joinDate)} trở đi.`);
-    if (await repo.findByNumber(input.number, current?.id)) fail('VALIDATION', `Số hợp đồng ${input.number} đã tồn tại.`);
+    if (input.startDate < employee.joinDate) fail('VALIDATION', t('Ngày hiệu lực phải từ ngày vào làm {joinDate} trở đi.', { joinDate: dmy(employee.joinDate) }));
+    if (await repo.findByNumber(input.number, current?.id)) fail('VALIDATION', t('Số hợp đồng {number} đã tồn tại.', { number: input.number }));
     const others = (await repo.contractsOf(input.employeeId)).filter((c) => c.id !== current?.id);
     const clash = others.find((c) => contractsOverlap(c, { ...input, terminatedDate: current?.terminatedDate ?? null }));
-    if (clash) fail('VALIDATION', `Trùng thời gian với hợp đồng ${clash.number} (${period(clash)}).`);
+    if (clash) fail('VALIDATION', t('Trùng thời gian với hợp đồng {number} ({clash}).', { number: clash.number, clash: period(clash) }));
   }
 
   // Hợp đồng không phải thử việc có hiệu lực thì hồ sơ thành Chính thức (quyết định của chủ dự án), vì Loại nhân viên quyết định quyền dùng phép năm.
@@ -107,7 +108,7 @@ export function createContractService({ notifier }: { notifier: Notifier }) {
   async function terminate(actor: Actor, id: number, { date, reason }: { date: string; reason: string }) {
     const current = (await repo.findContract(id)) ?? notFound('Hợp đồng');
     if (current.terminatedDate) fail('VALIDATION', 'Hợp đồng này đã chấm dứt.');
-    if (date < current.startDate || (current.endDate && date > current.endDate)) fail('VALIDATION', `Ngày chấm dứt phải trong thời hạn hợp đồng (${period(current)}).`);
+    if (date < current.startDate || (current.endDate && date > current.endDate)) fail('VALIDATION', t('Ngày chấm dứt phải trong thời hạn hợp đồng ({current}).', { current: period(current) }));
     await tx(async () => {
       await repo.updateContract(id, { terminatedDate: date, terminationReason: reason });
       await audit(actor, 'Chấm dứt hợp đồng', 'core.contract', id, null, { date, reason });
@@ -135,8 +136,8 @@ export function createContractService({ notifier }: { notifier: Notifier }) {
       for (const r of rows) if (r.terminatedDate === null) await promote(SYSTEM, r);
       for (const r of expiring) await repo.updateContract(r.id, { noticeSent: true });
       for (const r of expired) await repo.updateContract(r.id, { expirySent: true });
-      if (expiring.length) await notifier.toRole('HR', { code: 'NTF-CORE-CONTRACT', title: `${expiring.length} hợp đồng sắp hết hạn`, body: summaryOf(expiring), link: '/hop-dong', email: true });
-      if (expired.length) await notifier.toRole('HR', { code: 'NTF-CORE-CONTRACT', title: `${expired.length} hợp đồng đã hết hạn, chưa ký mới`, body: summaryOf(expired), link: '/hop-dong', email: true });
+      if (expiring.length) await notifier.toRole('HR', () => ({ code: 'NTF-CORE-CONTRACT', title: t('{n} hợp đồng sắp hết hạn', { n: expiring.length }), body: summaryOf(expiring), link: '/hop-dong', email: true }));
+      if (expired.length) await notifier.toRole('HR', () => ({ code: 'NTF-CORE-CONTRACT', title: t('{n} hợp đồng đã hết hạn, chưa ký mới', { n: expired.length }), body: summaryOf(expired), link: '/hop-dong', email: true }));
     });
   }
 

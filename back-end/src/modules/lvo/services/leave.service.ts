@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addDays, dm, dmy, eachDay, today } from '../../../shared/clock.ts';
@@ -98,16 +99,16 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
 
   // BR-LVO-04, 05, 06: thứ tự theo mục 6.1, dừng ở lỗi đầu tiên.
   const rules: Rule<LeaveContext>[] = [
-    (c) => (c.fromDate > c.toDate ? violation('VALIDATION', 'Từ ngày phải trước hoặc bằng Đến ngày.') : null),
-    (c) => (!c.days.length ? violation('MSG-LVO-04', 'Khoảng ngày đã chọn không có ngày làm việc nào.') : null),
-    (c) => (c.type.status !== 'ACTIVE' ? violation('VALIDATION', 'Loại nghỉ không còn hoạt động.') : null),
-    (c) => (!c.type.allowHalfDay && c.days.some((d) => d.value < 1) ? violation('VALIDATION', `Loại nghỉ ${c.type.name} không cho nghỉ nửa ngày.`) : null),
+    (c) => (c.fromDate > c.toDate ? violation('VALIDATION', t('Từ ngày phải trước hoặc bằng Đến ngày.')) : null),
+    (c) => (!c.days.length ? violation('MSG-LVO-04', t('Khoảng ngày đã chọn không có ngày làm việc nào.')) : null),
+    (c) => (c.type.status !== 'ACTIVE' ? violation('VALIDATION', t('Loại nghỉ không còn hoạt động.')) : null),
+    (c) => (!c.type.allowHalfDay && c.days.some((d) => d.value < 1) ? violation('VALIDATION', t('Loại nghỉ {name} không cho nghỉ nửa ngày.', { name: c.type.name })) : null),
     // Buổi nghỉ phủ trọn ca theo giờ vào (LVO mục 1.4), nên ca cả ngày không chia được và phải có ca đúng buổi đã chọn.
     async (c) => {
       for (const d of c.days.filter((day) => day.session !== 'ALL')) {
         const shifts = await att.effectiveShifts(c.employeeId, d.date);
-        if (shifts.some((s) => s.workValue > 0.5)) return violation('VALIDATION', `Ngày ${dm(d.date)} là ca cả ngày nên không nghỉ nửa ngày được. Hãy nghỉ cả ngày hoặc báo HR chia thành ca sáng, ca chiều.`);
-        if (!shifts.some((s) => sessionOf(s) === d.session)) return violation('VALIDATION', `Ngày ${dm(d.date)} không có ca ${d.session === 'AM' ? 'buổi sáng' : 'buổi chiều'}.`);
+        if (shifts.some((s) => s.workValue > 0.5)) return violation('VALIDATION', t('Ngày {date} là ca cả ngày nên không nghỉ nửa ngày được. Hãy nghỉ cả ngày hoặc báo HR chia thành ca sáng, ca chiều.', { date: dm(d.date) }));
+        if (!shifts.some((s) => sessionOf(s) === d.session)) return violation('VALIDATION', t('Ngày {date} không có ca {x}.', { date: dm(d.date), x: d.session === 'AM' ? t('buổi sáng') : t('buổi chiều') }));
       }
       return null;
     },
@@ -117,36 +118,36 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       const noticed = addDays(today(), c.type.noticeDays);
       if (c.fromDate >= noticed) return null;
       if (c.type.backdateDays && c.fromDate >= addDays(today(), -c.type.backdateDays)) return null;
-      if (c.type.backdateDays) return violation('MSG-LVO-02', `Chỉ được đăng ký ngày đã qua trong ${c.type.backdateDays} ngày.`);
-      return violation('MSG-LVO-02', `Loại nghỉ ${c.type.name} phải đăng ký trước tối thiểu ${c.type.noticeDays} ngày`);
+      if (c.type.backdateDays) return violation('MSG-LVO-02', t('Chỉ được đăng ký ngày đã qua trong {backdateDays} ngày.', { backdateDays: c.type.backdateDays }));
+      return violation('MSG-LVO-02', t('Loại nghỉ {name} phải đăng ký trước tối thiểu {noticeDays} ngày', { name: c.type.name, noticeDays: c.type.noticeDays }));
     },
-    (c) => (c.type.maxDays && c.total > c.type.maxDays ? violation('VALIDATION', `Loại nghỉ ${c.type.name} tối đa ${c.type.maxDays} ngày mỗi đơn.`) : null),
-    (c) => (c.type.requireAttachment && !c.fileCount ? violation('VALIDATION', `Loại nghỉ ${c.type.name} bắt buộc đính kèm minh chứng.`) : null),
+    (c) => (c.type.maxDays && c.total > c.type.maxDays ? violation('VALIDATION', t('Loại nghỉ {name} tối đa {maxDays} ngày mỗi đơn.', { name: c.type.name, maxDays: c.type.maxDays })) : null),
+    (c) => (c.type.requireAttachment && !c.fileCount ? violation('VALIDATION', t('Loại nghỉ {name} bắt buộc đính kèm minh chứng.', { name: c.type.name })) : null),
     async (c) => {
       const employee = (await core.employee(c.employeeId))!;
-      if (c.fromDate < employee.joinDate || (employee.resignDate && c.toDate > employee.resignDate)) return violation('VALIDATION', 'Ngày nghỉ nằm ngoài thời gian làm việc.');
+      if (c.fromDate < employee.joinDate || (employee.resignDate && c.toDate > employee.resignDate)) return violation('VALIDATION', t('Ngày nghỉ nằm ngoài thời gian làm việc.'));
       return null;
     },
     async (c) => {
       if (!c.type.remoteWork) return null;
-      if (await att.alwaysOnline(c.employeeId)) return violation('VALIDATION', 'Nhân viên đang làm việc từ xa nên chấm công Online, không cần đơn này.');
+      if (await att.alwaysOnline(c.employeeId)) return violation('VALIDATION', t('Nhân viên đang làm việc từ xa nên chấm công Online, không cần đơn này.'));
       for (const d of c.days) {
-        if (await att.isOnlineDay(c.employeeId, d.date)) return violation('VALIDATION', `Ngày ${dm(d.date)} đã được đặt hình thức chấm Online, chấm công Online không cần đơn này.`);
+        if (await att.isOnlineDay(c.employeeId, d.date)) return violation('VALIDATION', t('Ngày {date} đã được đặt hình thức chấm Online, chấm công Online không cần đơn này.', { date: dm(d.date) }));
       }
       return null;
     },
     async (c) => {
-      for (const d of c.days) if (await att.isDateClosed(d.date)) return violation('MSG-ATT-01', `Kỳ công chứa ngày ${dm(d.date)} đã chốt, không thể thay đổi.`);
+      for (const d of c.days) if (await att.isDateClosed(d.date)) return violation('MSG-ATT-01', t('Kỳ công chứa ngày {date} đã chốt, không thể thay đổi.', { date: dm(d.date) }));
       return null;
     },
     async (c) => {
       const existing = await repo.activeDaysInRange(c.employeeId, c.fromDate, c.toDate);
       for (const d of c.days) {
         const clash = existing.find((e) => e.date === d.date && sessionsClash(e.session, d.session));
-        if (clash) return violation('MSG-LVO-03', `Ngày ${dm(d.date)} đã có đơn nghỉ ${clash.code} đang chờ duyệt hoặc đã duyệt.`);
+        if (clash) return violation('MSG-LVO-03', t('Ngày {date} đã có đơn nghỉ {code} đang chờ duyệt hoặc đã duyệt.', { date: dm(d.date), code: clash.code }));
       }
       const trip = await onsite.activeForMember(c.employeeId, c.fromDate, c.toDate);
-      return trip ? violation('MSG-LVO-03', `Ngày ${dm(c.fromDate > trip.fromDate ? c.fromDate : trip.fromDate)} đã có lịch công tác ${trip.code} đang chờ duyệt hoặc đã duyệt.`) : null;
+      return trip ? violation('MSG-LVO-03', t('Ngày {fromDate} đã có lịch công tác {code} đang chờ duyệt hoặc đã duyệt.', { fromDate: dm(c.fromDate > trip.fromDate ? c.fromDate : trip.fromDate), code: trip.code })) : null;
     },
     // Quỹ làm từ xa (chốt 25/12/2026); HR tạo hộ không áp. Đặt sau kiểm tra trùng để đơn trùng ngày báo đúng MSG-LVO-03.
     async (c) => {
@@ -156,18 +157,18 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       if (!over) return null;
       const used = String(over.used).replace('.', ',');
       return violation('VALIDATION', quota.period === 'WEEK'
-        ? `Mỗi tuần được làm từ xa tối đa ${quota.max} ngày, tuần từ ${dm(over.start)} đã đăng ký ${used} ngày.`
-        : `Tháng ${over.start.slice(5, 7)}/${over.start.slice(0, 4)} được làm từ xa tối đa ${quota.max} ngày, đã đăng ký ${used} ngày.`);
+        ? t('Mỗi tuần được làm từ xa tối đa {max} ngày, tuần từ {start} đã đăng ký {used} ngày.', { max: quota.max, start: dm(over.start), used })
+        : t('Tháng {start}/{start2} được làm từ xa tối đa {max} ngày, đã đăng ký {used} ngày.', { start: over.start.slice(5, 7), start2: over.start.slice(0, 4), max: quota.max, used }));
     },
     async (c) => {
       if (!c.type.deductAnnual) return null;
       const employee = (await core.employee(c.employeeId))!;
       // Bán thời gian không có phép năm; số dư còn từ lúc toàn thời gian bị khóa (chốt 13/12/2026).
-      if (employee.workType === 'PART_TIME') return violation('VALIDATION', 'Nhân viên bán thời gian không có phép năm. Hãy chọn loại nghỉ khác.');
-      if (employee.employeeType === 'PROBATION' && !setting<boolean>('lvo.probation_use')) return violation('MSG-LVO-08', 'Bạn chưa được dùng phép năm trong thời gian thử việc.');
+      if (employee.workType === 'PART_TIME') return violation('VALIDATION', t('Nhân viên bán thời gian không có phép năm. Hãy chọn loại nghỉ khác.'));
+      if (employee.employeeType === 'PROBATION' && !setting<boolean>('lvo.probation_use')) return violation('MSG-LVO-08', t('Bạn chưa được dùng phép năm trong thời gian thử việc.'));
       if (setting<boolean>('lvo.allow_overdraw')) return null;
       const free = await balance.available(await balance.ensureBalance(c.employeeId, Number(c.fromDate.slice(0, 4))));
-      return c.total > free ? violation('MSG-LVO-01', `Số dư phép năm không đủ (còn lại ${free} ngày, đơn cần ${c.total} ngày).`) : null;
+      return c.total > free ? violation('MSG-LVO-01', t('Số dư phép năm không đủ (còn lại {free} ngày, đơn cần {total} ngày).', { free, total: c.total })) : null;
     },
   ];
 
@@ -230,7 +231,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       return r.status === 'PENDING' || r.fromDate > today();
     },
     pending: async (ids) =>
-      (await repo.pendingFor(ids)).map((r) => ({ ...pendingPick(r.request), employeeName: r.employeeName, title: r.typeName, detail: `${dmy(r.request.fromDate)} đến ${dmy(r.request.toDate)}, ${r.request.days} ngày` })),
+      (await repo.pendingFor(ids)).map((r) => ({ ...pendingPick(r.request), employeeName: r.employeeName, title: r.typeName, detail: t('{fromDate} đến {toDate}, {days} ngày', { fromDate: dmy(r.request.fromDate), toDate: dmy(r.request.toDate), days: r.request.days }) })),
     // ATT mục 6.6 và nhánh 3b của LVO mục 6.1: chốt kỳ thì đơn còn chờ hết hạn.
     pendingInRange: repo.pendingInRange,
     async afterApprove(r, actor) {
@@ -238,11 +239,11 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       if (type.deductAnnual) await repo.setRequestCarry(r.id, await balance.consume(r.employeeId, r.fromDate, r.days, r.code));
       await repo.addHistory(r.id, actor.name, 'Duyệt');
       await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
-      await notifier.toEmployees([r.employeeId], { code: 'NTF-LVO-02', title: `Đơn nghỉ ${r.code} đã được duyệt`, link: '/don-tu', email: true });
+      await notifier.toEmployees([r.employeeId], () => ({ code: 'NTF-LVO-02', title: t('Đơn nghỉ {code} đã được duyệt', { code: r.code }), link: '/don-tu', email: true }));
     },
     async afterReject(r, actor, reason) {
       await repo.addHistory(r.id, actor.name, 'Từ chối', reason);
-      await notifier.toEmployees([r.employeeId], { code: 'NTF-LVO-02', title: `Đơn nghỉ ${r.code} bị từ chối`, body: reason, link: '/don-tu', email: true });
+      await notifier.toEmployees([r.employeeId], () => ({ code: 'NTF-LVO-02', title: t('Đơn nghỉ {code} bị từ chối', { code: r.code }), body: reason, link: '/don-tu', email: true }));
     },
     async afterCancel(r, actor, reason) {
       const type = (await repo.findType(r.typeId))!;
@@ -250,13 +251,13 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       await repo.addHistory(r.id, actor.name, 'Hủy', reason);
       if (r.status !== 'APPROVED') return;
       await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
-      const notice = { code: 'NTF-LVO-03', title: `Đơn nghỉ ${r.code} đã bị hủy`, body: reason, link: '/don-tu' };
+      const notice = () => ({ code: 'NTF-LVO-03', title: t('Đơn nghỉ {code} đã bị hủy', { code: r.code }), body: reason, link: '/don-tu' });
       const employee = await core.employee(r.employeeId);
       await notifier.toEmployees([r.deciderId, actor.employeeId === r.employeeId ? null : r.employeeId, employee?.managerId], notice);
     },
     async afterExpire(r) {
       await repo.addHistory(r.id, 'Hệ thống', 'Hết hạn', 'Kỳ công đã chốt');
-      await notifier.toEmployees([r.employeeId], { code: 'NTF-LVO-02', title: `Đơn nghỉ ${r.code} đã hết hạn`, link: '/don-tu', email: true });
+      await notifier.toEmployees([r.employeeId], () => ({ code: 'NTF-LVO-02', title: t('Đơn nghỉ {code} đã hết hạn', { code: r.code }), link: '/don-tu', email: true }));
     },
   }, notifier);
 
@@ -279,11 +280,11 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       const employee = await core.employee(employeeId);
       if (onBehalf && options.autoApprove) {
         const approved = await flow.approveOnBehalf(actor, row.id, 'HR duyệt thay khi tạo hộ');
-        await notifier.toEmployees([employee?.managerId], { code: 'NTF-LVO-02', title: `HR đã tạo và duyệt đơn nghỉ ${row.code} của ${employee?.fullName}`, link: '/don-tu' });
+        await notifier.toEmployees([employee?.managerId], () => ({ code: 'NTF-LVO-02', title: t('HR đã tạo và duyệt đơn nghỉ {code} của {fullName}', { code: row.code, fullName: employee?.fullName }), link: '/don-tu' }));
         return approved;
       }
-      await flow.notifySubmitted(row, { code: 'NTF-LVO-01', title: 'Có đơn nghỉ mới chờ duyệt', body: `${employee?.fullName} xin nghỉ ${context.total} ngày.`, link: '/don-tu', email: true });
-      if (onBehalf) await notifier.toEmployees([employeeId], { code: 'NTF-LVO-02', title: `HR đã tạo hộ đơn nghỉ ${row.code} cho bạn`, link: '/don-tu' });
+      await flow.notifySubmitted(row, () => ({ code: 'NTF-LVO-01', title: t('Có đơn nghỉ mới chờ duyệt'), body: t('{fullName} xin nghỉ {total} ngày.', { fullName: employee?.fullName, total: context.total }), link: '/don-tu', email: true }));
+      if (onBehalf) await notifier.toEmployees([employeeId], () => ({ code: 'NTF-LVO-02', title: t('HR đã tạo hộ đơn nghỉ {code} cho bạn', { code: row.code }), link: '/don-tu' }));
       return row;
     });
   }

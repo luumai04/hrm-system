@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { today } from '../../../shared/clock.ts';
@@ -96,7 +97,7 @@ export function createAnnouncementService({ notifier }: { notifier: Notifier }) 
       await audit(actor, 'Đăng tin nội bộ', FN, row.id, null, { ...input, files: files.length });
       await notifier.toEmployees(
         (await recipients(row)).map((e) => e.id),
-        { code: 'NTF-CORE-08', title: `Thông báo mới: ${row.title}`, link: '/' },
+        () => ({ code: 'NTF-CORE-08', title: t('Thông báo mới: {title}', { title: row.title }), link: '/' }),
       );
       return row;
     });
@@ -110,7 +111,7 @@ export function createAnnouncementService({ notifier }: { notifier: Notifier }) 
     // Chỉ bỏ được file của chính tin này, id lạ bị bỏ qua.
     const current = await filesOf(FILE_TYPE, id);
     const removing = current.filter((f) => removeFileIds.includes(f.id));
-    if (current.length - removing.length + files.length > ANNOUNCEMENT_FILE.maxFiles!) fail('FILE', `Mỗi tin tối đa ${ANNOUNCEMENT_FILE.maxFiles} tệp. Hãy bỏ bớt tệp cũ trước khi thêm.`);
+    if (current.length - removing.length + files.length > ANNOUNCEMENT_FILE.maxFiles!) fail('FILE', t('Mỗi tin tối đa {maxFiles} tệp. Hãy bỏ bớt tệp cũ trước khi thêm.', { maxFiles: ANNOUNCEMENT_FILE.maxFiles }));
     return tx(async () => {
       await repo.update(id, input);
       for (const file of removing) await deleteFile(file.id);

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { buildWorkbook, readRows } from '../../../shared/adapters/spreadsheet.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -22,12 +23,13 @@ interface Column {
   values?: Record<string, string>;
 }
 
-const GENDERS = { nam: 'Nam', nữ: 'Nữ', khác: 'Khác' };
-const EMPLOYEE_TYPES = { 'thử việc': 'PROBATION', 'chính thức': 'OFFICIAL' };
+// Mỗi giá trị nhận cả tiếng Việt lẫn tiếng Anh, vì tệp mẫu tải về theo ngôn ngữ của người nhập.
+const GENDERS = { nam: 'Nam', nữ: 'Nữ', khác: 'Khác', male: 'Nam', female: 'Nữ', other: 'Khác' };
+const EMPLOYEE_TYPES = { 'thử việc': 'PROBATION', 'chính thức': 'OFFICIAL', probation: 'PROBATION', permanent: 'OFFICIAL' };
 const WORK_TYPES = { 'toàn thời gian': 'FULL_TIME', 'bán thời gian': 'PART_TIME', 'full-time': 'FULL_TIME', 'part-time': 'PART_TIME' };
-const WORK_MODES = { 'tại văn phòng': 'OFFICE', 'từ xa': 'REMOTE', hybrid: 'HYBRID' };
-const MARITAL = { 'độc thân': 'SINGLE', 'đã kết hôn': 'MARRIED', khác: 'OTHER' };
-const EDUCATION = { thpt: 'HIGH_SCHOOL', 'trung cấp': 'VOCATIONAL', 'cao đẳng': 'COLLEGE', 'đại học': 'BACHELOR', 'thạc sĩ': 'MASTER', 'tiến sĩ': 'DOCTOR', khác: 'OTHER' };
+const WORK_MODES = { 'tại văn phòng': 'OFFICE', 'từ xa': 'REMOTE', 'at the office': 'OFFICE', remote: 'REMOTE', hybrid: 'HYBRID' };
+const MARITAL = { 'độc thân': 'SINGLE', 'đã kết hôn': 'MARRIED', khác: 'OTHER', single: 'SINGLE', married: 'MARRIED', other: 'OTHER' };
+const EDUCATION = { thpt: 'HIGH_SCHOOL', 'trung cấp': 'VOCATIONAL', 'cao đẳng': 'COLLEGE', 'đại học': 'BACHELOR', 'thạc sĩ': 'MASTER', 'tiến sĩ': 'DOCTOR', khác: 'OTHER', 'high school': 'HIGH_SCHOOL', 'vocational diploma': 'VOCATIONAL', college: 'COLLEGE', bachelor: 'BACHELOR', master: 'MASTER', doctorate: 'DOCTOR', other: 'OTHER' };
 
 // Thứ tự cột của file mẫu; đọc theo vị trí như import chấm công.
 const COLUMNS: Column[] = [
@@ -64,7 +66,7 @@ const COLUMNS: Column[] = [
   { key: 'workMode', header: 'Hình thức làm việc (Tại văn phòng/Từ xa/Hybrid)', values: WORK_MODES },
 ];
 
-const label = (column: Column) => column.header.replace(/ \*.*$| \(.*$/, '');
+const label = (column: Column) => t(column.header).replace(/ \*.*$| \(.*$/, '');
 const pad = (n: string) => n.padStart(2, '0');
 
 // Ô ngày từ Excel đến dạng ISO, ô gõ tay dạng dd/mm/yyyy. undefined là sai định dạng.
@@ -99,18 +101,18 @@ export function createEmployeeImportService({ employeeService, accounts }: { emp
     const positions = await org.listPositions('ACTIVE');
     const lookups = Array.from({ length: Math.max(departments.length, positions.length) }, (_, i) => [departments[i]?.code ?? null, departments[i]?.name ?? null, positions[i]?.name ?? null]);
     return buildWorkbook(
-      'Nhân viên',
-      COLUMNS.map((c) => c.header),
+      t('Nhân viên@@menu'),
+      COLUMNS.map((c) => t(c.header)),
       [],
-      [{ name: 'Danh mục', header: ['Mã phòng ban', 'Tên phòng ban', 'Chức danh'], rows: lookups }],
+      [{ name: t('Danh mục'), header: [t('Mã phòng ban'), t('Tên phòng ban'), t('Chức danh')], rows: lookups }],
     );
   }
 
   // Lỗi đầu tiên của dòng: định dạng ô, danh mục, trùng trong file, rồi tới quy tắc như khi tạo một người (BR-CORE-07..10).
   async function parseFile(file: { buffer: Buffer; name: string }) {
     const rows = await readRows(file.buffer, file.name);
-    if (!rows.length) fail('FILE', 'Tệp chưa có dòng nhân viên nào.');
-    if (rows.length > MAX_ROWS) fail('FILE', `Tệp tối đa ${MAX_ROWS} dòng.`);
+    if (!rows.length) fail('FILE', t('Tệp chưa có dòng nhân viên nào.'));
+    if (rows.length > MAX_ROWS) fail('FILE', t('Tệp tối đa {MAX_ROWS} dòng.', { MAX_ROWS }));
     const departments = new Map((await org.listDepartments('ACTIVE')).map((d) => [d.code.toUpperCase(), d.id]));
     const positions = new Map((await org.listPositions('ACTIVE')).map((p) => [p.name.toLowerCase(), p.id]));
     const seenEmail = new Set<string>();
@@ -122,14 +124,14 @@ export function createEmployeeImportService({ employeeService, accounts }: { emp
       let error: string | null = null;
       for (const [i, column] of COLUMNS.entries()) {
         const text = (cells[i] ?? '').normalize('NFC').trim();
-        if (!text && column.header.includes('*')) error ??= `Thiếu ${label(column)}`;
+        if (!text && column.header.includes('*')) error ??= t('Thiếu {column}', { column: label(column) });
         if (column.kind === 'date') {
           const date = toDate(text);
-          if (date === undefined) error ??= `${label(column)} sai định dạng dd/mm/yyyy`;
+          if (date === undefined) error ??= t('{column} sai định dạng dd/mm/yyyy', { column: label(column) });
           raw[column.key] = date ?? null;
         } else if (column.values) {
           const code = text ? column.values[text.toLowerCase() as keyof typeof column.values] : null;
-          if (code === undefined) error ??= `${label(column)} không hợp lệ: ${text}`;
+          if (code === undefined) error ??= t('{column} không hợp lệ: {text}', { column: label(column), text });
           raw[column.key] = code ?? null;
         } else {
           raw[column.key] = (column.kind === 'phone' ? toPhone(text) : column.kind === 'nationalId' ? toNationalId(text) : text) || null;
@@ -142,9 +144,9 @@ export function createEmployeeImportService({ employeeService, accounts }: { emp
       const departmentId = departments.get((raw.departmentCode ?? '').toUpperCase());
       const positionId = positions.get((raw.positionName ?? '').toLowerCase());
       const manager = raw.managerCode ? await employees.findEmployeeByCode(raw.managerCode) : undefined;
-      if (!departmentId) row.error = `Mã phòng ban không tồn tại hoặc đã ngừng hoạt động: ${raw.departmentCode ?? '(trống)'}`;
-      else if (!positionId) row.error = `Chức danh không tồn tại hoặc đã ngừng hoạt động: ${raw.positionName ?? '(trống)'}`;
-      else if (raw.managerCode && !manager) row.error = `Mã NV quản lý không tồn tại: ${raw.managerCode}`;
+      if (!departmentId) row.error = t('Mã phòng ban không tồn tại hoặc đã ngừng hoạt động: {departmentCode}', { departmentCode: raw.departmentCode ?? t('(trống)') });
+      else if (!positionId) row.error = t('Chức danh không tồn tại hoặc đã ngừng hoạt động: {positionName}', { positionName: raw.positionName ?? t('(trống)') });
+      else if (raw.managerCode && !manager) row.error = t('Mã NV quản lý không tồn tại: {managerCode}', { managerCode: raw.managerCode });
       if (row.error) continue;
 
       const { departmentCode: _d, positionName: _p, managerCode: _m, ...profile } = raw;
@@ -153,8 +155,8 @@ export function createEmployeeImportService({ employeeService, accounts }: { emp
         row.error = result.error.issues[0].message;
         continue;
       }
-      if (seenEmail.has(result.data.workEmail)) row.error = 'Email công ty trùng với một dòng phía trên';
-      else if (result.data.nationalId && seenNid.has(result.data.nationalId)) row.error = 'Số CCCD trùng với một dòng phía trên';
+      if (seenEmail.has(result.data.workEmail)) row.error = t('Email công ty trùng với một dòng phía trên');
+      else if (result.data.nationalId && seenNid.has(result.data.nationalId)) row.error = t('Số CCCD trùng với một dòng phía trên');
       seenEmail.add(result.data.workEmail);
       if (result.data.nationalId) seenNid.add(result.data.nationalId);
       if (row.error) continue;

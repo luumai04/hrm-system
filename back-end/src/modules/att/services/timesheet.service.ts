@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -242,11 +243,11 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
 
   async function exportExcel(actor: Actor, filter: TimesheetFilter) {
     const rows = await list(actor, filter);
-    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Loại hình', 'Ca chuẩn', 'Ca thực tế', 'Công chuẩn', 'Công làm việc', 'Công lễ', 'Nghỉ có lương', 'Nghỉ không lương', 'Công thực tế', 'Đi muộn (lần)', 'Đi muộn (phút)', 'Về sớm (lần)', 'Về sớm (phút)', 'Thiếu chấm công', 'Vắng mặt', 'Làm thêm ngày làm việc (giờ)', 'Làm thêm ngày nghỉ hằng tuần (giờ)', 'Làm thêm ngày lễ (giờ)'];
+    const header = [t('Mã NV'), t('Họ tên'), t('Phòng ban'), t('Loại hình'), t('Ca chuẩn'), t('Ca thực tế'), t('Công chuẩn'), t('Công làm việc'), t('Công lễ'), t('Nghỉ có lương'), t('Nghỉ không lương'), t('Công thực tế'), t('Đi muộn (lần)'), t('Đi muộn (phút)'), t('Về sớm (lần)'), t('Về sớm (phút)'), t('Thiếu chấm công'), t('Vắng mặt'), t('Làm thêm ngày làm việc (giờ)'), t('Làm thêm ngày nghỉ hằng tuần (giờ)'), t('Làm thêm ngày lễ (giờ)')];
     return buildWorkbook(
-      'Bảng công',
+      t('Bảng công'),
       header,
-      rows.map((r) => [r.code, r.fullName, r.departmentName, r.workType === 'PART_TIME' ? 'Bán thời gian' : 'Toàn thời gian', r.standardShifts, r.workedShifts, r.standard, r.worked, r.holiday, r.paidLeave, r.unpaidLeave, r.actual, r.lateCount, r.lateMinutes, r.earlyCount, r.earlyMinutes, r.missing, r.absent, r.ot.WORKDAY, r.ot.WEEKEND, r.ot.HOLIDAY]),
+      rows.map((r) => [r.code, r.fullName, r.departmentName, r.workType === 'PART_TIME' ? t('Bán thời gian') : t('Toàn thời gian'), r.standardShifts, r.workedShifts, r.standard, r.worked, r.holiday, r.paidLeave, r.unpaidLeave, r.actual, r.lateCount, r.lateMinutes, r.earlyCount, r.earlyMinutes, r.missing, r.absent, r.ot.WORKDAY, r.ot.WEEKEND, r.ot.HOLIDAY]),
     );
   }
 

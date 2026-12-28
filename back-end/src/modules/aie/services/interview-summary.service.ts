@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { chatJson } from '../../../shared/adapters/llm.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -53,8 +54,8 @@ export function createInterviewSummaryService({ rec, models }: { rec: RecApi; mo
   // Chốt 13/12/2026: người còn phiếu chưa nộp ở hồ sơ này chưa xem tổng hợp phiếu của người khác.
   async function get(actor: Actor, applicationId: number, interviewId: number | null) {
     const { cards } = await context(actor, applicationId, interviewId);
-    if (await rec.isBlind(actor, applicationId)) return { note: REFERENCE_NOTE, blind: true, available: 0, summary: null, comparison: null };
-    return { note: REFERENCE_NOTE, blind: false, available: cards.length, summary: (await repo.findSummary(applicationId, interviewId)) ?? null, comparison: await comparison(applicationId, cards) };
+    if (await rec.isBlind(actor, applicationId)) return { note: t(REFERENCE_NOTE), blind: true, available: 0, summary: null, comparison: null };
+    return { note: t(REFERENCE_NOTE), blind: false, available: cards.length, summary: (await repo.findSummary(applicationId, interviewId)) ?? null, comparison: await comparison(applicationId, cards) };
   }
 
   async function generate(actor: Actor, applicationId: number, interviewId: number | null) {

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { addDays, diffDays, lastDayOfMonth, today } from '../../../shared/clock.ts';
 import { fail } from '../../../shared/errors.ts';
@@ -102,7 +103,7 @@ export function createWorkforceReportService({ contracts }: { contracts: Contrac
   async function facts(from: string, to: string) {
     const end = to < today() ? to : today();
     const months = monthsOf(from, end);
-    if (months.length > MAX_MONTHS) fail('VALIDATION', `Chọn khoảng tối đa ${MAX_MONTHS} tháng.`);
+    if (months.length > MAX_MONTHS) fail('VALIDATION', t('Chọn khoảng tối đa {MAX_MONTHS} tháng.', { MAX_MONTHS }));
     const data = await load(from);
     const byId = new Map(data.staff.map((p) => [p.id, p]));
     const rows: WorkforceFact[] = [];

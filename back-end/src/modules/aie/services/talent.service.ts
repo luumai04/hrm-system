@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { chatJson, embed, ModelError } from '../../../shared/adapters/llm.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -172,7 +173,7 @@ export function createTalentService({ rec, models, pipeline }: { rec: RecApi; mo
     );
     const pending = rows.filter((m) => m.status === 'SUGGESTED' && m.score === null && !m.errorCode).length;
     return {
-      note: REFERENCE_NOTE,
+      note: t(REFERENCE_NOTE),
       state: pending ? ('running' as const) : rows.length ? ('done' as const) : ('idle' as const),
       pending,
       items: items.toSorted((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.similarity - a.similarity),

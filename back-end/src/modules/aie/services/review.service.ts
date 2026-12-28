@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -95,22 +96,22 @@ export function createReviewService({ rec, modelProblem }: { rec: RecApi; modelP
 
   async function exportExcel(actor: Actor, jobId: number, filter: TableFilter) {
     const { criteria, rows } = await table(actor, jobId, filter);
-    const header = ['Hạng', 'Họ tên', 'Giai đoạn', 'Trạng thái AI', 'Điểm AI', 'Tiêu chí đạt', 'Có dữ liệu', 'Cần xác minh', ...criteria, 'Kinh nghiệm (năm)', 'Trình độ', 'Trường', 'Chuyên ngành', 'Công ty hiện tại', 'Chức danh hiện tại', 'Lương mong muốn', 'Ngày có thể đi làm', 'Nguồn', 'Cảnh báo'];
+    const header = [t('Hạng'), t('Họ tên'), t('Giai đoạn'), t('Trạng thái AI'), t('Điểm AI'), t('Tiêu chí đạt'), t('Có dữ liệu'), t('Cần xác minh'), ...criteria, t('Kinh nghiệm (năm)'), t('Trình độ'), t('Trường'), t('Chuyên ngành'), t('Công ty hiện tại'), t('Chức danh hiện tại'), t('Lương mong muốn'), t('Ngày có thể đi làm'), t('Nguồn'), t('Cảnh báo')];
     return buildWorkbook(
-      'Tổng hợp ứng viên',
+      t('Tổng hợp ứng viên'),
       header,
       rows.map((r) => [
         r.rank,
         r.fullName,
-        STAGE_TEXT[r.stage] ?? r.stage,
-        r.status ? STATUS_LABELS[r.status as keyof typeof STATUS_LABELS] : null,
+        t(STAGE_TEXT[r.stage] ?? r.stage),
+        r.status ? t(STATUS_LABELS[r.status as keyof typeof STATUS_LABELS]) : null,
         r.score,
         r.total ? `${r.matched}/${r.total}` : null,
         r.total ? `${r.known}/${r.total}` : null,
-        r.needsCheck ? 'Có' : null,
-        ...criteria.map((name) => (r.levels[name] ? LEVEL_TEXT[r.levels[name]] : null)),
+        r.needsCheck ? t('Có') : null,
+        ...criteria.map((name) => (r.levels[name] ? t(LEVEL_TEXT[r.levels[name]]) : null)),
         r.yearsExperience,
-        r.educationLevel ? EDUCATION_TEXT[r.educationLevel] : null,
+        r.educationLevel ? t(EDUCATION_TEXT[r.educationLevel]) : null,
         r.school,
         r.major,
         r.currentCompany,
@@ -136,7 +137,7 @@ export function createReviewService({ rec, modelProblem }: { rec: RecApi; modelP
     const profile = document ? (full ? document.profile : { ...document.profile, fullName: null, email: null, phone: null }) : null;
     const scoringText = evaluation?.scoringText ?? null;
     return {
-      note: REFERENCE_NOTE,
+      note: t(REFERENCE_NOTE),
       canManage: has(actor, 'aie.result', 'update') && !blind.has(applicationId),
       hiddenUntilSubmit: blind.has(applicationId),
       status: full ? (current?.status ?? null) : (evaluation?.status ?? null),

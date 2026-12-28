@@ -4,6 +4,7 @@ import { extname, join, resolve } from 'node:path';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { Response } from 'express';
 import multer from 'multer';
+import { t } from './i18n/index.ts';
 import type { Actor } from './actor.ts';
 import type { ObjectStore } from './adapters/object-store.ts';
 import { nowStr } from './clock.ts';
@@ -36,11 +37,11 @@ export const upload = multer({ storage: multer.memoryStorage(), limits: { fileSi
 export const ATTACHMENT: FileRule = { types: ['image/jpeg', 'image/png', 'application/pdf'], maxMb: 5, maxFiles: 3 };
 
 export function checkFiles(list: (UploadedFile | undefined)[], rule: FileRule, message?: string) {
-  if (rule.maxFiles && list.length > rule.maxFiles) fail('FILE', `Tối đa ${rule.maxFiles} file.`);
+  if (rule.maxFiles && list.length > rule.maxFiles) fail('FILE', t('Tối đa {maxFiles} file.', { maxFiles: rule.maxFiles }));
   for (const file of list) {
     if (!file) return fail('FILE', 'Vui lòng chọn tệp.');
     if (!rule.types.includes(file.mimetype) || file.size > rule.maxMb * 1024 * 1024) {
-      fail('FILE', message ?? `Tệp phải đúng định dạng cho phép và không quá ${rule.maxMb} MB.`);
+      fail('FILE', message ?? t('Tệp phải đúng định dạng cho phép và không quá {maxMb} MB.', { maxMb: rule.maxMb }));
     }
   }
 }

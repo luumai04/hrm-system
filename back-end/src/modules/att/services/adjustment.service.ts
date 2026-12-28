@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { diffDays, dm, dmy, fromMin, toMin, today } from '../../../shared/clock.ts';
@@ -48,8 +49,8 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
       (await repo.pendingAdjustmentsFor(ids)).map((r) => ({
         ...pick(r.request),
         employeeName: r.employeeName,
-        title: `Điều chỉnh chấm công ca ${r.shiftCode}`,
-        detail: `${dmy(r.request.date)}, vào ${r.request.checkIn ?? '–'}, ra ${r.request.checkOut ?? '–'}`,
+        title: t('Điều chỉnh chấm công ca {shiftCode}', { shiftCode: r.shiftCode }),
+        detail: t('{date}, vào {checkIn}, ra {checkOut}', { date: dmy(r.request.date), checkIn: r.request.checkIn ?? '–', checkOut: r.request.checkOut ?? '–' }),
       })),
     pendingInRange: repo.pendingAdjustmentsInRange,
     async afterApprove(r, actor) {
@@ -64,7 +65,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
       if (!reason?.trim()) fail('VALIDATION', 'Hủy đơn điều chỉnh đã duyệt bắt buộc nhập lý do.');
       await punches.deletePunchesOf('adjustment', r.id);
       await processing.processDays(r.employeeId, [r.date]);
-      await notifier.toEmployees([r.employeeId], { code: NOTICE_RESULT, title: 'Yêu cầu điều chỉnh đã bị hủy', body: reason, link: '/don-tu' });
+      await notifier.toEmployees([r.employeeId], () => ({ code: NOTICE_RESULT, title: t('Yêu cầu điều chỉnh đã bị hủy'), body: reason, link: '/don-tu' }));
     },
   }, notifier);
 
@@ -89,19 +90,19 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     if (input.kind !== 'IN' && !input.checkOut) fail('VALIDATION', 'Vui lòng nhập giờ ra.');
     const { from, to } = windowOf(shift);
     for (const time of [input.checkIn, input.checkOut]) {
-      if (time && (toMin(time) < from || toMin(time) > to)) fail('MSG-ATT-03', `Giờ đề nghị phải trong khoảng ${fromMin(from)}–${fromMin(to)}.`);
+      if (time && (toMin(time) < from || toMin(time) > to)) fail('MSG-ATT-03', t('Giờ đề nghị phải trong khoảng {from}–{to}.', { from: fromMin(from), to: fromMin(to) }));
     }
   }
 
   // BR-ATT-14.
   const limits: Rule<AdjustmentInput & { employeeId: number }>[] = [
     async (c) =>
-      diffDays(c.date, today()) > setting<number>('att.adjust_deadline') && !(await periods.inConfirmation(c.date)) ? { code: 'MSG-ATT-03', message: `Đã quá hạn điều chỉnh ngày ${dm(c.date)}` } : null,
+      diffDays(c.date, today()) > setting<number>('att.adjust_deadline') && !(await periods.inConfirmation(c.date)) ? { code: 'MSG-ATT-03', message: t('Đã quá hạn điều chỉnh ngày {date}', { date: dm(c.date) }) } : null,
     (c) => (c.date > today() ? { code: 'VALIDATION', message: 'Không điều chỉnh cho ngày tương lai.' } : null),
     async (c) => {
       const max = setting('att.adjust_max');
       const { start, end } = periods.rangeOf(c.date);
-      return max && (await repo.countAdjustmentsInRange(c.employeeId, start, end)) >= max ? { code: 'MSG-ATT-03', message: `Bạn đã dùng hết ${max} lần điều chỉnh trong kỳ` } : null;
+      return max && (await repo.countAdjustmentsInRange(c.employeeId, start, end)) >= max ? { code: 'MSG-ATT-03', message: t('Bạn đã dùng hết {max} lần điều chỉnh trong kỳ', { max }) } : null;
     },
     async (c) => ((await repo.pendingAdjustmentOfShift(c.employeeId, c.date, c.shiftId)) ? { code: 'VALIDATION', message: 'Ca này đã có yêu cầu điều chỉnh đang chờ duyệt.' } : null),
   ];

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { nowStr, today } from '../../../shared/clock.ts';
@@ -49,17 +50,17 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
           employeeId: r.createdById ?? 0,
           code: r.code,
           employeeName: '',
-          title: `Yêu cầu tuyển dụng ${r.positionName}`,
-          detail: `${r.departmentName}, ${r.quantity} người, cần trước ${r.neededBy}. ${r.summary}`,
+          title: t('Yêu cầu tuyển dụng {positionName}', { positionName: r.positionName }),
+          detail: t('{departmentName}, {quantity} người, cần trước {neededBy}. {summary}', { departmentName: r.departmentName, quantity: r.quantity, neededBy: r.neededBy, summary: r.summary }),
           reason: null,
           createdAt: r.createdAt,
           link: requestLink(r.id),
         })),
       afterApprove: async (row) => {
-        await notifier.toEmployees([row.createdById], { code: 'NTF-REC-02', title: `Yêu cầu tuyển dụng ${row.code} đã được duyệt`, link: requestLink(row.id) });
+        await notifier.toEmployees([row.createdById], () => ({ code: 'NTF-REC-02', title: t('Yêu cầu tuyển dụng {code} đã được duyệt', { code: row.code }), link: requestLink(row.id) }));
       },
       afterReject: async (row, _actor, reason) => {
-        await notifier.toEmployees([row.createdById], { code: 'NTF-REC-02', title: `Yêu cầu tuyển dụng ${row.code} bị từ chối`, body: reason, link: requestLink(row.id) });
+        await notifier.toEmployees([row.createdById], () => ({ code: 'NTF-REC-02', title: t('Yêu cầu tuyển dụng {code} bị từ chối', { code: row.code }), body: reason, link: requestLink(row.id) }));
       },
     },
     notifier,
@@ -96,7 +97,7 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     const direct = has(actor, 'rec.request', 'approve');
     return tx(async () => {
       const row = await repo.insertRequest({ ...data, code: await requestCode('NC'), status: direct ? 'APPROVED' : 'PENDING', subStatus: direct ? null : 'DRAFTING', createdById: actor.employeeId });
-      if (!direct) await notifier.toRole('HR', { code: 'NTF-REC-01', title: `Yêu cầu tuyển dụng ${row.code} cần HR soạn JD`, body: row.summary, link: requestLink(row.id), email: true });
+      if (!direct) await notifier.toRole('HR', () => ({ code: 'NTF-REC-01', title: t('Yêu cầu tuyển dụng {code} cần HR soạn JD', { code: row.code }), body: row.summary, link: requestLink(row.id), email: true }));
       await audit(actor, 'Tạo yêu cầu tuyển dụng', 'rec.request', row.id, null, data);
       return row;
     });
@@ -133,7 +134,7 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     if (problem) fail('MSG-REC-01', problem);
     await repo.updateRequest(id, { subStatus, decisionReason: null });
     await audit(actor, 'Gửi người tạo xác nhận JD', 'rec.request', id, row.subStatus, { subStatus });
-    await notifier.toEmployees([row.createdById], { code: 'NTF-REC-13', title: `Yêu cầu tuyển dụng ${row.code} cần bạn xác nhận JD và tiêu chí`, link: requestLink(id), email: true });
+    await notifier.toEmployees([row.createdById], () => ({ code: 'NTF-REC-13', title: t('Yêu cầu tuyển dụng {code} cần bạn xác nhận JD và tiêu chí', { code: row.code }), link: requestLink(id), email: true }));
     return repo.findRequest(id);
   }
 
@@ -144,7 +145,7 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     const subStatus = stepOf(row, 'RETURN');
     await repo.updateRequest(id, { subStatus, decisionReason: reason });
     await audit(actor, 'Trả lại JD cho HR', 'rec.request', id, row.subStatus, { subStatus, reason });
-    await notifier.toRole('HR', { code: 'NTF-REC-14', title: `Yêu cầu tuyển dụng ${row.code} bị trả lại, cần soạn lại JD`, body: reason, link: requestLink(id), email: true });
+    await notifier.toRole('HR', () => ({ code: 'NTF-REC-14', title: t('Yêu cầu tuyển dụng {code} bị trả lại, cần soạn lại JD', { code: row.code }), body: reason, link: requestLink(id), email: true }));
     return repo.findRequest(id);
   }
 
@@ -158,7 +159,7 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
       const request = asApproval((await repo.findRequest(id))!);
       if (!(await core.currentApprovers('hiring-request', request)).length) fail('VALIDATION', 'Chưa có ai duyệt được yêu cầu tuyển dụng này. Hãy sửa quy trình duyệt yêu cầu tuyển dụng.');
       await audit(actor, 'Xác nhận JD và tiêu chí', 'rec.request', id, row.subStatus, { subStatus: null });
-      await flow.notifySubmitted(request, { code: 'NTF-REC-01', title: `Yêu cầu tuyển dụng ${row.code} chờ bạn duyệt`, body: row.summary, link: requestLink(id), email: true });
+      await flow.notifySubmitted(request, () => ({ code: 'NTF-REC-01', title: t('Yêu cầu tuyển dụng {code} chờ bạn duyệt', { code: row.code }), body: row.summary, link: requestLink(id), email: true }));
       return repo.findRequest(id);
     });
   }
@@ -169,7 +170,7 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     return requestSubMachine.next(row.subStatus, action);
   }
   function assertApproving(row: RecRequest) {
-    if (row.status !== 'PENDING' || row.subStatus) fail('INVALID_STATE', row.subStatus ? `Yêu cầu tuyển dụng đang ở bước "${REQUEST_SUB_LABELS[row.subStatus]}", chưa tới người duyệt.` : 'Yêu cầu tuyển dụng không còn chờ duyệt.');
+    if (row.status !== 'PENDING' || row.subStatus) fail('INVALID_STATE', row.subStatus ? t('Yêu cầu tuyển dụng đang ở bước "{step}", chưa tới người duyệt.', { step: t(REQUEST_SUB_LABELS[row.subStatus]) }) : 'Yêu cầu tuyển dụng không còn chờ duyệt.');
   }
   async function approveRequest(actor: Actor, id: number) {
     assertApproving(await loadRequest(id));

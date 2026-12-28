@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { chatJson } from '../../../shared/adapters/llm.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -36,8 +37,8 @@ export function createQuestionService({ rec, models }: { rec: RecApi; models: Mo
   }
 
   function blockedReason(stage: string, evaluation: AieEvaluation | undefined) {
-    if (!OPEN_STAGES.includes(stage)) return 'Chỉ gợi ý câu hỏi cho hồ sơ đang trong quy trình tuyển.';
-    if (!evaluation || !HAS_RESULT.includes(evaluation.status)) return 'Chưa có kết quả đánh giá AI để gợi ý câu hỏi.';
+    if (!OPEN_STAGES.includes(stage)) return t('Chỉ gợi ý câu hỏi cho hồ sơ đang trong quy trình tuyển.');
+    if (!evaluation || !HAS_RESULT.includes(evaluation.status)) return t('Chưa có kết quả đánh giá AI để gợi ý câu hỏi.');
     return null;
   }
 
@@ -48,7 +49,7 @@ export function createQuestionService({ rec, models }: { rec: RecApi; models: Mo
     const rows = (await repo.questionsOf(applicationId)).filter((q) => q.status === 'SELECTED' || q.evaluationId === evaluation?.id);
     const blocked = blockedReason(application.stage, evaluation);
     return {
-      note: REFERENCE_NOTE,
+      note: t(REFERENCE_NOTE),
       canSuggest: !blocked && has(actor, 'aie.result', 'update'),
       blockedReason: blocked,
       interviews: interviews.filter((i) => i.status === 'SCHEDULED').map(({ id, round, name, startAt }) => ({ id, round, name, startAt })),
@@ -63,7 +64,7 @@ export function createQuestionService({ rec, models }: { rec: RecApi; models: Mo
   }
 
   async function assertRoom(interviewId: number, adding: number) {
-    if ((await repo.countSelected(interviewId)) + adding > PER_ROUND) fail('VALIDATION', `Mỗi vòng tối đa ${PER_ROUND} câu hỏi. Hãy bỏ bớt câu trước khi thêm.`);
+    if ((await repo.countSelected(interviewId)) + adding > PER_ROUND) fail('VALIDATION', t('Mỗi vòng tối đa {PER_ROUND} câu hỏi. Hãy bỏ bớt câu trước khi thêm.', { PER_ROUND }));
   }
 
   // Câu đã dùng trong vòng đã phỏng vấn là lịch sử của phiếu, không đổi nữa.

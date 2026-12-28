@@ -1,3 +1,4 @@
+import { t } from './i18n/index.ts';
 import { fail } from './errors.ts';
 
 export type Transitions<S extends string, A extends string> = Record<A, { from: readonly S[]; to: S }>;
@@ -13,7 +14,7 @@ export function createStateMachine<S extends string, A extends string>(
     can,
     next(status: S, action: A): S {
       if (!can(status, action)) {
-        fail('INVALID_STATE', `${subject} đang ở trạng thái "${labels[status] ?? status}", không thể thực hiện thao tác này.`);
+        fail('INVALID_STATE', t('{subject} đang ở trạng thái "{status}", không thể thực hiện thao tác này.', { subject: t(subject), status: t(labels[status] ?? status) }));
       }
       return transitions[action].to;
     },

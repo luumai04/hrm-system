@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { addDays, dm, nowTime, round2, toMin, today } from '../../../shared/clock.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { setting } from '../../../shared/settings.ts';
@@ -109,12 +110,12 @@ export function createProcessingService({ core, absence, calendar, notifier }: D
     const missing = await punches.scheduledWithoutResult(today());
     for (const { employeeId, date } of [...pending, ...missing]) await processDay(employeeId, date);
     for (const row of await punches.unnotifiedAttention()) {
-      await notifier.toEmployees([row.employeeId], {
+      await notifier.toEmployees([row.employeeId], () => ({
         code: 'NTF-ATT-03',
-        title: `Công ngày ${dm(row.date)} cần kiểm tra`,
-        body: 'Ca của bạn đang thiếu chấm công hoặc vắng mặt. Nếu có sai sót, hãy tạo yêu cầu điều chỉnh.',
+        title: t('Công ngày {date} cần kiểm tra', { date: dm(row.date) }),
+        body: t('Ca của bạn đang thiếu chấm công hoặc vắng mặt. Nếu có sai sót, hãy tạo yêu cầu điều chỉnh.'),
         link: '/cham-cong/cua-toi',
-      });
+      }));
       await punches.markNotified(row.id);
     }
   }

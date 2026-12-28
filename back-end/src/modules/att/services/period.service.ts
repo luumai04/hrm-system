@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { my, today } from '../../../shared/clock.ts';
@@ -32,7 +33,7 @@ export function createPeriodService({ absence, notifier, activeEmployeeIds }: { 
   // BR-ATT-19.
   async function assertOpen(dates: string | string[]) {
     for (const date of [dates].flat()) {
-      if (await isDateClosed(date)) fail('MSG-ATT-01', `Kỳ công ${my(date)} đã chốt, không thể thay đổi.`);
+      if (await isDateClosed(date)) fail('MSG-ATT-01', t('Kỳ công {date} đã chốt, không thể thay đổi.', { date: my(date) }));
     }
   }
 
@@ -74,7 +75,7 @@ export function createPeriodService({ absence, notifier, activeEmployeeIds }: { 
       await expirePendingInRange(period.startDate, period.endDate);
       await repo.closePeriod(id, actor.name);
       await audit(actor, 'Chốt kỳ công', 'att.closing', id, period.status, 'CLOSED');
-      await notifier.toEmployees(await activeEmployeeIds(), { code: 'NTF-ATT-04', title: `Kỳ công ${my(period.startDate)} đã chốt` });
+      await notifier.toEmployees(await activeEmployeeIds(), () => ({ code: 'NTF-ATT-04', title: t('Kỳ công {startDate} đã chốt', { startDate: my(period.startDate) }) }));
       return repo.findPeriod(id);
     });
   }
@@ -86,7 +87,7 @@ export function createPeriodService({ absence, notifier, activeEmployeeIds }: { 
       if ((await repo.latestClosed())?.id !== id) fail('VALIDATION', 'Chỉ mở lại kỳ đã chốt gần nhất.');
       await repo.reopenPeriod(id, reason);
       await audit(actor, 'Mở lại kỳ công', 'att.closing', id, period.status, { status: 'OPEN', reason });
-      const notice = { code: 'NTF-ATT-04', title: `Kỳ công ${my(period.startDate)} đã được mở lại`, body: reason };
+      const notice = () => ({ code: 'NTF-ATT-04', title: t('Kỳ công {startDate} đã được mở lại', { startDate: my(period.startDate) }), body: reason });
       await notifier.toRole('HR', notice);
       await notifier.toRole('MANAGER', notice);
       return repo.findPeriod(id);

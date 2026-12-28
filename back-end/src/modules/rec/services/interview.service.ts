@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addMinutes, eachDay, nowStr, today } from '../../../shared/clock.ts';
@@ -51,7 +52,7 @@ export function createInterviewService({ core, notifier, candidates, availabilit
     await assertInterviewers(input.interviewerIds);
     const dates = eachDay(input.from < today() ? today() : input.from, input.to);
     if (!dates.length) fail('VALIDATION', 'Khoảng ngày không hợp lệ.');
-    if (dates.length > SUGGEST_MAX_DAYS) fail('VALIDATION', `Gợi ý trong tối đa ${SUGGEST_MAX_DAYS} ngày.`);
+    if (dates.length > SUGGEST_MAX_DAYS) fail('VALIDATION', t('Gợi ý trong tối đa {SUGGEST_MAX_DAYS} ngày.', { SUGGEST_MAX_DAYS }));
     const [from, to] = [dates[0], dates.at(-1)!];
     const windows = await availability.workingWindows(input.interviewerIds, from, to);
     const busy = await repo.scheduledOf(input.interviewerIds, from, to);
@@ -71,12 +72,12 @@ export function createInterviewService({ core, notifier, candidates, availabilit
     const [clash] = await repo.conflictingInterviews(input.interviewerIds, input.startAt, input.durationMinutes, exceptId);
     if (clash) {
       const end = addMinutes(clash.startAt, clash.durationMinutes).slice(11, 16);
-      fail('MSG-REC-07', `${clash.fullName} đã có lịch phỏng vấn ${clash.startAt.slice(11, 16)}–${end} cùng ngày. Vẫn lưu?`, 409);
+      fail('MSG-REC-07', t('{fullName} đã có lịch phỏng vấn {startAt}–{end} cùng ngày. Vẫn lưu?', { fullName: clash.fullName, startAt: clash.startAt.slice(11, 16), end }), 409);
     }
   }
 
   const noticeTo = (employeeIds: number[], title: string, body: string) =>
-    notifier.toEmployees(employeeIds, { code: 'NTF-REC-03', title, body, link: '/tuyen-dung/phong-van', email: true });
+    notifier.toEmployees(employeeIds, () => ({ code: 'NTF-REC-03', title, body, link: '/tuyen-dung/phong-van', email: true }));
 
   async function create(actor: Actor, applicationId: number, input: InterviewInput) {
     const application = (await repo.findApplication(applicationId)) ?? notFound('Hồ sơ');
@@ -124,7 +125,7 @@ export function createInterviewService({ core, notifier, candidates, availabilit
     const status = interviewMachine.next(row.status, 'COMPLETE');
     const missing = await missingCards(id);
     if (missing.length) {
-      if (!input.force) fail('NEEDS_CONFIRM', `Còn ${missing.length} phiếu đánh giá phỏng vấn chưa nộp. Chốt kết quả khi thiếu phiếu cần ghi rõ lý do.`, 409);
+      if (!input.force) fail('NEEDS_CONFIRM', t('Còn {n} phiếu đánh giá phỏng vấn chưa nộp. Chốt kết quả khi thiếu phiếu cần ghi rõ lý do.', { n: missing.length }), 409);
       if (!input.forceReason) fail('VALIDATION', 'Vui lòng ghi rõ lý do chốt kết quả khi còn thiếu phiếu đánh giá phỏng vấn.');
     }
     const forceReason = missing.length ? (input.forceReason ?? null) : null;
@@ -155,7 +156,7 @@ export function createInterviewService({ core, notifier, candidates, availabilit
   // NTF-REC-04.
   async function runReminders() {
     for (const interview of await repo.dueReminders(addMinutes(nowStr(), setting('rec.reminder_minutes')))) {
-      await notifier.toEmployees(await repo.interviewerIds(interview.id), { code: 'NTF-REC-04', title: `Sắp đến giờ phỏng vấn: ${interview.name}`, body: interview.startAt.slice(0, 16), link: '/tuyen-dung/phong-van' });
+      await notifier.toEmployees(await repo.interviewerIds(interview.id), () => ({ code: 'NTF-REC-04', title: t('Sắp đến giờ phỏng vấn: {name}', { name: interview.name }), body: interview.startAt.slice(0, 16), link: '/tuyen-dung/phong-van' }));
       await repo.updateInterview(interview.id, { reminded: nowStr() });
     }
   }

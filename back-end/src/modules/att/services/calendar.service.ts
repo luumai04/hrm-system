@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { dm, eachDay, weekday } from '../../../shared/clock.ts';
@@ -30,7 +31,7 @@ export function createCalendarService({ events }: { events: EventBus }) {
   async function assertPeriod(data: repo.CalendarPeriodInput, id?: number) {
     if (data.fromDate > data.toDate) fail('VALIDATION', 'Từ ngày phải trước hoặc bằng Đến ngày.');
     const clash = await repo.firstOverlap(data.fromDate, data.toDate, id);
-    if (clash) fail('MSG-ATT-07', `Khoảng ngày trùng với ${clash.name} (${dm(clash.fromDate)}–${dm(clash.toDate)}).`);
+    if (clash) fail('MSG-ATT-07', t('Khoảng ngày trùng với {name} ({fromDate}–{toDate}).', { name: clash.name, fromDate: dm(clash.fromDate), toDate: dm(clash.toDate) }));
     if (data.type === 'MAKEUP' && eachDay(data.fromDate, data.toDate).some((d) => !weeklyOff().includes(weekday(d)))) {
       fail('VALIDATION', 'Ngày làm bù chỉ đặt vào ngày nghỉ hằng tuần.');
     }
@@ -71,7 +72,7 @@ export function createCalendarService({ events }: { events: EventBus }) {
   function initYear(actor: Actor, year: number) {
     return tx(async () => {
       const done = setting<number[]>('att.holiday_years') ?? [];
-      if (done.includes(year)) fail('VALIDATION', `Năm ${year} đã khởi tạo bộ ngày lễ.`);
+      if (done.includes(year)) fail('VALIDATION', t('Năm {year} đã khởi tạo bộ ngày lễ.', { year }));
       for (const holiday of defaultHolidays(year)) await createPeriod(actor, { ...holiday, type: 'HOLIDAY', note: null });
       await saveSetting('att.holiday_years', [...done, year]);
       return repo.periodsOverlapping(`${year}-01-01`, `${year}-12-31`);

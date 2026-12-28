@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addDays, nowStr, today } from '../../../shared/clock.ts';
@@ -65,7 +66,7 @@ const POOL_STAGES: ApplicationStage[] = ['REJECTED', 'WITHDRAWN'];
 
 export function createCandidateService({ events }: { events: EventBus }) {
   const cvRule = () => ({ types: ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'], maxMb: setting<number>('rec.cv_max_mb') });
-  const cvMessage = () => `CV phải là PDF hoặc DOCX, tối đa ${setting('rec.cv_max_mb')} MB.`;
+  const cvMessage = () => t('CV phải là PDF hoặc DOCX, tối đa {setting} MB.', { setting: setting('rec.cv_max_mb') });
 
   async function moveStage(actor: Actor, application: RecApplication, to: ApplicationStage, reason?: string | null) {
     // Tag kết quả gắn với giai đoạn hiện tại, chuyển giai đoạn thì xóa (chốt 13/12/2026); về Phỏng vấn thì lấy lại theo vòng mới nhất.
@@ -93,14 +94,14 @@ export function createCandidateService({ events }: { events: EventBus }) {
   async function assertNoDuplicate(input: CandidateInput, confirmNew: boolean, exceptId?: number) {
     const duplicate = await repo.duplicateCandidate(input.email, input.phone, exceptId);
     if (duplicate && !confirmNew) {
-      const via = duplicate.email === input.email ? 'email' : 'SĐT';
-      fail('MSG-REC-02', `Đã có ứng viên ${duplicate.fullName} với ${via} này. Dùng hồ sơ có sẵn?`, 409, { candidateId: duplicate.id });
+      const via = duplicate.email === input.email ? 'email' : t('SĐT');
+      fail('MSG-REC-02', t('Đã có ứng viên {fullName} với {via} này. Dùng hồ sơ có sẵn?', { fullName: duplicate.fullName, via }), 409, { candidateId: duplicate.id });
     }
   }
 
   async function createApplication(actor: Actor, candidateId: number, jobId: number, cv: UploadedFile, stage: ApplicationStage) {
     const existing = await repo.applicationOf(candidateId, jobId);
-    if (existing) fail('MSG-REC-03', `Ứng viên đã có hồ sơ ở vị trí này (giai đoạn ${STAGE_LABELS[existing.stage]}).`);
+    if (existing) fail('MSG-REC-03', t('Ứng viên đã có hồ sơ ở vị trí này (giai đoạn {stage}).', { stage: t(STAGE_LABELS[existing.stage]) }));
     const application = await repo.insertApplication({ candidateId, jobId, stage });
     await repo.addStageHistory({ applicationId: application.id, fromStage: null, toStage: stage, actorName: actor.name });
     await repo.addCv(application.id, await saveFile(actor, cv, 'cv', application.id));
@@ -161,7 +162,7 @@ export function createCandidateService({ events }: { events: EventBus }) {
   // F05.2: họ tên tạm lấy từ tên file, AIE trích xuất xong sẽ điền lại (fillExtracted); không trích được thì HR nhập tay (REC mục 6.2, nhánh 2b).
   async function bulkUpload(actor: Actor, jobId: number, files: UploadedFile[]) {
     await assertOpenJob(jobId);
-    if (files.length > MAX_BULK_CV) fail('VALIDATION', `Mỗi lần chỉ tải tối đa ${MAX_BULK_CV} CV, vui lòng chọn bớt.`);
+    if (files.length > MAX_BULK_CV) fail('VALIDATION', t('Mỗi lần chỉ tải tối đa {MAX_BULK_CV} CV, vui lòng chọn bớt.', { MAX_BULK_CV }));
     checkFiles(files, cvRule(), cvMessage());
     return tx(async () => {
       const created: RecApplication[] = [];
@@ -183,7 +184,7 @@ export function createCandidateService({ events }: { events: EventBus }) {
     // Ứng viên tạm của chính hồ sơ này đã được AI điền email, SĐT (fillExtracted) nên không tính là trùng.
     if (!useCandidateId) await assertNoDuplicate(input, false, application.candidateId);
     const existing = useCandidateId ? await repo.applicationOf(useCandidateId, application.jobId) : null;
-    if (existing) fail('MSG-REC-03', `Ứng viên đã có hồ sơ ở vị trí này (giai đoạn ${STAGE_LABELS[existing.stage]}).`);
+    if (existing) fail('MSG-REC-03', t('Ứng viên đã có hồ sơ ở vị trí này (giai đoạn {stage}).', { stage: t(STAGE_LABELS[existing.stage]) }));
     return tx(async () => {
       if (useCandidateId) {
         // Ứng viên tạm tạo từ tên file không còn hồ sơ nào thì bỏ, tránh rác trong kho ứng viên.

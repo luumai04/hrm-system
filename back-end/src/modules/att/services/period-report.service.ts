@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { addDays, round2, today } from '../../../shared/clock.ts';
@@ -33,7 +34,7 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
       if (stop >= date) list.push({ start: range.start, from: date, to: stop });
       date = addDays(range.end, 1);
     }
-    if (list.length > MAX_PERIODS) fail('VALIDATION', `Chọn tối đa ${MAX_PERIODS} kỳ công.`);
+    if (list.length > MAX_PERIODS) fail('VALIDATION', t('Chọn tối đa {MAX_PERIODS} kỳ công.', { MAX_PERIODS }));
     return list;
   }
 
@@ -115,7 +116,7 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
     });
 
     const codes = new Set(people.flatMap((p) => Object.keys(p.leaveByCode)));
-    const leaveTypes = (await absence.typeNames()).filter((t) => codes.has(t.code));
+    const leaveTypes = (await absence.typeNames()).filter((item) => codes.has(item.code));
     type Person = (typeof people)[number];
     const add = (list: Person[], pick: (p: Person) => number) => round2(list.reduce((total, p) => total + pick(p), 0));
     const sumRow = (list: Person[]) => ({
@@ -154,11 +155,11 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
 
   async function exportExcel(actor: Actor, filter: TimesheetFilter) {
     const data = await report(actor, filter);
-    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Loại hình', 'Ca chuẩn', 'Ca thực tế', 'Công chuẩn', 'Công thực tế', 'Đi muộn (lần)', 'Về sớm (lần)', 'Thiếu chấm công', 'Vắng (công)', ...data.leaveTypes.map((t) => `${t.name} (công)`), 'Làm thêm đã duyệt (giờ)', 'Làm thêm thực tế (giờ)', `Làm thêm tháng ${data.month} (giờ)`, 'Làm thêm năm (giờ)', 'Cảnh báo làm thêm giờ'];
+    const header = [t('Mã NV'), t('Họ tên'), t('Phòng ban'), t('Loại hình'), t('Ca chuẩn'), t('Ca thực tế'), t('Công chuẩn'), t('Công thực tế'), t('Đi muộn (lần)'), t('Về sớm (lần)'), t('Thiếu chấm công'), t('Vắng (công)'), ...data.leaveTypes.map((item) => t('{name} (công)', { name: t(item.name) })), t('Làm thêm đã duyệt (giờ)'), t('Làm thêm thực tế (giờ)'), t('Làm thêm tháng {month} (giờ)', { month: data.month }), t('Làm thêm năm (giờ)'), t('Cảnh báo làm thêm giờ')];
     return buildWorkbook(
-      'Chấm công và làm thêm giờ',
+      t('Chấm công và làm thêm giờ'),
       header,
-      data.people.map((p) => [p.code, p.fullName, p.departmentName, p.workType === 'PART_TIME' ? 'Bán thời gian' : 'Toàn thời gian', p.standardShifts, p.workedShifts, p.standard, p.actual, p.lateCount, p.earlyCount, p.missing, p.absentValue, ...data.leaveTypes.map((t) => p.leaveByCode[t.code] ?? 0), p.otApproved, p.otActual, p.monthHours, p.yearHours, LEVEL_TEXT[p.level]]),
+      data.people.map((p) => [p.code, p.fullName, p.departmentName, p.workType === 'PART_TIME' ? t('Bán thời gian') : t('Toàn thời gian'), p.standardShifts, p.workedShifts, p.standard, p.actual, p.lateCount, p.earlyCount, p.missing, p.absentValue, ...data.leaveTypes.map((item) => p.leaveByCode[item.code] ?? 0), p.otApproved, p.otActual, p.monthHours, p.yearHours, t(LEVEL_TEXT[p.level])]),
     );
   }
 

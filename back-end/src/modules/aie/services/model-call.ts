@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { ModelError } from '../../../shared/adapters/llm.ts';
 import { fail } from '../../../shared/errors.ts';
 import { withRetry } from '../../../shared/retry.ts';
@@ -30,5 +31,5 @@ export const modelFailed = (): never => fail('MSG-AIE-04', EVALUATION_ERRORS['MS
 
 export async function usableModels(models: ModelService) {
   const state = await models.usable();
-  return state.problem === null ? state : fail('VALIDATION', `Chưa chạy được AI: ${state.problem}`);
+  return state.problem === null ? state : fail('VALIDATION', t('Chưa chạy được AI: {problem}', { problem: t(state.problem) }));
 }

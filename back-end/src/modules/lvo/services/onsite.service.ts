@@ -1,3 +1,5 @@
+import { t } from '../../../shared/i18n/index.ts';
+import { runInLanguage } from '../../../shared/language.ts';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -82,8 +84,8 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
         employeeId: r.onsite.employeeId,
         code: r.onsite.code,
         employeeName: r.employeeName,
-        title: `Công tác: ${r.onsite.title}`,
-        detail: `${dmy(r.onsite.fromDate)} đến ${dmy(r.onsite.toDate)}, ${r.locationName}`,
+        title: t('Công tác: {title}', { title: r.onsite.title }),
+        detail: t('{fromDate} đến {toDate}, {locationName}', { fromDate: dmy(r.onsite.fromDate), toDate: dmy(r.onsite.toDate), locationName: r.locationName }),
         reason: r.onsite.purpose,
         createdAt: r.onsite.createdAt,
       })),
@@ -97,26 +99,26 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     async afterApprove(r) {
       const members = await repo.memberIds(r.id);
       await events.emit('onsite.changed', { employeeIds: members, dates: eachDay(r.fromDate, r.toDate) });
-      await notifier.toEmployees([r.employeeId, ...members], { code: 'NTF-LVO-06', title: `Đơn công tác ${r.code} đã được duyệt`, link: '/onsite', email: true });
+      await notifier.toEmployees([r.employeeId, ...members], () => ({ code: 'NTF-LVO-06', title: t('Đơn công tác {code} đã được duyệt', { code: r.code }), link: '/onsite', email: true }));
     },
     async afterReject(r, _actor, reason) {
-      await notifier.toEmployees([r.employeeId, ...(await repo.memberIds(r.id))], { code: 'NTF-LVO-06', title: `Đơn công tác ${r.code} bị từ chối`, body: reason, link: '/onsite', email: true });
+      await notifier.toEmployees([r.employeeId, ...(await repo.memberIds(r.id))], () => ({ code: 'NTF-LVO-06', title: t('Đơn công tác {code} bị từ chối', { code: r.code }), body: reason, link: '/onsite', email: true }));
     },
     async afterCancel(r) {
       const members = await repo.memberIds(r.id);
       await events.emit('onsite.changed', { employeeIds: members, dates: eachDay(r.fromDate, r.toDate) });
-      await notifier.toEmployees([r.employeeId, ...members], { code: 'NTF-LVO-06', title: `Đơn công tác ${r.code} đã bị hủy`, link: '/onsite', email: true });
+      await notifier.toEmployees([r.employeeId, ...members], () => ({ code: 'NTF-LVO-06', title: t('Đơn công tác {code} đã bị hủy', { code: r.code }), link: '/onsite', email: true }));
     },
   }, notifier);
 
   // BR-LVO-11.
   async function assertMember(employeeId: number, fromDate: string, toDate: string, exceptId?: number) {
     const employee = (await core.employee(employeeId)) ?? notFound('Nhân viên');
-    if (employee.status !== 'ACTIVE') fail('VALIDATION', `${employee.fullName} không ở trạng thái đang làm việc.`);
+    if (employee.status !== 'ACTIVE') fail('VALIDATION', t('{fullName} không ở trạng thái đang làm việc.', { fullName: employee.fullName }));
     const trip = await repo.activeForMember(employeeId, fromDate, toDate, exceptId);
-    if (trip) fail('MSG-LVO-03', `Ngày ${dm(trip.fromDate > fromDate ? trip.fromDate : fromDate)} đã có lịch công tác ${trip.code} đang chờ duyệt hoặc đã duyệt.`);
+    if (trip) fail('MSG-LVO-03', t('Ngày {fromDate} đã có lịch công tác {code} đang chờ duyệt hoặc đã duyệt.', { fromDate: dm(trip.fromDate > fromDate ? trip.fromDate : fromDate), code: trip.code }));
     const leave = (await leaves.activeDaysInRange(employeeId, fromDate, toDate)).find((d) => d.session === 'ALL');
-    if (leave) fail('MSG-LVO-03', `Ngày ${dm(leave.date)} đã có đơn nghỉ ${leave.code} đang chờ duyệt hoặc đã duyệt.`);
+    if (leave) fail('MSG-LVO-03', t('Ngày {date} đã có đơn nghỉ {code} đang chờ duyệt hoặc đã duyệt.', { date: dm(leave.date), code: leave.code }));
   }
 
   // BR-LVO-10.
@@ -124,7 +126,7 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     if (input.fromDate > input.toDate) fail('VALIDATION', 'Từ ngày phải trước hoặc bằng Đến ngày.');
     const days = eachDay(input.fromDate, input.toDate);
     if (days.length > 31) fail('VALIDATION', 'Đơn công tác tối đa 31 ngày.');
-    if (input.fromDate < addDays(today(), setting('lvo.onsite_deadline'))) fail('VALIDATION', `Đơn công tác phải tạo trước tối thiểu ${setting('lvo.onsite_deadline')} ngày.`);
+    if (input.fromDate < addDays(today(), setting('lvo.onsite_deadline'))) fail('VALIDATION', t('Đơn công tác phải tạo trước tối thiểu {n} ngày.', { n: setting('lvo.onsite_deadline') }));
     const location = await repo.findLocation(input.locationId);
     if (location?.status !== 'ACTIVE') fail('VALIDATION', 'Địa điểm không còn hoạt động.');
     await att.assertOpen(days);
@@ -165,14 +167,14 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
       if (team.length) {
         created.push(await flow.record(sent, 'OS', (code) => repo.insertOnsite({ ...fields, code, status: 'APPROVED', deciderId: self, decidedAt: nowStr() }, team)));
         await events.emit('onsite.changed', { employeeIds: team, dates: eachDay(input.fromDate, input.toDate) });
-        await notifier.toEmployees(team, { code: 'NTF-LVO-06', title: `Bạn được phân công công tác: ${input.title}`, link: '/onsite', email: true });
+        await notifier.toEmployees(team, () => ({ code: 'NTF-LVO-06', title: t('Bạn được phân công công tác: {title}', { title: input.title }), link: '/onsite', email: true }));
       }
       if (memberIds.includes(self)) {
         created.push(
           await flow.submit(actor, sent, {
             prefix: 'OS',
             insert: (code) => repo.insertOnsite({ ...fields, code, status: 'PENDING' }, [self]),
-            notice: (row) => ({ code: 'NTF-LVO-05', title: 'Có đơn công tác chờ duyệt', body: `${actor.name}: ${row.code}`, link: '/don-tu', email: true }),
+            notice: (row) => () => ({ code: 'NTF-LVO-05', title: t('Có đơn công tác chờ duyệt'), body: `${actor.name}: ${row.code}`, link: '/don-tu', email: true }),
           }),
         );
       }
@@ -229,7 +231,7 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
       } else await repo.removeMember(id, employeeId);
       await events.emit('onsite.changed', { employeeIds: [employeeId], dates: eachDay(row.fromDate, row.toDate) });
       await audit(actor, add ? 'Thêm người đi công tác' : 'Bớt người đi công tác', 'lvo.onsite', id, null, { employeeId });
-      await notifier.toEmployees([employeeId], { code: 'NTF-LVO-06', title: add ? `Bạn được thêm vào đơn công tác ${row.code}` : `Bạn được bớt khỏi đơn công tác ${row.code}`, link: '/onsite', email: true });
+      await notifier.toEmployees([employeeId], () => ({ code: 'NTF-LVO-06', title: add ? t('Bạn được thêm vào đơn công tác {code}', { code: row.code }) : t('Bạn được bớt khỏi đơn công tác {code}', { code: row.code }), link: '/onsite', email: true }));
     });
   }
 
@@ -237,22 +239,22 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
 
   // BR-LVO-14: đủ 6 điều kiện theo đúng thứ tự, dừng ở điều kiện đầu tiên không đạt.
   const gpsRules: Rule<GpsContext>[] = [
-    () => (att.gpsEnabled() ? null : violation('VALIDATION', 'Chấm công GPS đang tắt.')),
-    (c) => (c.onsite?.status === 'APPROVED' && c.isMember ? null : violation('VALIDATION', 'Bạn không có lịch công tác được duyệt này.')),
-    (c) => (c.onsite && c.onsite.fromDate <= today() && c.onsite.toDate >= today() ? null : violation('VALIDATION', 'Hôm nay không nằm trong thời gian công tác.')),
+    () => (att.gpsEnabled() ? null : violation('VALIDATION', t('Chấm công GPS đang tắt.'))),
+    (c) => (c.onsite?.status === 'APPROVED' && c.isMember ? null : violation('VALIDATION', t('Bạn không có lịch công tác được duyệt này.'))),
+    (c) => (c.onsite && c.onsite.fromDate <= today() && c.onsite.toDate >= today() ? null : violation('VALIDATION', t('Hôm nay không nằm trong thời gian công tác.'))),
     async (c) => {
       const shifts = await att.effectiveShifts(c.employeeId, today());
-      if (!shifts.length) return violation('MSG-LVO-07', 'Hôm nay bạn không có ca làm việc.');
+      if (!shifts.length) return violation('MSG-LVO-07', t('Hôm nay bạn không có ca làm việc.'));
       const windows = shifts.map(windowOf);
       const minute = toMin(nowTime());
       if (windows.some((w) => minute >= w.from && minute <= w.to)) return null;
-      return violation('MSG-LVO-07', `Ngoài thời gian chấm công của ca hôm nay (${fromMin(Math.min(...windows.map((w) => w.from)))}–${fromMin(Math.max(...windows.map((w) => w.to)))})`);
+      return violation('MSG-LVO-07', t('Ngoài thời gian chấm công của ca hôm nay ({x}–{x2})', { x: fromMin(Math.min(...windows.map((w) => w.from))), x2: fromMin(Math.max(...windows.map((w) => w.to))) }));
     },
-    (c) => (c.accuracy <= setting<number>('lvo.gps_accuracy') ? null : violation('MSG-LVO-06', `Tín hiệu GPS chưa đủ chính xác (±${Math.round(c.accuracy)} m). Hãy ra khu vực thoáng và thử lại.`)),
+    (c) => (c.accuracy <= setting<number>('lvo.gps_accuracy') ? null : violation('MSG-LVO-06', t('Tín hiệu GPS chưa đủ chính xác (±{accuracy} m). Hãy ra khu vực thoáng và thử lại.', { accuracy: Math.round(c.accuracy) }))),
     (c) =>
       c.distance !== null && c.location && c.distance <= c.location.radius
         ? null
-        : violation('MSG-LVO-05', `Bạn cách địa điểm ${c.location?.name} ${formatDistance(c.distance ?? 0)}, vượt bán kính cho phép ${c.location?.radius} m.`),
+        : violation('MSG-LVO-05', t('Bạn cách địa điểm {name} {distance}, vượt bán kính cho phép {radius} m.', { name: c.location?.name, distance: formatDistance(c.distance ?? 0), radius: c.location?.radius })),
   ];
 
   // F12.2: bằng chứng lưu mỗi lần bấm, kể cả không hợp lệ (BR-LVO-15).
@@ -262,12 +264,15 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     const location = onsite ? await repo.findLocation(onsite.locationId) : undefined;
     const isMember = onsite ? (await repo.memberIds(onsite.id)).includes(employeeId) : false;
     const distance = location ? haversine(input.lat, input.lng, location.lat, location.lng) : null;
-    const failed = await firstViolation(gpsRules, { ...input, employeeId, onsite, location, isMember, distance });
+    const check = () => firstViolation(gpsRules, { ...input, employeeId, onsite, location, isMember, distance });
+    const failed = await check();
+    // Bằng chứng để HR và quản lý đọc nên luôn lưu câu tiếng Việt.
+    const reason = failed ? (await runInLanguage('vi', check))?.message : null;
     const at = nowStr();
     return tx(async () => {
-      const evidence = await repo.insertEvidence({ ...input, employeeId, at, distance, valid: !failed, reason: failed?.message ?? null, onsiteId: onsite?.id ?? null });
+      const evidence = await repo.insertEvidence({ ...input, employeeId, at, distance, valid: !failed, reason: reason ?? null, onsiteId: onsite?.id ?? null });
       if (!failed) await events.emit('punch.gps', { employeeId, at, lat: input.lat, lng: input.lng, evidenceId: evidence.id });
-      return { valid: !failed, message: failed?.message ?? `Chấm công thành công lúc ${at.slice(11, 16)}`, code: failed?.code ?? null, time: at.slice(11, 16), distance: distance === null ? null : Math.round(distance) };
+      return { valid: !failed, message: failed?.message ?? t('Chấm công thành công lúc {at}', { at: at.slice(11, 16) }), code: failed?.code ?? null, time: at.slice(11, 16), distance: distance === null ? null : Math.round(distance) };
     });
   }
 
@@ -307,7 +312,7 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
 
   async function exportTracking(actor: Actor, onsiteId: number) {
     const { rows } = await tracking(actor, onsiteId);
-    return buildWorkbook('Tham gia công tác', ['Nhân viên', 'Ngày', 'Giờ vào', 'Giờ ra', 'Trạng thái'], rows.map((r) => [r.employeeName ?? '', r.date, r.checkIn, r.checkOut, r.status]));
+    return buildWorkbook(t('Tham gia công tác'), [t('Nhân viên'), t('Ngày'), t('Giờ vào'), t('Giờ ra'), t('Trạng thái')], rows.map((r) => [r.employeeName ?? '', r.date, r.checkIn, r.checkOut, t(r.status)]));
   }
 
   const evidence = async (actor: Actor, onsiteId?: number) => repo.evidenceList(await scopeWhere(actor, 'lvo.gps', employees.id), onsiteId);
@@ -343,7 +348,7 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
       if (minute < start - 15 || minute >= start) continue;
       if ((await repo.evidenceToday(trip.employeeId, today())).some((e) => e.valid && e.type === 'IN')) continue;
       if (!(await claimOnce('lvo.checkin-reminder', `${trip.onsiteId}:${trip.employeeId}:${today()}`))) continue;
-      await notifier.toEmployees([trip.employeeId], { code: 'NTF-LVO-07', title: `Nhắc chấm công khi đi công tác ${trip.code}`, link: '/cham-cong?che-do=onsite' });
+      await notifier.toEmployees([trip.employeeId], () => ({ code: 'NTF-LVO-07', title: t('Nhắc chấm công khi đi công tác {code}', { code: trip.code }), link: '/cham-cong?che-do=onsite' }));
     }
   }
 

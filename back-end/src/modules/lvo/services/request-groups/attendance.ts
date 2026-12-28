@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n/index.ts';
 import { addDays, dm, dmy, today } from '../../../../shared/clock.ts';
 import type { AttApi } from '../../../att/index.ts';
 import { has } from '../../../core/index.ts';
@@ -18,27 +19,27 @@ export function createAttendanceRequests(lists: AttApi['requestLists']): Request
         ...adjustments.map(({ request: r, employeeName, shiftCode }) =>
           requestRow('adjustment', r, {
             code: r.code,
-            title: 'Điều chỉnh chấm công',
+            title: t('Điều chỉnh chấm công'),
             employeeName,
             dates: [r.date],
-            when: `${dmy(r.date)}, ca ${shiftCode}: vào ${r.checkIn ?? '–'}, ra ${r.checkOut ?? '–'}`,
+            when: t('{date}, ca {shiftCode}: vào {checkIn}, ra {checkOut}', { date: dmy(r.date), shiftCode, checkIn: r.checkIn ?? '–', checkOut: r.checkOut ?? '–' }),
             reason: r.reason,
           }),
         ),
         ...changes.map(({ request: r, employeeName, dates }) =>
-          requestRow('shift-change', r, { code: r.code, title: 'Đổi ca', employeeName, dates, when: dates.map(dm).join(', '), reason: r.reason }),
+          requestRow('shift-change', r, { code: r.code, title: t('Đổi ca'), employeeName, dates, when: dates.map(dm).join(', '), reason: r.reason }),
         ),
         ...ot.map(({ request: r, employeeName }) =>
-          requestRow('ot', r, { code: r.code, title: 'Làm thêm giờ', employeeName, dates: [r.date], when: `${dmy(r.date)}, ${r.startTime}–${r.endTime}${r.makeupDate ? `, làm bù cho ngày ${dmy(r.makeupDate)}` : ''}`, reason: r.reason }),
+          requestRow('ot', r, { code: r.code, title: t('Làm thêm giờ'), employeeName, dates: [r.date], when: `${dmy(r.date)}, ${r.startTime}–${r.endTime}${r.makeupDate ? t(', làm bù cho ngày {makeupDate}', { makeupDate: dmy(r.makeupDate) }) : ''}`, reason: r.reason }),
         ),
         ...lateEarly.map(({ request: r, employeeName, shiftCode }) =>
           requestRow('late-early', r, {
             code: r.code,
-            title: `${r.kind === 'LATE' ? 'Đi muộn' : 'Về sớm'} ${r.minutes} phút`,
-            summary: `${r.kind === 'LATE' ? 'Đi muộn' : 'Về sớm'} ${r.minutes} phút`,
+            title: t('{kind} {n} phút', { kind: r.kind === 'LATE' ? t('Đi muộn') : t('Về sớm'), n: r.minutes }),
+            summary: t('{kind} {n} phút', { kind: r.kind === 'LATE' ? t('Đi muộn') : t('Về sớm'), n: r.minutes }),
             employeeName,
             dates: [r.date],
-            when: `${dmy(r.date)}, ca ${shiftCode}`,
+            when: t('{date}, ca {shiftCode}', { date: dmy(r.date), shiftCode }),
             reason: r.reason,
           }),
         ),

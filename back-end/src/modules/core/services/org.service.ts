@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { deleteUnlessUsed } from '../../../shared/db.ts';
@@ -53,7 +54,7 @@ export function createOrgService() {
       const chain = await ancestors(data.parentId);
       if (id && chain.includes(id)) fail('VALIDATION', 'Phòng ban cha không được là chính nó hoặc phòng ban con của nó.');
       const maxDepth = setting('core.department_depth');
-      if (chain.length + (id ? await subtreeHeight(id) : 1) > maxDepth) fail('VALIDATION', `Cây phòng ban tối đa ${maxDepth} cấp.`);
+      if (chain.length + (id ? await subtreeHeight(id) : 1) > maxDepth) fail('VALIDATION', t('Cây phòng ban tối đa {maxDepth} cấp.', { maxDepth }));
     }
     if (data.headEmployeeId) {
       const head = await employees.findLite(data.headEmployeeId);
@@ -85,7 +86,7 @@ export function createOrgService() {
     if (status === 'INACTIVE') {
       const staff = await repo.countActiveStaff(id);
       const children = await repo.countActiveChildren(id);
-      if (staff || children) fail('MSG-CORE-02', `Phòng ban còn ${staff} nhân viên và ${children} phòng ban con đang hoạt động.`);
+      if (staff || children) fail('MSG-CORE-02', t('Phòng ban còn {staff} nhân viên và {children} phòng ban con đang hoạt động.', { staff, children }));
     }
     await repo.setDepartmentStatus(id, status);
     await audit(actor, 'Đổi trạng thái phòng ban', 'department', id, before.status, status);
@@ -94,7 +95,7 @@ export function createOrgService() {
 
   async function removeDepartment(actor: Actor, id: number) {
     const before = (await repo.findDepartment(id)) ?? notFound('Phòng ban');
-    await deleteUnlessUsed('Phòng ban đã có nhân viên, phòng con hoặc dữ liệu khác, chỉ ngừng sử dụng được.', async () => {
+    await deleteUnlessUsed(t('Phòng ban đã có nhân viên, phòng con hoặc dữ liệu khác, chỉ ngừng sử dụng được.'), async () => {
       await repo.deleteDepartment(id);
       await audit(actor, 'Xóa phòng ban', 'department', id, before, null);
     });
@@ -119,7 +120,7 @@ export function createOrgService() {
     const before = (await repo.findPosition(id)) ?? notFound('Chức danh');
     if (status === 'INACTIVE') {
       const staff = await repo.countPositionStaff(id);
-      if (staff) fail('VALIDATION', `Còn ${staff} nhân viên giữ chức danh này.`);
+      if (staff) fail('VALIDATION', t('Còn {staff} nhân viên giữ chức danh này.', { staff }));
     }
     await repo.setPositionStatus(id, status);
     await audit(actor, 'Đổi trạng thái chức danh', 'position', id, before.status, status);
@@ -128,7 +129,7 @@ export function createOrgService() {
 
   async function removePosition(actor: Actor, id: number) {
     const before = (await repo.findPosition(id)) ?? notFound('Chức danh');
-    await deleteUnlessUsed('Chức danh đã có nhân viên hoặc dữ liệu khác, chỉ ngừng sử dụng được.', async () => {
+    await deleteUnlessUsed(t('Chức danh đã có nhân viên hoặc dữ liệu khác, chỉ ngừng sử dụng được.'), async () => {
       await repo.deletePosition(id);
       await audit(actor, 'Xóa chức danh', 'position', id, before, null);
     });

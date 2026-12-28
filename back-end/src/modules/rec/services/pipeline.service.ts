@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { nowStr } from '../../../shared/clock.ts';
@@ -26,7 +27,7 @@ interface MoveContext {
 export type PipelineService = ReturnType<typeof createPipelineService>;
 
 export function createPipelineService({ core, candidates, interviews }: Deps) {
-  const stageError = (from: ApplicationStage, to: ApplicationStage, why: string) => ({ code: 'MSG-REC-05', message: `Không thể chuyển từ ${STAGE_LABELS[from]} sang ${STAGE_LABELS[to]}: ${why}.` });
+  const stageError = (from: ApplicationStage, to: ApplicationStage, why: string) => ({ code: 'MSG-REC-05', message: t('Không thể chuyển từ {from} sang {to}: {why}.', { from: t(STAGE_LABELS[from]), to: t(STAGE_LABELS[to]), why: t(why) }) });
 
   // Mỗi giai đoạn đích có điều kiện vào riêng; thêm điều kiện là thêm một mục.
   const ENTRY_RULES: Partial<Record<ApplicationStage, Rule<MoveContext>>> = {
@@ -42,7 +43,7 @@ export function createPipelineService({ core, candidates, interviews }: Deps) {
     async HIRED({ application }) {
       const job = (await repo.findJob(application.jobId))!;
       const hired = await repo.hiredCount(job.id);
-      return hired >= job.quantity ? { code: 'MSG-REC-06', message: `Vị trí đã tuyển đủ ${job.quantity} / ${job.quantity} người.` } : null;
+      return hired >= job.quantity ? { code: 'MSG-REC-06', message: t('Vị trí đã tuyển đủ {quantity} / {quantity} người.', { quantity: job.quantity }) } : null;
     },
   };
 
@@ -81,7 +82,7 @@ export function createPipelineService({ core, candidates, interviews }: Deps) {
   async function endApplication(actor: Actor, application: RecApplication, stage: 'REJECTED' | 'WITHDRAWN', reason: string, note: string | null) {
     await repo.updateApplication(application.id, { previousStage: application.stage, endReason: reason, endNote: note, endedAt: nowStr() });
     await candidates.moveStage(actor, application, stage, reason);
-    for (const interview of await repo.scheduledInterviewsOf(application.id)) await interviews().cancelInterview(null, interview, 'Hồ sơ đã kết thúc');
+    for (const interview of await repo.scheduledInterviewsOf(application.id)) await interviews().cancelInterview(null, interview, t('Hồ sơ đã kết thúc'));
   }
 
   // F08.3.
@@ -90,7 +91,7 @@ export function createPipelineService({ core, candidates, interviews }: Deps) {
       const application = (await repo.findApplication(id)) ?? notFound('Hồ sơ');
       // Đã tuyển mà chưa chuyển thành nhân viên thì còn đóng được: ứng viên không đến hoặc công ty thu hồi.
       const notStarted = application.stage === 'HIRED' && !application.employeeId;
-      if (!isOpenStage(application.stage) && !notStarted) fail('MSG-REC-05', `Hồ sơ ở giai đoạn ${STAGE_LABELS[application.stage]} không thể kết luận.`);
+      if (!isOpenStage(application.stage) && !notStarted) fail('MSG-REC-05', t('Hồ sơ ở giai đoạn {stage} không thể kết luận.', { stage: t(STAGE_LABELS[application.stage]) }));
       await endApplication(actor, application, input.stage, input.reason, input.note);
       if (notStarted) await reopenRequestIfShort(application.jobId);
       await audit(actor, 'Kết luận hồ sơ', 'rec.pipeline', id, application.stage, input);

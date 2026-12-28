@@ -1,3 +1,4 @@
+import { t } from './i18n/index.ts';
 import type { Actor } from './actor.ts';
 import { audit } from './audit.ts';
 import { db, tx } from './db.ts';
@@ -43,11 +44,12 @@ export function setting<T = number>(key: string): T {
 
 export function settingsOf(moduleKey: string) {
   const defs = definitions.get(moduleKey) ?? notFound('Nhóm cấu hình');
-  return defs.map((def) => ({ ...def, value: setting<unknown>(def.key) }));
+  const said = (text: string | undefined) => (text === undefined ? undefined : t(text));
+  return defs.map((def) => ({ ...def, label: t(def.label), group: said(def.group), unit: said(def.unit), help: said(def.help), options: def.options?.map((o) => ({ ...o, label: t(o.label) })), value: setting<unknown>(def.key) }));
 }
 
 function validate(def: SettingDef, value: unknown) {
-  const bad = (): never => fail('VALIDATION', `"${def.label}" không hợp lệ.`);
+  const bad = (): never => fail('VALIDATION', t('"{label}" không hợp lệ.', { label: t(def.label) }));
   switch (def.type) {
     case 'number': {
       const n = Number(value);

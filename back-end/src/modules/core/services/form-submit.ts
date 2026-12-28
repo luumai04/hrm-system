@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { dmy } from '../../../shared/clock.ts';
 import { fail } from '../../../shared/errors.ts';
@@ -34,7 +35,7 @@ const TEXT: Partial<Record<Field['type'], (field: Field, value: unknown) => stri
   dates: (_f, v) => (v as string[]).map(dmy).join(', '),
   select: (f, v) => f.options?.find((o) => o.value === v)?.label ?? String(v),
   multiselect: (f, v) => (v as string[]).map((x) => f.options?.find((o) => o.value === x)?.label ?? x).join(', '),
-  boolean: (_f, v) => (v === true || v === 'true' ? 'Có' : 'Không'),
+  boolean: (_f, v) => (v === true || v === 'true' ? t('Có') : t('Không')),
 };
 
 const NO_FORM = 'Loại đơn này chưa có biểu mẫu. Hãy báo HR thiết lập biểu mẫu cho loại đơn.';
@@ -89,12 +90,12 @@ export async function submissionOf(actor: Actor, row: { id: number; version: num
     const entry: FieldValue = { key: field.key, label: field.label, type: field.type, value: value as RawValue, text: TEXT[field.type]?.(field, value) ?? String(value) };
     if (field.type === 'employee' || field.type === 'employees') {
       const names = ids(value).map((id) => people.get(id));
-      if (names.some((n) => !n)) fail('VALIDATION', `${field.label}: hãy chọn nhân viên trong danh sách.`);
+      if (names.some((n) => !n)) fail('VALIDATION', t('{label}: hãy chọn nhân viên trong danh sách.', { label: field.label }));
       entry.text = names.join(', ');
     }
     if (field.type === 'file') {
       const rows = await values.uploadsOf(actor.id, ids(value));
-      if (rows.length !== ids(value).length) fail('VALIDATION', `${field.label}: tệp đính kèm không hợp lệ, hãy tải lại.`);
+      if (rows.length !== ids(value).length) fail('VALIDATION', t('{label}: tệp đính kèm không hợp lệ, hãy tải lại.', { label: field.label }));
       entry.files = rows;
       entry.text = rows.map((r) => r.name).join(', ');
     }

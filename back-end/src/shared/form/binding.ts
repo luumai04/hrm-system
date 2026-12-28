@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.ts';
 import { parseForm } from './form-rules.ts';
 import type { Field, FieldType, FormSchema, Issue } from './schema.ts';
 
@@ -36,10 +37,10 @@ const sameValues = (field: Field, values: string[]) => field.options?.length ===
 
 // Trường đã gắn cho một tham số phải luôn đáp ứng được tham số đó.
 const BOUND_RULES: ((field: Field, param: EffectParam) => string | null)[] = [
-  (f, p) => (p.types.includes(f.type) ? null : `Trường "${f.label}" có kiểu không hợp với "${p.label}".`),
-  (f, p) => (p.required && f.type !== 'boolean' && !f.required ? `Trường "${f.label}" phải bắt buộc vì "${p.label}" cần nó.` : null),
-  (f, p) => (p.required && f.visibleWhen ? `Trường "${f.label}" không được ẩn theo điều kiện vì "${p.label}" cần nó.` : null),
-  (f, p) => (p.values && f.options && !sameValues(f, p.values) ? `Trường "${f.label}" phải giữ đúng các giá trị ${p.values.join(', ')}.` : null),
+  (f, p) => (p.types.includes(f.type) ? null : t('Trường "{label}" có kiểu không hợp với "{label2}".', { label: f.label, label2: p.label })),
+  (f, p) => (p.required && f.type !== 'boolean' && !f.required ? t('Trường "{label}" phải bắt buộc vì "{label2}" cần nó.', { label: f.label, label2: p.label }) : null),
+  (f, p) => (p.required && f.visibleWhen ? t('Trường "{label}" không được ẩn theo điều kiện vì "{label2}" cần nó.', { label: f.label, label2: p.label }) : null),
+  (f, p) => (p.values && f.options && !sameValues(f, p.values) ? t('Trường "{label}" phải giữ đúng các giá trị {values}.', { label: f.label, values: p.values.join(', ') }) : null),
 ];
 
 // Trường có thể gắn cho tham số: đúng kiểu, giữ đúng giá trị cố định nếu tham số đòi, chưa gắn cho tham số khác.
@@ -69,19 +70,19 @@ function bindingIssues(form: FormSchema, spec: EffectSpec, binding: Binding): Is
   const add = (field: string, message: string) => issues.push({ field, message });
   const used = new Set<string>();
 
-  for (const name of Object.keys(binding)) if (!spec.params.some((p) => p.name === name)) add('', `Đơn gốc không có tham số "${name}".`);
+  for (const name of Object.keys(binding)) if (!spec.params.some((p) => p.name === name)) add('', t('Đơn gốc không có tham số "{name}".', { name }));
   for (const param of spec.params) {
     const key = binding[param.name];
     if (!key) {
-      if (param.required) add('', `Chưa chọn trường cho "${param.label}".`);
+      if (param.required) add('', t('Chưa chọn trường cho "{label}".', { label: param.label }));
       continue;
     }
     const field = form.fields.find((f) => f.key === key);
     if (!field) {
-      add(key, `Trường đang dùng cho "${param.label}" không còn trong biểu mẫu.`);
+      add(key, t('Trường đang dùng cho "{label}" không còn trong biểu mẫu.', { label: param.label }));
       continue;
     }
-    if (used.has(key)) add(key, `Trường "${field.label}" không gắn được cho hai tham số.`);
+    if (used.has(key)) add(key, t('Trường "{label}" không gắn được cho hai tham số.', { label: field.label }));
     used.add(key);
     for (const rule of BOUND_RULES) {
       const broken = rule(field, param);
@@ -89,15 +90,15 @@ function bindingIssues(form: FormSchema, spec: EffectSpec, binding: Binding): Is
     }
   }
   // Ca, địa điểm, mẫu khung giờ lấy danh sách theo đúng ngữ cảnh của effect, nên chỉ dùng khi đã gắn vào tham số.
-  for (const field of form.fields) if (NEEDS_PARAM.has(field.type) && !used.has(field.key)) add(field.key, `Trường "${field.label}" kiểu ${TYPE_NAMES[field.type]} cần gắn vào một tham số của đơn.`);
+  for (const field of form.fields) if (NEEDS_PARAM.has(field.type) && !used.has(field.key)) add(field.key, t('Trường "{label}" kiểu {TYPE_NAMES} cần gắn vào một tham số của đơn.', { label: field.label, TYPE_NAMES: TYPE_NAMES[field.type] }));
   return issues;
 }
 
 function configIssues(spec: EffectSpec, chosen: Record<string, string>): Issue[] {
   return Object.entries(chosen).flatMap(([name, value]) => {
     const config = spec.config?.find((c) => c.name === name);
-    if (!config) return [{ field: '', message: `Đơn gốc không có cấu hình "${name}".` }];
-    return config.values.includes(value) ? [] : [{ field: '', message: `Giá trị không hợp lệ cho "${config.label}".` }];
+    if (!config) return [{ field: '', message: t('Đơn gốc không có cấu hình "{name}".', { name }) }];
+    return config.values.includes(value) ? [] : [{ field: '', message: t('Giá trị không hợp lệ cho "{label}".', { label: config.label }) }];
   });
 }
 

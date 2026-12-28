@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { buildCsv, readRows } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -24,7 +25,7 @@ const PUNCH_PHOTO = { types: ['image/jpeg'], maxMb: 2 };
 function requiredPhoto(photo?: UploadedFile) {
   if (!setting<boolean>('att.punch_camera')) return null;
   if (!photo) fail('VALIDATION', 'Hãy chụp ảnh để chấm công.');
-  checkFiles([photo], PUNCH_PHOTO, `Ảnh chấm công phải là JPG, tối đa ${PUNCH_PHOTO.maxMb} MB.`);
+  checkFiles([photo], PUNCH_PHOTO, t('Ảnh chấm công phải là JPG, tối đa {maxMb} MB.', { maxMb: PUNCH_PHOTO.maxMb }));
   return photo;
 }
 
@@ -88,10 +89,10 @@ export function createPunchService({ core, absence, location, periods, processin
       const row: ParsedRow = { ...item, employeeId: null, error: null };
       const employee = row.code ? await core.employeeByCode(row.code) : undefined;
       const minuteKey = `${row.code}|${row.at?.slice(0, 16)}`;
-      if (!employee) row.error = 'Mã NV không tồn tại';
-      else if (!row.at) row.error = 'Sai định dạng thời điểm';
-      else if (await periods.isDateClosed(row.at.slice(0, 10))) row.error = 'Thuộc kỳ công đã chốt';
-      else if (seen.has(minuteKey) || (await repo.punchExists(employee.id, row.at))) row.error = 'Trùng lượt chấm';
+      if (!employee) row.error = t('Mã NV không tồn tại');
+      else if (!row.at) row.error = t('Sai định dạng thời điểm');
+      else if (await periods.isDateClosed(row.at.slice(0, 10))) row.error = t('Thuộc kỳ công đã chốt');
+      else if (seen.has(minuteKey) || (await repo.punchExists(employee.id, row.at))) row.error = t('Trùng lượt chấm');
       else row.employeeId = employee.id;
       seen.add(minuteKey);
       parsed.push(row);
@@ -101,7 +102,7 @@ export function createPunchService({ core, absence, location, periods, processin
 
   async function parseRows(file: { buffer: Buffer; name: string }) {
     const rows = await readRows(file.buffer, file.name);
-    if (rows.length > MAX_ROWS) fail('FILE', `Tệp tối đa ${MAX_ROWS} dòng.`);
+    if (rows.length > MAX_ROWS) fail('FILE', t('Tệp tối đa {MAX_ROWS} dòng.', { MAX_ROWS }));
     return checkPunches(rows.map(([rawCode, rawAt, device], index) => ({ line: index + 2, code: (rawCode ?? '').trim(), at: toTimestamp(rawAt ?? ''), device: device?.trim().slice(0, 50) || null })));
   }
 
@@ -137,7 +138,7 @@ export function createPunchService({ core, absence, location, periods, processin
   async function previewImport(actor: Actor, file: UploadedFile | undefined) {
     assertFileImport();
     if (!file) return fail('FILE', 'Vui lòng chọn tệp.');
-    if (!/\.(xlsx|csv)$/i.test(file.originalname) || file.size > MAX_MB * 1024 * 1024) fail('FILE', `Tệp phải là .xlsx hoặc .csv, tối đa ${MAX_MB} MB.`);
+    if (!/\.(xlsx|csv)$/i.test(file.originalname) || file.size > MAX_MB * 1024 * 1024) fail('FILE', t('Tệp phải là .xlsx hoặc .csv, tối đa {MAX_MB} MB.', { MAX_MB }));
     const rows = await parseRows({ buffer: file.buffer, name: file.originalname });
     const errors = rows.filter((r) => r.error);
     const fileId = await saveFile(actor, file, 'att-import', null);
@@ -153,7 +154,7 @@ export function createPunchService({ core, absence, location, periods, processin
     const rows = await parseRows({ buffer: await stored.read(), name: record.fileName });
     return tx(async () => {
       await insertChecked(rows, 'FILE');
-      const csv = buildCsv(['Dòng', 'Mã NV', 'Kết quả'], rows.map((r) => [r.line, r.code, r.error ?? 'Đã nhập']));
+      const csv = buildCsv([t('Dòng'), t('Mã NV'), t('Kết quả')], rows.map((r) => [r.line, r.code, r.error ?? t('Đã nhập')]));
       const resultFile = { buffer: csv, originalname: `ket-qua-${record.fileName}.csv`, mimetype: 'text/csv', size: csv.length } as UploadedFile;
       const resultFileId = await saveFile(actor, resultFile, 'att-import', id);
       const ok = rows.filter((r) => !r.error).length;

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { addDays } from '../../../shared/clock.ts';
 import type { ApprovalAction, ApprovalStep, ApprovalType, ApproverKind, ApproverRef, LevelMode, RequestValues, WorkflowLevel } from './schema.ts';
 
@@ -198,7 +199,7 @@ const PROFILE_REQUIRED = {
 } as const;
 
 export const profileGaps = (employee: Partial<Record<keyof typeof PROFILE_REQUIRED, unknown>>) =>
-  Object.entries(PROFILE_REQUIRED).flatMap(([field, label]) => (employee[field as keyof typeof PROFILE_REQUIRED] ? [] : [label]));
+  Object.entries(PROFILE_REQUIRED).flatMap(([field, label]) => (employee[field as keyof typeof PROFILE_REQUIRED] ? [] : [t(label)]));
 
 interface Person {
   id: number;

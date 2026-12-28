@@ -59,7 +59,7 @@ test('SHR-04: chuỗi ngày đi làm liền, ngưỡng làm thêm giờ theo ph�
     carry: [{ employeeId: 1, remaining: 2.5, expiry: '2026-11-30' }, { employeeId: 9, remaining: 1, expiry: '2026-11-30' }],
   });
   assert.deepEqual(
-    alerts.map((a) => [a.employeeId, a.kind, a.text]),
+    alerts.map((a) => [a.employeeId, a.kind, a.text()]),
     [
       [1, 'OT_MONTH', 'Làm thêm tháng này 32/40 giờ'],
       [2, 'STREAK', 'Đã làm 3 ngày liền không nghỉ'],

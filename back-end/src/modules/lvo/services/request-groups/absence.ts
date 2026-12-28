@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n/index.ts';
 import { addDays, today } from '../../../../shared/clock.ts';
 import { has } from '../../../core/index.ts';
 import { daysCovered, rangeText, requestRow, type RequestGroupStrategy } from '../../models/request-center.ts';
@@ -17,7 +18,7 @@ export function createAbsenceRequests({ leaves }: { leaves: Pick<LeaveService, '
             title: typeName,
             employeeName,
             dates: daysCovered(r.fromDate, r.toDate),
-            when: `${rangeText(r.fromDate, r.toDate)}, ${r.days.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ngày`,
+            when: t('{range}, {n} ngày', { range: rangeText(r.fromDate, r.toDate), n: r.days.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) }),
             reason: r.reason,
           }),
         ),

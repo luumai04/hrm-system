@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { today } from '../../../shared/clock.ts';
@@ -53,7 +54,7 @@ export function createShiftService() {
     if (await repo.dayTemplateNameTaken(input.name, id ?? undefined)) fail('VALIDATION', 'Tên mẫu ca trong ngày đã tồn tại.');
     const shifts = await repo.shiftsByIds(input.shiftIds);
     const clash = findOverlap(shifts);
-    if (clash) fail('MSG-ATT-06', `Ca ${clash[0].code} chồng giờ với ca ${clash[1].code} (tính cả cửa sổ chấm công).`);
+    if (clash) fail('MSG-ATT-06', t('Ca {code} chồng giờ với ca {code2} (tính cả cửa sổ chấm công).', { code: clash[0].code, code2: clash[1].code }));
     const saved = await tx(() => repo.saveDayTemplate(id, input.name, input.shiftIds));
     await audit(actor, 'Lưu mẫu ca trong ngày', 'att.setup', saved, null, input);
     return repo.findDayTemplate(saved);
@@ -69,7 +70,7 @@ export function createShiftService() {
   // Ca đã nằm trong mẫu khung giờ hoặc đã có lịch, chấm công thì khóa ngoại chặn: chỉ ngừng dùng.
   async function removeShift(actor: Actor, id: number) {
     const before = (await repo.findShift(id)) ?? notFound('Ca mẫu');
-    await deleteUnlessUsed('Ca đã nằm trong mẫu ca trong ngày hoặc đã có lịch, chấm công, chỉ ngừng sử dụng được.', async () => {
+    await deleteUnlessUsed(t('Ca đã nằm trong mẫu ca trong ngày hoặc đã có lịch, chấm công, chỉ ngừng sử dụng được.'), async () => {
       await repo.deleteShift(id);
       await audit(actor, 'Xóa ca mẫu', 'att.setup', id, before, null);
     });
@@ -77,7 +78,7 @@ export function createShiftService() {
 
   async function removeDayTemplate(actor: Actor, id: number) {
     const before = (await repo.findDayTemplate(id)) ?? notFound('Mẫu ca trong ngày');
-    await deleteUnlessUsed('Mẫu ca trong ngày đang nằm trong mẫu lịch làm việc hoặc đơn đổi ca, không xóa được.', async () => {
+    await deleteUnlessUsed(t('Mẫu ca trong ngày đang nằm trong mẫu lịch làm việc hoặc đơn đổi ca, không xóa được.'), async () => {
       await repo.deleteDayTemplate(id);
       await audit(actor, 'Xóa mẫu ca trong ngày', 'att.setup', id, before, null);
     });
@@ -87,7 +88,7 @@ export function createShiftService() {
   async function removeScheduleTemplate(actor: Actor, id: number) {
     const before = (await repo.findScheduleTemplate(id)) ?? notFound('Mẫu lịch làm việc');
     if (setting<number | null>('att.default_schedule') === id) fail('IN_USE', 'Đây là mẫu lịch làm việc mặc định của công ty, hãy chọn mẫu mặc định khác trước khi xóa.');
-    await deleteUnlessUsed('Mẫu lịch làm việc đang được dùng, không xóa được.', async () => {
+    await deleteUnlessUsed(t('Mẫu lịch làm việc đang được dùng, không xóa được.'), async () => {
       await repo.deleteScheduleTemplate(id);
       await audit(actor, 'Xóa mẫu lịch làm việc', 'att.setup', id, before, null);
     });

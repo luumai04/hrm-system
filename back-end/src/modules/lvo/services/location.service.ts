@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { deleteUnlessUsed } from '../../../shared/db.ts';
@@ -54,7 +55,7 @@ export function createLocationService() {
   async function remove(actor: Actor, id: number) {
     const before = (await repo.findLocation(id)) ?? notFound('Địa điểm');
     assertEditable(actor, before.createdBy);
-    await deleteUnlessUsed('Địa điểm đã có đơn công tác, chỉ ngừng sử dụng được.', async () => {
+    await deleteUnlessUsed(t('Địa điểm đã có đơn công tác, chỉ ngừng sử dụng được.'), async () => {
       await repo.deleteLocation(id);
       await audit(actor, 'Xóa địa điểm', 'lvo.location', id, before, null);
     });
@@ -67,9 +68,9 @@ export function createLocationService() {
   async function matchSite({ lat, lng, accuracy }: GeoPosition) {
     const sites = await repo.attendanceLocations();
     if (!sites.length) fail('VALIDATION', 'Công ty chưa khai báo địa điểm chấm công. Hãy báo HR.');
-    if (accuracy > setting<number>('lvo.gps_accuracy')) fail('MSG-LVO-06', `Tín hiệu GPS chưa đủ chính xác (±${Math.round(accuracy)} m). Hãy ra khu vực thoáng và thử lại.`);
+    if (accuracy > setting<number>('lvo.gps_accuracy')) fail('MSG-LVO-06', t('Tín hiệu GPS chưa đủ chính xác (±{accuracy} m). Hãy ra khu vực thoáng và thử lại.', { accuracy: Math.round(accuracy) }));
     const { site, distance } = nearestSite(sites, lat, lng);
-    if (distance > site.radius) fail('MSG-LVO-05', `Bạn cách địa điểm ${site.name} ${formatDistance(distance)}, vượt bán kính cho phép ${site.radius} m.`);
+    if (distance > site.radius) fail('MSG-LVO-05', t('Bạn cách địa điểm {name} {distance}, vượt bán kính cho phép {radius} m.', { name: site.name, distance: formatDistance(distance), radius: site.radius }));
     return { name: site.name, distance: Math.round(distance) };
   }
 

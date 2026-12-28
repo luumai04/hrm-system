@@ -1,3 +1,5 @@
+import { t } from './i18n/index.ts';
+
 export class AppError extends Error {
   readonly code: string;
   readonly status: number;
@@ -15,5 +17,5 @@ export function fail(code: string, message: string, status = 422, details?: unkn
   throw new AppError(code, message, status, details);
 }
 
-export const notFound = (what = 'Dữ liệu'): never => fail('NOT_FOUND', `${what} không tồn tại.`, 404);
+export const notFound = (what = 'Dữ liệu'): never => fail('NOT_FOUND', t('{what} không tồn tại.', { what: t(what) }), 404);
 export const forbidden = (message = 'Bạn không có quyền thực hiện thao tác này.'): never => fail('FORBIDDEN', message, 403);

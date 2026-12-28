@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor, Scope } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { tx } from '../../../shared/db.ts';
@@ -58,12 +59,12 @@ export function createAccountService({ notifier, auth }: { notifier: Notifier; a
     const id = await tx(async () => {
       const userId = await createUser({ employeeId, email: employee.workEmail, password, roleIds });
       await audit(actor, 'Tạo tài khoản', 'user', userId, null, { employeeId, roleIds });
-      await notifier.toEmployees([employeeId], {
+      await notifier.toEmployees([employeeId], () => ({
         code: 'NTF-CORE-01',
-        title: 'Tài khoản Onroll của bạn đã được tạo',
-        body: `Tên đăng nhập: ${employee.workEmail}. Mật khẩu tạm: ${password}. Bạn cần đổi mật khẩu ở lần đăng nhập đầu.`,
+        title: t('Tài khoản Onroll của bạn đã được tạo'),
+        body: t('Tên đăng nhập: {workEmail}. Mật khẩu tạm: {password}. Bạn cần đổi mật khẩu ở lần đăng nhập đầu.', { workEmail: employee.workEmail, password }),
         email: true,
-      });
+      }));
       return userId;
     });
     return { id, tempPassword: notifier.mailLive() ? undefined : password };
@@ -136,7 +137,7 @@ export function createAccountService({ notifier, auth }: { notifier: Notifier; a
       const row = rows.get(fn.key);
       return {
         key: fn.key,
-        name: fn.name,
+        name: t(fn.name),
         actions: fn.actions,
         view: row?.canView ?? false,
         create: row?.canCreate ?? false,
@@ -167,7 +168,7 @@ export function createAccountService({ notifier, auth }: { notifier: Notifier; a
   }
 
   // Danh mục chức năng để màn phân quyền dựng ma trận.
-  const functions = () => FUNCTIONS.map(({ key, name, actions }) => ({ key, name, actions }));
+  const functions = () => FUNCTIONS.map(({ key, name, actions }) => ({ key, name: t(name), actions }));
 
   // Thông báo trong ứng dụng của người đang đăng nhập.
   const notifications = (actor: Actor) => repo.notificationsOf(actor.id!);

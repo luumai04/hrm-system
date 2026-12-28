@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { addDays, roundHalf, weekday } from '../../../shared/clock.ts';
 
 export type DaySession = 'ALL' | 'AM' | 'PM';
@@ -118,9 +119,9 @@ const SESSION_SUFFIX: Record<DaySession, string> = { ALL: '', AM: ' sáng', PM: 
 
 // Đồng nghiệp chỉ thấy loại vắng mặt, không thấy loại nghỉ cụ thể (vd. nghỉ ốm) hay lý do.
 export function absenceLabel(kind: AbsenceKind, session: DaySession, typeName?: string) {
-  if (kind === 'LEAVE') return `Nghỉ${SESSION_SUFFIX[session]}`;
-  if (kind === 'AWAY') return `${typeName ?? 'Làm việc ngoài văn phòng'}${SESSION_SUFFIX[session]}`;
-  return kind === 'ONSITE' ? 'Công tác' : 'Đổi ca';
+  if (kind === 'LEAVE') return t(`Nghỉ${SESSION_SUFFIX[session]}`);
+  if (kind === 'AWAY') return `${t(typeName ?? 'Làm việc ngoài văn phòng')}${t(SESSION_SUFFIX[session])}`;
+  return kind === 'ONSITE' ? t('Công tác') : t('Đổi ca');
 }
 
 interface ShiftEntry {

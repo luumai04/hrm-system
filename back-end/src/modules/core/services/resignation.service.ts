@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { dmy, today } from '../../../shared/clock.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
@@ -17,8 +18,8 @@ export type ResignationService = ReturnType<typeof createResignationService>;
 // Đơn xin nghỉ việc đi qua quy trình duyệt nhiều cấp như các đơn khác. Duyệt xong chưa cho nghỉ việc:
 // HR cho nghỉ ở hồ sơ nhân viên (chọn người thay thế theo BR-CORE-12) và lúc đó đơn mới Hoàn thành.
 export function createResignationService({ notifier }: { notifier: Notifier }) {
-  const result = (r: ResignationRequest, title: string, body?: string) =>
-    notifier.toEmployees([r.employeeId], { code: NOTICE, title, body, link: '/don-tu?xem=cua-toi', email: true });
+  const result = (r: ResignationRequest, title: string, body?: () => string) =>
+    notifier.toEmployees([r.employeeId], () => ({ code: NOTICE, title, body: body?.(), link: '/don-tu?xem=cua-toi', email: true }));
 
   const flow = createApprovalFlow<ResignationRequest>(
     {
@@ -31,23 +32,23 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
       // Người gửi tự hủy khi đang chờ duyệt; HR hủy được cả đơn đã duyệt khi nhân viên đổi ý.
       canCancel: (actor, r) => (actor.employeeId === r.employeeId && r.status === 'PENDING') || (actsAsHr(actor) && (r.status === 'PENDING' || r.status === 'APPROVED')),
       pending: async (ids) =>
-        (await repo.pendingFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: 'Xin nghỉ việc', detail: `Nghỉ việc từ ${dmy(r.request.lastDate)}` })),
+        (await repo.pendingFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: t('Xin nghỉ việc'), detail: t('Nghỉ việc từ {lastDate}', { lastDate: dmy(r.request.lastDate) }) })),
       async afterApprove(r) {
-        await result(r, 'Đơn xin nghỉ việc của bạn đã được duyệt', `Ngày nghỉ việc dự kiến ${dmy(r.lastDate)}. HR sẽ hoàn tất thủ tục.`);
+        await result(r, 'Đơn xin nghỉ việc của bạn đã được duyệt', () => t('Ngày nghỉ việc dự kiến {date}. HR sẽ hoàn tất thủ tục.', { date: dmy(r.lastDate) }));
         const person = await employees.findLite(r.employeeId);
-        await notifier.toRole('HR', {
+        await notifier.toRole('HR', () => ({
           code: NOTICE,
-          title: `Đơn xin nghỉ việc của ${person?.fullName} đã duyệt xong`,
-          body: `Ngày nghỉ dự kiến ${dmy(r.lastDate)}. Hãy xác nhận nghỉ việc ở hồ sơ nhân viên.`,
+          title: t('Đơn xin nghỉ việc của {fullName} đã duyệt xong', { fullName: person?.fullName }),
+          body: t('Ngày nghỉ dự kiến {lastDate}. Hãy xác nhận nghỉ việc ở hồ sơ nhân viên.', { lastDate: dmy(r.lastDate) }),
           link: `/nhan-vien/${r.employeeId}`,
           email: true,
-        });
+        }));
       },
       async afterReject(r, _actor, reason) {
-        await result(r, 'Đơn xin nghỉ việc của bạn bị từ chối', reason);
+        await result(r, 'Đơn xin nghỉ việc của bạn bị từ chối', () => reason);
       },
       async afterCancel(r, actor, reason) {
-        if (actor.employeeId !== r.employeeId) await result(r, 'Đơn xin nghỉ việc của bạn đã bị hủy', reason ?? undefined);
+        if (actor.employeeId !== r.employeeId) await result(r, 'Đơn xin nghỉ việc của bạn đã bị hủy', () => reason ?? '');
       },
     },
     notifier,
@@ -65,7 +66,7 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
     return flow.submit(actor, sent, {
       prefix: 'NV',
       insert: (code) => repo.insert({ lastDate, reason: String(sent.params.reason).trim(), requestTypeId: sent.requestTypeId, code, employeeId }),
-      notice: () => ({ code: NOTICE, title: 'Có đơn xin nghỉ việc chờ duyệt', body: `${actor.name}: nghỉ việc từ ${dmy(lastDate)}.`, link: '/don-tu', email: true }),
+      notice: () => () => ({ code: NOTICE, title: t('Có đơn xin nghỉ việc chờ duyệt'), body: t('{name}: nghỉ việc từ {lastDate}.', { name: actor.name, lastDate: dmy(lastDate) }), link: '/don-tu', email: true }),
       log: { action: 'Gửi đơn xin nghỉ việc', detail: { lastDate } },
     });
   }

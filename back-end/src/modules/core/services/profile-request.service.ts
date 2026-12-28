@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { tx } from '../../../shared/db.ts';
@@ -20,7 +21,7 @@ type PersonalValues = Partial<Record<PersonalField, string | null>>;
 type Row = Awaited<ReturnType<typeof repo.listRequests>>[number];
 
 const labelOf = (field: string) => FIELD_LABELS[field as keyof typeof FIELD_LABELS] ?? field;
-const fieldList = (changes: ProfileChange[]) => changes.map((c) => labelOf(c.field)).join(', ');
+const fieldList = (changes: ProfileChange[]) => changes.map((c) => t(labelOf(c.field))).join(', ');
 const valuesOf = (changes: ProfileChange[]) => Object.fromEntries(changes.map((c) => [c.field, c.newValue]));
 
 export type ProfileRequestService = ReturnType<typeof createProfileRequestService>;
@@ -28,7 +29,7 @@ export type ProfileRequestService = ReturnType<typeof createProfileRequestServic
 // CORE-05: nhân viên đề nghị sửa thông tin cá nhân. Từ 13/12/2026 là một loại đơn của nhóm Đơn nhân sự, đi qua quy trình duyệt
 // như các đơn khác; quy trình mặc định chỉ có cấp HR (chủ dự án chốt).
 export function createProfileRequestService({ employeeService, notifier }: { employeeService: EmployeeService; notifier: Notifier }) {
-  const result = (r: ProfileRequest, title: string, body: string) => notifier.toEmployees([r.employeeId], { code: 'NTF-CORE-07', title, body, link: '/ho-so' });
+  const result = (r: ProfileRequest, title: string, body: () => string) => notifier.toEmployees([r.employeeId], () => ({ code: 'NTF-CORE-07', title, body: body(), link: '/ho-so' }));
 
   const flow = createApprovalFlow<ProfileRequest>(
     {
@@ -46,18 +47,18 @@ export function createProfileRequestService({ employeeService, notifier }: { emp
           employeeId: request.employeeId,
           code: request.code ?? employeeCode,
           employeeName,
-          title: 'Cập nhật hồ sơ',
-          detail: `Thay đổi: ${fieldList(request.changes)}`,
+          title: t('Cập nhật hồ sơ'),
+          detail: t('Thay đổi: {changes}', { changes: fieldList(request.changes) }),
           reason: request.note,
           createdAt: request.createdAt,
           link: `/nhan-vien/${request.employeeId}`,
         })),
       async afterApprove(r, actor) {
         await employeeService.applyPersonalChanges(actor, r.employeeId, valuesOf(r.changes), 'Theo đề nghị của nhân viên');
-        await result(r, 'Đề nghị cập nhật hồ sơ đã được duyệt', `Đã cập nhật: ${fieldList(r.changes)}.`);
+        await result(r, 'Đề nghị cập nhật hồ sơ đã được duyệt', () => t('Đã cập nhật: {changes}.', { changes: fieldList(r.changes) }));
       },
       async afterReject(r, _actor, reason) {
-        await result(r, 'Đề nghị cập nhật hồ sơ bị từ chối', reason);
+        await result(r, 'Đề nghị cập nhật hồ sơ bị từ chối', () => reason);
       },
     },
     notifier,
@@ -94,7 +95,7 @@ export function createProfileRequestService({ employeeService, notifier }: { emp
       const row = await repo.insertRequest({ code: await requestCode('HS'), employeeId, requestTypeId: await requestTypeFor('profile', null), changes, note });
       for (const file of files) await saveFile(actor, file, FILE_OWNER, row.id);
       await audit(actor, 'Đề nghị cập nhật hồ sơ', FN, row.id, null, { changes, note });
-      await flow.notifySubmitted(row, { code: 'NTF-CORE-06', title: `${employee.fullName} đề nghị cập nhật hồ sơ`, body: `Thay đổi: ${fieldList(changes)}.`, link: `/nhan-vien/${employeeId}` });
+      await flow.notifySubmitted(row, () => ({ code: 'NTF-CORE-06', title: t('{fullName} đề nghị cập nhật hồ sơ', { fullName: employee.fullName }), body: t('Thay đổi: {changes}.', { changes: fieldList(changes) }), link: `/nhan-vien/${employeeId}` }));
       return one(actor, row.id);
     });
   }

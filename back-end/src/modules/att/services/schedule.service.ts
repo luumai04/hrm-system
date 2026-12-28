@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addDays, diffDays, dm, eachDay, today, weekday } from '../../../shared/clock.ts';
@@ -163,8 +164,8 @@ export function createScheduleService({ core, absence, calendar, periods, proces
 
   async function dayViolation(employeeId: number, date: string): Promise<string | null> {
     const employee = (await core.employee(employeeId)) ?? notFound('Nhân viên');
-    if (date < employee.joinDate || (employee.resignDate && date > employee.resignDate)) return 'Ngoài thời gian làm việc';
-    if (await periods.isDateClosed(date)) return 'Thuộc kỳ công đã chốt';
+    if (date < employee.joinDate || (employee.resignDate && date > employee.resignDate)) return t('Ngoài thời gian làm việc');
+    if (await periods.isDateClosed(date)) return t('Thuộc kỳ công đã chốt');
     return null;
   }
 
@@ -173,7 +174,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
     const outside = await dayViolation(employeeId, date);
     if (outside) return outside;
     const clash = findOverlap(next);
-    if (clash) return `Ca ${clash[0].code} chồng giờ với ca ${clash[1].code} ngày ${dm(date)}.`;
+    if (clash) return t('Ca {code} chồng giờ với ca {code2} ngày {date}.', { code: clash[0].code, code2: clash[1].code, date: dm(date) });
     return null;
   }
 
@@ -208,7 +209,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
   async function bulkAssign(actor: Actor, input: BulkInput, commit: boolean) {
     const months = diffDays(input.from, input.to) / 30;
     if (input.from > input.to) fail('VALIDATION', 'Từ ngày phải trước hoặc bằng Đến ngày.');
-    if (months > setting('att.bulk_max_months')) fail('VALIDATION', `Khoảng ngày tối đa ${setting('att.bulk_max_months')} tháng.`);
+    if (months > setting('att.bulk_max_months')) fail('VALIDATION', t('Khoảng ngày tối đa {n} tháng.', { n: setting('att.bulk_max_months') }));
     const template = input.scheduleTemplateId ? await shifts.findScheduleTemplate(input.scheduleTemplateId) : undefined;
     const typeOf = await calendar.resolver(input.from, input.to);
     const summary = { created: 0, replaced: 0, skipped: [] as { employeeId: number; date: string; reason: string }[], warning: months > setting('att.bulk_warn_months') };
@@ -225,7 +226,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
           }
           const entries = await repo.cellEntries(employeeId, date);
           if (entries.length && input.onConflict === 'SKIP') {
-            summary.skipped.push({ employeeId, date, reason: 'Đã có lịch' });
+            summary.skipped.push({ employeeId, date, reason: t('Đã có lịch') });
             continue;
           }
           summary[entries.length ? 'replaced' : 'created'] += 1;
@@ -256,7 +257,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
         await events.emit('schedule.changed', { employeeId, dates });
       }
       await audit(actor, 'Công bố lịch', 'att.assign', null, null, { ...input, count: published.length });
-      await notifier.toEmployees(affected, { code: 'NTF-ATT-05', title: 'Lịch làm việc mới đã công bố', link: '/cham-cong/cua-toi' });
+      await notifier.toEmployees(affected, () => ({ code: 'NTF-ATT-05', title: t('Lịch làm việc mới đã công bố'), link: '/cham-cong/cua-toi' }));
       return { count: published.length };
     });
   }
@@ -276,13 +277,13 @@ export function createScheduleService({ core, absence, calendar, periods, proces
       const modeChanged = input.online !== undefined && input.online !== (await repo.isOnlineDay(input.employeeId, input.date));
       const warnings = modeChanged ? await applyPunchMode(input.employeeId, [input.date], input.online!) : [];
       await audit(actor, 'Sửa ca một ngày', 'att.assign', input.employeeId, null, input);
-      const mode = modeChanged ? `, hình thức chấm: ${punchModeLabel(input.online!)}` : '';
-      await notifier.toEmployees([input.employeeId], { code: 'NTF-ATT-05', title: `Ca ngày ${dm(input.date)} đã thay đổi${mode}`, body: input.reason, link: '/cham-cong/cua-toi' });
+      const mode = () => (modeChanged ? t(', hình thức chấm: {mode}', { mode: punchModeLabel(input.online!) }) : '');
+      await notifier.toEmployees([input.employeeId], () => ({ code: 'NTF-ATT-05', title: t('Ca ngày {date} đã thay đổi{mode}', { date: dm(input.date), mode: mode() }), body: input.reason, link: '/cham-cong/cua-toi' }));
       return { warnings };
     });
   }
 
-  const punchModeLabel = (online: boolean) => (online ? 'Online' : 'Theo hình thức làm việc trên hồ sơ');
+  const punchModeLabel = (online: boolean) => (online ? 'Online' : t('Theo hình thức làm việc trên hồ sơ'));
 
   // Ghi hình thức chấm cho các ngày; đặt Online mà ngày đó đã có đơn làm từ xa thì trả lời nhắc, đơn vẫn giữ nguyên.
   async function applyPunchMode(employeeId: number, dates: string[], online: boolean, name?: string) {
@@ -292,7 +293,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
     }
     await repo.insertOnlineDays(dates.map((date) => ({ employeeId, date })));
     const requests = (await absence.remoteRequestDays(employeeId, dates[0], dates.at(-1)!)).filter((r) => dates.includes(r.date));
-    return requests.map((r) => `${name ? `${name}: ` : ''}Ngày ${dm(r.date)} đã có đơn làm việc từ xa ${r.code}, đơn vẫn giữ nguyên.`);
+    return requests.map((r) => t('{x}Ngày {date} đã có đơn làm việc từ xa {code}, đơn vẫn giữ nguyên.', { x: name ? `${name}: ` : '', date: dm(r.date), code: r.code }));
   }
 
   // Lịch Hybrid (chốt 25/12/2026): "Hình thức chấm" của một ô, đánh dấu trên ô chứ không thay ca. Có hiệu lực ngay như sửa ca một ngày.
@@ -303,7 +304,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
     return tx(async () => {
       const warnings = await applyPunchMode(input.employeeId, [input.date], input.online);
       await audit(actor, 'Đặt hình thức chấm', 'att.assign', input.employeeId, null, input);
-      await notifier.toEmployees([input.employeeId], { code: 'NTF-ATT-05', title: `Hình thức chấm ngày ${dm(input.date)}: ${punchModeLabel(input.online)}`, link: '/cham-cong' });
+      await notifier.toEmployees([input.employeeId], () => ({ code: 'NTF-ATT-05', title: t('Hình thức chấm ngày {date}: {online}', { date: dm(input.date), online: punchModeLabel(input.online) }), link: '/cham-cong' }));
       return { warnings };
     });
   }
@@ -311,7 +312,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
   // Đánh dấu hàng loạt theo khoảng ngày và thứ; áp cho cả người lịch cố định, ngày ngoài thời gian làm việc hoặc đã chốt thì bỏ qua.
   async function bulkPunchMode(actor: Actor, input: PunchModeBulkInput) {
     if (input.from > input.to) fail('VALIDATION', 'Từ ngày phải trước hoặc bằng Đến ngày.');
-    if (diffDays(input.from, input.to) / 30 > setting('att.bulk_max_months')) fail('VALIDATION', `Khoảng ngày tối đa ${setting('att.bulk_max_months')} tháng.`);
+    if (diffDays(input.from, input.to) / 30 > setting('att.bulk_max_months')) fail('VALIDATION', t('Khoảng ngày tối đa {n} tháng.', { n: setting('att.bulk_max_months') }));
     const fromDepartments: number[] = [];
     for (const id of input.departmentIds) fromDepartments.push(...(await core.activeIdsInDepartments(await departmentTree(id))));
     const allowed = await scopeIds(actor, 'att.assign');
@@ -331,7 +332,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
         affected.push(employeeId);
       }
       await audit(actor, 'Đặt hình thức chấm hàng loạt', 'att.assign', null, null, { ...input, count });
-      await notifier.toEmployees(affected, { code: 'NTF-ATT-05', title: `Hình thức chấm từ ${dm(input.from)} đến ${dm(input.to)} đã thay đổi`, link: '/cham-cong' });
+      await notifier.toEmployees(affected, () => ({ code: 'NTF-ATT-05', title: t('Hình thức chấm từ {from} đến {to} đã thay đổi', { from: dm(input.from), to: dm(input.to) }), link: '/cham-cong' }));
     });
     return { count, warnings };
   }

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { tx } from '../../../shared/db.ts';
@@ -30,15 +31,15 @@ export interface RequestTypeInput {
 // Dòng có defaultFor là quy trình của loại hệ thống, của nhu cầu tuyển dụng và thư mời nhận việc.
 
 async function assertLevels(levels: WorkflowLevel[]) {
-  if (!levels.length || levels.length > MAX_LEVELS) fail('VALIDATION', `Quy trình duyệt có từ 1 đến ${MAX_LEVELS} cấp.`);
+  if (!levels.length || levels.length > MAX_LEVELS) fail('VALIDATION', t('Quy trình duyệt có từ 1 đến {MAX_LEVELS} cấp.', { MAX_LEVELS }));
   const roleIds = new Set((await repo.roleList()).map((r) => r.id));
   if (levels[0].when) fail('VALIDATION', 'Cấp 1 luôn áp dụng nên không đặt điều kiện.');
   for (const [index, level] of levels.entries()) {
-    if (level.when && !(level.when.min > 0)) fail('VALIDATION', `Cấp ${index + 1}: ngưỡng của điều kiện phải lớn hơn 0.`);
-    if (!level.approvers.length || level.approvers.length > MAX_APPROVERS) fail('VALIDATION', `Cấp ${index + 1} cần từ 1 đến ${MAX_APPROVERS} người duyệt.`);
+    if (level.when && !(level.when.min > 0)) fail('VALIDATION', t('Cấp {index}: ngưỡng của điều kiện phải lớn hơn 0.', { index: index + 1 }));
+    if (!level.approvers.length || level.approvers.length > MAX_APPROVERS) fail('VALIDATION', t('Cấp {index} cần từ 1 đến {MAX_APPROVERS} người duyệt.', { index: index + 1, MAX_APPROVERS }));
     for (const a of level.approvers) {
-      if (a.kind === 'ROLE' && !(a.roleId && roleIds.has(a.roleId))) fail('VALIDATION', `Cấp ${index + 1}: hãy chọn vai trò duyệt.`);
-      if (a.kind === 'EMPLOYEE' && (!a.employeeId || (await employees.findLite(a.employeeId))?.status !== 'ACTIVE')) fail('VALIDATION', `Cấp ${index + 1}: người duyệt cụ thể phải là nhân viên đang làm việc.`);
+      if (a.kind === 'ROLE' && !(a.roleId && roleIds.has(a.roleId))) fail('VALIDATION', t('Cấp {index}: hãy chọn vai trò duyệt.', { index: index + 1 }));
+      if (a.kind === 'EMPLOYEE' && (!a.employeeId || (await employees.findLite(a.employeeId))?.status !== 'ACTIVE')) fail('VALIDATION', t('Cấp {index}: người duyệt cụ thể phải là nhân viên đang làm việc.', { index: index + 1 }));
     }
   }
 }
@@ -76,7 +77,7 @@ export async function saveWorkflowLevels(actor: Actor, workflowId: number, level
 }
 
 // Quy trình loại đơn đang giữ, để LVO không dùng chung với loại nghỉ.
-export const requestTypeWorkflowIds = async () => new Set((await repo.listRequestTypes()).map((t) => t.workflowId));
+export const requestTypeWorkflowIds = async () => new Set((await repo.listRequestTypes()).map((item) => item.workflowId));
 
 export interface WorkflowOwner {
   id: number;
@@ -127,19 +128,19 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
     await formVersions.ensureForms();
     const types = await repo.listRequestTypes();
     const taken = new Set<number>();
-    for (const base of new Set(types.map((t) => t.base))) {
+    for (const base of new Set(types.map((item) => item.base))) {
       const fallbackId = (await repo.findDefaultWorkflow(base))!.id;
-      await separateWorkflows(types.filter((t) => t.base === base), taken, fallbackId, (id, workflowId) => repo.setRequestTypeWorkflow(id, workflowId));
+      await separateWorkflows(types.filter((item) => item.base === base), taken, fallbackId, (id, workflowId) => repo.setRequestTypeWorkflow(id, workflowId));
     }
   }
 
   // Loại có sẵn có trường thêm: form mặc định của đơn gốc nối thêm các trường đó thành phiên bản 1.
-  async function addSeedType(base: ApprovalType, t: SeedType, workflowId: number, isSystem: boolean) {
-    const row = await repo.insertRequestType({ code: t.code, name: t.name, base, workflowId, description: null, isSystem });
-    if (!t.fields) return;
+  async function addSeedType(base: ApprovalType, item: SeedType, workflowId: number, isSystem: boolean) {
+    const row = await repo.insertRequestType({ code: item.code, name: item.name, base, workflowId, description: null, isSystem });
+    if (!item.fields) return;
     const content = defaultVersion(formVersions.templateFor(base)!);
-    content.form.fields.push(...structuredClone(t.fields));
-    await versions.insert(row.id, 1, { ...content, binding: { ...content.binding, ...t.binding } }, 'Hệ thống');
+    content.form.fields.push(...structuredClone(item.fields));
+    await versions.insert(row.id, 1, { ...content, binding: { ...content.binding, ...item.binding } }, 'Hệ thống');
   }
 
   // Loại đơn đã có đơn dùng: CORE tự kiểm bảng của mình, ATT và LVO đăng ký cách kiểm bảng đơn của module đó.
@@ -152,12 +153,12 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
 
   async function listTypes() {
     return Promise.all(
-      (await repo.listRequestTypes()).map(async (t) => ({
-        ...t,
-        group: REQUEST_BASES[t.base].group,
-        groupLabel: GROUP_LABELS[REQUEST_BASES[t.base].group],
-        baseLabel: REQUEST_BASES[t.base].label,
-        deletable: !t.isSystem && !(await typeUsed(t.id)),
+      (await repo.listRequestTypes()).map(async (item) => ({
+        ...item,
+        group: REQUEST_BASES[item.base].group,
+        groupLabel: t(GROUP_LABELS[REQUEST_BASES[item.base].group]),
+        baseLabel: t(REQUEST_BASES[item.base].label),
+        deletable: !item.isSystem && !(await typeUsed(item.id)),
       })),
     );
   }
@@ -178,15 +179,15 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
   // Loại đơn đang dùng, cho form tạo đơn.
   // Kèm form hiện hành (null khi loại đơn chưa chuyển sang form mới) để màn tạo đơn vẽ đúng.
   async function activeTypes(base?: ApprovalType) {
-    const list = (await repo.listRequestTypes()).filter((t) => (!base || t.base === base) && t.status === 'ACTIVE');
+    const list = (await repo.listRequestTypes()).filter((item) => (!base || item.base === base) && item.status === 'ACTIVE');
     return Promise.all(
-      list.map(async (t) => {
-        const row = await versions.current(t.id);
-        return { id: t.id, code: t.code, name: t.name, base: t.base, description: t.description, isSystem: t.isSystem, groupLabel: GROUP_LABELS[REQUEST_BASES[t.base].group], version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null, effectConfig: row?.effectConfig ?? {} };
+      list.map(async (item) => {
+        const row = await versions.current(item.id);
+        return { id: item.id, code: item.code, name: item.name, base: item.base, description: item.description, isSystem: item.isSystem, groupLabel: t(GROUP_LABELS[REQUEST_BASES[item.base].group]), version: row?.version ?? null, form: row?.form ?? null, binding: row?.binding ?? null, effectConfig: row?.effectConfig ?? {} };
       }),
     );
   }
-  const roles = async () => (await repo.roleList()).map((r) => ({ id: r.id, name: r.name }));
+  const roles = async () => (await repo.roleList()).map((r) => ({ id: r.id, name: t(r.name) }));
 
   async function saveType(actor: Actor, id: number | null, input: RequestTypeInput) {
     if (input.base === 'leave') fail('VALIDATION', 'Loại nghỉ tạo ở mục Loại nghỉ vì có thuộc tính riêng (có lương, trừ phép...).');

@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { dmy, today } from '../../../shared/clock.ts';
@@ -112,7 +113,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
       seniority: full ? seniority(row.joinDate, row.resignDate && row.resignDate < today() ? row.resignDate : today()) : null,
       profileGaps: actsAsHr(actor) ? profileGaps(row) : null,
       account: has(actor, 'core.account') && account ? { id: account.id, status: account.status } : null,
-      pendingTransfers: has(actor, 'core.assignment') ? (await repo.listTransfers(id)).filter((t) => t.status === 'PENDING') : [],
+      pendingTransfers: has(actor, 'core.assignment') ? (await repo.listTransfers(id)).filter((item) => item.status === 'PENDING') : [],
     };
   }
 
@@ -121,9 +122,9 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
 
   async function assertUnique(data: repo.ProfileInput, id?: number) {
     const email = await repo.findByWorkEmail(data.workEmail, id);
-    if (email) fail('MSG-CORE-03', `Email công ty đã được dùng cho nhân viên ${email.code}.`);
+    if (email) fail('MSG-CORE-03', t('Email công ty đã được dùng cho nhân viên {code}.', { code: email.code }));
     const nid = data.nationalId ? await repo.findByNationalId(data.nationalId, id) : undefined;
-    if (nid) fail('MSG-CORE-03', `Số CCCD đã được dùng cho nhân viên ${nid.code}.`);
+    if (nid) fail('MSG-CORE-03', t('Số CCCD đã được dùng cho nhân viên {code}.', { code: nid.code }));
   }
 
   function assertDates(data: repo.ProfileInput) {
@@ -145,13 +146,13 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     if (managerId === employeeId) fail('MSG-CORE-04', 'Nhân viên không thể là quản lý của chính mình.');
     if (!employeeId) return;
     for (let current = manager.managerId; current; current = (await repo.findLite(current))?.managerId ?? null) {
-      if (current === employeeId) fail('MSG-CORE-04', `Không thể chọn: ${manager.fullName} đang là cấp dưới của nhân viên này.`);
+      if (current === employeeId) fail('MSG-CORE-04', t('Không thể chọn: {fullName} đang là cấp dưới của nhân viên này.', { fullName: manager.fullName }));
     }
   }
 
   async function assertEffectiveDate(employee: Employee, date: string) {
     if (date < employee.joinDate) fail('VALIDATION', 'Ngày hiệu lực phải từ ngày vào làm trở đi.');
-    if (await attendance.isDateClosed(date)) fail('MSG-CORE-08', `Kỳ công chứa ngày ${dmy(date)} đã chốt, không thể áp dụng.`);
+    if (await attendance.isDateClosed(date)) fail('MSG-CORE-08', t('Kỳ công chứa ngày {date} đã chốt, không thể áp dụng.', { date: dmy(date) }));
   }
 
   const nextCode = async () => `${setting<string>('core.code_prefix')}${String(await nextSeq('employee')).padStart(setting('core.code_digits'), '0')}`;
@@ -203,7 +204,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
   async function assertPersonalChanges(employee: Employee, values: Partial<repo.ProfileInput>) {
     if (employee.status === 'RESIGNED') fail('VALIDATION', 'Không sửa được hồ sơ nhân viên đã nghỉ việc.');
     const nid = values.nationalId ? await repo.findByNationalId(values.nationalId, employee.id) : undefined;
-    if (nid) fail('MSG-CORE-03', `Số CCCD đã được dùng cho nhân viên ${nid.code}.`);
+    if (nid) fail('MSG-CORE-03', t('Số CCCD đã được dùng cho nhân viên {code}.', { code: nid.code }));
     assertDates({ ...employee, ...values });
   }
 
@@ -239,40 +240,40 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     {
       label: 'Phòng ban',
       column: 'departmentId',
-      applies: (t: Transfer) => Boolean(t.departmentId),
+      applies: (item: Transfer) => Boolean(item.departmentId),
       name: async (id: number) => (await org.findDepartment(id))?.name,
     },
     {
       label: 'Chức danh',
       column: 'positionId',
-      applies: (t: Transfer) => Boolean(t.positionId),
+      applies: (item: Transfer) => Boolean(item.positionId),
       name: async (id: number) => (await org.findPosition(id))?.name,
     },
     {
       label: 'Quản lý trực tiếp',
       column: 'managerId',
-      applies: (t: Transfer) => t.changeManager,
+      applies: (item: Transfer) => item.changeManager,
       name: async (id: number) => (await repo.findLite(id))?.fullName,
     },
   ] as const;
 
-  async function applyTransfer(actor: Actor, t: Transfer) {
-    const employee = (await repo.findEmployee(t.employeeId))!;
+  async function applyTransfer(actor: Actor, item: Transfer) {
+    const employee = (await repo.findEmployee(item.employeeId))!;
     for (const field of TRANSFER_FIELDS) {
-      const value = t[field.column];
+      const value = item[field.column];
       const previous = employee[field.column];
-      if (!field.applies(t) || previous === value) continue;
-      await repo.updateEmployee(t.employeeId, { [field.column]: value });
+      if (!field.applies(item) || previous === value) continue;
+      await repo.updateEmployee(item.employeeId, { [field.column]: value });
       const oldName = previous ? await field.name(previous) : null;
       const newName = value ? await field.name(value) : null;
-      await logHistory(actor, t.employeeId, field.label, oldName, newName, t.effectiveDate, t.reason);
+      await logHistory(actor, item.employeeId, field.label, oldName, newName, item.effectiveDate, item.reason);
     }
-    await repo.setTransferStatus(t.id, 'APPLIED');
-    await notifier.toEmployees([t.employeeId, employee.managerId, t.managerId], {
+    await repo.setTransferStatus(item.id, 'APPLIED');
+    await notifier.toEmployees([item.employeeId, employee.managerId, item.managerId], () => ({
       code: 'NTF-CORE-02',
-      title: 'Điều chuyển có hiệu lực',
-      body: `${employee.fullName} được điều chuyển từ ${dmy(t.effectiveDate)}.`,
-    });
+      title: t('Điều chuyển có hiệu lực'),
+      body: t('{fullName} được điều chuyển từ {effectiveDate}.', { fullName: employee.fullName, effectiveDate: dmy(item.effectiveDate) }),
+    }));
   }
 
   async function createTransfer(actor: Actor, employeeId: number, data: repo.TransferInput) {
@@ -339,7 +340,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     const headOf = await org.departmentsHeadedBy(employee.id);
     const reports = await repo.directReports(employee.id);
     if ((headOf.length && !headReplacementId) || (reports.length && !managerReplacementId)) {
-      fail('MSG-CORE-05', `Nhân viên đang quản lý ${reports.length} người. Hãy chọn người thay thế trước.`);
+      fail('MSG-CORE-05', t('Nhân viên đang quản lý {n} người. Hãy chọn người thay thế trước.', { n: reports.length }));
     }
     if (headReplacementId && headOf.length) await org.replaceHead(employee.id, headReplacementId);
     for (const report of reports) {
@@ -395,17 +396,17 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
 
   // Việc 00:00 của System.
   async function runDailyJobs() {
-    for (const t of await repo.dueTransfers(today())) {
+    for (const transfer of await repo.dueTransfers(today())) {
       try {
         await tx(async () => {
-          await assertActiveOrg(t.departmentId, t.positionId);
-          if (t.changeManager) await assertManager(t.employeeId, t.managerId);
-          await applyTransfer(SYSTEM, t);
+          await assertActiveOrg(transfer.departmentId, transfer.positionId);
+          if (transfer.changeManager) await assertManager(transfer.employeeId, transfer.managerId);
+          await applyTransfer(SYSTEM, transfer);
         });
       } catch (error) {
         const message = (error as Error).message;
-        await repo.setTransferStatus(t.id, 'FAILED', message);
-        await notifier.toRole('HR', { code: 'NTF-CORE-03', title: 'Điều chuyển không áp dụng được', body: message, email: true });
+        await repo.setTransferStatus(transfer.id, 'FAILED', message);
+        await notifier.toRole('HR', () => ({ code: 'NTF-CORE-03', title: t('Điều chuyển không áp dụng được'), body: message, email: true }));
       }
     }
     for (const employee of await repo.dueResignations(today())) {

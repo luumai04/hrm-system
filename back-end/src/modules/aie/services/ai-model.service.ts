@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import { chatJson, embed, ModelError, type ModelEndpoint } from '../../../shared/adapters/llm.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -44,11 +45,11 @@ export function createModelService() {
   async function usable() {
     const llm = await repo.activeModel('LLM');
     const embedding = await repo.activeModel('EMBEDDING');
-    if (!llm) return { problem: 'Chưa chọn mô hình LLM.' } as const;
-    if (!embedding) return { problem: 'Chưa chọn mô hình embedding.' } as const;
-    if (!vectorReady) return { problem: 'PostgreSQL chưa cài pgvector.' } as const;
+    if (!llm) return { problem: t('Chưa chọn mô hình LLM.') } as const;
+    if (!embedding) return { problem: t('Chưa chọn mô hình embedding.') } as const;
+    if (!vectorReady) return { problem: t('PostgreSQL chưa cài pgvector.') } as const;
     const external = !isLocalUrl(llm.baseUrl) || !isLocalUrl(embedding.baseUrl);
-    if (external && !setting<boolean>('aie.allow_external')) return { problem: 'Mô hình đang chọn là dịch vụ bên ngoài nhưng chưa bật "Cho phép gửi dữ liệu ra dịch vụ AI bên ngoài".' } as const;
+    if (external && !setting<boolean>('aie.allow_external')) return { problem: t('Mô hình đang chọn là dịch vụ bên ngoài nhưng chưa bật "Cho phép gửi dữ liệu ra dịch vụ AI bên ngoài".') } as const;
     return { problem: null, llm: toUsable(llm), embedding: toUsable(embedding) };
   }
 
@@ -73,7 +74,7 @@ export function createModelService() {
     const endpoint = toUsable(model);
     const result = await (model.kind === 'LLM' ? chatJson(endpoint, { system: 'Trả về JSON.', user: 'ok = true' }, pingSchema, signal) : embed(endpoint, ['kiểm tra'], signal)).then(
       () => ({ status: 'READY' as const, statusNote: null }),
-      (error: Error) => ({ status: 'ERROR' as const, statusNote: error instanceof ModelError ? error.message : 'Không kiểm tra được mô hình.' }),
+      (error: Error) => ({ status: 'ERROR' as const, statusNote: error instanceof ModelError ? error.message : t('Không kiểm tra được mô hình.') }),
     );
     await repo.updateModel(id, result.status === 'ERROR' ? { ...result, active: false } : result);
     return publicModel((await repo.findModel(id))!);

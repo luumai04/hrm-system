@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addDays, dmy, today } from '../../../shared/clock.ts';
@@ -75,7 +76,7 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     if (remaining <= 0) return;
     await repo.updateBalance(balance.id, { carryExpired: balance.carryExpired + remaining });
     await record(balance, 'EXPIRE', -remaining, null, 'Phép năm trước chuyển sang hết hạn');
-    await notifier.toEmployees([balance.employeeId], { code: 'NTF-LVO-04', title: `${remaining} ngày phép năm trước chuyển sang đã hết hạn`, link: '/phep-cua-toi' });
+    await notifier.toEmployees([balance.employeeId], () => ({ code: 'NTF-LVO-04', title: t('{remaining} ngày phép năm trước chuyển sang đã hết hạn', { remaining }), link: '/phep-cua-toi' }));
   }
 
   // Việc 00:00 hằng ngày của System (LVO mục 6.3). Dừng cấp với nhân viên đã nghỉ việc.
@@ -85,10 +86,11 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     const month = Number(now.slice(5, 7));
     for (const employee of await core.activeEmployees()) await tx(() => accrue(employee.id, year, month));
     for (const balance of await repo.balancesWithCarry(year)) {
-      if (!balance.carryExpiry) continue;
-      if (balance.carryExpiry < now) await tx(() => expireCarry(balance));
-      if (balance.carryExpiry === addDays(now, 30)) {
-        await notifier.toEmployees([balance.employeeId], { code: 'NTF-LVO-04', title: 'Phép năm trước chuyển sang sắp hết hạn', body: `Hạn dùng đến ${dmy(balance.carryExpiry)}.`, link: '/phep-cua-toi' });
+      const { carryExpiry } = balance;
+      if (!carryExpiry) continue;
+      if (carryExpiry < now) await tx(() => expireCarry(balance));
+      if (carryExpiry === addDays(now, 30)) {
+        await notifier.toEmployees([balance.employeeId], () => ({ code: 'NTF-LVO-04', title: t('Phép năm trước chuyển sang sắp hết hạn'), body: t('Hạn dùng đến {carryExpiry}.', { carryExpiry: dmy(carryExpiry) }), link: '/phep-cua-toi' }));
       }
     }
   }
@@ -115,7 +117,7 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
       await repo.updateBalance(balance.id, { adjusted: balance.adjusted + input.delta });
       await record(balance, 'ADJUST', input.delta, null, input.reason);
       await audit(actor, 'Điều chỉnh số dư phép', 'lvo.balance', input.employeeId, balance.adjusted, input);
-      await notifier.toEmployees([input.employeeId], { code: 'NTF-LVO-04', title: 'HR đã điều chỉnh số dư phép của bạn', body: input.reason, link: '/phep-cua-toi' });
+      await notifier.toEmployees([input.employeeId], () => ({ code: 'NTF-LVO-04', title: t('HR đã điều chỉnh số dư phép của bạn'), body: input.reason, link: '/phep-cua-toi' }));
       return repo.findBalance(input.employeeId, input.year);
     });
   }

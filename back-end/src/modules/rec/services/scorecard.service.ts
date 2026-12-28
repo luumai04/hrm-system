@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { addMinutes, nowStr } from '../../../shared/clock.ts';
@@ -52,7 +53,7 @@ export function createScorecardService({ core, notifier, candidates, questions, 
     await tx(async () => {
       for (const employeeId of assignees) await repo.insertScorecard({ interviewId, employeeId, assignedBy: actor.name }, items, [...general, ...specific]);
       await audit(actor, 'Giao phiếu đánh giá phỏng vấn', 'rec.evaluation', interviewId, null, { employeeIds: assignees });
-      await notifier.toEmployees(assignees, { code: 'NTF-REC-09', title: 'Bạn được giao phiếu đánh giá phỏng vấn', body: `${interview.name}, ${interview.startAt.slice(0, 16)}`, link: '/tuyen-dung/phong-van' });
+      await notifier.toEmployees(assignees, () => ({ code: 'NTF-REC-09', title: t('Bạn được giao phiếu đánh giá phỏng vấn'), body: `${interview.name}, ${interview.startAt.slice(0, 16)}`, link: '/tuyen-dung/phong-van' }));
     });
     return { assigned: assignees.length };
   }
@@ -134,13 +135,13 @@ export function createScorecardService({ core, notifier, candidates, questions, 
   async function askHeadToConclude(interview: RecInterview) {
     const application = (await repo.findApplication(interview.applicationId))!;
     const head = await core.departmentHead((await repo.findJob(application.jobId))!.departmentId);
-    if (head) await notifier.toEmployees([head], { code: 'NTF-REC-12', title: `Đã đủ phiếu, chờ chốt kết quả: ${interview.name}`, link: `/tuyen-dung/ho-so/${application.id}` });
+    if (head) await notifier.toEmployees([head], () => ({ code: 'NTF-REC-12', title: t('Đã đủ phiếu, chờ chốt kết quả: {name}', { name: interview.name }), link: `/tuyen-dung/ho-so/${application.id}` }));
   }
 
   async function notifyOwner(applicationId: number) {
     const application = await repo.findApplication(applicationId);
     const job = application ? await repo.findJob(application.jobId) : undefined;
-    const notice = { code: 'NTF-REC-05', title: 'Có phiếu đánh giá phỏng vấn mới được nộp', link: `/tuyen-dung/ho-so/${applicationId}` };
+    const notice = () => ({ code: 'NTF-REC-05', title: t('Có phiếu đánh giá phỏng vấn mới được nộp'), link: `/tuyen-dung/ho-so/${applicationId}` });
     if (job?.ownerId) await notifier.toEmployees([job.ownerId], notice);
     else await notifier.toRole('HR', notice);
   }
@@ -164,7 +165,7 @@ export function createScorecardService({ core, notifier, candidates, questions, 
         await refreshOutcome(interview.applicationId);
       }
       await audit(actor, 'Mở lại phiếu đánh giá phỏng vấn', 'rec.evaluation', id, null, { reason, roundReopened });
-      if (card.employeeId !== actor.employeeId) await notifier.toEmployees([card.employeeId], { code: 'NTF-REC-09', title: `Phiếu đánh giá phỏng vấn được mở lại: ${interview.name}`, body: reason, link: '/tuyen-dung/phong-van' });
+      if (card.employeeId !== actor.employeeId) await notifier.toEmployees([card.employeeId], () => ({ code: 'NTF-REC-09', title: t('Phiếu đánh giá phỏng vấn được mở lại: {name}', { name: interview.name }), body: reason, link: '/tuyen-dung/phong-van' }));
       await events.emit('rec.scorecard.changed', { applicationId: interview.applicationId });
     });
   }
@@ -204,7 +205,7 @@ export function createScorecardService({ core, notifier, candidates, questions, 
   async function runOverdueCheck() {
     for (const interview of await repo.overdueScorecardInterviews(addMinutes(nowStr(), -setting<number>('rec.scorecard_hours') * 60))) {
       const missing = (await repo.scorecardsOfInterview(interview.id)).filter((c) => c.status === 'DRAFT').map((c) => c.employeeId);
-      if (missing.length) await notifier.toEmployees(missing, { code: 'NTF-REC-06', title: `Phiếu đánh giá phỏng vấn quá hạn: ${interview.name}`, link: '/tuyen-dung/phong-van', email: true });
+      if (missing.length) await notifier.toEmployees(missing, () => ({ code: 'NTF-REC-06', title: t('Phiếu đánh giá phỏng vấn quá hạn: {name}', { name: interview.name }), link: '/tuyen-dung/phong-van', email: true }));
     }
   }
 

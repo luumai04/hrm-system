@@ -1,3 +1,4 @@
+import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { diffDays, dm, dmy, today, toMin } from '../../../shared/clock.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
@@ -31,14 +32,14 @@ const NATIVE = ['date', 'shiftId', 'kind', 'minutes', 'reason'];
 
 const KIND_LABEL: Record<LateEarlyKind, string> = { LATE: 'Đi muộn', EARLY: 'Về sớm' };
 const TITLE = 'Đơn đi muộn, về sớm';
-const summaryOf = (r: { kind: LateEarlyKind; minutes: number }) => `${KIND_LABEL[r.kind]} ${r.minutes} phút`;
+const summaryOf = (r: { kind: LateEarlyKind; minutes: number }) => t('{kind} {n} phút', { kind: t(KIND_LABEL[r.kind]), n: r.minutes });
 
 export type LateEarlyService = ReturnType<typeof createLateEarlyService>;
 
 // Đơn đi muộn, về sớm (chủ dự án chốt 13/12/2026): duyệt xong thì ca đó không tính muộn / sớm trong số phút đăng ký.
 export function createLateEarlyService({ core, periods, processing, notifier }: Deps) {
   const result = (r: LateEarly, approved: boolean, reason?: string | null) =>
-    notifier.toEmployees([r.employeeId], { code: 'NTF-ATT-02', title: `${TITLE} ngày ${dm(r.date)} ${approved ? 'được duyệt' : 'bị từ chối'}`, body: reason, link: '/don-tu' });
+    notifier.toEmployees([r.employeeId], () => ({ code: 'NTF-ATT-02', title: t('{title} ngày {date} {result}', { title: t(TITLE), date: dm(r.date), result: approved ? t('được duyệt') : t('bị từ chối') }), body: reason, link: '/don-tu' }));
 
   const flow = createApprovalFlow<LateEarly>({
     type: 'late-early',
@@ -55,7 +56,7 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
         employeeName: r.employeeName,
         title: summaryOf(r.request),
         summary: summaryOf(r.request),
-        detail: `${dmy(r.request.date)}, ca ${r.shiftCode}`,
+        detail: t('{date}, ca {shiftCode}', { date: dmy(r.request.date), shiftCode: r.shiftCode }),
       })),
     pendingInRange: repo.pendingInRange,
     async afterApprove(r) {
@@ -75,20 +76,20 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
   const rules: Rule<Context>[] = [
     (c) => {
       const max = setting<number>('att.late_early_minutes');
-      return c.minutes < 1 || c.minutes > max ? { code: 'VALIDATION', message: `Số phút mỗi đơn từ 1 đến ${max}.` } : null;
+      return c.minutes < 1 || c.minutes > max ? { code: 'VALIDATION', message: t('Số phút mỗi đơn từ 1 đến {max}.', { max }) } : null;
     },
     async (c) =>
-      diffDays(c.date, today()) > setting<number>('att.adjust_deadline') && !(await periods.inConfirmation(c.date)) ? { code: 'VALIDATION', message: `Đã quá hạn tạo đơn cho ngày ${dm(c.date)}.` } : null,
+      diffDays(c.date, today()) > setting<number>('att.adjust_deadline') && !(await periods.inConfirmation(c.date)) ? { code: 'VALIDATION', message: t('Đã quá hạn tạo đơn cho ngày {date}.', { date: dm(c.date) }) } : null,
     async (c) => {
       const shift = (await schedule.effectiveShifts(c.employeeId, c.date)).find((s) => s.id === c.shiftId);
-      if (!shift) return { code: 'VALIDATION', message: `Ngày ${dm(c.date)} bạn không có ca này.` };
-      return c.minutes >= toMin(shift.endTime) - toMin(shift.startTime) ? { code: 'VALIDATION', message: `Số phút phải ít hơn thời lượng ca ${shift.code}; nghỉ cả ca thì tạo đơn nghỉ.` } : null;
+      if (!shift) return { code: 'VALIDATION', message: t('Ngày {date} bạn không có ca này.', { date: dm(c.date) }) };
+      return c.minutes >= toMin(shift.endTime) - toMin(shift.startTime) ? { code: 'VALIDATION', message: t('Số phút phải ít hơn thời lượng ca {code}; nghỉ cả ca thì tạo đơn nghỉ.', { code: shift.code }) } : null;
     },
-    async (c) => ((await repo.openOfShift(c.employeeId, c.date, c.shiftId, c.kind)) ? { code: 'VALIDATION', message: `Ca này đã có đơn ${KIND_LABEL[c.kind].toLowerCase()} đang chờ hoặc đã duyệt.` } : null),
+    async (c) => ((await repo.openOfShift(c.employeeId, c.date, c.shiftId, c.kind)) ? { code: 'VALIDATION', message: t('Ca này đã có đơn {kind} đang chờ hoặc đã duyệt.', { kind: t(KIND_LABEL[c.kind]).toLowerCase() }) } : null),
     async (c) => {
       const max = setting<number>('att.late_early_max');
       const { start, end } = periods.rangeOf(c.date);
-      return max && (await repo.countInRange(c.employeeId, start, end)) >= max ? { code: 'VALIDATION', message: `Bạn đã dùng hết ${max} lần đi muộn, về sớm trong kỳ.` } : null;
+      return max && (await repo.countInRange(c.employeeId, start, end)) >= max ? { code: 'VALIDATION', message: t('Bạn đã dùng hết {max} lần đi muộn, về sớm trong kỳ.', { max }) } : null;
     },
   ];
 
@@ -104,7 +105,7 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
     return flow.submit(actor, sent, {
       prefix: 'MS',
       insert: (code) => repo.insert({ code, employeeId, requestTypeId: sent.requestTypeId, date, shiftId, kind, minutes, reason }),
-      notice: () => ({ code: 'NTF-ATT-01', title: `Có ${TITLE.toLowerCase()} mới`, body: `${employee?.fullName} vừa gửi đơn.`, link: '/don-tu', email: true }),
+      notice: () => () => ({ code: 'NTF-ATT-01', title: t('Có {title} mới', { title: t(TITLE).toLowerCase() }), body: t('{fullName} vừa gửi đơn.', { fullName: employee?.fullName }), link: '/don-tu', email: true }),
     });
   }
 

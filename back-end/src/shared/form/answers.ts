@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.ts';
 import { MAX_DATES, MAX_FILES, type Field, type FieldType, type FormSchema, type Issue } from './schema.ts';
 import { visibleKeys } from './visibility.ts';
 
@@ -9,14 +10,14 @@ const isId = (v: unknown) => Number.isInteger(toNumber(v)) && toNumber(v) > 0;
 const distinct = (v: unknown): v is unknown[] => Array.isArray(v) && new Set(v.map(String)).size === v.length;
 const hasOption = (f: Field, v: unknown) => Boolean(f.options?.some((o) => o.value === v));
 
-const text = (max: number) => (_f: Field, v: unknown) => (typeof v === 'string' && v.trim().length <= max ? null : `tối đa ${max} ký tự`);
-const id = (_f: Field, v: unknown) => (isId(v) ? null : 'chưa chọn đúng');
+const text = (max: number) => (_f: Field, v: unknown) => (typeof v === 'string' && v.trim().length <= max ? null : t('tối đa {max} ký tự', { max }));
+const id = (_f: Field, v: unknown) => (isId(v) ? null : t('chưa chọn đúng'));
 
 function number(f: Field, v: unknown): string | null {
   const n = toNumber(v);
-  if (!Number.isFinite(n) || Math.abs(n) > 1e12) return 'phải là số';
-  if (f.min !== undefined && n < f.min) return `nhỏ nhất là ${f.min}`;
-  return f.max !== undefined && n > f.max ? `lớn nhất là ${f.max}` : null;
+  if (!Number.isFinite(n) || Math.abs(n) > 1e12) return t('phải là số');
+  if (f.min !== undefined && n < f.min) return t('nhỏ nhất là {min}', { min: f.min });
+  return f.max !== undefined && n > f.max ? t('lớn nhất là {max}', { max: f.max }) : null;
 }
 
 // Mỗi kiểu trường tự kiểm tra giá trị (Strategy theo kiểu trường). Id có tồn tại, đúng quyền hay không do server kiểm.
@@ -24,23 +25,23 @@ const CHECKS: Record<FieldType, (field: Field, value: unknown) => string | null>
   text: text(500),
   textarea: text(2000),
   number,
-  money: (f, v) => (Number.isInteger(toNumber(v)) && toNumber(v) > 0 ? number(f, v) : 'phải là số tiền lớn hơn 0'),
-  date: (_f, v) => (isDate(v) ? null : 'không phải ngày hợp lệ'),
+  money: (f, v) => (Number.isInteger(toNumber(v)) && toNumber(v) > 0 ? number(f, v) : t('phải là số tiền lớn hơn 0')),
+  date: (_f, v) => (isDate(v) ? null : t('không phải ngày hợp lệ')),
   daterange: (_f, v) => {
     const range = v as { from?: unknown; to?: unknown };
-    return isDate(range.from) && isDate(range.to) && (range.from as string) <= (range.to as string) ? null : 'cần từ ngày và đến ngày hợp lệ';
+    return isDate(range.from) && isDate(range.to) && (range.from as string) <= (range.to as string) ? null : t('cần từ ngày và đến ngày hợp lệ');
   },
-  dates: (_f, v) => (distinct(v) && v.length <= MAX_DATES && v.every(isDate) ? null : `chọn từ 1 đến ${MAX_DATES} ngày hợp lệ, không trùng nhau`),
-  time: (_f, v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? null : 'không phải giờ hợp lệ'),
-  select: (f, v) => (hasOption(f, v) ? null : 'có lựa chọn ngoài danh sách'),
-  multiselect: (f, v) => (distinct(v) && v.every((x) => hasOption(f, x)) ? null : 'có lựa chọn ngoài danh sách'),
+  dates: (_f, v) => (distinct(v) && v.length <= MAX_DATES && v.every(isDate) ? null : t('chọn từ 1 đến {MAX_DATES} ngày hợp lệ, không trùng nhau', { MAX_DATES })),
+  time: (_f, v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? null : t('không phải giờ hợp lệ')),
+  select: (f, v) => (hasOption(f, v) ? null : t('có lựa chọn ngoài danh sách')),
+  multiselect: (f, v) => (distinct(v) && v.every((x) => hasOption(f, x)) ? null : t('có lựa chọn ngoài danh sách')),
   employee: id,
-  employees: (_f, v) => (distinct(v) && v.every(isId) ? null : 'chưa chọn đúng nhân viên'),
+  employees: (_f, v) => (distinct(v) && v.every(isId) ? null : t('chưa chọn đúng nhân viên')),
   shift: id,
   dayTemplate: id,
   location: id,
-  boolean: (_f, v) => ([true, false, 'true', 'false'].includes(v as boolean | string) ? null : 'chỉ nhận Có hoặc Không'),
-  file: (_f, v) => (distinct(v) && v.length <= MAX_FILES && v.every(isId) ? null : `đính kèm từ 1 đến ${MAX_FILES} tệp`),
+  boolean: (_f, v) => ([true, false, 'true', 'false'].includes(v as boolean | string) ? null : t('chỉ nhận Có hoặc Không')),
+  file: (_f, v) => (distinct(v) && v.length <= MAX_FILES && v.every(isId) ? null : t('đính kèm từ 1 đến {MAX_FILES} tệp', { MAX_FILES })),
 };
 
 // Trường đang ẩn theo điều kiện thì không đòi nhập và không kiểm tra. visible chỉ để bên gọi tự quyết trường nào hiện.
@@ -48,7 +49,7 @@ export function checkAnswers(form: FormSchema, answers: Record<string, unknown>,
   const shown = visibleKeys(form, answers);
   return form.fields.filter(visible ?? ((f) => shown.has(f.key))).flatMap((field) => {
     const value = answers[field.key];
-    if (isEmpty(value)) return field.required ? [{ field: field.key, message: `Vui lòng nhập ${field.label}.` }] : [];
+    if (isEmpty(value)) return field.required ? [{ field: field.key, message: t('Vui lòng nhập {label}.', { label: field.label }) }] : [];
     const broken = CHECKS[field.type](field, value);
     return broken ? [{ field: field.key, message: `${field.label} ${broken}.` }] : [];
   });

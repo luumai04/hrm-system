@@ -1,3 +1,4 @@
+import { t } from '../../../../shared/i18n/index.ts';
 import { has } from '../../../core/index.ts';
 import { daysCovered, rangeText, requestRow, type RequestGroupStrategy } from '../../models/request-center.ts';
 import type { OnsiteService } from '../onsite.service.ts';
@@ -12,7 +13,7 @@ export function createLocationRequests({ onsite }: { onsite: Pick<OnsiteService,
         ...trips.map(({ onsite: r, employeeName, locationName }) =>
           requestRow('onsite', r, {
             code: r.code,
-            title: `Công tác: ${r.title}`,
+            title: t('Công tác: {title}', { title: r.title }),
             employeeName,
             dates: daysCovered(r.fromDate, r.toDate),
             when: `${rangeText(r.fromDate, r.toDate)}, ${locationName}`,
