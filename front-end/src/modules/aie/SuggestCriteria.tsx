@@ -14,6 +14,20 @@ export interface SuggestedCriterion {
   level: string;
   weight: number;
   kind: 'REQUIRED' | 'PREFERRED';
+  // Kỹ năng CV không chứng minh được, chỉ đánh giá khi phỏng vấn.
+  interviewOnly: boolean;
+  // Con số AI đề xuất mà JD không nêu, HR cần duyệt.
+  proposed: string[];
+}
+
+export function SuggestedLevel({ row }: { row: SuggestedCriterion }) {
+  return (
+    <>
+      <span className="text-muted-foreground block text-xs">{row.groupName}{row.interviewOnly ? ', chỉ phỏng vấn' : ''}</span>
+      <span className="block text-xs">{row.level}</span>
+      {row.proposed.length ? <span className="tone-warn mt-1 inline-block rounded px-1.5 text-xs">Số AI đề xuất, JD không nêu: {row.proposed.join(', ')}</span> : null}
+    </>
+  );
 }
 
 // F02.1: chỉ là gợi ý; dòng được chọn đưa vào ô soạn tiêu chí, HR sửa rồi mới lưu (BR-AIE-04).
@@ -46,7 +60,7 @@ export function SuggestCriteria({ url, onPick }: { url: string; onPick: (rows: S
                   <Checkbox className="mt-0.5" checked={!skipped.includes(row.name)} onCheckedChange={() => toggle(row.name)} />
                   <span className="min-w-0 flex-1">
                     <span className="font-medium">{row.name}</span>
-                    <span className="text-muted-foreground block text-xs">{row.groupName}, {row.level}</span>
+                    <SuggestedLevel row={row} />
                   </span>
                   <StatusBadge tone={row.kind === 'REQUIRED' ? 'warn' : 'none'} label={CRITERION_KINDS[row.kind]} />
                   <span className="num w-10 flex-none text-right">{row.weight}%</span>

@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useAction } from '@/lib/hooks';
 import { CRITERION_KINDS } from '@/lib/labels';
-import type { SuggestedCriterion } from './SuggestCriteria';
+import { SuggestedLevel, type SuggestedCriterion } from './SuggestCriteria';
 
 type Row = SuggestedCriterion & { use: boolean };
 
@@ -23,7 +23,7 @@ export function CriteriaFromJd({ jobId, open, onClose, onSaved }: { jobId: numbe
   });
   const picked = (rows ?? []).filter((r) => r.use);
   const total = picked.reduce((sum, r) => sum + r.weight, 0);
-  const save = useAction(() => api.put(`/rec/jobs/${jobId}/criteria`, picked.map(({ use: _use, ...r }) => r)), {
+  const save = useAction(() => api.put(`/rec/jobs/${jobId}/criteria`, picked.map(({ use: _use, proposed: _proposed, ...r }) => r)), {
     refresh: ['/rec', '/aie'],
     success: 'Đã lưu bộ tiêu chí.',
     onDone: () => {
@@ -60,7 +60,7 @@ export function CriteriaFromJd({ jobId, open, onClose, onSaved }: { jobId: numbe
                 <Checkbox className="mt-1" aria-label={`Dùng tiêu chí ${row.name}`} checked={row.use} onCheckedChange={(v) => patch(row.name, { use: Boolean(v) })} />
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{row.name}</span>
-                  <span className="text-muted-foreground block text-xs">{row.groupName}, {row.level}</span>
+                  <SuggestedLevel row={row} />
                 </span>
                 <StatusBadge tone={row.kind === 'REQUIRED' ? 'warn' : 'none'} label={CRITERION_KINDS[row.kind]} />
                 <label className="flex flex-none items-center gap-1">

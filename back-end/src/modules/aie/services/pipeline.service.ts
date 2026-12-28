@@ -21,8 +21,6 @@ import {
   EVALUATION_ERRORS,
   evaluationMachine,
   workMonths,
-  experienceDecision,
-  evidenceOf,
   documentWarning,
   findContacts,
   findName,
@@ -37,7 +35,6 @@ import {
   profileFacts,
   profileText,
   requiredWarnings,
-  settleLevel,
   splitChunks,
   totalScore,
   validEmail,
@@ -45,6 +42,7 @@ import {
   type MatchLevel,
   type ScoreMap,
 } from '../models/policy.ts';
+import { decideCriterion, jdText } from '../models/scoring-rules.ts';
 import { analyzePrompt, extractionSchema, extractPrompt, jobAnalysisSchema, matchPrompt, matchSchema, PROMPT_VERSION, suggestionSchema, suggestPrompt, summaryPrompt, summarySchema, type CvProfile, type JobAnalysis } from './prompts.ts';
 import type { AieDocument, AieEvaluation } from '../models/schema.ts';
 
@@ -53,7 +51,6 @@ const FULL_CV_WORDS = 6000;
 const TOP_PASSAGES = 8;
 const NOTICE_WINDOW_MINUTES = 15; // NTF-AIE-01
 const CONCURRENT_STATES = ['QUEUED', 'PROCESSING'];
-const RERUN_ON_CRITERIA = ['REVIEW', 'CONFIRMED', 'FAILED', 'PROCESSING'];
 
 const MSG_CRITERIA = 'Vị trí chưa có bộ tiêu chí hợp lệ (tổng trọng số 100%).';
 
@@ -103,12 +100,14 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     else await repo.updateEvaluation(current.id, { status: evaluationMachine.next(current.status, 'SUPERSEDE') });
   }
 
-  // BR-REC-03, BR-AIE-10: lượt còn trong hàng đợi sẽ đọc bộ tiêu chí mới khi tới lượt nên không cần tạo lại.
+  // BR-REC-03, BR-AIE-10, chốt 28/12/2026: đổi tiêu chí chỉ gắn cờ cần đánh giá lại, HR chọn hồ sơ rồi mới chấm để không tốn lượt gọi AI ngoài ý muốn.
+  // Lượt còn trong hàng đợi đọc bộ tiêu chí mới khi tới lượt; lượt đang chấm dở bằng bộ cũ thì phải chấm lại.
   async function onCriteriaChanged(jobId: number) {
     for (const application of await rec.openApplicationsOfJob(jobId)) {
       const current = await repo.currentEvaluation(application.id);
       if (current?.status === 'WAITING_CRITERIA') await resume(current);
-      else if (current && RERUN_ON_CRITERIA.includes(current.status)) await enqueue(application.id);
+      else if (current?.status === 'PROCESSING') await enqueue(application.id);
+      else if (application.aiScore !== null) await rec.saveAiResult(application.id, { aiStale: true });
     }
   }
 
@@ -128,18 +127,19 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     return row ?? fail('VALIDATION', 'Hồ sơ chưa có CV.');
   }
 
-  // AC-02.20: onlyNew chỉ phân tích hồ sơ chưa có kết quả (chưa từng chạy hoặc đang Lỗi).
-  async function rerunJob(actor: Actor, jobId: number, onlyNew = false) {
+  // AC-02.20: onlyNew chỉ phân tích hồ sơ chưa có kết quả (chưa từng chạy hoặc đang Lỗi). applicationIds: chỉ các hồ sơ HR chọn.
+  async function rerunJob(actor: Actor, jobId: number, { onlyNew = false, applicationIds }: { onlyNew?: boolean; applicationIds?: number[] } = {}) {
     await assertRunnable(jobId);
     return tx(async () => {
       let queued = 0;
       for (const application of await rec.openApplicationsOfJob(jobId)) {
         const current = await repo.currentEvaluation(application.id);
+        if (applicationIds && !applicationIds.includes(application.id)) continue;
         if (application.stage === 'CONFIRMING' || (current && CONCURRENT_STATES.includes(current.status))) continue;
         if (onlyNew && current && current.status !== 'FAILED') continue;
         if (await enqueue(application.id)) queued += 1;
       }
-      await audit(actor, onlyNew ? 'Phân tích hồ sơ chưa phân tích' : 'Chạy lại đánh giá AI cả vị trí', 'aie.evaluation', jobId, null, { queued });
+      await audit(actor, applicationIds ? 'Chạy lại đánh giá AI các hồ sơ đã chọn' : onlyNew ? 'Phân tích hồ sơ chưa phân tích' : 'Chạy lại đánh giá AI cả vị trí', 'aie.evaluation', jobId, null, { queued, applicationIds });
       return { queued };
     });
   }
@@ -199,17 +199,16 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
   }
 
   // BR-AIE-06, 07: LLM kết luận, code kiểm tra bằng chứng và tự cộng tháng kinh nghiệm. Một lượt gọi chấm một nhóm tiêu chí (matchUnits).
-  async function matchUnit(evaluationId: number, unit: RecCriterion[], vector: number[] | null, doc: AieDocument, context: { cv: ReturnType<typeof numberLines>; llm: ModelEndpoint; analysis: JobAnalysis; signal: AbortSignal }) {
+  async function matchUnit(evaluationId: number, unit: RecCriterion[], vector: number[] | null, doc: AieDocument, context: { cv: ReturnType<typeof numberLines>; llm: ModelEndpoint; analysis: JobAnalysis; jd: string; signal: AbortSignal }) {
     const passages = vector ? (await repo.nearestChunks(evaluationId, vector, TOP_PASSAGES)).join('\n---\n') : context.cv.text;
     const { experience } = doc.profile;
     const reply = await chatJson(context.llm, matchPrompt(unit, passages, experience, context.analysis), matchSchema, context.signal);
     return unit.map((criterion, i) => {
       // Mô hình bỏ sót tiêu chí thì coi như trả sai schema để thử lại, không lặng lẽ cho 0 điểm.
       const decision = reply.criteria.find((d) => d.number === i + 1) ?? missingCriterion();
-      const evidence = evidenceOf(decision.evidenceLines, context.cv.lines);
-      const years = experienceDecision(decision, experience, nowStr().slice(0, 7), criterion.level);
+      const { level, evidence, reason } = decideCriterion(criterion, decision, { lines: context.cv.lines, experience, month: nowStr().slice(0, 7), jd: context.jd });
       // AC-M.13: lý do không được lộ thông tin cá nhân dù mô hình có chép vào.
-      return { criterion, level: years?.level ?? settleLevel(decision.level, evidence), evidence, reason: years?.reason ?? cleanReason(maskPersonal(decision.reason, [doc.profile.fullName])) };
+      return { criterion, level, evidence, reason: cleanReason(maskPersonal(reason, [doc.profile.fullName])) };
     });
   }
 
@@ -256,7 +255,7 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     // Lượt thử lại sau lỗi 429, 503 chỉ gọi những nhóm tiêu chí chưa có kết quả.
     for (const [i, unit] of units.entries()) {
       const key = unitKey(unit);
-      if (!done.has(key)) done.set(key, await matchUnit(evaluation.id, unit, long ? vectors[chunks.length + i] : null, doc, { cv, llm, analysis, signal }));
+      if (!done.has(key)) done.set(key, await matchUnit(evaluation.id, unit, long ? vectors[chunks.length + i] : null, doc, { cv, llm, analysis, jd: jdText(job), signal }));
     }
     const matches = units
       .flatMap((unit) => done.get(unitKey(unit))!.map((match, j) => ({ ...match, criterion: unit[j] })))

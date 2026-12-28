@@ -134,6 +134,16 @@ export function experienceMonths(periods: ExperiencePeriod[], currentMonth: stri
   return total;
 }
 
+// aie-9: ứng viên tự ghi "8 năm kinh nghiệm" mà các mục chỉ cộng được 52 tháng thì lời khai về quy mô, vai trò trên CV đó không đủ căn cứ cho mức Vượt.
+// Chỉ kết luận khi chênh hơn 1 năm, đã tính khoảng dài nhất có thể và mọi mục đều có mốc thời gian.
+const CLAIMED_YEARS = /(?<![\d.,])(\d{1,2}(?:[.,]\d)?)\s*\+?\s*(?:năm\s+kinh nghiệm|years?\s+(?:of\s+)?experience)/giu;
+export function claimedYearsConflict(cv: string, experience: ExperiencePeriod[], currentMonth: string) {
+  const years = Math.max(0, ...[...cv.matchAll(CLAIMED_YEARS)].map((m) => Number(m[1].replace(',', '.'))));
+  if (!years || !experience.length || experience.some((p) => !p.fromYear || (!p.isCurrent && !p.toYear))) return null;
+  const months = experienceMonths(experience.map((p) => ({ ...p, fromMonth: p.fromMonth ?? 1, toMonth: p.toMonth ?? 12 })), currentMonth);
+  return years * 12 > months + 12 ? { years, months } : null;
+}
+
 const HIDDEN = '[ẨN]';
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const PHONE = /(?<!\d)(?:\+?84|0)(?:[\s.-]?\d){8,10}(?!\d)/g;
@@ -234,6 +244,21 @@ export function splitChunks(text: string) {
   });
 }
 
+// aie-9 (chốt 28/12/2026): mức yêu cầu ghi rõ cả ba mức để lúc chấm mô hình không phải tự đoán thế nào là Vượt hay Một phần.
+export const LEVEL_MAX = 500;
+export function composeLevel(levels: { meets: string; exceeds: string; partial: string }) {
+  const parts = ([['', levels.meets], ['Vượt: ', levels.exceeds], ['Một phần: ', levels.partial]] as const).map(([label, text]) => [label, text.trim()] as const).filter(([, text]) => text);
+  const room = Math.floor((LEVEL_MAX - 25) / Math.max(parts.length, 1));
+  const clip = (text: string) => (text.length <= room ? text : text.slice(0, room).replace(/\s+\S*$/, ''));
+  return parts.map(([label, text]) => `${label}${clip(text).replace(/[.;,\s]+$/, '')}.`).join(' ').replace(/\.$/, (dot) => (parts.length > 1 || levels.meets.trim().endsWith('.') ? dot : ''));
+}
+// Con số có trong mức yêu cầu mà JD không nêu là do AI đề xuất, HR phải thấy để duyệt.
+export function proposedNumbers(level: string, jd: string) {
+  const numbers = (text: string) => [...new Set((text.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(',', '.')))];
+  const known = new Set(numbers(jd));
+  return numbers(level).filter((n) => !known.has(n));
+}
+
 // BR-AIE-04: mô hình đề xuất tùy ý, code bảo đảm tổng đúng 100 và mỗi tiêu chí ít nhất 1%.
 export function normalizeWeights(weights: number[]) {
   const total = weights.reduce((sum, w) => sum + Math.max(w, 0), 0);
@@ -265,6 +290,60 @@ export function dropBiased(text: string) {
 }
 // Câu phân biệt trong bản nháp (Trưởng phòng hay viết liền một đoạn) để báo đúng câu đã bỏ.
 export const biasedSentences = (text: string) => text.split(/\n|(?<=[.;])\s+/).map(unbullet).filter((s) => s && isBiased(s));
+
+// aie-9: JD đánh số từng dòng để AI ghi tiêu chí lấy từ dòng nào; code dò dòng yêu cầu bị bỏ sót (thử 28/12/2026: AI bỏ quên dòng Jira, TestRail).
+export interface JdLine {
+  number: number;
+  text: string;
+  required: boolean;
+}
+export function jdLines(description: string | null, requirements: string | null): JdLine[] {
+  const split = (text: string | null) => (text ?? '').split('\n').map(unbullet).filter(Boolean);
+  const described = split(description);
+  return [...described, ...split(requirements)].map((text, i) => ({ number: i + 1, text, required: i >= described.length }));
+}
+export function uncoveredLines(lines: JdLine[], sources: number[][]) {
+  const covered = new Set(sources.flat());
+  return lines.filter((l) => l.required && !covered.has(l.number) && !l.text.endsWith(':') && !isBiased(l.text));
+}
+
+// aie-9: lời nhắc dặn rồi AI vẫn hay viết mức quá cứng, nên code dò dấu hiệu và gửi lại đúng các dòng đó để AI viết lại.
+const VAGUE = /thành thạo|vững|xuất sắc|bài bản|chuyên nghiệp|phức tạp/iu;
+const COUNTED = /\d+\s*(?:trong|trên|\/)\s*\d*|ít nhất \d|từ \d|một trong/iu;
+// Số dự án chỉ đếm nơi đã làm, không phải cho chọn bớt việc.
+const PROJECTS = /(?:(?:từ|ít nhất|tối thiểu)\s+)?(\d+)\s+dự án/giu;
+export function rigidReasons(c: { name: string; groupName: string; meets: string; exceeds: string; partial: string; interviewOnly: boolean }, jd = '') {
+  // Số năm kinh nghiệm do code tính mức; tiêu chí Chỉ PV không chấm từ CV.
+  if (c.interviewOnly || /tối thiểu \d+ (?:năm|tháng)/iu.test(c.meets)) return [];
+  const degree = c.groupName === 'Học vấn';
+  const either = /\shoặc\s/iu.test(c.meets);
+  const tasks = c.meets.replace(PROJECTS, '');
+  const projects = (text: string) => [...text.matchAll(PROJECTS)].map((m) => m[1]);
+  const reasons: string[] = [];
+  if (VAGUE.test(`${c.meets} ${c.exceeds}`)) reasons.push('có chữ không kiểm được trên CV');
+  if (!degree && !COUNTED.test(tasks) && (/(?<!\p{L})(?:cả|đủ|đầy đủ|toàn bộ)(?!\p{L})/iu.test(c.meets) || (/,.*\svà\s/u.test(c.meets)))) reasons.push('mức Đáp ứng đòi đủ mọi mục');
+  if (/kỹ thuật|phương pháp/iu.test(c.meets) && !either) reasons.push('mức Đáp ứng đòi gọi tên kỹ thuật, chưa ghi việc hoặc số lượng thay thế được');
+  if (projects(c.meets).some((n) => !projects(jd).includes(n))) reasons.push('mức Đáp ứng đòi số dự án mà JD không nêu');
+  if (!degree && !c.exceeds.trim()) reasons.push('thiếu mức Vượt');
+  return reasons;
+}
+
+// Chốt 28/12/2026: mỗi tiêu chí tối đa 20% để lệch một mức không kéo cả hồ sơ; ít hơn 5 tiêu chí thì trần nới vừa đủ tổng 100.
+const WEIGHT_CAP = 20;
+export function capWeights(weights: number[]) {
+  const original = normalizeWeights(weights);
+  const result = [...original];
+  const cap = Math.max(WEIGHT_CAP, Math.ceil(100 / result.length));
+  for (;;) {
+    const heaviest = result.indexOf(Math.max(...result));
+    if (result[heaviest] <= cap) return result;
+    // Phần dư chia cho tiêu chí còn dưới trần, giữ tỷ lệ giữa chúng.
+    const room = result.map((_, i) => i).filter((i) => result[i] < cap);
+    const next = room.reduce((a, b) => (result[b] / original[b] < result[a] / original[a] ? b : a));
+    result[heaviest] -= 1;
+    result[next] += 1;
+  }
+}
 
 // Trọng số gợi ý tổng 100 và mọi tiêu chí Bắt buộc nặng hơn mọi tiêu chí Ưu tiên: chuyển dần từng điểm từ Ưu tiên nặng nhất sang Bắt buộc nhẹ nhất.
 export function requiredFirst(weights: number[], kinds: ('REQUIRED' | 'PREFERRED')[]) {

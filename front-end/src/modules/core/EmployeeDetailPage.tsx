@@ -14,6 +14,7 @@ import { AttendanceStrip, type CalendarDay } from '@/modules/att/shared';
 import { EmployeeContracts } from './ContractsPage';
 import { employeeFields } from './EmployeesPage';
 import { ProfileRequestDialog, ProfileRequestPanel, type ProfileRequest } from './ProfileRequests';
+import { EmployeeStatus } from './EmployeeStatus';
 
 // Trường có dấu ? chỉ có khi người xem được xem đầy đủ (CORE mục 2.3).
 interface EmployeeDetail {
@@ -170,7 +171,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
             back={own ? undefined : '/nhan-vien'}
             note={
               <span className="flex flex-wrap items-center gap-2">
-                <span className="code">{e.code}</span> {e.positionName}, {e.departmentName} <StatusBadge code={e.status} />
+                <span className="code">{e.code}</span> {e.positionName}, {e.departmentName} <EmployeeStatus status={e.status} joinDate={e.joinDate} />
                 {e.employeeType ? <StatusBadge label={EMPLOYEE_TYPES[e.employeeType]} tone={e.employeeType === 'OFFICIAL' ? 'good' : 'warn'} /> : null}
                 {e.profileGaps ? <StatusBadge label={e.profileGaps.length ? 'Hồ sơ chưa hoàn thiện' : 'Hồ sơ đã hoàn thiện'} tone={e.profileGaps.length ? 'warn' : 'good'} /> : null}
               </span>

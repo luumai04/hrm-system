@@ -18,9 +18,10 @@ import { CRITERION_KINDS, EDUCATION_LEVELS, jobStatusLabel, toOptions, WORK_TYPE
 import { cn } from '@/lib/utils';
 import { AiRanking } from '@/modules/aie/AiRanking';
 import { TalentPool } from '@/modules/aie/TalentPool';
+import { RescoreDialog } from '@/modules/aie/RescoreDialog';
 import { SuggestCriteria } from '@/modules/aie/SuggestCriteria';
 import { AddCandidate } from './AddCandidate';
-import { CriteriaRows, totalWeight, withInterviewFlag, type Criterion } from './CriteriaRows';
+import { CriteriaRows, totalWeight, fromSuggestion, type Criterion } from './CriteriaRows';
 import { Deadline, useJobFields, type JobRow } from './JobsPage';
 import { PipelineBoard, type BoardCard } from './PipelineBoard';
 
@@ -122,8 +123,9 @@ function CriteriaEditor({ job }: { job: JobDetail }) {
   const [rows, setRows] = useState<Criterion[]>(job.criteria);
   const { data: jobs } = useFetch<JobRow[]>('/rec/jobs');
   const [copyFrom, setCopyFrom] = useState('');
+  const [rescoring, setRescoring] = useState(false);
   useEffect(() => setRows(job.criteria), [job.criteria]);
-  const save = useAction(() => api.put(`/rec/jobs/${job.id}/criteria`, rows), { refresh: `/rec/jobs/${job.id}`, success: 'Đã lưu bộ tiêu chí.' });
+  const save = useAction(() => api.put(`/rec/jobs/${job.id}/criteria`, rows), { refresh: [`/rec/jobs/${job.id}`, '/aie'], success: 'Đã lưu bộ tiêu chí.', onDone: () => setRescoring(can('aie.result', 'update')) });
   const copy = useAction(() => api.post(`/rec/jobs/${job.id}/criteria/copy`, { fromJobId: Number(copyFrom) }), { refresh: `/rec/jobs/${job.id}`, success: 'Đã sao chép bộ tiêu chí.' });
   const total = totalWeight(rows);
   return (
@@ -141,9 +143,10 @@ function CriteriaEditor({ job }: { job: JobDetail }) {
         rows={rows}
         setRows={setRows}
         canEdit={canEdit}
-        actions={canEdit && can('aie.result', 'update') ? <SuggestCriteria url={`/aie/jobs/${job.id}/suggest-criteria`} onPick={(picked) => setRows((list) => [...list, ...withInterviewFlag(picked)])} /> : null}
+        actions={canEdit && can('aie.result', 'update') ? <SuggestCriteria url={`/aie/jobs/${job.id}/suggest-criteria`} onPick={(picked) => setRows((list) => [...list, ...fromSuggestion(picked)])} /> : null}
       />
       {!rows.length && !canEdit ? <EmptyBlock>Chưa có bộ tiêu chí.</EmptyBlock> : null}
+      <RescoreDialog jobId={job.id} open={rescoring} onClose={() => setRescoring(false)} />
     </Panel>
   );
 }

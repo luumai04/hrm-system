@@ -7,7 +7,7 @@ export const educationLevel = z.enum(['HIGH_SCHOOL', 'VOCATIONAL', 'COLLEGE', 'B
 export const criterionSchema = z.object({
   name: z.string().trim().min(1, 'Vui lòng nhập tên tiêu chí.').max(100),
   groupName: z.string().trim().min(1, 'Vui lòng chọn nhóm.'),
-  level: z.string().trim().min(1, 'Vui lòng nhập mức yêu cầu.').max(200),
+  level: z.string().trim().min(1, 'Vui lòng nhập mức yêu cầu.').max(500, 'Mức yêu cầu tối đa 500 ký tự.'),
   weight: z.coerce.number().int().min(1).max(100),
   kind: z.enum(['REQUIRED', 'PREFERRED']).default('PREFERRED'),
   interviewOnly: z.boolean().default(false),

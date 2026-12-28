@@ -50,6 +50,10 @@ export async function startFakeLlm() {
     } as Record<string, unknown>,
     decisions: {} as Record<string, Decision>,
     suggestion: [] as Record<string, unknown>[],
+    // Tiêu chí mô hình trả khi được yêu cầu bổ sung cho dòng JD bị bỏ sót.
+    supplement: [] as Record<string, unknown>[],
+    // Các mức mô hình viết lại cho tiêu chí cứng nhắc.
+    revision: [] as Record<string, unknown>[],
     // Bản JD HR nhận khi bấm Làm rõ JD của nhu cầu.
     clarified: { description: '', requirements: '', benefits: '', issues: [] as string[] },
     summary: 'Ứng viên phù hợp với phần lớn tiêu chí.',
@@ -88,7 +92,7 @@ export async function startFakeLlm() {
   // Chấm một hoặc nhiều tiêu chí, trả theo số thứ tự (chốt 15/12/2026).
   function numberedCriteria(user: string) {
     const names = [...user.matchAll(/^(\d+)\. Tên: (.+?) \|/gm)].map((m) => m[2]);
-    return names.map((name, i) => ({ number: i + 1, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], adjacentExperience: [], ...withLines(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }, user) }));
+    return names.map((name, i) => ({ number: i + 1, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], adjacentExperience: [], listItems: [], quantity: null, tools: [], ...withLines(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }, user) }));
   }
   // Như Gemini (25/12/2026): chép tên kèm nhóm "Học vấn (Trình độ)", nên code không được khớp tiêu chí theo tên.
   const quickCriteria = (user: string) => numberedCriteria(user).map((d) => ({ ...d, name: `Tiêu chí ${d.number} (nhóm)` }));
@@ -106,12 +110,14 @@ export async function startFakeLlm() {
     if (system.includes('tổng hợp nhận xét phỏng vấn')) return { summary: state.interviewSummary };
     if (system.includes('trích xuất')) return { ...state.profile, summary: state.profileSummary };
     if (system.includes('phân tích mô tả công việc')) return { keywords: ['api'], technologies: ['Node.js'], domains: ['phần mềm'] };
+    if (system.includes('viết lại mức của các tiêu chí')) return { criteria: state.revision };
+    if (system.includes('bổ sung tiêu chí')) return { criteria: state.supplement };
     if (system.includes('lập bộ tiêu chí')) return { criteria: state.suggestion };
     if (system.includes('tóm tắt')) return { summary: state.summary };
     if (system.includes('Trả về JSON')) return { ok: true };
     // Chấm thường: một lượt một hoặc vài tiêu chí, trả theo số thứ tự (chốt 15/12/2026).
     const names = [...user.matchAll(/^(\d+)\. Tên: (.+?) \|/gm)].map((m) => m[2]);
-    return { criteria: names.map((name, i) => ({ number: i + 1, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], adjacentExperience: [], ...withLines(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }, user) })) };
+    return { criteria: names.map((name, i) => ({ number: i + 1, reason: 'Theo nội dung CV.', requiredMonths: null, relevantExperience: [], adjacentExperience: [], listItems: [], quantity: null, tools: [], ...withLines(state.decisions[name] ?? { level: 'MEETS', evidence: ['Node.js'] }, user) })) };
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse) {

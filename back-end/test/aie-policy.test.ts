@@ -3,6 +3,12 @@ import { test } from 'node:test';
 import {
   asksPersonal,
   cleanQuestions,
+  capWeights,
+  composeLevel,
+  jdLines,
+  rigidReasons,
+  uncoveredLines,
+  proposedNumbers,
   cosine,
   cvCriteria,
   detectLanguage,
@@ -407,4 +413,108 @@ test('Tổng hợp phiếu phỏng vấn: đề xuất gửi cho mô hình bằn
   const card = (recommendation: string | null) => ({ label: 'A', recommendation, comment: 'Ổn', items: [] });
   const { user } = interviewSummaryPrompt([card('PASS'), card('CONSIDER'), card('FAIL'), card(null)]);
   assert.deepEqual([...user.matchAll(/đề xuất ([^)]+)\)/g)].map((m) => m[1]), ['Đạt', 'Cân nhắc', 'Không đạt', 'chưa có']);
+});
+
+test('aie-9: chấm thường và chấm nhanh đều coi công cụ cùng loại là tương đương, kỹ năng chỉ liệt kê tối đa một phần (chốt lại 28/12/2026)', async () => {
+  const { matchPrompt, quickMatchPrompt } = await import('../src/modules/aie/services/prompts.ts');
+  const criterion = { name: 'Công cụ', groupName: 'Kỹ năng chuyên môn', level: 'Thành thạo Jira, TestRail' } as Parameters<typeof matchPrompt>[0][number];
+  const analysis = { technologies: [], domains: [], keywords: [] } as unknown as Parameters<typeof matchPrompt>[3];
+  for (const { system } of [matchPrompt([criterion], '[1] HP ALM', [], analysis), quickMatchPrompt([criterion], '[1] HP ALM', [])]) {
+    assert.match(system, /công cụ cùng mục đích, cùng cách dùng.*tương đương.*xếp mức như công cụ/iu);
+    assert.doesNotMatch(system, /không phải tương đương/iu);
+    assert.match(system, /chỉ có tên trong mục kỹ năng.*tối đa PARTIAL/iu);
+    assert.match(system, /reason phải ghi rõ khi quy đổi/iu);
+    // Chốt 28/12/2026: đủ số lượng rồi thì điều kiện kèm theo mà CV không nhắc tới không làm hạ mức.
+    assert.match(system, /đạt số lượng.*điều kiện kèm theo.*không nhắc tới.*không hạ mức.*nói ngược.*hạ/iu);
+    assert.match(system, /không gọi tên kỹ thuật.*ít nhất PARTIAL/iu);
+  }
+});
+
+test('aie-9: mức yêu cầu gợi ý ghép ba mức Đáp ứng, Vượt, Một phần, tối đa 500 ký tự, không để cụt câu', () => {
+  assert.equal(composeLevel({ meets: 'Tối thiểu 2 năm bán hàng.', exceeds: '', partial: ' ' }), 'Tối thiểu 2 năm bán hàng.');
+  assert.equal(composeLevel({ meets: 'Dùng MISA', exceeds: 'Từng triển khai MISA cho công ty', partial: 'Phần mềm gần như Fast, Bravo.' }), 'Dùng MISA. Vượt: Từng triển khai MISA cho công ty. Một phần: Phần mềm gần như Fast, Bravo.');
+  const long = composeLevel({ meets: 'a'.repeat(300), exceeds: 'b'.repeat(300), partial: 'c'.repeat(300) });
+  assert.ok(long.length <= 500);
+  assert.match(long, /Vượt: b+.*Một phần: c+/);
+});
+
+test('aie-9: báo HR các con số AI đề xuất mà JD không nêu', () => {
+  assert.deepEqual(proposedNumbers('Từ 100 test case. Vượt: từ 200. Một phần: dưới 100', 'Tối thiểu 4 năm kinh nghiệm'), ['100', '200']);
+  assert.deepEqual(proposedNumbers('Tối thiểu 4 năm, IELTS 6.0', 'Có 4 năm kinh nghiệm, IELTS 6,0'), []);
+});
+
+test('aie-9: đánh số dòng JD, tìm dòng yêu cầu chưa có tiêu chí; bỏ qua dòng mô tả, tiêu đề và yêu cầu phân biệt', () => {
+  const lines = jdLines('- Viết API\n\n- Review code', 'Bắt buộc:\n- Tối thiểu 2 năm Node.js\n- Dùng Jira\n- Nữ dưới 28 tuổi');
+  assert.deepEqual(lines.map((l) => [l.number, l.text]), [[1, 'Viết API'], [2, 'Review code'], [3, 'Bắt buộc:'], [4, 'Tối thiểu 2 năm Node.js'], [5, 'Dùng Jira'], [6, 'Nữ dưới 28 tuổi']]);
+  assert.deepEqual(uncoveredLines(lines, [[1, 4], [99]]).map((l) => l.number), [5]);
+  assert.deepEqual(uncoveredLines(lines, [[4], [5]]), []);
+});
+
+test('aie-9: mỗi tiêu chí tối đa 20% trọng số, tổng vẫn 100; ít hơn 5 tiêu chí thì trần nới ra vừa đủ', () => {
+  const capped = capWeights([40, 30, 10, 10, 5, 5]);
+  assert.equal(capped.reduce((a, b) => a + b, 0), 100);
+  assert.ok(Math.max(...capped) <= 20);
+  assert.deepEqual(capWeights([20, 20, 20, 20, 20]), [20, 20, 20, 20, 20]);
+  assert.deepEqual(capWeights([15, 15, 15, 15, 15, 15, 10]), [15, 15, 15, 15, 15, 15, 10]);
+  assert.deepEqual(capWeights([90, 10]), [50, 50]);
+  assert.deepEqual(capWeights([1]), [100]);
+});
+
+test('aie-9: tìm tiêu chí cứng nhắc để AI viết lại: chữ không kiểm được, đòi đủ mọi mục, đòi gọi tên kỹ thuật, thiếu mức Vượt', () => {
+  const base = { name: 'Công cụ', groupName: 'Kỹ năng chuyên môn', meets: 'Đã dùng MISA hoặc Fast', exceeds: 'Đã triển khai MISA cho công ty', partial: 'Phần mềm khác', interviewOnly: false };
+  const count = (change: Partial<typeof base>) => rigidReasons({ ...base, ...change }).length;
+  assert.equal(count({}), 0);
+  assert.equal(count({ meets: 'Thành thạo MISA' }), 1);
+  assert.equal(count({ meets: 'Đã dùng cả MISA và Fast' }), 1);
+  assert.equal(count({ meets: 'Đã lập báo cáo thuế, quyết toán và đối chiếu công nợ' }), 1);
+  assert.equal(count({ meets: 'Đã làm 2 trong 3 việc: báo cáo thuế, quyết toán và đối chiếu công nợ' }), 0);
+  assert.equal(count({ name: 'Kỹ thuật định giá', meets: 'Áp dụng từ 2 kỹ thuật định giá' }), 1);
+  assert.equal(count({ name: 'Kỹ thuật định giá', meets: 'Áp dụng từ 2 kỹ thuật định giá, hoặc đã định giá từ 50 tài sản' }), 0);
+  assert.equal(count({ exceeds: '' }), 1);
+  // Số dự án không phải là cho chọn bớt việc; JD không nêu thì không được tự đòi.
+  const three = 'Đã phân tích hồ sơ thầu, tự lập dự toán hoặc báo cáo và ước lượng nhân công cho từ 2 dự án';
+  assert.deepEqual(rigidReasons({ ...base, meets: three }, 'Tham gia từ 2 dự án'), ['mức Đáp ứng đòi đủ mọi mục']);
+  assert.equal(rigidReasons({ ...base, meets: three }, 'Lập dự toán').length, 2);
+  assert.equal(count({ meets: 'Đã phối hợp với khách hàng từ 2 dự án trở lên' }), 1);
+  assert.equal(rigidReasons({ ...base, meets: 'Đã làm 2 trong 3 việc: dự toán, hồ sơ thầu và nghiệm thu ở 2 dự án' }, 'Kinh nghiệm 2 dự án').length, 0);
+  // Bằng cấp, số năm kinh nghiệm không cần mức Vượt; tiêu chí Chỉ PV không chấm từ CV.
+  assert.equal(count({ groupName: 'Học vấn', exceeds: '' }), 0);
+  assert.equal(count({ meets: 'Tối thiểu 4 năm làm kế toán thuế, kế toán kho và kế toán trưởng', exceeds: '' }), 0);
+  assert.equal(count({ meets: 'Thành thạo', exceeds: '', interviewOnly: true }), 0);
+});
+
+test('aie-9: số năm tự khai dài hơn hẳn các mốc thời gian trên CV thì báo mâu thuẫn', async () => {
+  const { claimedYearsConflict } = await import('../src/modules/aie/models/policy.ts');
+  const job = (fromYear: number | null, fromMonth: number | null, toYear: number | null, toMonth: number | null, isCurrent = false) => ({ fromYear, fromMonth, toYear, toMonth, isCurrent });
+  const jobs = [job(2022, 9, 2022, 12), job(2023, 1, 2024, 9), job(2024, 3, null, null, true)];
+  assert.deepEqual(claimedYearsConflict('Hơn 8 năm kinh nghiệm kế toán', jobs, '2026-12'), { years: 8, months: 52 });
+  assert.deepEqual(claimedYearsConflict('8+ years of experience', jobs, '2026-12'), { years: 8, months: 52 });
+  assert.equal(claimedYearsConflict('5 năm kinh nghiệm', jobs, '2026-12'), null);
+  assert.equal(claimedYearsConflict('Giữ khách hàng 10 năm', jobs, '2026-12'), null);
+  // CV chỉ ghi năm thì tính khoảng dài nhất; mục thiếu mốc thời gian thì không đủ căn cứ kết luận.
+  assert.equal(claimedYearsConflict('5 năm kinh nghiệm', [job(2018, null, 2022, null)], '2026-12'), null);
+  assert.equal(claimedYearsConflict('8 năm kinh nghiệm', [...jobs, job(null, null, null, null)], '2026-12'), null);
+  assert.equal(claimedYearsConflict('8 năm kinh nghiệm', [], '2026-12'), null);
+});
+
+test('aie-9: lời nhắc chấm không đòi CV ghi đủ chữ, và chỉ nêu mâu thuẫn khi CV có', async () => {
+  const { matchPrompt, quickMatchPrompt } = await import('../src/modules/aie/services/prompts.ts');
+  const criterion = { name: 'Công cụ', groupName: 'Kỹ năng chuyên môn', level: 'Dùng MISA để ghi sổ' } as Parameters<typeof matchPrompt>[0][number];
+  const analysis = { technologies: [], domains: [], keywords: [] } as unknown as Parameters<typeof matchPrompt>[3];
+  const experience = [{ company: 'A', title: 'Kế toán', description: 'MISA', fromYear: 2020, fromMonth: 1, toYear: 2021, toMonth: 12, isCurrent: false }] as unknown as Parameters<typeof matchPrompt>[2];
+  for (const make of [(cv: string) => matchPrompt([criterion], cv, experience, analysis), (cv: string) => quickMatchPrompt([criterion], cv, experience)]) {
+    const { system, user } = make('[1] 8 năm kinh nghiệm');
+    assert.match(system, /Công cụ ghi ở một công việc/);
+    assert.match(user, /CV tự ghi 8 năm kinh nghiệm nhưng các mục kinh nghiệm chỉ cộng được 24 tháng/);
+    assert.doesNotMatch(make('[1] 2 năm kinh nghiệm').user, /tự ghi/);
+  }
+});
+
+test('aie-9: tách JD nhận công cụ cùng loại ở mức Đáp ứng, danh sách 40% là Đáp ứng, 70% là Vượt, lĩnh vực từ 3 năm là Vượt', async () => {
+  const { suggestPrompt } = await import('../src/modules/aie/services/prompts.ts');
+  const { system } = suggestPrompt('Kế toán', [], ['Kỹ năng chuyên môn']);
+  assert.match(system, /hoặc công cụ tương đương/);
+  assert.doesNotMatch(system, /công cụ gần/);
+  assert.match(system, /40%.*70%/s);
+  assert.match(system, /lĩnh vực.*từ 3 năm/is);
 });

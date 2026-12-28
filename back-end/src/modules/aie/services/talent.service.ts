@@ -9,7 +9,8 @@ import { seesEverything } from '../../core/index.ts';
 import { criteriaProblem, type RecApi } from '../../rec/index.ts';
 import * as aieRepo from '../models/aie.repo.ts';
 import * as repo from '../models/talent.repo.ts';
-import { cleanReason, cosine, cvCriteria, evidenceOf, experienceDecision, maskPersonal, numberLines, profileText, requiredWarnings, settleLevel, talentMachine, totalScore } from '../models/policy.ts';
+import { cleanReason, cosine, cvCriteria, maskPersonal, numberLines, profileText, requiredWarnings, talentMachine, totalScore } from '../models/policy.ts';
+import { decideCriterion, jdText } from '../models/scoring-rules.ts';
 import type { AieTalentMatch } from '../models/schema.ts';
 import type { ModelService, UsableModel } from './ai-model.service.ts';
 import { askModel, currentScoreMap, usableModels } from './model-call.ts';
@@ -107,11 +108,12 @@ export function createTalentService({ rec, models, pipeline }: { rec: RecApi; mo
     if (!reply) return repo.finishIfPending(row.id, { errorCode: 'MSG-AIE-04', attempts: row.attempts + 1 });
 
     const month = nowStr().slice(0, 7);
+    const job = await rec.findJob(row.jobId);
+    const jd = job ? jdText(job) : '';
     const matched = criteria.map((c, i) => {
       const decision = reply.criteria.find((d) => d.number === i + 1)!;
-      const evidence = evidenceOf(decision.evidenceLines, cvLines.lines);
-      const years = experienceDecision(decision, doc.profile.experience, month, c.level);
-      return { name: c.name, kind: c.kind, weight: c.weight, level: years?.level ?? settleLevel(decision.level, evidence), reason: years?.reason ?? cleanReason(maskPersonal(decision.reason, [doc.profile.fullName])) };
+      const { level, reason } = decideCriterion(c, decision, { lines: cvLines.lines, experience: doc.profile.experience, month, jd });
+      return { name: c.name, kind: c.kind, weight: c.weight, level, reason: cleanReason(maskPersonal(reason, [doc.profile.fullName])) };
     });
     return repo.finishIfPending(row.id, {
       score: totalScore(matched, currentScoreMap()),

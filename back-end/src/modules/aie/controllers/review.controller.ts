@@ -23,7 +23,7 @@ export function createReviewController({ pipeline, review }: Deps) {
       sendExcel(res, 'tong-hop-ung-vien.xlsx', await review.exportExcel(req.user, idParam(req), parse(tableSchema, queryOf(req))));
     },
     async runJob(req, res) {
-      res.json(await pipeline.rerunJob(req.user, idParam(req), parse(z.object({ onlyNew: z.boolean().optional() }), req.body ?? {}).onlyNew));
+      res.json(await pipeline.rerunJob(req.user, idParam(req), parse(z.object({ onlyNew: z.boolean().optional(), applicationIds: z.array(id).min(1, 'Chọn ít nhất 1 hồ sơ.').optional() }), req.body ?? {})));
     },
     async suggestCriteria(req, res) {
       res.json(await pipeline.suggestCriteria(idParam(req)));

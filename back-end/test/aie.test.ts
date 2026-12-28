@@ -35,7 +35,7 @@ const CV_LINES = [
   'Address: 12 Le Loi, District 1',
   '',
   'EXPERIENCE',
-  'Backend developer at Sao Viet building API with Node.js and PostgreSQL from 01/2020 to 12/2022',
+  'Backend developer at Sao Viet building API with Node.js and PostgreSQL for 40 partners from 01/2020 to 12/2022',
   '',
   'SKILLS',
   'Node.js, PostgreSQL, Docker',
@@ -169,7 +169,7 @@ test('AIE mục 6.1, BR-AIE-05, 06, 07, 08, 09: chấm đúng, ẩn danh trướ
   const evaluation = await current(row.id);
   assert.equal(evaluation.status, 'REVIEW');
   assert.equal(evaluation.anonymized, true);
-  assert.equal(evaluation.promptVersion, 'aie-7');
+  assert.equal(evaluation.promptVersion, 'aie-10');
   assert.equal(evaluation.llmModel, 'qwen3:8b');
   assert.equal(evaluation.embeddingModel, 'bge-m3');
   assert.equal(evaluation.cvVersion, 1);
@@ -178,7 +178,7 @@ test('AIE mục 6.1, BR-AIE-05, 06, 07, 08, 09: chấm đúng, ẩn danh trướ
   const results = await db().select().from(aieResults).where(eq(aieResults.evaluationId, evaluation.id)).orderBy(aieResults.id);
   const [node, years, english] = results;
   // Câu bịa không có trong CV bị bỏ; câu có thật được thay bằng nguyên dòng CV chứa nó.
-  assert.deepEqual(node.evidence, ['Backend developer at Sao Viet building API with Node.js and PostgreSQL from 01/2020 to 12/2022']);
+  assert.deepEqual(node.evidence, ['Backend developer at Sao Viet building API with Node.js and PostgreSQL for 40 partners from 01/2020 to 12/2022']);
   assert.equal(node.aiLevel, 'EXCEEDS');
   // 36 tháng so với 24 tháng yêu cầu: code ghi đè kết luận của LLM, số thứ tự không tồn tại bị bỏ.
   assert.equal(years.aiLevel, 'EXCEEDS');
@@ -301,7 +301,7 @@ test('F07, BR-AIE-13: điều chỉnh có lý do, giữ mức AI gốc, điểm 
   assert.equal((await application(row.id)).aiConfirmed, false);
 });
 
-test('BR-AIE-10, BR-REC-03: sửa bộ tiêu chí tạo lượt mới, gắn cờ cần đánh giá lại; HR điều chỉnh không kế thừa', async () => {
+test('BR-AIE-10, BR-REC-03: sửa bộ tiêu chí chỉ gắn cờ, HR chọn hồ sơ mới chấm lại (chốt 28/12/2026); HR điều chỉnh không kế thừa', async () => {
   const row = await evaluated();
   const first = await current(row.id);
   const [node] = await db().select().from(aieResults).where(eq(aieResults.evaluationId, first.id)).orderBy(aieResults.id);
@@ -309,6 +309,10 @@ test('BR-AIE-10, BR-REC-03: sửa bộ tiêu chí tạo lượt mới, gắn c�
   await aie().review.confirm(await hr(), first.id);
 
   await rec().hiring.saveCriteria(await hr(), jobId, CRITERIA.map((item, i) => (i === 2 ? { ...item, level: 'IELTS 7.0' } : item)));
+  // Chưa chọn thì không tốn lượt gọi AI nào, kết quả cũ còn nguyên kèm cờ.
+  assert.deepEqual([(await application(row.id)).aiStale, (await current(row.id)).status], [true, 'CONFIRMED']);
+  assert.deepEqual(await aie().pipeline.rerunJob(await hr(), jobId, { applicationIds: [row.id + 1000] }), { queued: 0 });
+  assert.deepEqual(await aie().pipeline.rerunJob(await hr(), jobId, { applicationIds: [row.id] }), { queued: 1 });
   const stale = await application(row.id);
   assert.deepEqual([stale.aiStale, stale.aiConfirmed, stale.aiScore], [true, false, 30]);
   assert.equal((await evaluationsOf(row.id))[0].status, 'SUPERSEDED');
@@ -649,12 +653,12 @@ test('Bảng tổng hợp ứng viên: mỗi tiêu chí một cột, so sánh ng
   assert.ok((await aie().review.exportExcel(await hr(), jobId, {})).length > 0);
 });
 
-test('F02, BR-AIE-04: gợi ý tối đa 10 tiêu chí, tổng 100%, không lưu gì khi chưa chọn; JD đổi thì phân tích lại', async () => {
-  fake.state.suggestion = Array.from({ length: 12 }, (_, i) => ({ name: `Tiêu chí ${i}`, groupName: i === 0 ? 'Nhóm lạ' : 'Kỹ năng chuyên môn', level: 'Khá', kind: 'PREFERRED', weight: 15, source: 'Node.js' }));
+test('F02, BR-AIE-04: gợi ý tối đa 15 tiêu chí, tổng 100%, không lưu gì khi chưa chọn; JD đổi thì phân tích lại', async () => {
+  fake.state.suggestion = Array.from({ length: 17 }, (_, i) => ({ name: `Tiêu chí ${i}`, groupName: i === 0 ? 'Nhóm lạ' : 'Kỹ năng chuyên môn', meets: 'Khá', exceeds: '', partial: '', interviewOnly: false, kind: 'PREFERRED', weight: 15, sources: [1, 2] }));
   fake.state.suggestion.push({ ...fake.state.suggestion[0] });
   const before_ = await rec().hiring.detail(await hr(), jobId);
   const items = await aie().pipeline.suggestCriteria(jobId);
-  assert.equal(items.length, 10);
+  assert.equal(items.length, 15);
   assert.equal(items.reduce((sum, i) => sum + i.weight, 0), 100);
   assert.equal(items[0].groupName, 'Kinh nghiệm');
   assert.equal((await rec().hiring.detail(await hr(), jobId)).criteria.length, before_.criteria.length);
@@ -708,8 +712,8 @@ test('Chốt 15/12/2026: tiêu chí ưu tiên trọng số thấp gộp một l�
   assert.deepEqual(prompts, [['Node.js'], ['Tiếng Anh'], ['Docker', 'Redis']]);
   const results = await db().select().from(aieResults).where(eq(aieResults.evaluationId, evaluation.id)).orderBy(aieResults.id);
   assert.deepEqual(results.map((r) => [r.name, r.aiLevel]), [['Node.js', 'EXCEEDS'], ['Docker', 'PARTIAL'], ['Redis', 'MEETS'], ['Tiếng Anh', 'UNKNOWN']]);
-  // Bảng điểm 16/12/2026: Node.js Vượt 60×100% + Docker Một phần 10×40% + Redis Đáp ứng 10×80% + Tiếng Anh 0.
-  assert.equal(evaluation.aiScore, 72);
+  // Bảng điểm 28/12/2026 (Một phần 50 điểm): Node.js Vượt 60×100% + Docker Một phần 10×50% + Redis Đáp ứng 10×80% + Tiếng Anh 0.
+  assert.equal(evaluation.aiScore, 73);
 });
 
 test('AC-M.11, BR-AIE-16: CV chèn câu lệnh cho AI thì vẫn chấm như thường và có cảnh báo cho HR', async () => {

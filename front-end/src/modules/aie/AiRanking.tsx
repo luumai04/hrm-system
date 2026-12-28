@@ -13,6 +13,7 @@ import { fmtDate, fmtNumber } from '@/lib/format';
 import { useAction, useFetch, useRefreshWhile } from '@/lib/hooks';
 import { AI_STATUSES, BOARD_STAGES, EDUCATION_LEVELS, MATCH_LEVELS, stageLabel } from '@/lib/labels';
 import { CriteriaFromJd } from './CriteriaFromJd';
+import { RescoreDialog } from './RescoreDialog';
 
 export const AI_NOTE = 'Kết quả AI chỉ mang tính tham khảo'; // BR-AIE-12
 
@@ -91,6 +92,7 @@ export function AiRanking({ jobId }: { jobId: number }) {
   const [warning, setWarning] = useState('');
   const [rerunning, setRerunning] = useState(false);
   const [needCriteria, setNeedCriteria] = useState(false);
+  const [rescoring, setRescoring] = useState(false);
   const onError = (error: ApiError) => {
     if (error.code !== 'MSG-AIE-03') return false;
     setRerunning(false);
@@ -110,6 +112,7 @@ export function AiRanking({ jobId }: { jobId: number }) {
   const criteria = query.data?.criteria ?? [];
   const pending = (rows ?? []).filter((r) => isBusy(r.status)).length;
   const fresh = (rows ?? []).filter((r) => r.status === null || r.status === 'FAILED').length;
+  const stale = (rows ?? []).filter((r) => r.stale && r.score !== null && !isBusy(r.status)).length;
   useRefreshWhile(pending > 0, query.refetch);
 
   const visible = useMemo(() => (rows ?? []).filter((r) => (!stage || r.stage === stage) && (!warning || (warning === 'yes') === r.warnings.length > 0)), [rows, stage, warning]);
@@ -122,6 +125,7 @@ export function AiRanking({ jobId }: { jobId: number }) {
         canRun ? (
           <span className="flex flex-wrap justify-end gap-2">
             {fresh ? <Button size="sm" disabled={runNew.isPending} onClick={() => runNew.mutate()}><Sparkles />Phân tích {fresh} hồ sơ mới</Button> : null}
+            {stale ? <Button size="sm" variant="outline" onClick={() => setRescoring(true)}><RefreshCw />Chấm lại {stale} hồ sơ cũ</Button> : null}
             <Button size="sm" variant="outline" onClick={() => setRerunning(true)}><RefreshCw />Chạy lại cả vị trí</Button>
           </span>
         ) : null
@@ -151,7 +155,7 @@ export function AiRanking({ jobId }: { jobId: number }) {
                 cell: (r) => (
                   <span className="block max-w-md">
                     <Link className="hover:underline" to={`/tuyen-dung/ho-so/${r.applicationId}`} onClick={(e) => e.stopPropagation()}>{r.fullName}</Link>
-                    {r.profileSummary ? <span className="text-muted-foreground line-clamp-2 block text-xs font-normal" title={r.profileSummary}>{r.profileSummary}</span> : null}
+                    {r.profileSummary ? <span className="text-muted-foreground line-clamp-2 text-xs font-normal" title={r.profileSummary}>{r.profileSummary}</span> : null}
                   </span>
                 ),
               },
@@ -188,6 +192,7 @@ export function AiRanking({ jobId }: { jobId: number }) {
       </DataBlock>
       <p className="text-muted-foreground mt-3 text-xs">{AI_NOTE}. Hồ sơ đã loại hoặc ứng viên rút không được xếp hạng. Bảng rộng thì cuộn ngang để xem từng tiêu chí; chạm vào mức để xem lý do và câu trích. Tiêu chí "Không đủ thông tin" tính 0 điểm; "Cần xác minh" khi tiêu chí bắt buộc thiếu dữ liệu hoặc dưới 70% tiêu chí có dữ liệu.</p>
       <CriteriaFromJd jobId={jobId} open={needCriteria} onClose={() => setNeedCriteria(false)} onSaved={() => runNew.mutate()} />
+      <RescoreDialog jobId={jobId} open={rescoring} onClose={() => setRescoring(false)} />
       <ConfirmDialog
         open={rerunning}
         onOpenChange={setRerunning}

@@ -4,6 +4,7 @@ import { FilterSelect } from '@/components/data/form';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useFetch } from '@/lib/hooks';
 import { CRITERION_KINDS, toOptions } from '@/lib/labels';
 
@@ -18,8 +19,8 @@ export interface Criterion {
 }
 
 export const totalWeight = (rows: Criterion[]) => rows.reduce((sum, r) => sum + Number(r.weight), 0);
-// Gợi ý của AI không có cờ "Chỉ PV".
-export const withInterviewFlag = (picked: Omit<Criterion, 'interviewOnly'>[]): Criterion[] => picked.map((p) => ({ ...p, interviewOnly: false }));
+// Gợi ý của AI kèm danh sách số AI đề xuất, chỉ để HR xem lúc chọn.
+export const fromSuggestion = (picked: (Criterion & { proposed: string[] })[]): Criterion[] => picked.map(({ proposed: _proposed, ...p }) => p);
 
 // Bảng sửa tiêu chí và trọng số, dùng chung cho vị trí và nhu cầu tuyển dụng.
 export function CriteriaRows({ rows, setRows, canEdit, actions }: { rows: Criterion[]; setRows: Dispatch<SetStateAction<Criterion[]>>; canEdit: boolean; actions?: ReactNode }) {
@@ -30,13 +31,13 @@ export function CriteriaRows({ rows, setRows, canEdit, actions }: { rows: Criter
     <>
       <div className="space-y-2">
         {rows.map((row, index) => (
-          <div key={index} className="grid gap-2 sm:grid-cols-[2fr_1fr_2fr_70px_110px_80px_auto] sm:items-center">
+          <div key={index} className="grid gap-2 sm:grid-cols-[2fr_1fr_3fr_70px_110px_80px_auto] sm:items-start">
             <Input aria-label="Tên tiêu chí" placeholder="Tên tiêu chí" disabled={!canEdit} value={row.name} onChange={(e) => change(index, { name: e.target.value })} />
             <FilterSelect value={row.groupName} onChange={(groupName) => change(index, { groupName })} options={groupOptions} placeholder="Nhóm" className="w-full" />
-            <Input aria-label="Mức yêu cầu" placeholder="Mức yêu cầu" disabled={!canEdit} value={row.level} onChange={(e) => change(index, { level: e.target.value })} />
+            <Textarea aria-label="Mức yêu cầu" placeholder="Mức yêu cầu" rows={2} maxLength={500} className="field-sizing-content min-h-9" disabled={!canEdit} value={row.level} onChange={(e) => change(index, { level: e.target.value })} />
             <Input aria-label="Trọng số" type="number" disabled={!canEdit} value={row.weight} onChange={(e) => change(index, { weight: Number(e.target.value) })} />
             <FilterSelect value={row.kind} onChange={(kind) => change(index, { kind: (kind || 'PREFERRED') as Criterion['kind'] })} options={toOptions(CRITERION_KINDS)} placeholder="Loại" className="w-full" />
-            <label className="flex items-center gap-1.5 text-sm" title="Chỉ đánh giá khi phỏng vấn, AI không chấm tiêu chí này từ CV">
+            <label className="flex h-9 items-center gap-1.5 text-sm" title="Chỉ đánh giá khi phỏng vấn, AI không chấm tiêu chí này từ CV">
               <Checkbox disabled={!canEdit} checked={row.interviewOnly} onCheckedChange={(v) => change(index, { interviewOnly: v === true })} />
               Chỉ PV
             </label>

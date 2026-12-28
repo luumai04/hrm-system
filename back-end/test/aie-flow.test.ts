@@ -24,7 +24,7 @@ const rec = () => c.modules.rec.services;
 const aie = () => c.modules.aie.services;
 const hr = () => actorOf('hr@test.vn');
 
-const CV_LINES = ['Nguyen Van An', 'Email: an.nguyen@example.com', 'Phone: 0912 345 678', '', 'EXPERIENCE', 'Backend developer at Sao Viet building API with Node.js and PostgreSQL from 01/2020 to 12/2022'];
+const CV_LINES = ['Nguyen Van An', 'Email: an.nguyen@example.com', 'Phone: 0912 345 678', '', 'EXPERIENCE', 'Backend developer at Sao Viet building API with Node.js and PostgreSQL for 40 partners from 01/2020 to 12/2022'];
 const cv = (lines = CV_LINES) => {
   const buffer = makePdf([lines]);
   return { buffer, originalname: 'cv.pdf', mimetype: 'application/pdf', size: buffer.length } as Express.Multer.File;
@@ -150,7 +150,7 @@ test('AC-M.13: giải thích không lộ họ tên, email dù mô hình chép v�
 test('AC-02.20: phân tích cả vị trí chỉ chạy hồ sơ chưa có kết quả', async () => {
   await analyzed();
   const fresh = await apply();
-  const { queued } = await aie().pipeline.rerunJob(await hr(), jobId, true);
+  const { queued } = await aie().pipeline.rerunJob(await hr(), jobId, { onlyNew: true });
   assert.equal(queued, 1);
   await aie().pipeline.drain();
   assert.equal((await aie().review.ranking(await hr(), jobId)).find((r) => r.applicationId === fresh.id)!.status, 'REVIEW');

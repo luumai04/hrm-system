@@ -15,7 +15,7 @@ import { jobStatusLabel, REQUEST_REASONS } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { SuggestCriteria } from '@/modules/aie/SuggestCriteria';
 import { allPicked, jdLines, pickedJd, sameAsDraft, type Picked } from './jd-lines';
-import { CriteriaRows, totalWeight, withInterviewFlag, type Criterion } from './CriteriaRows';
+import { CriteriaRows, totalWeight, fromSuggestion, type Criterion } from './CriteriaRows';
 import { RequestStatus, waitingForJob, type RequestRow } from './RequestsPanel';
 
 interface Jd {
@@ -245,7 +245,7 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
           rows={rows}
           setRows={setRows}
           canEdit={c.editCriteria}
-          actions={c.editCriteria ? <SuggestCriteria url={`${path}/suggest-criteria`} onPick={(picked) => setRows((list) => [...list, ...withInterviewFlag(picked)])} /> : null}
+          actions={c.editCriteria ? <SuggestCriteria url={`${path}/suggest-criteria`} onPick={(picked) => setRows((list) => [...list, ...fromSuggestion(picked)])} /> : null}
         />
         {!rows.length && !c.editCriteria ? <EmptyBlock>Chưa có tiêu chí.</EmptyBlock> : null}
         {c.editCriteria ? <p className="text-muted-foreground mt-2 text-xs">Lưu JD trước khi gợi ý tiêu chí để AI đọc bản mới nhất.</p> : null}

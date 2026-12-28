@@ -214,6 +214,12 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 - **Vận hành:** tự đánh giá khi có CV mới, hàng đợi, số lượt song song, thử lại khi lỗi, thời gian tối đa mỗi lượt, bảng quy đổi mức đáp ứng sang điểm, đều cấu hình được. **[Thay đổi]** Tự đánh giá mặc định bật và tắt được trong cấu hình; khi tắt, thêm CV chỉ lưu CV, HR bấm Phân tích ở hồ sơ hoặc ở bảng xếp hạng.
 - **Báo cáo:** Chất lượng AI (tỷ lệ tiêu chí bị HR điều chỉnh, tỷ lệ "Không đủ thông tin", theo vị trí và theo tiêu chí) cho HR và Ban giám đốc đã có. Báo cáo Vận hành cho Admin chưa làm.
 - **[Bổ sung] Tinh chỉnh chấm điểm (15/12 đến 16/12/2026), sau khi chạy thật với Gemini và so với bộ đáp án 10 CV:** ngành hoặc vai trò gần tối đa "Một phần"; kỹ năng mềm phải có việc làm cụ thể làm bằng chứng; số năm kinh nghiệm do code cộng từ các mục đúng vai trò, không tính thực tập trừ khi tiêu chí ghi rõ; tiêu chí bắt buộc hoặc trọng số từ 15% chấm riêng, tiêu chí ưu tiên còn lại gộp tối đa 4 tiêu chí một lượt gọi để giảm số lượt; bảng quy đổi mặc định Vượt 100, Đáp ứng 80, Một phần 40; cảnh báo HR khi CV có câu lệnh nhắm vào AI, CV dạng ảnh scan, không thấy họ tên.
+- **[Thay đổi] Quy tắc chấm (chủ dự án chốt 28/12/2026), áp dụng cho mọi vị trí:**
+  - **AI tìm bằng chứng, hệ thống xếp mức:** AI chỉ ra dòng CV, các mục đã làm, con số và công cụ; hệ thống đếm, so với mốc rồi chốt mức. Lý do ghi rõ khi một quy tắc làm đổi mức.
+  - **Bằng chứng:** chỉ có tên trong mục kỹ năng hoặc giới thiệu thì tối đa "Một phần"; "Vượt" phải có số liệu, chứng chỉ hoặc vai trò dẫn dắt; số năm tự khai dài hơn mốc thời gian trên CV thì không được "Vượt".
+  - **Tương đương:** công cụ cùng loại tính như công cụ JD nêu, trừ khi JD bắt buộc đúng công cụ; mọi nhánh chuyên môn của nghề đều tính kinh nghiệm.
+  - **Điểm:** "Đáp ứng một phần" là 50 điểm. Mốc số lượng do AI đề xuất được nhận từ 90%, mốc JD ghi rõ thì giữ đúng.
+  - **Đổi tiêu chí** không tự chấm lại; HR chọn hồ sơ cần chấm lại.
 
 ### 2.6. AGT – AI HR Agent
 
@@ -351,6 +357,6 @@ Monolith TypeScript: một repo, một process, một database PostgreSQL. Back-
 - Đọc CV: pdfjs-dist cho PDF, mammoth cho Word, tesseract.js cho trang scan, đều chạy trong máy chủ. Thông tin cá nhân được che bằng code trước khi gửi ra dịch vụ bên ngoài.
 - REC không gọi thẳng AIE: nhu cầu tuyển dụng gọi Làm rõ JD và gợi ý tiêu chí qua cổng `JdAssistPort`, phần gọi mô hình gợi ý tiêu chí dùng chung giữa vị trí và nhu cầu.
 - Vector lưu bằng pgvector. AGT-03 tìm đoạn nội quy kiểu lai: kết hợp tìm theo vector và theo từ khóa (BM25), gộp thứ hạng bằng RRF.
-- Lời nhắc có đánh số phiên bản (AIE tới aie-7, AGT tới agt-5) để so kết quả giữa các lần sửa. Có script đánh giá chạy với mô hình thật trên CSDL tạm PGlite: `back-end/scripts/eval-cv.ts` so điểm 10 CV với file đáp án, `back-end/scripts/eval-agt.ts` chạy bộ 33 câu hỏi trong `docs/agt-eval.json`.
+- Lời nhắc có đánh số phiên bản (AIE tới aie-10, AGT tới agt-5) để so kết quả giữa các lần sửa. Có script đánh giá chạy với mô hình thật trên CSDL tạm PGlite: `back-end/scripts/eval-cv.ts` so điểm 10 CV với file đáp án, `back-end/scripts/eval-agt.ts` chạy bộ 33 câu hỏi trong `docs/agt-eval.json`.
 
 **Kiểm thử:** back-end dùng `node --test` trên PGlite (PostgreSQL chạy trong bộ nhớ) và một máy chủ LLM giả có kịch bản; front-end dùng vitest cho các hàm thuần (schema form, trình dựng, điều kiện) và Playwright cho kiểm thử giao diện đầu cuối. Tính năng mới viết test trước rồi mới code.

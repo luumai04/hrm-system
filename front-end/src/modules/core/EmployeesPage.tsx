@@ -16,6 +16,7 @@ import { EmployeeImport } from './EmployeeImport';
 import { OrgChart } from './OrgChart';
 import type { DepartmentNode } from './OrgPage';
 import type { ProfileRequest } from './ProfileRequests';
+import { EmployeeStatus } from './EmployeeStatus';
 
 // Trường ngoài "thông tin cơ bản" chỉ có khi API trả đầy đủ (CORE mục 2.3).
 export interface EmployeeRow {
@@ -99,7 +100,7 @@ function EmployeeCards({ rows, onOpen }: { rows: EmployeeRow[]; onOpen: (row: Em
               <span className="text-muted-foreground block truncate text-xs">{r.workEmail}</span>
               <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <span className="code text-muted-foreground text-xs">{r.code}</span>
-                <StatusBadge code={r.status} />
+                <EmployeeStatus status={r.status} joinDate={r.joinDate} />
                 {r.employeeType ? <StatusBadge label={EMPLOYEE_TYPES[r.employeeType]} tone={r.employeeType === 'OFFICIAL' ? 'good' : 'warn'} /> : null}
               </span>
             </span>
@@ -221,7 +222,7 @@ export function EmployeesPage() {
         ),
     },
     { header: 'Loại', cell: (r) => (r.employeeType ? <StatusBadge label={EMPLOYEE_TYPES[r.employeeType]} tone={r.employeeType === 'OFFICIAL' ? 'good' : 'warn'} /> : <Dash />), hideOnMobile: true },
-    { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} /> },
+    { header: 'Trạng thái', cell: (r) => <EmployeeStatus status={r.status} joinDate={r.joinDate} /> },
   ];
 
   return (
