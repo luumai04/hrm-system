@@ -27,7 +27,7 @@ test('Vào giữa năm tính theo tỷ lệ, trước ngày 15 tính đủ thán
   assert.equal(GRANT_STRATEGIES.MONTHLY(6, 7, 9), 3);
 });
 
-test('BR-LVO-04: khả dụng tính cả phép chuyển năm còn hạn, trừ tạm giữ', () => {
+test('BR-LVO-04: còn lại tính cả phép năm trước chuyển sang còn hạn, trừ chờ duyệt', () => {
   const b = { granted: 6, carry: 3, carryUsed: 1, carryExpired: 0, carryExpiry: '2026-06-30', adjusted: 1, used: 2 };
   assert.equal(availableBalance(b, 1, '2026-06-01'), 6);
   assert.equal(availableBalance(b, 1, '2026-07-01'), 4);

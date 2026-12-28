@@ -20,7 +20,7 @@ const ctx: ShiftContext = { holiday: false, absences: [], onsite: false, deductB
 const punch = (time: string, source: PunchLike['source'] = 'WEB', kind: PunchLike['kind'] = null): PunchLike => ({ at: `2026-10-30 ${time}:00`, source, kind });
 const pick = (r: ReturnType<typeof evaluateShift>) => [r.status, r.checkIn, r.checkOut, r.workValue];
 
-test('Số lần chấm: ca chỉ cần check-in hoặc chỉ cần check-out thì mọi lượt thuộc chiều đó', () => {
+test('Số lần chấm: ca chỉ cần giờ vào hoặc chỉ cần giờ ra thì mọi lượt thuộc chiều đó', () => {
   const inOnly = { ...morning, checkOutCount: 0 };
   const outOnly = { ...afternoon, checkInCount: 0 };
   assert.deepEqual(pick(evaluateShift(inOnly, [punch('07:55')], ctx)), ['FULL', '07:55', null, 0.5]);
@@ -114,7 +114,7 @@ test('Đơn tính là đi làm (WFH): đủ công như đi làm, không cần ch
   assert.equal(evaluateShift(afternoon, [], wfh).status, 'ABSENT');
 });
 
-test('BR-LVO-16: ngày Onsite chỉ tính lượt GPS', () => {
+test('BR-LVO-16: ngày đi công tác chỉ tính lượt GPS', () => {
   const onsite = { ...ctx, onsite: true };
   assert.equal(evaluateShift(morning, [punch('08:00'), punch('12:00')], onsite).status, 'ABSENT');
   assert.equal(evaluateShift(morning, [punch('08:00', 'GPS'), punch('12:00', 'GPS')], onsite).status, 'FULL');
@@ -129,7 +129,7 @@ test('BR-ATT-08: khử trùng lượt chấm gần nhau', () => {
   assert.equal(dedupePunches([punch('08:00'), punch('08:01'), punch('08:03')], 2).length, 2);
 });
 
-test('BR-ATT-16: OT thực tế là phần giao, làm tròn xuống, dưới tối thiểu là 0, không vượt thời lượng duyệt', () => {
+test('BR-ATT-16: làm thêm thực tế là phần giao, làm tròn xuống, dưới tối thiểu là 0, không vượt thời lượng duyệt', () => {
   const base = { shifts: [morning, afternoon], roundStep: 15, minMinutes: 30 };
   const approved = [{ id: 1, startTime: '17:30', endTime: '19:30' }];
   const run = (last: string) => OT_STRATEGIES.PRE_APPROVED({ ...base, approved, punches: [punch('08:00'), punch(last)] })[0].minutes;
@@ -139,7 +139,7 @@ test('BR-ATT-16: OT thực tế là phần giao, làm tròn xuống, dưới t�
   assert.equal(OT_STRATEGIES.PRE_APPROVED({ ...base, approved, punches: [] })[0].minutes, 0);
 });
 
-test('BR-ATT-16: tắt duyệt trước thì OT là thời gian có mặt ngoài giờ ca, không tính giờ nghỉ giữa hai ca', () => {
+test('BR-ATT-16: tắt duyệt trước thì làm thêm giờ là thời gian có mặt ngoài giờ ca, không tính giờ nghỉ giữa hai ca', () => {
   const actual = OT_STRATEGIES.PRESENCE({ shifts: [morning, afternoon], approved: [], roundStep: 15, minMinutes: 30, punches: [punch('08:00'), punch('18:40')] });
   assert.deepEqual(actual, [{ requestId: null, minutes: 90 }]);
 });

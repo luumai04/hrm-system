@@ -20,7 +20,7 @@ const candidateProfileSchema = z.object({
   major: optionalText(100),
   expectedSalary: blankToNull(z.coerce.number().int().min(0, 'Mức lương không âm.')),
   availableDate: blankToNull(dateStr),
-  profileLink: blankToNull(z.string().trim().url('Link hồ sơ không hợp lệ, cần bắt đầu bằng https://').max(500)),
+  profileLink: blankToNull(z.string().trim().url('Đường dẫn hồ sơ không hợp lệ, cần bắt đầu bằng https://').max(500)),
 });
 
 const candidateSchema = candidateProfileSchema.extend({

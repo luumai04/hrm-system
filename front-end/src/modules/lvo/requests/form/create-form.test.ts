@@ -10,7 +10,7 @@ const form: FormSchema = {
   ],
 };
 
-describe('form Tạo đơn từ', () => {
+describe('biểu mẫu Tạo đơn từ', () => {
   it('trường tên trùng ô chọn loại đơn không đụng nhau nhờ tiền tố', () => {
     expect(formFields(form, NO_LOOKUPS).map((f) => f.name)).toEqual(['f_type', 'f_detail']);
     expect(stripPrefix({ type: 'rt:3', f_type: 'B', f_detail: 'x' })).toEqual({ type: 'B', detail: 'x' });

@@ -37,7 +37,7 @@ const TEXT: Partial<Record<Field['type'], (field: Field, value: unknown) => stri
   boolean: (_f, v) => (v === true || v === 'true' ? 'Có' : 'Không'),
 };
 
-const NO_FORM = 'Loại đơn này chưa có form. Hãy báo HR thiết lập form cho loại đơn.';
+const NO_FORM = 'Loại đơn này chưa có biểu mẫu. Hãy báo HR thiết lập biểu mẫu cho loại đơn.';
 
 // Câu trả lời theo form dựng từ giá trị tham số và liên kết của phiên bản.
 export const answersOf = (binding: Binding, params: Record<string, unknown>): Record<string, unknown> =>
@@ -94,7 +94,7 @@ export async function submissionOf(actor: Actor, row: { id: number; version: num
     }
     if (field.type === 'file') {
       const rows = await values.uploadsOf(actor.id, ids(value));
-      if (rows.length !== ids(value).length) fail('VALIDATION', `${field.label}: file đính kèm không hợp lệ, hãy tải lại.`);
+      if (rows.length !== ids(value).length) fail('VALIDATION', `${field.label}: tệp đính kèm không hợp lệ, hãy tải lại.`);
       entry.files = rows;
       entry.text = rows.map((r) => r.name).join(', ');
     }

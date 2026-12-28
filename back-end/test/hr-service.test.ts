@@ -30,7 +30,7 @@ after(async () => {
 
 const certificate = async (answers: Record<string, unknown>) => core().hrServices.create(await as('staff'), { requestTypeId: (await typeNamed('Giấy xác nhận')).id, answers });
 
-test('Có sẵn 6 loại ở nhóm Đơn nhân sự, mỗi loại có form phiên bản 1 hợp lệ; quy trình mặc định do HR duyệt', async () => {
+test('Có sẵn 6 loại ở nhóm Đơn nhân sự, mỗi loại có biểu mẫu phiên bản 1 hợp lệ; quy trình mặc định do HR duyệt', async () => {
   const types = await core().workflows.activeTypes('hr-service');
   assert.deepEqual(types.map((t) => t.name).sort(), ['Cấp hoặc trả thiết bị', 'Cấp tài khoản, email, thẻ ra vào', 'Giấy xác nhận', 'Hỗ trợ giấy tờ bảo hiểm', 'Hỗ trợ hành chính', 'Đăng ký đào tạo, khóa học'].sort());
   for (const type of types) {

@@ -34,7 +34,7 @@ export function OutcomeTag({ outcome }: { outcome: string | null }) {
 export const needsConsiderWarning = (outcome: string | null, to: string) => to === 'OFFER' && outcome === 'CONSIDER';
 
 export function ConsiderDialog({ open, onClose, busy, onConfirm }: { open: boolean; onClose: () => void; busy: boolean; onConfirm: () => void }) {
-  return <ConfirmDialog open={open} onOpenChange={onClose} title="Ứng viên đang ở mức Cân nhắc" description="Vòng phỏng vấn gần nhất có kết quả Cân nhắc, chưa phải Đạt. Bạn vẫn muốn chuyển sang Đề nghị?" confirmLabel="Vẫn chuyển" busy={busy} onConfirm={onConfirm} />;
+  return <ConfirmDialog open={open} onOpenChange={onClose} title="Ứng viên đang ở mức Cân nhắc" description="Vòng phỏng vấn gần nhất có kết quả Cân nhắc, chưa phải Đạt. Bạn vẫn muốn chuyển sang Mời nhận việc?" confirmLabel="Vẫn chuyển" busy={busy} onConfirm={onConfirm} />;
 }
 
 // BR-REC-11: chỉ tiến hoặc lùi 1 bước trong Mới → Đã tuyển; Chờ xác nhận phải xác nhận ở hồ sơ, Đã tuyển không lùi.
@@ -90,8 +90,8 @@ function CardMenu({ card, onMove, onPending }: { card: BoardCard; onMove: (to: s
         {open && card.stage !== 'CONFIRMING' ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => onPending({ kind: 'REJECTED', id: card.id })}>Loại hồ sơ</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onPending({ kind: 'WITHDRAWN', id: card.id })}>Ứng viên rút</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onPending({ kind: 'REJECTED', id: card.id })}>Không trúng tuyển</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onPending({ kind: 'WITHDRAWN', id: card.id })}>Ứng viên rút hồ sơ</DropdownMenuItem>
           </>
         ) : null}
       </DropdownMenuContent>
@@ -251,12 +251,12 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
       <FormDialog
         open={pending?.kind === 'REJECTED'}
         onOpenChange={close}
-        title="Loại hồ sơ"
+        title="Đánh dấu không trúng tuyển"
         busy={conclude.isPending}
         fields={[{ name: 'reason', label: 'Lý do', type: 'select', required: true, options: rejectReasons }, { name: 'note', label: 'Ghi chú', type: 'textarea' }]}
         onSubmit={(v) => pending && conclude.mutate({ id: pending.id, stage: 'REJECTED', reason: v.reason, note: v.note })}
       />
-      <ReasonDialog open={pending?.kind === 'WITHDRAWN'} onOpenChange={close} title="Ứng viên rút" busy={conclude.isPending} onSubmit={(reason) => pending && conclude.mutate({ id: pending.id, stage: 'WITHDRAWN', reason })} />
+      <ReasonDialog open={pending?.kind === 'WITHDRAWN'} onOpenChange={close} title="Ứng viên rút hồ sơ" busy={conclude.isPending} onSubmit={(reason) => pending && conclude.mutate({ id: pending.id, stage: 'WITHDRAWN', reason })} />
     </>
   );
 }

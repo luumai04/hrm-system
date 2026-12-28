@@ -139,7 +139,7 @@ test('Cấu hình 2 ca, 2 lần chấm: sáng chỉ vào, chiều chỉ ra thì 
   await setCounts('CH', 1, 1);
 });
 
-test('Đổi số ca: sửa mẫu khung giờ thành 1 ca có hiệu lực từ ngày mai, job hằng ngày không để ca cũ chồng ca mới', async () => {
+test('Đổi số ca: sửa mẫu ca trong ngày thành 1 ca có hiệu lực từ ngày mai, job hằng ngày không để ca cũ chồng ca mới', async () => {
   const { shiftService, scheduleService } = att();
   const today = '2026-11-04';
   setClock(`${today} 09:00:00`);

@@ -45,8 +45,8 @@ const DRAFT = {
     'Bảo hiểm sức khỏe sau khi ký hợp đồng chính thức, BHXH theo quy định.',
     'Làm việc thứ 2 đến thứ 6, 08:30–17:30 tại Văn phòng Future, Hà Nội.',
     'Thưởng các dịp lễ 30/4, 2/9, Tết Dương lịch, Tết Âm lịch và theo chính sách công ty.',
-    'Phụ cấp ăn trưa và gửi xe hàng tháng.',
-    'Teambuilding hàng quý, du lịch công ty hàng năm.',
+    'Phụ cấp ăn trưa và gửi xe hằng tháng.',
+    'Teambuilding hàng quý, du lịch công ty hằng năm.',
   ].join('\n'),
 };
 
@@ -74,8 +74,8 @@ try {
   // 1. Trưởng phòng tạo nhu cầu kèm JD nháp.
   let page = await signIn(browser, HEAD);
   if (!(await row(page).count())) {
-    step('Trưởng phòng KTCL tạo nhu cầu');
-    await page.getByRole('button', { name: 'Tạo nhu cầu' }).click();
+    step('Trưởng phòng KTCL tạo yêu cầu tuyển dụng');
+    await page.getByRole('button', { name: 'Tạo yêu cầu tuyển dụng' }).click();
     const create = page.getByRole('dialog');
     await create.getByRole('combobox', { name: /^Phòng ban/ }).click();
     await page.getByRole('option', { name: 'Kiểm thử chất lượng', exact: true }).click();
@@ -140,7 +140,7 @@ try {
     step('Ban giám đốc duyệt');
     await row(page).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Duyệt', exact: true }).click();
-    await expect(page.getByText('Đã duyệt nhu cầu.')).toBeVisible();
+    await expect(page.getByText('Đã duyệt yêu cầu tuyển dụng.')).toBeVisible();
   }
 
   // 5. HR mở vị trí từ nhu cầu rồi Mở tuyển.

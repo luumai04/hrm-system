@@ -62,7 +62,7 @@ export function suggestBinding(form: FormSchema, spec: EffectSpec, binding: Bind
 }
 
 const NEEDS_PARAM = new Set<FieldType>(['shift', 'location', 'dayTemplate']);
-const TYPE_NAMES: Partial<Record<FieldType, string>> = { shift: 'Ca', location: 'Địa điểm', dayTemplate: 'Mẫu khung giờ' };
+const TYPE_NAMES: Partial<Record<FieldType, string>> = { shift: 'Ca', location: 'Địa điểm', dayTemplate: 'Mẫu ca trong ngày' };
 
 function bindingIssues(form: FormSchema, spec: EffectSpec, binding: Binding): Issue[] {
   const issues: Issue[] = [];
@@ -78,7 +78,7 @@ function bindingIssues(form: FormSchema, spec: EffectSpec, binding: Binding): Is
     }
     const field = form.fields.find((f) => f.key === key);
     if (!field) {
-      add(key, `Trường đang dùng cho "${param.label}" không còn trong form.`);
+      add(key, `Trường đang dùng cho "${param.label}" không còn trong biểu mẫu.`);
       continue;
     }
     if (used.has(key)) add(key, `Trường "${field.label}" không gắn được cho hai tham số.`);

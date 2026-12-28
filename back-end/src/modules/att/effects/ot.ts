@@ -12,14 +12,14 @@ export const otEffect: EffectDef = {
       { name: 'employeeIds', label: 'Nhân viên làm thêm', types: ['employees'], required: false },
       { name: 'makeupDate', label: 'Làm bù cho ngày', types: ['date'], required: false },
     ],
-    config: [{ name: 'makeup', label: 'Cho dùng giờ OT làm bù đi muộn, về sớm', values: ['ON', 'OFF'], labels: { ON: 'Bật', OFF: 'Tắt' } }],
+    config: [{ name: 'makeup', label: 'Cho dùng giờ làm thêm để bù đi muộn, về sớm', values: ['ON', 'OFF'], labels: { ON: 'Bật', OFF: 'Tắt' } }],
   },
   template: identityTemplate([
     f('date', 'date', 'Ngày làm thêm', true),
     f('startTime', 'time', 'Giờ bắt đầu', true),
     f('endTime', 'time', 'Giờ kết thúc', true),
     f('reason', 'textarea', 'Lý do', true),
-    f('employeeIds', 'employees', 'Tạo cho nhân viên trong Team', false, { help: 'Bỏ trống là tạo cho bạn. Tạo cho Team thì được duyệt ngay.' }),
-    f('makeupDate', 'date', 'Làm bù cho ngày', false, { help: 'Chọn một ngày đi muộn hoặc về sớm trong cùng kỳ công. Phút OT thực tế bù vào phút đi muộn, về sớm của ngày đó; phần đã bù không tính OT.' }),
+    f('employeeIds', 'employees', 'Tạo cho nhân viên dưới quyền', false, { help: 'Bỏ trống là tạo cho bạn. Tạo cho nhân viên dưới quyền thì được duyệt ngay.' }),
+    f('makeupDate', 'date', 'Làm bù cho ngày', false, { help: 'Chọn một ngày đi muộn hoặc về sớm trong cùng kỳ công. Phút làm thêm thực tế bù vào phút đi muộn, về sớm của ngày đó; phần đã bù không tính làm thêm giờ.' }),
   ]),
 };

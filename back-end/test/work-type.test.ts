@@ -98,7 +98,7 @@ test('Bán thời gian không có phép năm; chuyển sang bán thời gian th�
   assert.deepEqual([after.granted, after.yearTotal], [7, 9]);
 });
 
-test('Giới hạn OT tháng riêng cho bán thời gian', async () => {
+test('Giới hạn giờ làm thêm tháng riêng cho bán thời gian', async () => {
   setClock('2026-11-12 09:00:00');
   await saveSetting('att.ot_limit_month_part', 1);
   await expectCode('MSG-ATT-04', async () => sendOt(c, await pt(), { date: '2026-11-12', startTime: '17:30', endTime: '19:30', reason: 'Kiểm kê' }));

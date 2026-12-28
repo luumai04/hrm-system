@@ -12,7 +12,7 @@ const PASSWORD_HELP = 'Tối thiểu 8 ký tự, gồm chữ hoa, chữ thườn
 
 const HIGHLIGHTS = [
   { icon: Fingerprint, text: 'Chấm công GPS, xem dải công cả tháng ngay trên điện thoại' },
-  { icon: CalendarDays, text: 'Nghỉ phép, OT, Onsite gửi và duyệt trong một chạm' },
+  { icon: CalendarDays, text: 'Nghỉ phép, làm thêm giờ, công tác gửi và duyệt trong một chạm' },
   { icon: Users, text: 'Hồ sơ nhân viên, sơ đồ tổ chức và tuyển dụng ở một nơi' },
 ];
 
@@ -38,7 +38,7 @@ function AuthCard({ title, note, children }: { title: string; note?: string; chi
             ))}
           </ul>
         </div>
-        <p className="text-sm text-white/70">Chấm công, nghỉ phép, Onsite, tuyển dụng.</p>
+        <p className="text-sm text-white/70">Chấm công, nghỉ phép, công tác, tuyển dụng.</p>
       </aside>
       <div className="flex items-center justify-center p-4 sm:p-8">
         <div className="bg-card w-full max-w-sm rounded-2xl border p-6 shadow-sm sm:p-8">
@@ -106,7 +106,7 @@ export function ForgotPasswordPage() {
   return (
     <AuthCard title="Quên mật khẩu">
       {sent ? (
-        <p>Nếu email có trong hệ thống, link đặt lại mật khẩu sẽ được gửi tới hộp thư của bạn.</p>
+        <p>Nếu email có trong hệ thống, đường dẫn đặt lại mật khẩu sẽ được gửi tới hộp thư của bạn.</p>
       ) : (
         <form
           className="space-y-3"
@@ -117,7 +117,7 @@ export function ForgotPasswordPage() {
         >
           <Field label="Email công ty" type="email" value={email} onChange={setEmail} />
           <Button type="submit" className="w-full" disabled={send.isPending}>
-            Gửi link đặt lại
+            Gửi đường dẫn đặt lại
           </Button>
         </form>
       )}

@@ -81,8 +81,8 @@ export default function OnsitePunch() {
                       <Button variant="ghost" size="sm" onClick={() => locate().catch(() => undefined)}><LocateFixed />Lấy lại vị trí</Button>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      <Button size="lg" className="h-12" disabled={check.isPending} onClick={() => check.mutate({ onsiteId: onsite.id, type: 'IN' })}>Check-in</Button>
-                      <Button size="lg" variant="outline" className="h-12" disabled={check.isPending} onClick={() => check.mutate({ onsiteId: onsite.id, type: 'OUT' })}>Check-out</Button>
+                      <Button size="lg" className="h-12" disabled={check.isPending} onClick={() => check.mutate({ onsiteId: onsite.id, type: 'IN' })}>Chấm vào</Button>
+                      <Button size="lg" variant="outline" className="h-12" disabled={check.isPending} onClick={() => check.mutate({ onsiteId: onsite.id, type: 'OUT' })}>Chấm ra</Button>
                     </div>
                   </Panel>
                 );
@@ -92,7 +92,7 @@ export default function OnsitePunch() {
                   <ul className="divide-rule divide-y">
                     {data.evidence.map((e) => (
                       <li key={e.id} className="flex items-center justify-between gap-3 py-2">
-                        <span className="num">{fmtTime(e.at)} {e.type === 'IN' ? 'Check-in' : 'Check-out'}</span>
+                        <span className="num">{fmtTime(e.at)} {e.type === 'IN' ? 'Giờ vào' : 'Giờ ra'}</span>
                         <StatusBadge tone={e.valid ? 'good' : 'bad'} label={e.valid ? 'Hợp lệ' : 'Không hợp lệ'} />
                       </li>
                     ))}
@@ -102,8 +102,8 @@ export default function OnsitePunch() {
             </div>
           ) : (
             <EmptyBlock icon={MapPin}>
-              <p>Bạn chưa có đơn Onsite được duyệt hôm nay.</p>
-              {can('lvo.onsite', 'create') ? <Button asChild className="mt-3"><Link to="/onsite?tao=moi">Tạo đơn Onsite</Link></Button> : null}
+              <p>Bạn chưa có đơn công tác được duyệt hôm nay.</p>
+              {can('lvo.onsite', 'create') ? <Button asChild className="mt-3"><Link to="/onsite?tao=moi">Tạo đơn công tác</Link></Button> : null}
             </EmptyBlock>
           )
         }

@@ -27,10 +27,10 @@ async function proposalType(code: string) {
 }
 const keys = async (typeId: number) => (await versions().current(typeId))!.form.fields.map((f) => f.key);
 
-test('Mỗi đơn gốc có form mặc định hợp lệ với tham số effect, liên kết đủ tham số bắt buộc', () => {
+test('Mỗi đơn gốc có biểu mẫu mặc định hợp lệ với tham số effect, liên kết đủ tham số bắt buộc', () => {
   for (const base of [...BASES, 'leave'] as const) {
     const template = versions().templateFor(base);
-    assert.ok(template, `Đơn gốc ${base} chưa có form mặc định`);
+    assert.ok(template, `Đơn gốc ${base} chưa có biểu mẫu mặc định`);
     assert.deepEqual(checkFormVersion({ form: template.form, binding: template.binding, effectConfig: {} }, versions().specFor(base)), [], base);
   }
 });
@@ -47,7 +47,7 @@ test('Loại đơn có sẵn của mọi đơn gốc có phiên bản 1 hợp l�
   }
 });
 
-test('Đề xuất có sẵn: tiêu đề, nội dung, số tiền bắt buộc gắn vào tham số số tiền, file đính kèm', async () => {
+test('Đề xuất có sẵn: tiêu đề, nội dung, số tiền bắt buộc gắn vào tham số số tiền, tệp đính kèm', async () => {
   for (const code of ['DXTB', 'DXCTP', 'DXDT']) {
     const type = (await core().workflows.listTypes()).find((t) => t.code === code)!;
     const current = (await versions().current(type.id))!;
@@ -56,7 +56,7 @@ test('Đề xuất có sẵn: tiêu đề, nội dung, số tiền bắt buộc 
   }
 });
 
-test('HR tạo loại đơn không kèm form thì loại đó dùng form mặc định của đơn gốc', async () => {
+test('HR tạo loại đơn không kèm biểu mẫu thì loại đó dùng biểu mẫu mặc định của đơn gốc', async () => {
   const type = await proposalType('MD1');
   assert.deepEqual(await keys(type.id), ['title', 'reason']);
   assert.equal((await versions().current(type.id))!.version, 1);
@@ -71,7 +71,7 @@ test('Khởi động lại không tạo thêm phiên bản và không đụng lo
   assert.deepEqual(await keys(type.id), ['title', 'reason', 'amount']);
 });
 
-test('Cập nhật hồ sơ không có form', async () => {
+test('Cập nhật hồ sơ không có biểu mẫu', async () => {
   const profile = (await core().workflows.listTypes()).find((t) => t.base === 'profile')!;
   assert.equal(await versions().current(profile.id).catch(() => 'khong-co'), 'khong-co');
 });

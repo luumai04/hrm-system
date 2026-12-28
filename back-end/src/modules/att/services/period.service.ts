@@ -83,10 +83,10 @@ export function createPeriodService({ absence, notifier, activeEmployeeIds }: { 
   function reopen(actor: Actor, id: number, reason: string) {
     return tx(async () => {
       const period = (await repo.findPeriod(id)) ?? notFound('Kỳ công');
-      if ((await repo.latestClosed())?.id !== id) fail('VALIDATION', 'Chỉ mở chốt kỳ đã chốt gần nhất.');
+      if ((await repo.latestClosed())?.id !== id) fail('VALIDATION', 'Chỉ mở lại kỳ đã chốt gần nhất.');
       await repo.reopenPeriod(id, reason);
-      await audit(actor, 'Mở chốt kỳ công', 'att.closing', id, period.status, { status: 'OPEN', reason });
-      const notice = { code: 'NTF-ATT-04', title: `Kỳ công ${my(period.startDate)} đã mở chốt`, body: reason };
+      await audit(actor, 'Mở lại kỳ công', 'att.closing', id, period.status, { status: 'OPEN', reason });
+      const notice = { code: 'NTF-ATT-04', title: `Kỳ công ${my(period.startDate)} đã được mở lại`, body: reason };
       await notifier.toRole('HR', notice);
       await notifier.toRole('MANAGER', notice);
       return repo.findPeriod(id);

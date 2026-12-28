@@ -79,8 +79,8 @@ function Regular({ data, onOnsite }: { data: TodayPunch; onOnsite: () => void })
   if (data.onsite) {
     return (
       <EmptyBlock icon={MapPin}>
-        <p>Hôm nay bạn có Onsite, hãy chấm công ở chế độ Onsite.</p>
-        <Button className="mt-3" onClick={onOnsite}>Chuyển sang Onsite</Button>
+        <p>Hôm nay bạn có lịch công tác, hãy chấm công ở chế độ Công tác.</p>
+        <Button className="mt-3" onClick={onOnsite}>Chuyển sang Công tác</Button>
       </EmptyBlock>
     );
   }
@@ -110,7 +110,7 @@ export function PunchPage() {
             <Tabs value={mode} onValueChange={choose}>
               <TabsList>
                 <TabsTrigger value="thuong">{data.online ? 'Online' : 'Văn phòng'}</TabsTrigger>
-                {can('lvo.gps', 'create') ? <TabsTrigger value="onsite">Onsite</TabsTrigger> : null}
+                {can('lvo.gps', 'create') ? <TabsTrigger value="onsite">Công tác</TabsTrigger> : null}
               </TabsList>
               <TabsContent value="thuong" className="mt-4">
                 <Regular data={data} onOnsite={() => choose('onsite')} />

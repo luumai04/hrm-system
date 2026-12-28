@@ -3,7 +3,7 @@ import { filterRows, tagOf, typePath, typeRows, type LeaveType, type RequestType
 
 const GROUPS = [
   { label: 'Đơn vắng mặt', kinds: ['leave'] },
-  { label: 'Đơn sửa công', kinds: ['ot', 'adjustment'] },
+  { label: 'Đơn chấm công', kinds: ['ot', 'adjustment'] },
 ];
 const leave = (id: number, code: string, name: string, isSystem = false): LeaveType =>
   ({ id, code, name, isSystem, deletable: !isSystem, status: 'ACTIVE' }) as unknown as LeaveType;
@@ -12,14 +12,14 @@ const other = (id: number, code: string, name: string, base: RequestType['base']
 
 const rows = typeRows(
   [leave(2, 'OM', 'Nghỉ ốm'), leave(1, 'P', 'Nghỉ phép năm', true)],
-  [other(5, 'OTL', 'OT ngày lễ', 'ot'), other(3, 'DC', 'Điều chỉnh chấm công', 'adjustment', true), other(4, 'OT', 'Làm thêm giờ', 'ot', true), other(6, 'OTC', 'OT cũ', 'ot', false, 'INACTIVE')],
+  [other(5, 'OTL', 'Làm thêm ngày lễ', 'ot'), other(3, 'DC', 'Điều chỉnh chấm công', 'adjustment', true), other(4, 'OT', 'Làm thêm giờ', 'ot', true), other(6, 'OTC', 'Làm thêm giờ cũ', 'ot', false, 'INACTIVE')],
   GROUPS,
 );
 
 describe('typeRows', () => {
   it('gộp loại nghỉ và loại đơn, xếp theo nhóm, đơn gốc trong nhóm, loại gốc đứng đầu đơn gốc của nó', () => {
     expect(rows.map((r) => r.code)).toEqual(['P', 'OM', 'OT', 'OTC', 'OTL', 'DC']);
-    expect(rows.map((r) => r.group)).toEqual(['Đơn vắng mặt', 'Đơn vắng mặt', 'Đơn sửa công', 'Đơn sửa công', 'Đơn sửa công', 'Đơn sửa công']);
+    expect(rows.map((r) => r.group)).toEqual(['Đơn vắng mặt', 'Đơn vắng mặt', 'Đơn chấm công', 'Đơn chấm công', 'Đơn chấm công', 'Đơn chấm công']);
   });
 });
 

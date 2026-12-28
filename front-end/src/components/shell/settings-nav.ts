@@ -24,8 +24,8 @@ export const SETTINGS_NAV: { label: string; items: SettingsLink[] }[] = [
     label: 'Chấm công',
     items: [
       { label: 'Ca làm việc', to: '/cau-hinh/ca', access: [['att.setup', 'create']] },
-      { label: 'Mẫu khung giờ', to: '/cau-hinh/khung-gio', access: [['att.setup', 'create']] },
-      { label: 'Lịch mẫu', to: '/cau-hinh/lich-mau', access: [['att.setup', 'create']] },
+      { label: 'Mẫu ca trong ngày', to: '/cau-hinh/khung-gio', access: [['att.setup', 'create']] },
+      { label: 'Mẫu lịch làm việc', to: '/cau-hinh/lich-mau', access: [['att.setup', 'create']] },
       { label: 'Cách xếp lịch', to: '/cau-hinh/cach-xep-lich', access: [['att.setup', 'update']] },
       { label: 'Lịch làm việc', to: '/cau-hinh/lich-lam-viec', access: [['att.calendar', 'update']] },
       { label: 'Thiết bị chấm công', to: '/cau-hinh/thiet-bi', access: [['att.device']] },
@@ -39,7 +39,7 @@ export const SETTINGS_NAV: { label: string; items: SettingsLink[] }[] = [
       { label: 'Loại đơn', to: '/cau-hinh/loai-don', access: [['core.approval', 'update']] },
       { label: 'Địa điểm làm việc', to: '/cau-hinh/dia-diem', access: [['lvo.location', 'create']] },
       { label: 'Ngưỡng nhân sự', to: '/cau-hinh/nguong-nhan-su', access: [['lvo.staffing', 'create']] },
-      { label: 'Tham số nghỉ phép, Onsite', to: '/cau-hinh/nghi-phep', access: [['lvo.settings', 'update']] },
+      { label: 'Tham số nghỉ phép, công tác', to: '/cau-hinh/nghi-phep', access: [['lvo.settings', 'update']] },
     ],
   },
   {

@@ -42,9 +42,9 @@ export function stageActions(app: ApplicationDetail, { open, moveTo: go, canMail
       }
     }
   }
-  if (app.stage === 'SCREENING') more.push({ label: 'Tag kết quả', run: () => open({ kind: 'tag' }) });
+  if (app.stage === 'SCREENING') more.push({ label: 'Kết quả sàng lọc', run: () => open({ kind: 'tag' }) });
   if (app.stage !== 'ANONYMIZED' && app.stage !== 'CONFIRMING') more.push({ label: 'Sửa thông tin', run: () => open({ kind: 'edit' }) });
   if (['SCREENING', 'INTERVIEW', 'OFFER'].includes(app.stage)) more.push({ label: 'Lùi giai đoạn', run: () => open({ kind: 'back' }) });
-  if (canEnd(app)) more.push({ label: 'Ứng viên rút', run: () => open({ kind: 'withdraw' }) });
+  if (canEnd(app)) more.push({ label: 'Ứng viên rút hồ sơ', run: () => open({ kind: 'withdraw' }) });
   return { primary, more };
 }

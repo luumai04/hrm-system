@@ -21,7 +21,7 @@ export const STATUS_LABELS: Record<EvaluationStatus, string> = {
 const ACTIVE: EvaluationStatus[] = ['QUEUED', 'PROCESSING', 'WAITING_CRITERIA', 'WAITING_CONFIRM', 'REVIEW', 'CONFIRMED', 'FAILED'];
 
 export const EVALUATION_ERRORS: Record<string, string> = {
-  'MSG-AIE-01': 'Không đọc được nội dung CV. Hãy kiểm tra file và tải lại.',
+  'MSG-AIE-01': 'Không đọc được nội dung CV. Hãy kiểm tra tệp và tải lại.',
   'MSG-AIE-04': "Chưa đánh giá được do lỗi hệ thống AI. Bấm 'Chạy lại' hoặc đánh giá thủ công.",
 };
 
@@ -581,7 +581,7 @@ export function injectionLines(text: string) {
 export function documentWarning({ text, pages, pagesRead, ocrPages }: { text: string; pages: number; pagesRead: number; ocrPages: number }, fullName: string | null) {
   const notes: string[] = [];
   if (pages > pagesRead) notes.push(`CV dài ${pages} trang; chỉ ${pagesRead} đầu được phân tích.`);
-  if (ocrPages) notes.push(`CV dạng ảnh scan (${ocrPages} trang), chữ được đọc bằng nhận dạng ảnh nên có thể sai; nên đối chiếu họ tên, số liệu với file gốc.`);
+  if (ocrPages) notes.push(`CV dạng ảnh scan (${ocrPages} trang), chữ được đọc bằng nhận dạng ảnh nên có thể sai; nên đối chiếu họ tên, số liệu với tệp gốc.`);
   if (!fullName) notes.push('Không tìm thấy họ tên trên CV; HR nhập họ tên khi xác nhận hồ sơ.');
   const lines = injectionLines(text);
   if (lines.length) {

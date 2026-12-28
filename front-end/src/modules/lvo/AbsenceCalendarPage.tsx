@@ -42,7 +42,7 @@ function Legend() {
   return (
     <div className="text-muted-foreground flex flex-wrap gap-3 text-xs">
       <span className="flex items-center gap-1.5"><span className="tone-off size-3 rounded" /> Nghỉ</span>
-      <span className="flex items-center gap-1.5"><span className="tone-info size-3 rounded" /> Onsite, làm việc ngoài văn phòng</span>
+      <span className="flex items-center gap-1.5"><span className="tone-info size-3 rounded" /> Công tác, làm việc ngoài văn phòng</span>
       <span className="flex items-center gap-1.5"><span className="size-3 rounded border border-dashed border-current" /> Đơn đang chờ duyệt</span>
     </div>
   );

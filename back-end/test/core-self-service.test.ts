@@ -178,7 +178,7 @@ test('CORE-06: xem trước báo lỗi từng dòng; dòng hợp lệ vẫn nh�
   assert.equal(again.created.length, 0);
 });
 
-test('CORE-06: không tạo tài khoản khi HR bỏ chọn; file rỗng hoặc quá dài bị chặn', async () => {
+test('CORE-06: không tạo tài khoản khi HR bỏ chọn; tệp rỗng hoặc quá dài bị chặn', async () => {
   const result = await core().imports.commit(await hr(), csvFile([line('Không Tài Khoản', 'ko.tk@test.vn')]), false);
   assert.equal(result.created.length, 1);
   assert.equal(result.created[0].tempPassword, undefined);
@@ -187,7 +187,7 @@ test('CORE-06: không tạo tài khoản khi HR bỏ chọn; file rỗng hoặc 
   await expectCode('FILE', () => core().imports.preview(csvFile(Array.from({ length: 1001 }, (_, i) => line(`Người ${i}`, `n${i}@test.vn`)))));
 });
 
-test('CORE-06: file mẫu có sheet Danh mục với mã phòng ban; route import không bị nhầm thành mã nhân viên', async () => {
+test('CORE-06: tệp mẫu có sheet Danh mục với mã phòng ban; route nhập không bị nhầm thành mã nhân viên', async () => {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load((await core().imports.template()) as never);
   assert.deepEqual(

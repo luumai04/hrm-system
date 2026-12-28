@@ -40,7 +40,7 @@ const ACTIONS = [
   ['approve', 'a', 'Duyệt'],
 ] as const;
 
-const MODULES: Record<string, string> = { core: 'Nhân sự và tổ chức', att: 'Chấm công', lvo: 'Nghỉ phép, Onsite', rec: 'Tuyển dụng' };
+const MODULES: Record<string, string> = { core: 'Nhân sự và tổ chức', att: 'Chấm công', lvo: 'Nghỉ phép, công tác', rec: 'Tuyển dụng' };
 
 function PermissionMatrix({ role }: { role: RoleRow }) {
   const { hasRole } = useAuth();

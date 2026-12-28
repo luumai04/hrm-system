@@ -27,7 +27,7 @@ const ANNOUNCEMENT_FILE: FileRule = {
   maxMb: 10,
   maxFiles: 5,
 };
-const FILE_MESSAGE = 'File đính kèm là ảnh JPG, PNG hoặc PDF, Word, Excel; mỗi tin tối đa 5 file, mỗi file 10 MB.';
+const FILE_MESSAGE = 'Tệp đính kèm là ảnh JPG, PNG hoặc PDF, Word, Excel; mỗi tin tối đa 5 tệp, mỗi tệp 10 MB.';
 
 export type AnnouncementService = ReturnType<typeof createAnnouncementService>;
 
@@ -110,7 +110,7 @@ export function createAnnouncementService({ notifier }: { notifier: Notifier }) 
     // Chỉ bỏ được file của chính tin này, id lạ bị bỏ qua.
     const current = await filesOf(FILE_TYPE, id);
     const removing = current.filter((f) => removeFileIds.includes(f.id));
-    if (current.length - removing.length + files.length > ANNOUNCEMENT_FILE.maxFiles!) fail('FILE', `Mỗi tin tối đa ${ANNOUNCEMENT_FILE.maxFiles} file. Hãy bỏ bớt file cũ trước khi thêm.`);
+    if (current.length - removing.length + files.length > ANNOUNCEMENT_FILE.maxFiles!) fail('FILE', `Mỗi tin tối đa ${ANNOUNCEMENT_FILE.maxFiles} tệp. Hãy bỏ bớt tệp cũ trước khi thêm.`);
     return tx(async () => {
       await repo.update(id, input);
       for (const file of removing) await deleteFile(file.id);

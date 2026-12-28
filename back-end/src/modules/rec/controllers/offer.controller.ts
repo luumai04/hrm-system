@@ -17,7 +17,7 @@ const offerSchema = z.object({
   note: optionalText(1000),
 });
 const decisionSchema = z.object({ reason: z.string().trim().max(500).optional() });
-const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{20,100}$/, 'Đường link không hợp lệ.');
+const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{20,100}$/, 'Đường dẫn không hợp lệ.');
 const respondSchema = z.object({ accept: z.boolean(), note: optionalText(1000) });
 
 // REC-06: thư mời phỏng vấn (HR bấm gửi, kèm .ics) và thư mời nhận việc; HR xem, sửa thư trước khi gửi.

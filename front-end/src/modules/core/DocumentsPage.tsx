@@ -129,7 +129,7 @@ export function DocumentsPage() {
   );
   const versionFields: Field[] = [
     { name: 'effectiveDate', label: 'Ngày hiệu lực', type: 'date', required: true },
-    { name: 'file', label: 'File văn bản', type: 'file', required: true, accept: ACCEPT, help: FILE_HELP },
+    { name: 'file', label: 'Tệp văn bản', type: 'file', required: true, accept: ACCEPT, help: FILE_HELP },
     { name: 'note', label: 'Nội dung sửa đổi', type: 'textarea', full: true, rows: 3 },
   ];
 
@@ -238,7 +238,7 @@ export function DocumentsPage() {
         open={dialog?.kind === 'remove'}
         onOpenChange={close}
         title="Xóa văn bản"
-        description={`Xóa "${current?.title ?? ''}" cùng mọi phiên bản và file? Nếu văn bản chỉ không còn áp dụng, hãy chọn Ngừng áp dụng để giữ lịch sử.`}
+        description={`Xóa "${current?.title ?? ''}" cùng mọi phiên bản và tệp? Nếu văn bản chỉ không còn áp dụng, hãy chọn Ngừng áp dụng để giữ lịch sử.`}
         confirmLabel="Xóa"
         busy={remove.isPending}
         onConfirm={() => remove.mutate()}

@@ -1,6 +1,6 @@
 // Bảng khai báo mọi đơn gốc (Registry), back-end và front-end dùng chung nên không phụ thuộc thư viện nào.
 // Thêm một đơn gốc: thêm một dòng ở đây, rồi viết spec duyệt ở module sở hữu đơn.
-export const GROUP_LABELS = { ABSENCE: 'Đơn vắng mặt', LOCATION: 'Địa điểm làm việc', ATTENDANCE: 'Đơn sửa công', HR: 'Đơn nhân sự', PROPOSAL: 'Đơn đề xuất' } as const;
+export const GROUP_LABELS = { ABSENCE: 'Đơn vắng mặt', LOCATION: 'Địa điểm làm việc', ATTENDANCE: 'Đơn chấm công', HR: 'Đơn nhân sự', PROPOSAL: 'Đơn đề xuất' } as const;
 export type RequestGroup = keyof typeof GROUP_LABELS;
 
 interface RequestBase {
@@ -24,15 +24,15 @@ const base = (row: Omit<RequestBase, Preset> & Partial<Pick<RequestBase, Preset>
 
 export const REQUEST_BASES = {
   leave: base({ label: 'Đơn nghỉ', shortLabel: 'Nghỉ', group: 'ABSENCE', path: '/lvo/leave' }),
-  ot: base({ label: 'Yêu cầu OT', shortLabel: 'Làm thêm giờ', group: 'ATTENDANCE', path: '/att/ot' }),
+  ot: base({ label: 'Đơn làm thêm giờ', shortLabel: 'Làm thêm giờ', group: 'ATTENDANCE', path: '/att/ot' }),
   adjustment: base({ label: 'Điều chỉnh chấm công', shortLabel: 'Điều chỉnh chấm công', group: 'ATTENDANCE', path: '/att/adjustments' }),
   'shift-change': base({ label: 'Đổi ca', shortLabel: 'Đổi ca', group: 'ATTENDANCE', path: '/att/shift-changes' }),
   'late-early': base({ label: 'Đi muộn, về sớm', shortLabel: 'Đi muộn, về sớm', group: 'ATTENDANCE', path: '/att/late-early' }),
-  onsite: base({ label: 'Onsite', shortLabel: 'Onsite', group: 'LOCATION', path: '/lvo/onsite', typeName: 'NEVER' }),
+  onsite: base({ label: 'Công tác', shortLabel: 'Công tác', group: 'LOCATION', path: '/lvo/onsite', typeName: 'NEVER' }),
   resignation: base({ label: 'Xin nghỉ việc', shortLabel: 'Xin nghỉ việc', group: 'HR', path: '/resignations' }),
   profile: base({ label: 'Cập nhật hồ sơ', shortLabel: 'Cập nhật hồ sơ', group: 'HR', path: '/profile-requests', hasForm: false }),
   offer: base({ label: 'Thư mời nhận việc', shortLabel: 'Thư mời nhận việc', group: 'HR', path: '/rec/offers', hasForm: false, recruitment: true }),
-  'hiring-request': base({ label: 'Nhu cầu tuyển dụng', shortLabel: 'Nhu cầu tuyển dụng', group: 'HR', path: '/rec/requests', hasForm: false, recruitment: true }),
+  'hiring-request': base({ label: 'Yêu cầu tuyển dụng', shortLabel: 'Yêu cầu tuyển dụng', group: 'HR', path: '/rec/requests', hasForm: false, recruitment: true }),
   proposal: base({ label: 'Đơn đề xuất', shortLabel: 'Đề xuất', group: 'PROPOSAL', path: '/proposals', typeName: 'ALWAYS' }),
   'hr-service': base({ label: 'Dịch vụ nhân sự', shortLabel: 'Dịch vụ nhân sự', group: 'HR', path: '/hr-services', typeName: 'ALWAYS' }),
 };

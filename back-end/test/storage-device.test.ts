@@ -41,7 +41,7 @@ after(async () => {
   await closeDb();
 });
 
-test('S3: CV, hợp đồng, ảnh chấm công lưu lên kho đối tượng; file khác vẫn ở ổ đĩa; đọc và xóa đúng nơi', async () => {
+test('S3: CV, hợp đồng, ảnh chấm công lưu lên kho đối tượng; tệp khác vẫn ở ổ đĩa; đọc và xóa đúng nơi', async () => {
   configureObjectStore(store, S3_FILE_TYPES);
   const cvId = await saveFile(SYSTEM_HR, upload('cv.pdf'), 'cv', 1);
   const avatarId = await saveFile(SYSTEM_HR, upload('anh.png', 'image/png'), 'avatar', 1);
@@ -57,7 +57,7 @@ test('S3: CV, hợp đồng, ảnh chấm công lưu lên kho đối tượng; f
   assert.equal(store.objects.has(cv.path), false);
 });
 
-test('S3: lệnh chuyển file cũ đưa CV, hợp đồng, tài liệu công ty lên kho, giữ bản trên ổ đĩa, chạy lại không chuyển trùng', async () => {
+test('S3: lệnh chuyển tệp cũ đưa CV, hợp đồng, tài liệu công ty lên kho, giữ bản trên ổ đĩa, chạy lại không chuyển trùng', async () => {
   configureObjectStore(null, []);
   const oldContract = await saveFile(SYSTEM_HR, upload('hd.pdf'), 'contract', 1);
   const oldLeave = await saveFile(SYSTEM_HR, upload('don.pdf'), 'leave', 1);
@@ -75,14 +75,14 @@ test('S3: lệnh chuyển file cũ đưa CV, hợp đồng, tài liệu công ty
   assert.equal((await moveToObjectStore()).moved, 0);
 });
 
-test('Chấm công trên hệ thống (mặc định): có trang Chấm công, ảnh chấm công lên S3, không nhập file, thiết bị không gửi được', async () => {
+test('Chấm công trên hệ thống (mặc định): có trang Chấm công, ảnh chấm công lên S3, không nhập tệp, thiết bị không gửi được', async () => {
   const staff = await actorOf('staff@test.vn');
   assert.equal((await att().timesheet.myToday(staff)).webPunch, true);
   await saveSetting('att.punch_camera', true);
   const punch = await att().punchService.webPunch(staff, '10.0.0.5', OFFICE, upload('selfie.jpg', 'image/jpeg'));
   assert.equal((await readStoredFile(punch.photoFileId!))!.storage, 'S3');
   await saveSetting('att.punch_camera', false);
-  await assert.rejects(async () => att().punchService.previewImport(await actorOf('hr@test.vn'), upload('x.csv', 'text/csv')), /không nhập file/);
+  await assert.rejects(async () => att().punchService.previewImport(await actorOf('hr@test.vn'), upload('x.csv', 'text/csv')), /không nhập tệp/);
   await assert.rejects(async () => att().punchService.receiveFromDevice('Máy 1', [{ employeeCode: f.staff.code, time: '2026-11-18 08:05' }]), /không nhận dữ liệu từ thiết bị/);
 });
 
@@ -134,7 +134,7 @@ test('HTTP: thiết bị gửi bằng Bearer key; /auth/me cho biết cách thu 
   await saveSetting('core.attendance_mode', 'SYSTEM');
 });
 
-test('File nhập chấm công và file kết quả: chỉ người có quyền nhập tải được', async () => {
+test('Tệp nhập chấm công và tệp kết quả: chỉ người có quyền nhập tải được', async () => {
   configureObjectStore(null, []);
   const source = await saveFile(SYSTEM_HR, upload('cham-cong.csv', 'text/csv'), 'att-import', null);
   const result = await saveFile(SYSTEM_HR, upload('ket-qua.csv', 'text/csv'), 'att-import', 1);

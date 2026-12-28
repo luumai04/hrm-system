@@ -42,7 +42,7 @@ const COLUMNS: Column[] = [
   { key: 'managerCode', header: 'Mã NV quản lý trực tiếp' },
   { key: 'employeeType', header: 'Loại nhân viên (Thử việc/Chính thức)', values: EMPLOYEE_TYPES },
   { key: 'officialDate', header: 'Ngày chính thức', kind: 'date' },
-  { key: 'workType', header: 'Hình thức làm việc (Toàn thời gian/Bán thời gian)', values: WORK_TYPES },
+  { key: 'workType', header: 'Loại hình làm việc (Toàn thời gian/Bán thời gian)', values: WORK_TYPES },
   { key: 'nationalId', header: 'Số CCCD', kind: 'nationalId' },
   { key: 'nationalIdDate', header: 'Ngày cấp CCCD', kind: 'date' },
   { key: 'nationalIdPlace', header: 'Nơi cấp CCCD' },
@@ -61,7 +61,7 @@ const COLUMNS: Column[] = [
   { key: 'major', header: 'Chuyên ngành' },
   { key: 'school', header: 'Trường' },
   // Cột thêm sau đặt ở cuối để file mẫu đã điền trước đó không bị lệch.
-  { key: 'workMode', header: 'Chế độ làm việc (Tại văn phòng/Từ xa/Hybrid)', values: WORK_MODES },
+  { key: 'workMode', header: 'Hình thức làm việc (Tại văn phòng/Từ xa/Hybrid)', values: WORK_MODES },
 ];
 
 const label = (column: Column) => column.header.replace(/ \*.*$| \(.*$/, '');
@@ -109,8 +109,8 @@ export function createEmployeeImportService({ employeeService, accounts }: { emp
   // Lỗi đầu tiên của dòng: định dạng ô, danh mục, trùng trong file, rồi tới quy tắc như khi tạo một người (BR-CORE-07..10).
   async function parseFile(file: { buffer: Buffer; name: string }) {
     const rows = await readRows(file.buffer, file.name);
-    if (!rows.length) fail('FILE', 'File chưa có dòng nhân viên nào.');
-    if (rows.length > MAX_ROWS) fail('FILE', `File tối đa ${MAX_ROWS} dòng.`);
+    if (!rows.length) fail('FILE', 'Tệp chưa có dòng nhân viên nào.');
+    if (rows.length > MAX_ROWS) fail('FILE', `Tệp tối đa ${MAX_ROWS} dòng.`);
     const departments = new Map((await org.listDepartments('ACTIVE')).map((d) => [d.code.toUpperCase(), d.id]));
     const positions = new Map((await org.listPositions('ACTIVE')).map((p) => [p.name.toLowerCase(), p.id]));
     const seenEmail = new Set<string>();
@@ -197,7 +197,7 @@ export function createEmployeeImportService({ employeeService, accounts }: { emp
         row.error = e.message;
       }
     }
-    await audit(actor, 'Import nhân viên', 'employee', null, null, { fileName: file.name, created: created.length, errors: rows.length - created.length });
+    await audit(actor, 'Nhập nhân viên', 'employee', null, null, { fileName: file.name, created: created.length, errors: rows.length - created.length });
     return { total: rows.length, created, errors: errorsOf(rows) };
   }
 

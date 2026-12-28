@@ -118,7 +118,7 @@ function ActionDialogs({ employee, dialog, setDialog, resignation }: { employee:
       <FormDialog open={dialog === 'edit'} onOpenChange={close} title="Sửa hồ sơ" wide fields={profileFields} initial={employee as unknown as FormValues} busy={update.isPending} onSubmit={(v) => update.mutate(v)} />
       <FormDialog open={dialog === 'transfer'} onOpenChange={close} title="Điều chuyển" description="Ngày hiệu lực trong tương lai sẽ được áp dụng tự động." fields={transferFields} initial={{ effectiveDate: todayText() }} busy={transfer.isPending} onSubmit={(v) => transfer.mutate(v)} />
       <FormDialog open={dialog === 'suspend'} onOpenChange={close} title="Tạm nghỉ" fields={[{ name: 'from', label: 'Từ ngày', type: 'date', required: true }, { name: 'to', label: 'Đến ngày', type: 'date', required: true }, { name: 'reason', label: 'Lý do', type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'SUSPEND' })} />
-      <FormDialog open={dialog === 'resign'} onOpenChange={close} title="Cho nghỉ việc" description="Tài khoản sẽ bị khóa sau ngày nghỉ việc." fields={resignFields} initial={resignation ? { date: resignation.lastDate, reason: resignation.reason } : undefined} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} submitLabel="Xác nhận nghỉ việc" />
+      <FormDialog open={dialog === 'resign'} onOpenChange={close} title="Xác nhận nghỉ việc" description="Tài khoản sẽ bị khóa sau ngày nghỉ việc." fields={resignFields} initial={resignation ? { date: resignation.lastDate, reason: resignation.reason } : undefined} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} submitLabel="Xác nhận nghỉ việc" />
       <FormDialog open={dialog === 'rehire'} onOpenChange={close} title="Tiếp nhận lại" description="Giữ nguyên mã nhân viên cũ." fields={[{ name: 'reason', label: 'Lý do', type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'REHIRE' })} />
       <FormDialog open={dialog === 'account'} onOpenChange={close} title="Tạo tài khoản" description={`Tên đăng nhập: ${employee.workEmail}`} fields={[{ name: 'roleIds', label: 'Vai trò', type: 'multi', required: true, options: (roles ?? []).filter((r) => r.code !== 'ADMIN' && r.code !== 'BOARD').map((r) => ({ value: String(r.id), label: r.name })) }]} initial={{ roleIds: (roles ?? []).filter((r) => r.code === 'EMPLOYEE').map((r) => String(r.id)) }} busy={createAccount.isPending} onSubmit={(v) => createAccount.mutate(v)} />
       <FormDialog open={Boolean(temp)} onOpenChange={() => setTemp(null)} title="Mật khẩu tạm" description="Chưa cấu hình email nên hãy chuyển mật khẩu này cho nhân viên. Mật khẩu chỉ hiện một lần." fields={[]} submitLabel="Đã ghi lại" onSubmit={() => setTemp(null)}>
@@ -197,7 +197,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               <p>
                 Đơn xin nghỉ việc {resignation.code} đã duyệt: nghỉ từ <b className="num">{fmtDate(resignation.lastDate)}</b>. Lý do: {resignation.reason}
               </p>
-              <Button size="sm" onClick={() => setDialog('resign')}>Cho nghỉ việc</Button>
+              <Button size="sm" onClick={() => setDialog('resign')}>Xác nhận nghỉ việc</Button>
             </div>
           ) : null}
           <Tabs defaultValue="profile">
@@ -246,8 +246,8 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
                               { label: 'Ngày vào làm', value: fmtDate(e.joinDate) },
                               { label: 'Ngày chính thức', value: fmtDate(e.officialDate) },
                               { label: 'Thâm niên', value: fmtSeniority(e.seniority) },
-                              { label: 'Hình thức làm việc', value: e.workType ? WORK_TYPES[e.workType] : null },
-                              { label: 'Chế độ làm việc', value: e.workMode ? WORK_PLACES[e.workMode] : null },
+                              { label: 'Loại hình làm việc', value: e.workType ? WORK_TYPES[e.workType] : null },
+                              { label: 'Hình thức làm việc', value: e.workMode ? WORK_PLACES[e.workMode] : null },
                               { label: 'Ngày nghỉ việc', value: fmtDate(e.resignDate) },
                             ]
                           : []),

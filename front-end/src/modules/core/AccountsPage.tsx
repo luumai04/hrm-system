@@ -32,7 +32,7 @@ export function AccountsPage() {
   const setLock = useAction(({ id, lock }: { id: number; lock: boolean }) => api.post(`/accounts/${id}/${lock ? 'lock' : 'unlock'}`), { refresh, success: 'Đã cập nhật tài khoản.' });
   const reset = useAction((id: number) => api.post<{ resetLink?: string }>(`/accounts/${id}/reset-password`), {
     refresh,
-    success: 'Đã tạo link đặt lại mật khẩu.',
+    success: 'Đã tạo đường dẫn đặt lại mật khẩu.',
     onDone: (result: { resetLink?: string }) => setLink(result.resetLink ?? null),
   });
   const saveRoles = useAction(({ id, roleIds }: { id: number; roleIds: number[] }) => api.put(`/accounts/${id}/roles`, { roleIds }), { refresh, success: 'Đã gán vai trò.', onDone: () => setEditing(null) });
@@ -78,7 +78,7 @@ export function AccountsPage() {
         busy={saveRoles.isPending}
         onSubmit={(v) => editing && saveRoles.mutate({ id: editing.id, roleIds: (v.roleIds as string[]).map(Number) })}
       />
-      <ConfirmDialog open={Boolean(link)} onOpenChange={() => setLink(null)} title="Link đặt lại mật khẩu" description={<p className="code break-all">{link}</p>} confirmLabel="Đã ghi lại" onConfirm={() => setLink(null)} />
+      <ConfirmDialog open={Boolean(link)} onOpenChange={() => setLink(null)} title="Đường dẫn đặt lại mật khẩu" description={<p className="code break-all">{link}</p>} confirmLabel="Đã ghi lại" onConfirm={() => setLink(null)} />
     </>
   );
 }

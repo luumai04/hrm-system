@@ -166,7 +166,7 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
   async function deleteType(actor: Actor, id: number) {
     const row = (await repo.findRequestType(id)) ?? notFound('Loại đơn');
     if (row.isSystem) fail('VALIDATION', 'Loại gốc của đơn gốc không xóa được.');
-    if (await typeUsed(id)) fail('VALIDATION', 'Loại đơn đã có đơn sử dụng, chỉ ngừng dùng được.');
+    if (await typeUsed(id)) fail('VALIDATION', 'Loại đơn đã có đơn sử dụng, chỉ ngừng sử dụng được.');
     await tx(async () => {
       await versions.removeAll(id);
       await repo.deleteRequestType(id);
@@ -211,7 +211,7 @@ export function createWorkflowService({ formVersions }: { formVersions: FormVers
     }
     const before = (await repo.findRequestType(id)) ?? notFound('Loại đơn');
     // Loại hệ thống dùng cho đơn cũ và khi người gửi không chọn loại, nên luôn phải dùng được.
-    if (before.isSystem && input.status !== 'ACTIVE') fail('VALIDATION', 'Loại đơn hệ thống không ngừng dùng được.');
+    if (before.isSystem && input.status !== 'ACTIVE') fail('VALIDATION', 'Loại đơn hệ thống không ngừng sử dụng được.');
     await tx(async () => {
       await repo.updateRequestType(id, values);
       if (withForm && input.form) await formVersions.save(actor, id, input.form);

@@ -89,9 +89,9 @@ export function EmployeeImport({ open, onOpenChange }: { open: boolean; onOpenCh
         open={open && !preview && !result}
         onOpenChange={(next) => !next && close()}
         title="Nhập nhân viên từ Excel"
-        description="Điền theo file mẫu: mỗi dòng một nhân viên, phòng ban ghi mã, chức danh ghi đúng tên (xem sheet Danh mục). Dòng lỗi sẽ được bỏ qua."
+        description="Điền theo tệp mẫu: mỗi dòng một nhân viên, phòng ban ghi mã, chức danh ghi đúng tên (xem sheet Danh mục). Dòng lỗi sẽ được bỏ qua."
         fields={[
-          { name: 'file', label: 'File .xlsx hoặc .csv', type: 'file', required: true, accept: '.xlsx,.csv', help: 'Tối đa 5 MB và 1.000 dòng.' },
+          { name: 'file', label: 'Tệp .xlsx hoặc .csv', type: 'file', required: true, accept: '.xlsx,.csv', help: 'Tối đa 5 MB và 1.000 dòng.' },
           ...(canCreateAccounts ? [{ name: 'createAccounts', label: 'Tạo luôn tài khoản đăng nhập (vai trò Employee)', type: 'bool' as const }] : []),
         ]}
         initial={{ createAccounts: canCreateAccounts }}
@@ -105,7 +105,7 @@ export function EmployeeImport({ open, onOpenChange }: { open: boolean; onOpenCh
         <Button variant="outline" size="sm" asChild>
           <a href="/api/employees/import/template" download>
             <Download />
-            Tải file mẫu
+            Tải tệp mẫu
           </a>
         </Button>
       </FormDialog>
@@ -113,7 +113,7 @@ export function EmployeeImport({ open, onOpenChange }: { open: boolean; onOpenCh
       <Dialog open={Boolean(preview)} onOpenChange={(next) => !next && close()}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Xem trước file</DialogTitle>
+            <DialogTitle>Xem trước tệp</DialogTitle>
             <DialogDescription>
               {preview?.total} dòng: <b className="num text-foreground">{preview?.okCount}</b> hợp lệ, <b className="num text-foreground">{preview?.errorCount}</b> lỗi.
               {file?.createAccounts ? ' Mỗi người nhập vào sẽ có tài khoản đăng nhập bằng email công ty.' : ''}
@@ -127,7 +127,7 @@ export function EmployeeImport({ open, onOpenChange }: { open: boolean; onOpenCh
           ) : null}
           <ErrorList errors={preview?.errors ?? []} />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPreview(null)}>Chọn file khác</Button>
+            <Button variant="outline" onClick={() => setPreview(null)}>Chọn tệp khác</Button>
             <Button disabled={!preview?.okCount || commit.isPending} onClick={() => commit.mutate()}>
               Nhập {preview?.okCount ?? 0} nhân viên
             </Button>
@@ -139,7 +139,7 @@ export function EmployeeImport({ open, onOpenChange }: { open: boolean; onOpenCh
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Đã nhập {result?.created.length ?? 0} nhân viên</DialogTitle>
-            <DialogDescription>{result?.errors.length ? `${result.errors.length} dòng bị bỏ qua, sửa trong file rồi nhập lại các dòng đó.` : 'Không có dòng nào bị bỏ qua.'}</DialogDescription>
+            <DialogDescription>{result?.errors.length ? `${result.errors.length} dòng bị bỏ qua, sửa trong tệp rồi nhập lại các dòng đó.` : 'Không có dòng nào bị bỏ qua.'}</DialogDescription>
           </DialogHeader>
           {withPasswords.length ? (
             <div className="tone-warn space-y-2 rounded-lg px-3 py-2.5">

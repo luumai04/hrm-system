@@ -17,7 +17,7 @@ export function infoFields(leave: boolean): Field[] {
     { name: 'noticeDays', label: 'Báo trước tối thiểu (ngày)', type: 'number', when: isLeave },
     { name: 'backdateDays', label: 'Đăng ký ngày đã qua (ngày)', type: 'number', help: '0 là không cho', when: isLeave },
     { name: 'maxDays', label: 'Số ngày tối đa mỗi đơn', type: 'number', step: '0.5', help: 'Bỏ trống là không giới hạn', when: isLeave },
-    { name: 'description', label: 'Hướng dẫn cho người gửi', type: 'textarea', help: 'Hiện ở form tạo đơn', full: true },
+    { name: 'description', label: 'Hướng dẫn cho người gửi', type: 'textarea', help: 'Hiện ở biểu mẫu tạo đơn', full: true },
   ];
 }
 

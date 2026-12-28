@@ -45,7 +45,7 @@ export function createLocationService() {
   async function setStatus(actor: Actor, id: number, status: ActiveStatus) {
     const before = (await repo.findLocation(id)) ?? notFound('Địa điểm');
     assertEditable(actor, before.createdBy);
-    if (status === 'INACTIVE' && (await repo.openOnsiteAtLocation(id, today()))) fail('VALIDATION', 'Còn yêu cầu Onsite chưa kết thúc dùng địa điểm này.');
+    if (status === 'INACTIVE' && (await repo.openOnsiteAtLocation(id, today()))) fail('VALIDATION', 'Còn đơn công tác chưa kết thúc dùng địa điểm này.');
     await repo.updateLocation(id, { status });
     await audit(actor, 'Đổi trạng thái địa điểm', 'lvo.location', id, before.status, status);
     return repo.findLocation(id);
@@ -54,7 +54,7 @@ export function createLocationService() {
   async function remove(actor: Actor, id: number) {
     const before = (await repo.findLocation(id)) ?? notFound('Địa điểm');
     assertEditable(actor, before.createdBy);
-    await deleteUnlessUsed('Địa điểm đã có yêu cầu Onsite, chỉ ngừng dùng được.', async () => {
+    await deleteUnlessUsed('Địa điểm đã có đơn công tác, chỉ ngừng sử dụng được.', async () => {
       await repo.deleteLocation(id);
       await audit(actor, 'Xóa địa điểm', 'lvo.location', id, before, null);
     });

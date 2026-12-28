@@ -69,7 +69,7 @@ export function createLetterService({ core, notifier }: { core: CoreApi; notifie
   // Chốt 17/12/2026: HR xem và bấm gửi; mẫu thư không có biến điểm AI.
   async function rejectionContext(actor: Actor, applicationId: number) {
     const { application, job } = await applicationOf(applicationId);
-    if (application.stage !== 'REJECTED') fail('VALIDATION', 'Chỉ gửi email từ chối cho hồ sơ đã Loại.');
+    if (application.stage !== 'REJECTED') fail('VALIDATION', 'Chỉ gửi email từ chối cho hồ sơ Không trúng tuyển.');
     if (!application.email) fail('VALIDATION', 'Ứng viên chưa có email.');
     return { application, vars: await letterVars(core, actor, application.fullName, job.title) };
   }

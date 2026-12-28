@@ -21,7 +21,7 @@ export function InterviewSlots({ interviewerIds, durationMinutes, value, onPick 
     <div className="bg-muted/60 space-y-2 rounded-lg p-3">
       <p className="flex items-center gap-1.5 text-xs font-medium">
         <Sparkles aria-hidden className="size-3.5" />
-        Gợi ý khung giờ cả nhóm cùng rảnh (theo ca làm, đơn nghỉ, Onsite, lịch phỏng vấn khác)
+        Gợi ý khung giờ cả nhóm cùng rảnh (theo ca làm, đơn nghỉ, công tác, lịch phỏng vấn khác)
       </p>
       {data.unavailable.length ? <p className="tone-warn rounded px-2 py-1 text-xs">Không có giờ làm trong 7 ngày tới: {data.unavailable.join(', ')}.</p> : null}
       {days.length ? (

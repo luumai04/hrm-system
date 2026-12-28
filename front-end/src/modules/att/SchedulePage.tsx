@@ -74,7 +74,7 @@ function warnRemote(result?: Warned) {
 }
 
 const AUTO_REASON = 'Sửa trên ma trận phân ca';
-const PUNCH_MODES = [{ value: 'DEFAULT', label: 'Theo chế độ làm việc trên hồ sơ' }, { value: 'ONLINE', label: 'Online' }];
+const PUNCH_MODES = [{ value: 'DEFAULT', label: 'Theo hình thức làm việc trên hồ sơ' }, { value: 'ONLINE', label: 'Online' }];
 
 interface BulkSummary {
   created: number;
@@ -125,7 +125,7 @@ function TemplatePanel({ templates, shifts, onDragStart, onTrash }: { templates:
       <div className="flex-1 space-y-4 overflow-y-auto p-3">
         {activeTemplates.length ? (
           <section>
-            <h3 className="text-muted-foreground mb-1.5 text-xs font-semibold">Mẫu khung giờ (cả ngày)</h3>
+            <h3 className="text-muted-foreground mb-1.5 text-xs font-semibold">Mẫu ca trong ngày</h3>
             <ul className="space-y-1.5">
               {activeTemplates.map((t) => (
                 <li key={`t${t.id}`} draggable onDragStart={(e) => onDragStart(e, { kind: 'template', id: t.id, label: t.name })} className={card}>
@@ -236,7 +236,7 @@ export function SchedulePage() {
   });
   const publish = useAction(() => api.post<{ count: number }>('/att/schedule/publish', { from, to, departmentId: departmentId || null }), {
     refresh,
-    onDone: (r: { count: number }) => toast.success(`Đã xuất bản ${r.count} ca.`),
+    onDone: (r: { count: number }) => toast.success(`Đã công bố ${r.count} ca.`),
   });
   const bulkPreview = useAction((input: FormValues) => api.post<BulkSummary>('/att/schedule/bulk', { ...input, commit: false }).then((summary) => ({ input, summary })), {
     onDone: (result: { input: FormValues; summary: BulkSummary }) => {
@@ -260,7 +260,7 @@ export function SchedulePage() {
     const payload = JSON.parse(event.dataTransfer.getData('application/json')) as DragPayload;
     if (payload.kind === 'cell' && payload.employeeId === employee.id && payload.date === date) return;
     const target = { employeeId: employee.id, date, draft: isDraftCell(cells) };
-    if (!mayEdit(target.draft)) return toast.error('Bạn không có quyền sửa ca đã xuất bản.');
+    if (!mayEdit(target.draft)) return toast.error('Bạn không có quyền sửa ca đã công bố.');
     if (payload.kind === 'template') save.mutate({ ...target, dayTemplateId: payload.id });
     if (payload.kind === 'shift') save.mutate({ ...target, shiftIds: [...new Set([...cells.map((c) => c.shiftId), payload.id])] });
     if (payload.kind === 'cell') {
@@ -289,7 +289,7 @@ export function SchedulePage() {
             <>
               <Button variant="outline" onClick={() => setBulkOpen(true)}>Phân ca hàng loạt</Button>
               {canEditDay ? <Button variant="outline" onClick={() => setPunchModeOpen(true)}>Đặt hình thức chấm</Button> : null}
-              <Button disabled={publish.isPending} onClick={() => publish.mutate()}>Xuất bản tháng này</Button>
+              <Button disabled={publish.isPending} onClick={() => publish.mutate()}>Công bố tháng này</Button>
             </>
           ) : null
         }
@@ -304,7 +304,7 @@ export function SchedulePage() {
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" />
         <div className="text-muted-foreground ml-auto flex flex-wrap items-center gap-3 text-xs">
           <span className="inline-flex items-center gap-1.5"><span className="border-primary/60 inline-block h-3 w-5 rounded-sm border border-dashed" />Bản nháp</span>
-          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-slate-700" />Đã xuất bản</span>
+          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-slate-700" />Đã công bố</span>
           <span className="inline-flex items-center gap-1.5"><span className="tone-warn inline-block h-3 w-5 rounded-sm" />Đã sửa riêng</span>
           <span className="inline-flex items-center gap-1.5"><House aria-hidden className="size-3.5" />Chấm Online</span>
         </div>
@@ -360,7 +360,7 @@ export function SchedulePage() {
         open={Boolean(picking)}
         onOpenChange={() => setPicking(null)}
         title={`Phân ca ngày ${picking ? fmtDay(picking.date) : ''}`}
-        description={`${picking?.name ?? ''}. ${picking?.draft ? 'Bỏ trống để xóa ca nháp.' : 'Ngày đã xuất bản: lưu là áp dụng ngay và báo cho nhân viên. Bỏ trống để đặt ngày nghỉ.'}`}
+        description={`${picking?.name ?? ''}. ${picking?.draft ? 'Bỏ trống để xóa ca nháp.' : 'Ngày đã công bố: lưu là áp dụng ngay và báo cho nhân viên. Bỏ trống để đặt ngày nghỉ.'}`}
         busy={save.isPending || punchMode.isPending}
         initial={{
           ...(picking?.shiftIds.length === 1 ? { shiftId: String(picking.shiftIds[0]) } : {}),
@@ -368,7 +368,7 @@ export function SchedulePage() {
           punchMode: picking?.online ? 'ONLINE' : 'DEFAULT',
         }}
         fields={[
-          { name: 'dayTemplateId', label: 'Mẫu khung giờ', type: 'select', options: templateOptions },
+          { name: 'dayTemplateId', label: 'Mẫu ca trong ngày', type: 'select', options: templateOptions },
           { name: 'shiftId', label: 'Hoặc một ca', type: 'select', options: shiftOptions, when: (v) => !v.dayTemplateId },
           ...(canEditDay ? [{ name: 'punchMode', label: 'Hình thức chấm', type: 'select' as const, required: true, options: PUNCH_MODES, help: 'Online: ngày này chấm Online, không cần đơn Làm việc từ xa' }] : []),
         ]}
@@ -399,8 +399,8 @@ export function SchedulePage() {
         busy={bulkPreview.isPending}
         initial={{ from, to, onConflict: 'SKIP', weekdays: [], employeeIds: [], departmentIds: [] }}
         fields={[
-          { name: 'scheduleTemplateId', label: 'Lịch mẫu', type: 'select', options: (scheduleTemplates ?? []).map((t) => ({ value: String(t.id), label: t.name })) },
-          { name: 'dayTemplateId', label: 'Hoặc mẫu khung giờ', type: 'select', options: templateOptions },
+          { name: 'scheduleTemplateId', label: 'Mẫu lịch làm việc', type: 'select', options: (scheduleTemplates ?? []).map((t) => ({ value: String(t.id), label: t.name })) },
+          { name: 'dayTemplateId', label: 'Hoặc mẫu ca trong ngày', type: 'select', options: templateOptions },
           { name: 'from', label: 'Từ ngày', type: 'date', required: true },
           { name: 'to', label: 'Đến ngày', type: 'date', required: true },
           { name: 'weekdays', label: 'Các thứ trong tuần', type: 'multi', options: WEEKDAYS, help: 'Bỏ trống là mọi ngày' },

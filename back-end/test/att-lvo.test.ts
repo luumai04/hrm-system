@@ -94,7 +94,7 @@ const leaveInput = (typeId: number, fromDate: string, toDate = fromDate, overrid
 const annualId = async () => (await lvo().leaves.types()).find((t) => t.code === 'P')!.id;
 const available = async () => (await lvo().balance.myBalance(await hr(), f.staff.id, 2026)).available;
 
-test('BR-LVO-04: không đủ số dư bị chặn; cấp phép xong gửi được và tạm giữ', async () => {
+test('BR-LVO-04: không đủ số dư bị chặn; cấp phép xong gửi được và chờ duyệt', async () => {
   const typeId = await annualId();
   await expectCode('MSG-LVO-01', async () => lvo().leaves.createDefault(await staff(), leaveInput(typeId, '2026-11-09')));
   await lvo().balance.runDailyJobs();
@@ -203,7 +203,7 @@ test('Đơn Đào tạo (tính là đi làm, không phải chấm): đủ công 
   setClock(`${MONDAY} 19:00:00`);
 });
 
-test('OT: trùng ca, vượt giới hạn bị chặn; duyệt rồi tính thực tế; Manager tạo cho Team duyệt ngay', async () => {
+test('Làm thêm giờ: trùng ca, vượt giới hạn bị chặn; duyệt rồi tính thực tế; Manager tạo cho nhân viên dưới quyền duyệt ngay', async () => {
   const actor = await staff();
   const date = '2026-11-03';
   setClock(`${date} 09:00:00`);
@@ -254,7 +254,7 @@ test('BR-ATT-14: quá hạn, ngoài cửa sổ bị chặn; duyệt tạo lượ
   setClock(`${MONDAY} 19:00:00`);
 });
 
-test('Đơn điều chỉnh tạo bằng câu trả lời theo form: giờ chỉ hiện theo loại bổ sung, thiếu giờ báo theo trường', async () => {
+test('Đơn điều chỉnh tạo bằng câu trả lời theo biểu mẫu: giờ chỉ hiện theo loại bổ sung, thiếu giờ báo theo trường', async () => {
   const date = '2026-11-05';
   setClock('2026-11-06 09:00:00');
   const afternoon = (await dayResults(date))[1];
@@ -304,7 +304,7 @@ test('F05: phân ca hàng loạt có xem trước, ngày chốt và trùng đư�
   await scheduleService.changeCompanyMode(SYSTEM_HR, { companyMode: 'FIXED', defaultScheduleId });
 });
 
-test('F05: xóa ca ngày đã xuất bản rồi kéo ca mới thì ca mới là Nháp, kể cả nhân viên Cố định', async () => {
+test('F05: xóa ca ngày đã công bố rồi kéo ca mới thì ca mới là Nháp, kể cả nhân viên Cố định', async () => {
   const { shiftService, scheduleService } = att();
   const date = '2026-11-26';
   const [shift] = await shiftService.listShifts();
@@ -318,7 +318,7 @@ test('F05: xóa ca ngày đã xuất bản rồi kéo ca mới thì ca mới là
   assert.deepEqual((await scheduleService.effectiveShifts(f.staff.id, date)).map((s) => s.id), [shift.id]);
 });
 
-test('LVO: Onsite và GPS theo đủ 6 điều kiện, bằng chứng lưu cả lần không hợp lệ', async () => {
+test('LVO: công tác và GPS theo đủ 6 điều kiện, dẫn chứng lưu cả lần không hợp lệ', async () => {
   const location = await lvo().locations.create(await manager(), { name: 'Khách hàng A', address: '1 Tràng Tiền, Hà Nội', lat: 21.0285, lng: 105.8542, radius: 200 });
   const date = '2026-11-19';
   const [request] = await sendOnsite(c, await staff(), { kind: 'CUSTOMER', title: 'Triển khai', locationId: location.id, fromDate: date, toDate: date, purpose: 'Cài đặt' });
@@ -357,7 +357,7 @@ test('LVO: Onsite và GPS theo đủ 6 điều kiện, bằng chứng lưu cả 
   setClock(`${MONDAY} 19:00:00`);
 });
 
-test('BR-LVO-11, F07.1: Manager tạo cho Team duyệt ngay, phần tự đi vẫn chờ; trùng Onsite bị chặn', async () => {
+test('BR-LVO-11, F07.1: Manager tạo cho nhân viên dưới quyền duyệt ngay, phần tự đi vẫn chờ; trùng công tác bị chặn', async () => {
   const location = (await lvo().locations.list(await hr()))[0];
   const date = '2026-11-20';
   const created = await sendOnsite(c, await manager(), { kind: 'TRAINING', title: 'Tập huấn', locationId: location.id, fromDate: date, toDate: date, purpose: 'Học', memberIds: [f.staff.id, f.manager.id] });
@@ -372,12 +372,12 @@ test('BR-LVO-11, F07.1: Manager tạo cho Team duyệt ngay, phần tự đi v�
   assert.equal(result.created.length, 1);
   assert.deepEqual(await onsiteRepo.memberIds(result.created[0].id), [teammate.id]);
   assert.deepEqual(result.skipped.map((s) => s.employeeId), [f.staff.id]);
-  assert.match(result.skipped[0].reason, /đã có Onsite/);
+  assert.match(result.skipped[0].reason, /đã có lịch công tác/);
   // Ai cũng vướng thì báo lỗi như trước.
   await expectCode('MSG-LVO-03', async () => lvo().onsite.create(await manager(), { requestTypeId: system.id, answers: answers([f.staff.id, teammate.id]) }));
 });
 
-test('Theo dõi Onsite: chỉ người liên quan và HR mở được đơn, người khác bị chặn cả khi xuất Excel', async () => {
+test('Theo dõi công tác: chỉ người liên quan và HR mở được đơn, người khác bị chặn cả khi xuất Excel', async () => {
   const location = (await lvo().locations.list(await hr()))[0];
   const date = '2026-12-15';
   const colleague = await f.person('colleague@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
@@ -400,11 +400,11 @@ test('Theo dõi Onsite: chỉ người liên quan và HR mở được đơn, ng
   await setDefaultLevels('onsite', [level('ANY', { kind: 'MANAGER' })]);
 });
 
-test('F10.2: import file, dòng lỗi và trùng bị bỏ qua, dòng hợp lệ vẫn nhập', async () => {
+test('F10.2: nhập tệp, dòng lỗi và trùng bị bỏ qua, dòng hợp lệ vẫn nhập', async () => {
   setClock('2026-11-24 19:00:00');
   // Chấm công trên hệ thống thì không nhập file (quyết định của chủ dự án).
   const tiny = { buffer: Buffer.from('Mã NV,Thời điểm\n'), originalname: 'x.csv', mimetype: 'text/csv', size: 16 } as Express.Multer.File;
-  await assert.rejects(async () => att().punchService.previewImport(await hr(), tiny), /không nhập file/);
+  await assert.rejects(async () => att().punchService.previewImport(await hr(), tiny), /không nhập tệp/);
   await saveSetting('core.attendance_mode', 'DEVICE');
   const csv = `Mã NV,Thời điểm\n${f.staff.code},24/11/2026 08:00\n${f.staff.code},24/11/2026 08:00\nNV99999,24/11/2026 08:00\n${f.staff.code},sai\n`;
   const file = { buffer: Buffer.from(csv), originalname: 'cham-cong.csv', mimetype: 'text/csv', size: csv.length } as Express.Multer.File;
@@ -413,7 +413,7 @@ test('F10.2: import file, dòng lỗi và trùng bị bỏ qua, dòng hợp lệ
   assert.deepEqual(preview.errors.map((e) => e.error), ['Trùng lượt chấm', 'Mã NV không tồn tại', 'Sai định dạng thời điểm']);
   // Admin chuyển sang chấm trên hệ thống giữa lúc xem trước và nhập thì không nhập được.
   await saveSetting('core.attendance_mode', 'SYSTEM');
-  await assert.rejects(async () => att().punchService.confirmImport(await hr(), preview.id), /không nhập file/);
+  await assert.rejects(async () => att().punchService.confirmImport(await hr(), preview.id), /không nhập tệp/);
   await saveSetting('core.attendance_mode', 'DEVICE');
   const done = (await att().punchService.confirmImport(await hr(), preview.id))!;
   assert.equal(done.status, 'DONE');
@@ -422,7 +422,7 @@ test('F10.2: import file, dòng lỗi và trùng bị bỏ qua, dòng hợp lệ
   await saveSetting('core.attendance_mode', 'SYSTEM');
 });
 
-test('F18: chưa hết kỳ không chốt được; chốt thì yêu cầu chờ hết hạn, hoàn phép và chặn thay đổi; mở chốt phải có kỳ gần nhất', async () => {
+test('F18: chưa hết kỳ không chốt được; chốt thì yêu cầu chờ hết hạn, hoàn phép và chặn thay đổi; mở lại phải có kỳ gần nhất', async () => {
   const typeId = await annualId();
   setClock('2026-11-26 09:00:00');
   const pending = await lvo().leaves.createDefault(await staff(), leaveInput(typeId, '2026-11-27'));
@@ -481,7 +481,7 @@ test('Đơn đi muộn, về sớm: tạo trước, quản lý duyệt thì ca �
   await expectCode('VALIDATION', async () => sendLateEarly(c, await staff(), { ...input, date: '2026-12-08' }));
 });
 
-test('Đơn đi muộn, về sớm tạo bằng câu trả lời theo form: thiếu trường báo theo từng trường, nghiệp vụ cũ vẫn chặn sau khi form hợp lệ', async () => {
+test('Đơn đi muộn, về sớm tạo bằng câu trả lời theo biểu mẫu: thiếu trường báo theo từng trường, nghiệp vụ cũ vẫn chặn sau khi biểu mẫu hợp lệ', async () => {
   const date = '2026-12-10';
   setClock('2026-12-09 09:00:00');
   // Bỏ giới hạn số đơn mỗi kỳ để không dính các đơn của test trên.
@@ -505,7 +505,7 @@ test('Đơn đi muộn, về sớm tạo bằng câu trả lời theo form: thi�
   await saveSetting('att.late_early_max', limit);
 });
 
-test('Đơn đổi ca tạo bằng câu trả lời theo form: thiếu trường báo theo từng trường, nhiều ngày thành một đơn nhiều dòng', async () => {
+test('Đơn đổi ca tạo bằng câu trả lời theo biểu mẫu: thiếu trường báo theo từng trường, nhiều ngày thành một đơn nhiều dòng', async () => {
   const { shiftService, shiftChanges } = att();
   const system = (await c.modules.core.services.workflows.activeTypes('shift-change')).find((t) => t.isSystem)!;
   const dayTemplateId = (await shiftService.listDayTemplates())[0].id;
@@ -520,7 +520,7 @@ test('Đơn đổi ca tạo bằng câu trả lời theo form: thiếu trường
   setClock(`${MONDAY} 19:00:00`);
 });
 
-test('Đơn OT tạo bằng câu trả lời theo form: thiếu trường báo theo từng trường, quản lý chọn nhân viên trong Team thì duyệt luôn', async () => {
+test('Đơn làm thêm giờ tạo bằng câu trả lời theo biểu mẫu: thiếu trường báo theo từng trường, quản lý chọn nhân viên dưới quyền thì duyệt luôn', async () => {
   const system = (await c.modules.core.services.workflows.activeTypes('ot')).find((t) => t.isSystem)!;
   setClock('2026-11-17 09:00:00');
   const missing = await att().ot.create(await staff(), { requestTypeId: system.id, answers: { date: '2026-11-18' } }).catch((e) => e);
@@ -532,7 +532,7 @@ test('Đơn OT tạo bằng câu trả lời theo form: thiếu trường báo t
   setClock(`${MONDAY} 19:00:00`);
 });
 
-test('Yêu cầu Onsite tạo bằng câu trả lời theo form: thiếu trường báo theo từng trường, khoảng ngày thành từ ngày và đến ngày', async () => {
+test('Đơn công tác tạo bằng câu trả lời theo biểu mẫu: thiếu trường báo theo từng trường, khoảng ngày thành từ ngày và đến ngày', async () => {
   const system = (await c.modules.core.services.workflows.activeTypes('onsite')).find((t) => t.isSystem)!;
   const ot = (await c.modules.core.services.workflows.activeTypes('ot')).find((t) => t.isSystem)!;
   const location = (await lvo().locations.list(await hr()))[0];
@@ -551,7 +551,7 @@ test('Yêu cầu Onsite tạo bằng câu trả lời theo form: thiếu trườ
   setClock(`${MONDAY} 19:00:00`);
 });
 
-test('OT làm bù: tắt thì không chọn được ngày bù; bật thì phút OT bù vào phút đi muộn của ngày chỉ định, phần đã bù không tính OT; loại đơn ghi đè cấu hình công ty', async () => {
+test('Làm thêm giờ làm bù: tắt thì không chọn được ngày bù; bật thì phút làm thêm bù vào phút đi muộn của ngày chỉ định, phần đã bù không tính làm thêm giờ; loại đơn ghi đè cấu hình công ty', async () => {
   const late = '2026-12-09';
   const otDay = '2026-12-10';
   const system = (await core().workflows.activeTypes('ot')).find((t) => t.isSystem)!;

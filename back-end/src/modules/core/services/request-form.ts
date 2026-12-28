@@ -23,7 +23,7 @@ export async function requestPeople(actor: Actor, team = false) {
 
 // File của trường đơn: ownerId là tài khoản tải lên, chưa gắn với đơn nào cho tới khi gửi.
 export async function uploadRequestFiles(actor: Actor, list: UploadedFile[]) {
-  if (!list.length) fail('FILE', 'Hãy chọn file cần đính kèm.');
+  if (!list.length) fail('FILE', 'Hãy chọn tệp cần đính kèm.');
   checkFiles(list, ATTACHMENT);
   return tx(async () => {
     const saved: { id: number }[] = [];

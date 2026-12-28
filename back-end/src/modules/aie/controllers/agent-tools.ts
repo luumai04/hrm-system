@@ -20,7 +20,7 @@ export function createAieTools({ review }: { review: ReturnType<typeof createRev
     }),
     defineTool({
       name: 'get_evaluation_explanation',
-      description: 'Giải thích kết quả đánh giá AI của một hồ sơ (applicationId): điểm, điểm mạnh, điểm yếu, tiêu chí chưa đạt, lý do và bằng chứng từng tiêu chí.',
+      description: 'Giải thích kết quả đánh giá AI của một hồ sơ (applicationId): điểm, điểm mạnh, điểm yếu, tiêu chí chưa đạt, lý do và dẫn chứng từng tiêu chí.',
       kind: 'READ',
       fn: 'aie.result',
       action: 'view',

@@ -38,7 +38,7 @@ function QuotaLine() {
     <div className="bg-primary-soft flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm">
       <span>
         Phép năm còn <b className="num text-primary">{fmtNumber(balance.data.available, 1)}</b> ngày
-        <span className="text-muted-foreground">, tạm giữ {fmtNumber(balance.data.held, 1)}</span>
+        <span className="text-muted-foreground">, chờ duyệt {fmtNumber(balance.data.held, 1)}</span>
       </span>
       <Link className="text-primary font-medium hover:underline" to="/phep-cua-toi">Chi tiết</Link>
     </div>

@@ -39,7 +39,7 @@ test('một danh sách gồm đơn của các nhóm, mỗi đơn kèm đường 
   const items = await listOf('staff@test.vn');
   assert.deepEqual(
     items.map((i) => [i.kind, i.group]).sort(),
-    [['leave', 'Đơn vắng mặt'], ['onsite', 'Địa điểm làm việc'], ['ot', 'Đơn sửa công'], ['profile', 'Đơn nhân sự'], ['resignation', 'Đơn nhân sự']],
+    [['leave', 'Đơn vắng mặt'], ['onsite', 'Địa điểm làm việc'], ['ot', 'Đơn chấm công'], ['profile', 'Đơn nhân sự'], ['resignation', 'Đơn nhân sự']],
   );
   for (const item of items) assert.match(item.path, new RegExp(`/${item.id}$`));
   const of = (kind: string) => items.find((i) => i.kind === kind)!;
@@ -64,7 +64,7 @@ test('phạm vi và quyền xem giữ như từng loại đơn', async () => {
   assert.equal(withoutOt.length, 4);
 });
 
-test('khoảng ngày: đơn nghỉ quá 365 ngày và OT quá 120 ngày không còn trong danh sách', async () => {
+test('khoảng ngày: đơn nghỉ quá 365 ngày và làm thêm giờ quá 120 ngày không còn trong danh sách', async () => {
   setClock('2029-01-01 09:00:00');
   const kinds = (await listOf('staff@test.vn')).map((i) => i.kind);
   assert.equal(kinds.includes('leave'), false);
@@ -73,7 +73,7 @@ test('khoảng ngày: đơn nghỉ quá 365 ngày và OT quá 120 ngày không c
   setClock('2026-12-14 09:00:00');
 });
 
-test('sang năm mới: đơn sửa công cuối năm cũ còn chờ duyệt và đơn đặt trước cho năm sau đều còn trong danh sách', async () => {
+test('sang năm mới: đơn chấm công cuối năm cũ còn chờ duyệt và đơn đặt trước cho năm sau đều còn trong danh sách', async () => {
   setClock('2026-12-30 09:00:00');
   const [shift] = await c.modules.att.api.effectiveShifts(f.staff.id, '2026-12-29');
   await sendAdjustment(c, await staff(), { date: '2026-12-29', shiftId: shift.id, kind: 'IN', checkIn: '08:00', reason: 'Quên chấm' });

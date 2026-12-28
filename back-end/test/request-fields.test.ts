@@ -127,7 +127,7 @@ test('Cấp duyệt theo số tiền lấy từ trường tiền của đơn', a
   assert.equal(await levels('2026-12-24'), 2);
 });
 
-test('File đính kèm trong trường: chỉ người gửi và người xem được đơn mở được; không gắn được file của người khác', async () => {
+test('Tệp đính kèm trong trường: chỉ người gửi và người xem được đơn mở được; không gắn được tệp của người khác', async () => {
   const type = await onsiteType('CTD', 'Công tác D');
   const fileId = await upload('staff@test.vn');
   await expectCode('FORBIDDEN', () => readFile('other@test.vn', fileId));
@@ -168,7 +168,7 @@ test('Loại nghỉ cũng khai được trường riêng', async () => {
   assert.deepEqual((await lvo().leaves.trail(await manager(), row.id)).fields.map((v) => v.text), ['Giao cho Bình']);
 });
 
-test('Đơn sửa công và xin nghỉ việc dùng trường của loại hệ thống khi người gửi không chọn loại', async () => {
+test('Đơn chấm công và xin nghỉ việc dùng trường của loại hệ thống khi người gửi không chọn loại', async () => {
   const system = async (base: 'ot' | 'resignation') => (await core().workflows.listTypes()).find((t) => t.base === base && t.isSystem)!;
   // OT và xin nghỉ việc dùng form: thêm trường Mã dự án bắt buộc vào phiên bản mới.
   const withProject = async (base: 'ot' | 'resignation') => {
@@ -221,7 +221,7 @@ test('Loại đi muộn do HR tạo: tên loại làm tiêu đề, loại và s�
   assert.match(pick(center, (r) => r.kind, system.id).when, /^18\/12\/2026, ca /);
 });
 
-test('Sửa yêu cầu Onsite đang chờ: form theo phiên bản lúc gửi, có giá trị cũ; sửa được cả trường HR thêm, kiểm tra như khi gửi', async () => {
+test('Sửa đơn công tác đang chờ: biểu mẫu theo phiên bản lúc gửi, có giá trị cũ; sửa được cả trường HR thêm, kiểm tra như khi gửi', async () => {
   const type = await onsiteType('CTS', 'Công tác sửa');
   const request = await trip(type.id, '2027-01-06', { contact: '0901', vehicle: 'Ô tô' });
   // HR đổi form sau khi gửi: hộp sửa vẫn theo phiên bản lúc gửi.

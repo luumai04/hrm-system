@@ -168,7 +168,7 @@ test('Duyệt đơn của người mình quản lý trực tiếp như một Man
   assert.equal((await lvo().leaves.approve(await board(), leave.id))?.status, 'APPROVED');
 });
 
-test('Nhu cầu tuyển dụng: sau khi người tạo xác nhận, HR và Ban giám đốc cùng được báo, ai duyệt trước cũng được', async () => {
+test('Yêu cầu tuyển dụng: sau khi người tạo xác nhận, HR và Ban giám đốc cùng được báo, ai duyệt trước cũng được', async () => {
   const input = { departmentId: f.department.id, positionId: f.position.id, quantity: 2, reason: 'NEW' as const, replacedEmployeeId: null, neededBy: '2027-01-15', summary: 'Tuyển thêm lập trình viên', description: 'Viết API', requirements: 'Biết Node.js', benefits: 'Thưởng quý' };
   const criteria = [{ name: 'Node.js', groupName: 'Kỹ năng chuyên môn', level: 'Từ 2 năm', weight: 100, kind: 'REQUIRED' as const, interviewOnly: false }];
   const confirmed = async () => {
@@ -180,15 +180,15 @@ test('Nhu cầu tuyển dụng: sau khi người tạo xác nhận, HR và Ban g
   };
   const first = (await confirmed())!;
   assert.deepEqual([first.status, first.subStatus], ['PENDING', null]);
-  assert.ok((await titlesFor('board@test.vn')).includes(`Nhu cầu ${first.code} chờ bạn duyệt`));
-  assert.ok((await titlesFor('hr@test.vn')).includes(`Nhu cầu ${first.code} chờ bạn duyệt`));
+  assert.ok((await titlesFor('board@test.vn')).includes(`Yêu cầu tuyển dụng ${first.code} chờ bạn duyệt`));
+  assert.ok((await titlesFor('hr@test.vn')).includes(`Yêu cầu tuyển dụng ${first.code} chờ bạn duyệt`));
   assert.ok((await c.modules.home.services.home.inbox(await board())).some((i) => i.type === 'hiring-request'));
   assert.equal((await rec().hiring.approveRequest(await board(), first.id))?.status, 'APPROVED');
   const second = (await confirmed())!;
   assert.equal((await rec().hiring.approveRequest(await hr(), second.id))?.status, 'APPROVED');
 });
 
-test('Tổng quan điều hành: chỉ số khớp bảng công, quân số và hợp đồng; so với kỳ trước; phòng ban cộng lại bằng toàn công ty', async () => {
+test('Tổng quan điều hành: chỉ số khớp bảng công, số nhân sự và hợp đồng; so với kỳ trước; phòng ban cộng lại bằng toàn công ty', async () => {
   const newcomer = await f.person('newcomer@test.vn', 'EMPLOYEE', { joinDate: '2026-11-01', employeeType: 'PROBATION' });
   await core().contracts.create(await hr(), { employeeId: f.manager.id, number: 'HD-SAP-HET', type: 'FIXED_TERM', signedDate: '2026-01-01', startDate: '2026-01-01', endDate: '2026-11-20', note: null });
   await core().contracts.create(await hr(), { employeeId: newcomer.id, number: 'HD-90-NGAY', type: 'PROBATION', signedDate: '2026-11-01', startDate: '2026-11-01', endDate: '2026-12-20', note: null });

@@ -282,9 +282,9 @@ export function createCandidateService({ events }: { events: EventBus }) {
   // Tag kết quả ở giai đoạn Sàng lọc do HR tự đặt; ở giai đoạn Phỏng vấn lấy theo kết quả vòng (chốt 13/12/2026).
   async function setOutcome(actor: Actor, applicationId: number, outcome: Outcome | null) {
     const application = (await repo.findApplication(applicationId)) ?? notFound('Hồ sơ');
-    if (application.stage !== 'SCREENING') fail('VALIDATION', 'Chỉ đặt tag kết quả bằng tay ở giai đoạn Sàng lọc. Ở giai đoạn Phỏng vấn, tag lấy theo kết quả vòng phỏng vấn.');
+    if (application.stage !== 'SCREENING') fail('VALIDATION', 'Chỉ đặt kết quả sàng lọc bằng tay ở giai đoạn Sàng lọc. Ở giai đoạn Phỏng vấn, kết quả lấy theo kết quả vòng phỏng vấn.');
     await repo.updateApplication(applicationId, { outcome });
-    await audit(actor, 'Đặt tag kết quả', 'rec.candidate', applicationId, application.outcome, outcome);
+    await audit(actor, 'Đặt kết quả sàng lọc', 'rec.candidate', applicationId, application.outcome, outcome);
     return repo.findApplication(applicationId);
   }
 

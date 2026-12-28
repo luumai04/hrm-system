@@ -30,14 +30,14 @@ const rated = (items: RecScorecardItem[]) => items.flatMap((i) => (i.score !== n
 
 const TEMPLATES = 'Mẫu thư gửi ứng viên';
 const TEMPLATE_HELP = 'Viết {tên biến} để chèn thông tin, vd. {vi_tri}';
-const INVITE_BODY = ['Chào {ung_vien},', '', '{cong_ty} trân trọng mời bạn tham dự {vong} cho vị trí {vi_tri}.', '', 'Thời gian: {thoi_gian}', 'Hình thức: {hinh_thuc}', 'Địa điểm hoặc link: {dia_diem}', '', 'Lịch hẹn đính kèm thư này, bạn có thể thêm vào lịch của mình. Vui lòng trả lời thư để xác nhận tham dự.', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
-const OFFER_BODY = ['Chào {ung_vien},', '', 'Cảm ơn bạn đã dành thời gian tham gia tuyển dụng tại {cong_ty}. Chúng tôi vui mừng mời bạn nhận vị trí {vi_tri}.', '', 'Ngày nhận việc: {ngay_nhan_viec}', 'Nơi làm việc: {noi_lam_viec}', 'Hợp đồng đầu tiên: {loai_hop_dong}', 'Lương chính thức: {luong}', '{luong_thu_viec}', '{ghi_chu}', '', 'Bạn vui lòng xác nhận nhận việc hoặc từ chối trước ngày {han_phan_hoi} tại đường link sau:', '{link_phan_hoi}', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
+const INVITE_BODY = ['Chào {ung_vien},', '', '{cong_ty} trân trọng mời bạn tham dự {vong} cho vị trí {vi_tri}.', '', 'Thời gian: {thoi_gian}', 'Hình thức: {hinh_thuc}', 'Địa điểm hoặc đường dẫn: {dia_diem}', '', 'Lịch hẹn đính kèm thư này, bạn có thể thêm vào lịch của mình. Vui lòng trả lời thư để xác nhận tham dự.', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
+const OFFER_BODY = ['Chào {ung_vien},', '', 'Cảm ơn bạn đã dành thời gian tham gia tuyển dụng tại {cong_ty}. Chúng tôi vui mừng mời bạn nhận vị trí {vi_tri}.', '', 'Ngày vào làm: {ngay_nhan_viec}', 'Nơi làm việc: {noi_lam_viec}', 'Hợp đồng đầu tiên: {loai_hop_dong}', 'Lương chính thức: {luong}', '{luong_thu_viec}', '{ghi_chu}', '', 'Bạn vui lòng xác nhận nhận việc hoặc từ chối trước ngày {han_phan_hoi} tại đường dẫn sau:', '{link_phan_hoi}', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
 const REJECT_BODY = ['Chào {ung_vien},', '', 'Cảm ơn bạn đã dành thời gian ứng tuyển vị trí {vi_tri} tại {cong_ty}.', '', 'Sau khi cân nhắc, chúng tôi rất tiếc chưa thể mời bạn đi tiếp ở đợt tuyển này. Chúc bạn sớm tìm được công việc phù hợp.', '', 'Trân trọng,', '{nguoi_gui}', '{cong_ty}'].join('\n');
 
 defineSettings('rec', [
   { key: 'rec.sources', label: 'Danh sách nguồn ứng viên', type: 'list', default: ['Website công ty', 'Giới thiệu nội bộ', 'LinkedIn', 'Trang tuyển dụng', 'Khác'] },
   { key: 'rec.criteria_groups', label: 'Nhóm tiêu chí', type: 'list', default: ['Kinh nghiệm', 'Kỹ năng chuyên môn', 'Học vấn', 'Ngoại ngữ', 'Kỹ năng mềm'] },
-  { key: 'rec.reject_reasons', label: 'Lý do loại ứng viên', type: 'list', default: ['Không đạt yêu cầu bắt buộc', 'Không đạt phỏng vấn', 'Không phù hợp văn hóa', 'Đã tuyển đủ', 'Công ty thu hồi offer', 'Khác'] },
+  { key: 'rec.reject_reasons', label: 'Lý do không trúng tuyển', type: 'list', default: ['Không đạt yêu cầu bắt buộc', 'Không đạt phỏng vấn', 'Không phù hợp văn hóa', 'Đã tuyển đủ', 'Công ty thu hồi thư mời nhận việc', 'Khác'] },
   { key: 'rec.retention_months', label: 'Thời gian lưu dữ liệu ứng viên không trúng tuyển', type: 'number', min: 6, max: 60, default: 24, unit: 'tháng' },
   { key: 'rec.scorecard_hours', label: 'Hạn nhập đánh giá sau phỏng vấn', type: 'number', min: 4, max: 168, default: 24, unit: 'giờ' },
   { key: 'rec.reminder_minutes', label: 'Nhắc lịch phỏng vấn trước', type: 'number', min: 15, max: 1440, default: 60, unit: 'phút' },

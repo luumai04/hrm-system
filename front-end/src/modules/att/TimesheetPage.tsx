@@ -49,7 +49,7 @@ interface Preview {
   confirmation: { opened: boolean; total: number; counts: Record<'CONFIRMED' | 'FEEDBACK' | 'WAITING' | 'AUTO', number>; openFeedback: number };
 }
 
-const HEADERS = ['Chuẩn', 'Làm việc', 'Lễ', 'Nghỉ có lương', 'Không lương', 'Thực tế', 'Muộn', 'Sớm', 'Thiếu', 'Vắng', 'OT (giờ)'];
+const HEADERS = ['Chuẩn', 'Làm việc', 'Lễ', 'Nghỉ có lương', 'Không lương', 'Thực tế', 'Muộn', 'Sớm', 'Thiếu', 'Vắng', 'Làm thêm (giờ)'];
 
 type View = MatrixMode | 'SUMMARY';
 const VIEWS = [
@@ -98,7 +98,7 @@ function TimesheetDay({ employeeId, date, onClose }: { employeeId: number; date:
         busy={edit.isPending}
         initial={{ field: 'WORK' }}
         fields={[
-          { name: 'field', label: 'Ô', type: 'select', required: true, options: [{ value: 'WORK', label: 'Công ngày' }, { value: 'OT', label: 'OT (giờ)' }] },
+          { name: 'field', label: 'Ô', type: 'select', required: true, options: [{ value: 'WORK', label: 'Công ngày' }, { value: 'OT', label: 'Làm thêm (giờ)' }] },
           { name: 'value', label: 'Giá trị mới', type: 'number', step: '0.01', required: true },
           { name: 'reason', label: 'Lý do', type: 'textarea', required: true },
         ]}
@@ -198,7 +198,7 @@ export function TimesheetPage() {
   const preview = useFetch<Preview>(closing && period ? `/att/periods/${period.id}/preview` : null);
   const refresh = ['/att', '/lvo', '/home'];
   const close = useAction(() => api.post(`/att/periods/${period?.id}/close`), { refresh, success: 'Đã chốt kỳ công.', onDone: () => setClosing(false) });
-  const reopen = useAction((reason: string) => api.post(`/att/periods/${period?.id}/reopen`, { reason }), { refresh, success: 'Đã mở chốt kỳ công.', onDone: () => setReopening(false) });
+  const reopen = useAction((reason: string) => api.post(`/att/periods/${period?.id}/reopen`, { reason }), { refresh, success: 'Đã mở lại kỳ công.', onDone: () => setReopening(false) });
 
   // Dữ liệu cả kỳ đã có sẵn nên lọc ngay tại chỗ: gõ tới đâu ra tới đó, bảng không nháy và không gọi API mỗi ký tự.
   const keyword = fold(q.trim());
@@ -223,14 +223,14 @@ export function TimesheetPage() {
               <Button variant="outline" onClick={() => setReviewing(true)}>{period.confirmOpenedAt ? 'Theo dõi xác nhận' : 'Mở xác nhận bảng công'}</Button>
             ) : null}
             {can('att.closing', 'update') && period?.status === 'OPEN' ? <Button onClick={() => setClosing(true)}>Chốt kỳ</Button> : null}
-            {can('att.closing', 'update') && period?.status === 'CLOSED' ? <Button variant="outline" onClick={() => setReopening(true)}>Mở chốt</Button> : null}
+            {can('att.closing', 'update') && period?.status === 'CLOSED' ? <Button variant="outline" onClick={() => setReopening(true)}>Mở lại</Button> : null}
           </>
         }
       />
       <div className="mb-3 flex flex-wrap gap-2">
         <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder="Kỳ hiện tại" className="w-60" />
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" />
-        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi hình thức" />
+        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi loại hình" />
         <Input className="h-8 w-full sm:w-60" placeholder="Tìm theo tên, mã" aria-label="Tìm nhân viên" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="sm:ml-auto"><ViewSwitch value={view} onChange={(value) => setView(value as View)} options={VIEWS} /></div>
       </div>
@@ -241,7 +241,7 @@ export function TimesheetPage() {
             { label: 'Công thực tế', value: sum((r) => r.actual), note: 'toàn thời gian', icon: UserCheck, tone: 'good' },
             ...(rows.some((r) => r.workType === 'PART_TIME') ? [{ label: 'Ca bán thời gian', value: sum((r) => r.workedShifts), note: `/ ${sum((r) => r.standardShifts)} ca chuẩn`, icon: Hash, tone: 'off' as const }] : []),
             { label: 'Thiếu chấm công', value: sum((r) => r.missing), note: 'ca', icon: UserX, tone: 'bad' },
-            { label: 'OT', value: sum((r) => r.ot.WORKDAY + r.ot.WEEKEND + r.ot.HOLIDAY), note: 'giờ', icon: Timer, tone: 'off' },
+            { label: 'Làm thêm giờ', value: sum((r) => r.ot.WORKDAY + r.ot.WEEKEND + r.ot.HOLIDAY), note: 'giờ', icon: Timer, tone: 'off' },
           ]}
         />
         <Panel className="p-0">
@@ -294,7 +294,7 @@ export function TimesheetPage() {
           onPickDay={(employeeId, date) => setPicked({ employeeId, date })}
         />
       ) : null}
-      <ReasonDialog open={reopening} onOpenChange={setReopening} title="Mở chốt kỳ công" submitLabel="Mở chốt" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
+      <ReasonDialog open={reopening} onOpenChange={setReopening} title="Mở lại kỳ công" submitLabel="Mở lại" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
     </>
   );
 }

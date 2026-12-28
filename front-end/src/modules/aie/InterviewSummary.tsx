@@ -31,7 +31,7 @@ export function InterviewSummary({ applicationId, interviews }: { applicationId:
   const [scope, setScope] = useState('');
   const path = `/aie/applications/${applicationId}/interview-summary`;
   const query = useFetch<SummaryData>(path, { interviewId: scope });
-  const generate = useAction(() => api.post(path, { interviewId: scope ? Number(scope) : null }), { refresh: path, success: 'Đã tổng hợp phiếu phỏng vấn.' });
+  const generate = useAction(() => api.post(path, { interviewId: scope ? Number(scope) : null }), { refresh: path, success: 'Đã tổng hợp phiếu đánh giá phỏng vấn.' });
   const data = query.data;
 
   return (
@@ -52,7 +52,7 @@ export function InterviewSummary({ applicationId, interviews }: { applicationId:
         {(d) => (
           <div className="space-y-4">
             {!d.summary ? (
-              <p className="text-muted-foreground">{d.blind ? 'Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Tổng hợp hiện sau khi bạn nộp phiếu.' : d.available ? `Có ${d.available} phiếu đã nộp.` : 'Chưa có phiếu đánh giá nào đã nộp.'}</p>
+              <p className="text-muted-foreground">{d.blind ? 'Bạn còn phiếu đánh giá phỏng vấn chưa nộp ở hồ sơ này. Tổng hợp hiện sau khi bạn nộp phiếu.' : d.available ? `Có ${d.available} phiếu đã nộp.` : 'Chưa có phiếu đánh giá phỏng vấn nào đã nộp.'}</p>
             ) : (
               <>
                 {d.summary.stale ? <p role="status" className="tone-warn rounded-lg px-3 py-2 text-xs">Có phiếu mới nộp hoặc được mở lại sau lần tổng hợp này.</p> : null}

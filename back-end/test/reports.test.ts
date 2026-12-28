@@ -52,7 +52,7 @@ after(async () => {
   await closeDb();
 });
 
-test('Quyền xem: nhân sự chỉ HR, Ban giám đốc và Admin; chấm công và phép thêm Manager (team); Employee không có', async () => {
+test('Quyền xem: nhân sự chỉ HR, Ban giám đốc và Admin; chấm công và phép thêm Manager (nhân viên dưới quyền); Employee không có', async () => {
   const grants = async (key: string) => ({
     hr: has(await hr(), key),
     board: has(await board(), key),
@@ -67,7 +67,7 @@ test('Quyền xem: nhân sự chỉ HR, Ban giám đốc và Admin; chấm công
   assert.equal((await board()).perms['att.report'].scope, 'ALL');
 });
 
-test('Công thức: tỷ lệ nghỉ việc theo quân số bình quân, thâm niên chia nhóm, OT so với giới hạn', () => {
+test('Công thức: tỷ lệ nghỉ việc theo số nhân sự bình quân, thâm niên chia nhóm, làm thêm giờ so với giới hạn', () => {
   assert.equal(turnoverRate(2, 18, 22), 10);
   assert.equal(turnoverRate(1, 0, 0), null);
   assert.deepEqual(['2026-06-01', '2025-01-01', '2023-01-01', '2020-01-01'].map((d) => tenureBand(d, '2026-11-18')), [...TENURE_BANDS]);
@@ -136,7 +136,7 @@ test('Nhân sự: hợp đồng và thử việc sắp hết hạn trong 90 ngà
   assert.equal(report.expiring[1].daysLeft, 29);
 });
 
-test('Chấm công và OT: mỗi người một dòng, công theo loại đơn, OT duyệt và thực tế, cảnh báo lũy kế so với giới hạn', async () => {
+test('Chấm công và làm thêm giờ: mỗi người một dòng, công theo loại đơn, làm thêm đã duyệt và thực tế, cảnh báo lũy kế so với giới hạn', async () => {
   // Thứ 2 đủ công; thứ 3 đi muộn ca sáng; thứ 4 nghỉ không lương đã duyệt; thứ 5 và 6 vắng.
   const leave = await lvo().leaves.createDefault(await staff(), { typeId: (await lvo().leaves.types()).find((t) => t.code === 'KL')!.id, fromDate: '2026-11-04', toDate: '2026-11-04', firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc gia đình riêng tư' });
   await lvo().leaves.approve(await manager(), leave.id);
@@ -186,7 +186,7 @@ test('Chấm công và OT: mỗi người một dòng, công theo loại đơn, 
   assert.ok(Buffer.isBuffer(file) && file.length > 500);
 });
 
-test('Chấm công và OT: Manager chỉ thấy team, Ban giám đốc thấy cả công ty, Employee không có quyền', async () => {
+test('Chấm công và làm thêm giờ: Manager chỉ thấy nhân viên dưới quyền, Ban giám đốc thấy cả công ty, Employee không có quyền', async () => {
   const filter = { from: '2026-11-01', to: '2026-11-08' };
   const ids = async (actor: Awaited<ReturnType<typeof hr>>) => (await att().periodReport.report(actor, filter)).people.map((p) => p.employeeId).sort();
   assert.deepEqual(await ids(await manager()), [f.manager.id, f.staff.id].sort());
@@ -196,7 +196,7 @@ test('Chấm công và OT: Manager chỉ thấy team, Ban giám đốc thấy c�
   assert.deepEqual(onlyKd.people.map((p) => p.departmentName), [sales.name]);
 });
 
-test('Phép và vắng mặt: số dư từng người, phép chuyển năm sắp hết hạn, ngày nghỉ theo tháng và loại đơn; đào tạo, Onsite tách mục làm việc ngoài văn phòng', async () => {
+test('Phép và vắng mặt: số dư từng người, phép năm trước chuyển sang sắp hết hạn, ngày nghỉ theo tháng và loại đơn; đào tạo, công tác tách mục làm việc ngoài văn phòng', async () => {
   const balance = await lvo().balance.ensureBalance(f.staff.id, 2026);
   await leaveRepo.updateBalance(balance.id, { carry: 3, carryExpiry: '2026-11-20' });
   const training = (await lvo().leaves.types()).find((t) => t.code === 'DT')!;
@@ -229,7 +229,7 @@ test('Phép và vắng mặt: số dư từng người, phép chuyển năm sắ
   assert.ok(nov.every((r) => r.employee.includes(f.staff.code)));
 });
 
-test('Phép và vắng mặt: Manager chỉ thấy team, lọc phòng ban, Onsite không tính ngày nghỉ hằng tuần', async () => {
+test('Phép và vắng mặt: Manager chỉ thấy nhân viên dưới quyền, lọc phòng ban, công tác không tính ngày nghỉ hằng tuần', async () => {
   await onsiteRepo.insertOnsite({ code: 'ON-REPORT-2', employeeId: f.hr.id, kind: 'CONFERENCE', title: 'Hội nghị', locationId, fromDate: '2026-11-06', toDate: '2026-11-09', purpose: 'Hội nghị', status: 'APPROVED' }, [f.hr.id]);
   const all = await lvo().leaveReport.report(await hr(), 2026);
   // 06/11 (thứ 6) và 09/11 (thứ 2) là 2 ngày làm việc; 07, 08/11 là cuối tuần.

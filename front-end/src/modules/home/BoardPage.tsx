@@ -63,7 +63,7 @@ function Indicators({ data }: { data: BoardData }) {
     { label: 'Tỷ lệ nghỉ việc', value: pct(c.turnoverRate), note: <Delta value={c.turnoverRate} before={b.turnoverRate} better="down" unit="%" /> },
     { label: 'Công / định mức', value: pct(c.workRate), note: <Delta value={c.workRate} before={b.workRate} better="up" unit="%" /> },
     { label: 'Tỷ lệ vắng', value: pct(c.absenceRate), note: <Delta value={c.absenceRate} before={b.absenceRate} better="down" unit="%" /> },
-    { label: 'OT bình quân (giờ/người)', value: hours(c.otPerPerson), note: <Delta value={c.otPerPerson} before={b.otPerPerson} better="none" unit="" /> },
+    { label: 'Làm thêm bình quân (giờ/người)', value: hours(c.otPerPerson), note: <Delta value={c.otPerPerson} before={b.otPerPerson} better="none" unit="" /> },
     { label: 'Vị trí đang mở', value: c.openJobs, note: 'hiện tại' },
     { label: 'Hợp đồng hết hạn trong 90 ngày', value: c.contractsExpiring, note: data.expiredContracts ? `và ${data.expiredContracts} đã hết hạn chưa ký mới` : 'hiện tại' },
     { label: 'Đơn chờ duyệt quá hạn', value: c.overdue, note: `quá 2 ngày làm việc, ${data.pending} đơn đang chờ` },
@@ -88,7 +88,7 @@ const COLUMNS: { header: string; cell: (d: Figures) => string | number }[] = [
   { header: 'Nhân sự', cell: (d) => d.headcount },
   { header: 'Tỷ lệ nghỉ việc', cell: (d) => pct(d.turnoverRate) },
   { header: 'Công / định mức', cell: (d) => pct(d.workRate) },
-  { header: 'OT bình quân (giờ)', cell: (d) => hours(d.otPerPerson) },
+  { header: 'Làm thêm bình quân (giờ)', cell: (d) => hours(d.otPerPerson) },
   { header: 'Tỷ lệ vắng', cell: (d) => pct(d.absenceRate) },
   { header: 'Vị trí mở', cell: (d) => d.openJobs },
   { header: 'HĐ hết hạn ≤ 90 ngày', cell: (d) => d.contractsExpiring },
@@ -104,7 +104,7 @@ const FIGURES: Measure<DepartmentRow>[] = [
   { key: 'headcount', label: 'Nhân sự', unit: 'người', digits: 0, value: pick('headcount') },
   { key: 'turnoverRate', label: 'Tỷ lệ nghỉ việc', unit: '%', digits: 1, value: pick('turnoverRate') },
   { key: 'workRate', label: 'Công / định mức', unit: '%', digits: 1, value: pick('workRate') },
-  { key: 'otPerPerson', label: 'OT bình quân', unit: 'giờ/người', digits: 1, value: pick('otPerPerson') },
+  { key: 'otPerPerson', label: 'Làm thêm bình quân', unit: 'giờ/người', digits: 1, value: pick('otPerPerson') },
   { key: 'absenceRate', label: 'Tỷ lệ vắng', unit: '%', digits: 1, value: pick('absenceRate') },
   { key: 'openJobs', label: 'Vị trí đang mở', digits: 0, value: pick('openJobs') },
   { key: 'contractsExpiring', label: 'Hợp đồng hết hạn ≤ 90 ngày', digits: 0, value: pick('contractsExpiring') },
@@ -212,8 +212,8 @@ function BoardDetails({ data }: { data: BoardData }) {
         <span>
           {data.running
             ? data.through
-              ? `Kỳ đang chạy: công và OT tính từ đầu kỳ đến hết ${fmtDate(data.through)}, so với cùng số ngày đầu kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`
-              : 'Kỳ vừa bắt đầu, chưa có số công. Công và OT sẽ có từ ngày mai.'
+              ? `Kỳ đang chạy: công và làm thêm giờ tính từ đầu kỳ đến hết ${fmtDate(data.through)}, so với cùng số ngày đầu kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`
+              : 'Kỳ vừa bắt đầu, chưa có số công. Công và làm thêm giờ sẽ có từ ngày mai.'
             : `So với kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`}{' '}
           Vắng gồm vắng không phép, nghỉ không lương và nghỉ phép có lương; loại đơn tính là đi làm (làm việc từ xa, đào tạo, hội nghị) không tính là vắng. Vị trí đang mở, hợp đồng và đơn quá hạn là tình trạng hiện tại nên không có số kỳ trước.
         </span>

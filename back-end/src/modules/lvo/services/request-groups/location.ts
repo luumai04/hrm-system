@@ -12,7 +12,7 @@ export function createLocationRequests({ onsite }: { onsite: Pick<OnsiteService,
         ...trips.map(({ onsite: r, employeeName, locationName }) =>
           requestRow('onsite', r, {
             code: r.code,
-            title: `Onsite: ${r.title}`,
+            title: `Công tác: ${r.title}`,
             employeeName,
             dates: daysCovered(r.fromDate, r.toDate),
             when: `${rangeText(r.fromDate, r.toDate)}, ${locationName}`,

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { ACCOUNTS, login } from './helpers';
 
 test.describe('Tổng quan theo vai trò', () => {
-  test('HR: số Đi muộn trên biểu đồ khớp danh sách ai vắng; lối tắt Thêm nhân viên mở thẳng form', async ({ page }) => {
+  test('HR: số Đi muộn trên biểu đồ khớp danh sách ai vắng; lối tắt Thêm nhân viên mở thẳng biểu mẫu', async ({ page }) => {
     await login(page, ACCOUNTS.hr);
     await expect(page.getByRole('region', { name: 'Số liệu nhân sự' }).getByRole('link')).toHaveCount(4);
     const panel = page.locator('section', { has: page.getByRole('heading', { name: 'Tình hình chấm công' }) });

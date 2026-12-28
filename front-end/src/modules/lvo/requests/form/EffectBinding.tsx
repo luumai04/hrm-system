@@ -33,7 +33,7 @@ export function EffectBinding({ spec, form, binding, effectConfig, onChange }: P
   return (
     <section className="space-y-4" aria-label="Liên kết trường với tính năng">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground max-w-prose text-xs">Mỗi tham số là thông tin mà tính năng của đơn này cần. Chọn trường trên form cung cấp thông tin đó. Tham số có dấu * bắt buộc phải gắn.</p>
+        <p className="text-muted-foreground max-w-prose text-xs">Mỗi tham số là thông tin mà tính năng của đơn này cần. Chọn trường trên biểu mẫu cung cấp thông tin đó. Tham số có dấu * bắt buộc phải gắn.</p>
         <Button type="button" size="sm" variant="outline" onClick={() => set({ binding: suggestBinding(form, spec, binding) })}>
           <Wand2 />Gợi ý tự gắn
         </Button>
@@ -70,7 +70,7 @@ export function EffectBinding({ spec, form, binding, effectConfig, onChange }: P
                     ))}
                   </SelectContent>
                 </Select>
-                {!options.length && !key ? <p className="text-muted-foreground text-xs">Form chưa có trường phù hợp. Thêm trường kiểu {param.types.map((t) => FIELD_TYPE_LABELS[t]).join(' hoặc ')} ở bước dựng form.</p> : null}
+                {!options.length && !key ? <p className="text-muted-foreground text-xs">Biểu mẫu chưa có trường phù hợp. Thêm trường kiểu {param.types.map((t) => FIELD_TYPE_LABELS[t]).join(' hoặc ')} ở bước dựng biểu mẫu.</p> : null}
                 {problems.map((p) => (
                   <p key={p.message} role="alert" className="text-destructive text-xs">{p.message}</p>
                 ))}

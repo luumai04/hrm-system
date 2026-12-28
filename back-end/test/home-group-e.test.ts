@@ -43,7 +43,7 @@ after(async () => {
   await closeDb();
 });
 
-test('SHR-04: chuỗi ngày đi làm liền, ngưỡng OT theo phần trăm giới hạn, phép năm trước sắp hết hạn', () => {
+test('SHR-04: chuỗi ngày đi làm liền, ngưỡng làm thêm giờ theo phần trăm giới hạn, phép năm trước sắp hết hạn', () => {
   const dates = new Set(['2026-11-03', '2026-11-04', '2026-11-05']);
   assert.deepEqual(workStreak(dates, '2026-11-05'), { length: 3, start: '2026-11-03' });
   assert.deepEqual(workStreak(dates, '2026-11-06'), { length: 3, start: '2026-11-03' });
@@ -61,7 +61,7 @@ test('SHR-04: chuỗi ngày đi làm liền, ngưỡng OT theo phần trăm gi�
   assert.deepEqual(
     alerts.map((a) => [a.employeeId, a.kind, a.text]),
     [
-      [1, 'OT_MONTH', 'OT tháng này 32/40 giờ'],
+      [1, 'OT_MONTH', 'Làm thêm tháng này 32/40 giờ'],
       [2, 'STREAK', 'Đã làm 3 ngày liền không nghỉ'],
       [1, 'CARRY', 'Còn 2.5 ngày phép năm trước, hết hạn 30/11/2026'],
     ],
@@ -196,7 +196,7 @@ test('Trang Tổng quan của HR và System Admin', async () => {
   assert.ok(admin.audit.length > 0);
 });
 
-test('HOME-01: tin đính kèm ảnh, PDF, Word, Excel; tối đa 5 file mỗi file 10 MB; chỉ người nhận mở được file; gỡ tin xóa file', async () => {
+test('HOME-01: tin đính kèm ảnh, PDF, Word, Excel; tối đa 5 tệp mỗi tệp 10 MB; chỉ người nhận mở được tệp; gỡ tin xóa tệp', async () => {
   const file = (name: string, mimetype: string, size = 1024) => ({ buffer: Buffer.alloc(size, 1), originalname: name, mimetype, size }) as Express.Multer.File;
   const photo = file('su-kien.jpg', 'image/jpeg');
   const rules = file('quy-che.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');

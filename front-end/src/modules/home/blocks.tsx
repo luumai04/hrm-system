@@ -68,7 +68,7 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
           <p className="text-sm break-words whitespace-pre-line"><LinkedText text={item.body} /></p>
           <Attachments files={compact ? item.files.filter((f) => f.mime.startsWith('image/')).slice(0, 1) : item.files} />
           {item.link ? <Link className="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium hover:underline" to={item.link}>Xem văn bản <ChevronRight aria-hidden className="size-4" /></Link> : null}
-          {compact && item.files.length > 1 ? <Link className="text-primary mt-1 inline-block text-xs hover:underline" to="/bang-tin">Xem đủ {item.files.length} file ở Bảng tin</Link> : null}
+          {compact && item.files.length > 1 ? <Link className="text-primary mt-1 inline-block text-xs hover:underline" to="/bang-tin">Xem đủ {item.files.length} tệp ở Bảng tin</Link> : null}
         </div>
       ) : null}
       {actions ? <div className="mt-1 ml-5 flex flex-wrap gap-2">{actions}</div> : null}
@@ -155,7 +155,7 @@ const ABSENT_GROUPS: { key: AbsentGroup; label: string; tone: 'off' | 'info' | '
   { key: 'notIn', label: 'Chưa chấm công', tone: 'bad' },
   { key: 'late', label: 'Đi muộn', tone: 'warn' },
   { key: 'leave', label: 'Nghỉ', tone: 'off' },
-  { key: 'onsite', label: 'Onsite', tone: 'info' },
+  { key: 'onsite', label: 'Công tác', tone: 'info' },
   { key: 'away', label: 'Làm ngoài văn phòng', tone: 'info' },
 ];
 
@@ -328,7 +328,7 @@ export function HrFigures() {
 function hrTaskList(t: HrTasks): Task[] {
   const contracts = [t.contractsExpiring ? `${t.contractsExpiring} sắp hết hạn` : '', t.contractsExpired ? `${t.contractsExpired} đã hết hạn chưa ký mới` : ''].filter(Boolean);
   return [
-    ...(t.resignationsWaiting ? [{ title: `${t.resignationsWaiting} đơn xin nghỉ việc đã duyệt`, detail: 'Chờ HR cho nghỉ việc', to: '/don-tu?xem=tat-ca' }] : []),
+    ...(t.resignationsWaiting ? [{ title: `${t.resignationsWaiting} đơn xin nghỉ việc đã duyệt`, detail: 'Chờ HR xác nhận nghỉ việc', to: '/don-tu?xem=tat-ca' }] : []),
     ...(t.incompleteProfiles ? [{ title: `${t.incompleteProfiles} nhân viên chưa đủ hồ sơ`, detail: 'Tài khoản, hợp đồng, lịch làm việc hoặc quản lý', to: '/nhan-vien/can-hoan-tat' }] : []),
     ...(contracts.length ? [{ title: `${t.contractsExpiring + t.contractsExpired} hợp đồng cần xử lý`, detail: contracts.join(', '), to: '/hop-dong' }] : []),
     ...(t.profileRequests ? [{ title: `${t.profileRequests} đề nghị cập nhật hồ sơ`, detail: 'Chờ duyệt', to: '/nhan-vien' }] : []),

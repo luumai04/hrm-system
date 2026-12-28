@@ -18,13 +18,13 @@ describe('nút theo giai đoạn của hồ sơ', () => {
     expect(more.map((m) => m.label)).toContain('Lùi giai đoạn');
   });
 
-  it('phỏng vấn đã Đạt thì chuyển thẳng sang Đề nghị', () => {
+  it('phỏng vấn đã Đạt thì chuyển thẳng sang Mời nhận việc', () => {
     const { primary, moveTo } = run({ stage: 'INTERVIEW', outcome: 'PASS' });
     primary!.run();
     expect(moveTo).toHaveBeenCalledWith('OFFER');
   });
 
-  it('kết quả Cân nhắc thì hỏi lại trước khi sang Đề nghị', () => {
+  it('kết quả Cân nhắc thì hỏi lại trước khi sang Mời nhận việc', () => {
     const { more, open, moveTo } = run({ stage: 'INTERVIEW', outcome: 'CONSIDER' });
     more[0].run();
     expect(open).toHaveBeenCalledWith({ kind: 'consider' });

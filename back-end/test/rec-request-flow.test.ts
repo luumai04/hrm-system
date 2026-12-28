@@ -49,7 +49,7 @@ after(async () => {
   await closeDb();
 });
 
-test('Trưởng phòng tạo nhu cầu kèm JD nháp: chờ HR soạn, HR nhận thông báo; HR tạo thì duyệt ngay', async () => {
+test('Trưởng phòng tạo yêu cầu tuyển dụng kèm JD nháp: chờ HR soạn, HR nhận thông báo; HR tạo thì duyệt ngay', async () => {
   const row = await hiring().createRequest(await manager(), input(jd));
   assert.deepEqual([row.status, row.subStatus], ['PENDING', 'DRAFTING']);
   // Chưa xác nhận thì chưa vào hộp duyệt của Ban giám đốc.
@@ -71,7 +71,7 @@ test('Chỉ gửi xác nhận khi đủ 3 phần JD và bộ tiêu chí hợp l�
   assert.ok((await titlesFor('manager@test.vn')).some((t) => t.includes('xác nhận')));
 });
 
-test('Trả lại: chỉ người tạo, bắt buộc lý do, nhu cầu quay về HR soạn và HR nhận thông báo', async () => {
+test('Trả lại: chỉ người tạo, bắt buộc lý do, yêu cầu tuyển dụng quay về HR soạn và HR nhận thông báo', async () => {
   const row = await request('CONFIRMING');
   await expectCode('FORBIDDEN', async () => hiring().returnRequest(await hr(), row.id, 'Thiếu kỹ năng'));
   await expectCode('VALIDATION', async () => hiring().returnRequest(await manager(), row.id, ''));
@@ -84,7 +84,7 @@ test('Trả lại: chỉ người tạo, bắt buộc lý do, nhu cầu quay v�
   assert.equal((await hiring().submitRequest(await hr(), row.id))?.subStatus, 'CONFIRMING');
 });
 
-test('Xác nhận: chỉ người tạo; xác nhận xong nhu cầu chờ duyệt và người duyệt nhận thông báo, chưa phải đã duyệt', async () => {
+test('Xác nhận: chỉ người tạo; xác nhận xong yêu cầu tuyển dụng chờ duyệt và người duyệt nhận thông báo, chưa phải đã duyệt', async () => {
   const row = await request('CONFIRMING');
   await expectCode('FORBIDDEN', async () => hiring().confirmRequest(await hr(), row.id));
   const done = await hiring().confirmRequest(await manager(), row.id);
@@ -115,7 +115,7 @@ test('Từ chối bắt buộc lý do, người tạo nhận thông báo; chỉ 
   assert.ok((await titlesFor('manager@test.vn')).some((t) => t.includes('bị từ chối')));
 });
 
-test('Hủy nhu cầu ở mọi bước trước khi hoàn thành: người tạo hủy khi chưa duyệt, đã duyệt thì HR hủy kèm lý do', async () => {
+test('Hủy yêu cầu tuyển dụng ở mọi bước trước khi hoàn thành: người tạo hủy khi chưa duyệt, đã duyệt thì HR hủy kèm lý do', async () => {
   const row = await request('CONFIRMING');
   assert.equal((await hiring().cancelRequest(await manager(), row.id))?.status, 'CANCELLED');
   const approved = await request('APPROVED');
@@ -124,7 +124,7 @@ test('Hủy nhu cầu ở mọi bước trước khi hoàn thành: người tạ
   assert.equal((await hiring().cancelRequest(await hr(), approved.id, 'Đổi kế hoạch'))?.status, 'CANCELLED');
 });
 
-test('Mở vị trí từ nhu cầu đã duyệt: JD và tiêu chí chép sang sẵn; nhu cầu cũ chưa có JD vẫn mở như trước', async () => {
+test('Mở vị trí từ yêu cầu tuyển dụng đã duyệt: JD và tiêu chí chép sang sẵn; yêu cầu tuyển dụng cũ chưa có JD vẫn mở như trước', async () => {
   const row = await request('APPROVED');
   const job = { title: 'Lập trình viên Backend', departmentId: f.department.id, positionId: f.position.id, quantity: 1, description: null, requirements: null, benefits: null, deadline: null, ownerId: f.hr.id, requestId: row.id };
   const created = await hiring().createJob(await hr(), job);
@@ -144,7 +144,7 @@ test('Mở vị trí từ nhu cầu đã duyệt: JD và tiêu chí chép sang s
   assert.equal((await hiring().detail(await hr(), old.id)).criteria.length, 0);
 });
 
-test('Nhu cầu cho biết các vị trí đã mở từ nó và trạng thái từng vị trí, để nhìn nhu cầu là biết đang tuyển tới đâu', async () => {
+test('Yêu cầu tuyển dụng cho biết các vị trí đã mở từ nó và trạng thái từng vị trí, để nhìn yêu cầu tuyển dụng là biết đang tuyển tới đâu', async () => {
   const row = await request('APPROVED');
   assert.deepEqual((await hiring().requestDetail(await hr(), row.id)).jobs, []);
   const job = { departmentId: f.department.id, positionId: f.position.id, quantity: 1, description: null, requirements: null, benefits: null, deadline: null, ownerId: f.hr.id, requestId: row.id };
@@ -157,7 +157,7 @@ test('Nhu cầu cho biết các vị trí đã mở từ nó và trạng thái t
   assert.deepEqual(listed.jobs.map((j) => j.status), ['OPEN', 'DRAFT']);
 });
 
-test('Sửa JD hoặc tiêu chí của vị trí đã mở từ nhu cầu: người tạo nhu cầu được báo, không cần duyệt lại', async () => {
+test('Sửa JD hoặc tiêu chí của vị trí đã mở từ yêu cầu tuyển dụng: người tạo yêu cầu tuyển dụng được báo, không cần duyệt lại', async () => {
   const row = await request('APPROVED');
   const created = await hiring().createJob(await hr(), { title: 'Backend', departmentId: f.department.id, positionId: f.position.id, quantity: 1, description: null, requirements: null, benefits: null, deadline: null, ownerId: f.hr.id, requestId: row.id });
   await hiring().changeJobStatus(await hr(), created.id, 'OPEN');
@@ -169,7 +169,7 @@ test('Sửa JD hoặc tiêu chí của vị trí đã mở từ nhu cầu: ngư�
   assert.ok((await titlesFor('manager@test.vn')).at(-1)!.includes('đã sửa'));
 });
 
-test('Chi tiết nhu cầu cho biết từng người làm được gì ở bước hiện tại, kèm tên người tạo', async () => {
+test('Chi tiết yêu cầu tuyển dụng cho biết từng người làm được gì ở bước hiện tại, kèm tên người tạo', async () => {
   const flags = async (id: number, who: () => ReturnType<typeof hr>) => (await hiring().requestDetail(await who(), id)).can;
 
   const drafting = await request('DRAFTING');
@@ -191,7 +191,7 @@ test('Chi tiết nhu cầu cho biết từng người làm được gì ở bư�
   assert.equal((await flags(approved.id, hr)).edit, false);
 });
 
-test('Quy trình duyệt nhu cầu nằm ở Cấu hình > Tuyển dụng, HR sửa được người duyệt', async () => {
+test('Quy trình duyệt yêu cầu tuyển dụng nằm ở Cấu hình > Tuyển dụng, HR sửa được người duyệt', async () => {
   const { workflows } = c.modules.core.services;
   const listed = await workflows.recWorkflow('hiring-request');
   assert.deepEqual(listed.levels, [level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') }, { kind: 'ROLE', roleId: await roleIdOf('BOARD') })]);

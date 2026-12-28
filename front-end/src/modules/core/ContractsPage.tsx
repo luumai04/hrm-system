@@ -85,7 +85,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
     { name: 'startDate', label: 'Ngày hiệu lực', type: 'date', required: true },
     { name: 'endDate', label: 'Ngày hết hạn', type: 'date', required: true, when: (v) => v.type !== 'INDEFINITE' },
     { name: 'note', label: 'Ghi chú', type: 'textarea', full: true, help: 'Nội bộ HR, nhân viên không thấy' },
-    { name: 'file', label: 'File scan', type: 'file', accept: 'image/jpeg,image/png,application/pdf', full: true, help: editing?.fileId ? 'Chọn file mới sẽ thay file đang có. JPG, PNG, PDF, tối đa 10 MB.' : 'JPG, PNG, PDF, tối đa 10 MB.' },
+    { name: 'file', label: 'Bản scan hợp đồng', type: 'file', accept: 'image/jpeg,image/png,application/pdf', full: true, help: editing?.fileId ? 'Chọn tệp mới sẽ thay tệp đang có. JPG, PNG, PDF, tối đa 10 MB.' : 'JPG, PNG, PDF, tối đa 10 MB.' },
   ];
 
   // Trang danh sách phải vừa màn hình để thấy ngay nút Ký tiếp, nên ghi chú chỉ hiện ở hồ sơ từng người.
@@ -117,7 +117,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
     { header: 'Thời hạn', cell: (r) => <span className="num">{periodOf(r)}</span> },
     { header: 'Còn lại', cell: (r) => <span className="num">{remaining(r)}</span> },
     { header: 'Trạng thái', cell: (r) => <StatusBadge {...CONTRACT_STATUSES[r.status]} /> },
-    { header: 'File', cell: (r) => (r.fileId ? <a className="text-primary font-medium hover:underline" href={fileUrl(r.fileId)} target="_blank" rel="noreferrer">Xem</a> : <Dash />) },
+    { header: 'Tệp', cell: (r) => (r.fileId ? <a className="text-primary font-medium hover:underline" href={fileUrl(r.fileId)} target="_blank" rel="noreferrer">Xem</a> : <Dash />) },
     ...(showEmployee ? [] : [{ header: 'Ghi chú', wrap: true, hideOnMobile: true, cell: (r: ContractRow) => noteOf(r) ?? <Dash /> }]),
   ];
 
@@ -173,7 +173,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
         ]}
         onSubmit={(v) => terminate.mutate(v)}
       />
-      <ConfirmDialog open={Boolean(removing)} onOpenChange={() => setRemoving(null)} title="Xóa hợp đồng" description={`Xóa hợp đồng ${removing?.number ?? ''} và file đính kèm. Chỉ dùng khi nhập nhầm, hợp đồng kết thúc sớm thì chọn Chấm dứt trước hạn.`} confirmLabel="Xóa" busy={remove.isPending} onConfirm={() => remove.mutate()} />
+      <ConfirmDialog open={Boolean(removing)} onOpenChange={() => setRemoving(null)} title="Xóa hợp đồng" description={`Xóa hợp đồng ${removing?.number ?? ''} và tệp đính kèm. Chỉ dùng khi nhập nhầm, hợp đồng kết thúc sớm thì chọn Chấm dứt trước hạn.`} confirmLabel="Xóa" busy={remove.isPending} onConfirm={() => remove.mutate()} />
     </>
   );
 }

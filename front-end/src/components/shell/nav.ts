@@ -61,8 +61,8 @@ export const NAV: NavItem[] = [
     children: [
       // Duyệt đơn cũng ở đây (tab Cần tôi duyệt), số đơn chờ duyệt hiện cạnh tên mục.
       { label: 'Đơn từ', to: '/don-tu', badge: 'inbox', access: [['lvo.leave'], ['att.adjustment'], ['att.shift_change'], ['att.ot'], ['lvo.onsite']] },
-      { label: 'OT', to: '/don-tu/ot', access: [['att.ot']] },
-      { label: 'Onsite', to: '/onsite', access: [['lvo.onsite']] },
+      { label: 'Làm thêm giờ', to: '/don-tu/ot', access: [['att.ot']] },
+      { label: 'Công tác', to: '/onsite', access: [['lvo.onsite']] },
       // LVO-06: xem ai vắng trước khi tạo đơn; HR, Ban giám đốc xem cả công ty.
       { label: 'Lịch vắng mặt', to: '/don-tu/lich-vang', access: [['lvo.leave']] },
       { label: 'Quỹ phép', to: '/don-tu/quy-phep', access: [['lvo.balance', 'update'], ['home.board']] },
@@ -119,7 +119,7 @@ export const NAV: NavItem[] = [
     prefix: '/bao-cao',
     tabs: [
       { label: 'Nhân sự', to: '/bao-cao/nhan-su', access: [['core.report']] },
-      { label: 'Chấm công và OT', to: '/bao-cao/cham-cong', access: [['att.report']] },
+      { label: 'Chấm công và làm thêm giờ', to: '/bao-cao/cham-cong', access: [['att.report']] },
       { label: 'Phép và vắng mặt', to: '/bao-cao/phep', access: [['lvo.report']] },
       { label: 'Tuyển dụng', to: '/bao-cao/tuyen-dung', access: [['rec.report']] },
       // AC-06.10: HR, Ban giám đốc (cùng nhóm quyền báo cáo tuyển dụng); Manager không xem.

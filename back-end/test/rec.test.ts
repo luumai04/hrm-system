@@ -31,7 +31,7 @@ after(async () => {
   await closeDb();
 });
 
-test('BR-REC-01: Manager chỉ tạo nhu cầu phòng ban mình; HR tạo thì duyệt ngay (luồng đủ bước ở rec-request-flow)', async () => {
+test('BR-REC-01: Manager chỉ tạo yêu cầu tuyển dụng phòng ban mình; HR tạo thì duyệt ngay (luồng đủ bước ở rec-request-flow)', async () => {
   const other = (await c.modules.core.services.org.createDepartment(SYSTEM_HR, { code: 'KD', name: 'Kinh doanh', parentId: null, headEmployeeId: null, description: null }))!;
   await expectCode('VALIDATION', async () => rec().hiring.createRequest(await manager(), requestInput({ departmentId: other.id })));
   const row = await rec().hiring.createRequest(await manager(), requestInput());
@@ -40,7 +40,7 @@ test('BR-REC-01: Manager chỉ tạo nhu cầu phòng ban mình; HR tạo thì d
   assert.equal((await rec().hiring.createRequest(await hr(), requestInput()))?.status, 'APPROVED');
 });
 
-test('BR-REC-02, 03: số lượng không vượt nhu cầu; mở tuyển cần đủ JD và tổng trọng số 100', async () => {
+test('BR-REC-02, 03: số lượng không vượt yêu cầu tuyển dụng; mở tuyển cần đủ JD và tổng trọng số 100', async () => {
   const [request] = (await rec().hiring.listRequests(await hr())).filter((r) => r.status === 'APPROVED').slice(-1);
   const job = { title: 'Lập trình viên Backend', departmentId: f.department.id, positionId: f.position.id, quantity: 1, description: null, requirements: null, benefits: null, deadline: null, ownerId: f.hr.id, requestId: request.id };
   await expectCode('VALIDATION', async () => rec().hiring.createJob(await hr(), { ...job, quantity: 2 }));
@@ -70,7 +70,7 @@ test('BR-REC-04, 05, 06: thiếu đồng ý, sai định dạng CV, ứng viên 
   await expectCode('MSG-REC-03', () => rec().candidates.attach(actor, created.candidateId, jobId, cv()));
 });
 
-test('BR-REC-11, 12: chỉ tiến 1 bước, lùi phải có lý do, vào Đề nghị cần vòng đạt', async () => {
+test('BR-REC-11, 12: chỉ tiến 1 bước, lùi phải có lý do, vào Mời nhận việc cần vòng đạt', async () => {
   const actor = await hr();
   await expectCode('MSG-REC-05', () => rec().pipeline.move(actor, applicationId, 'INTERVIEW'));
   await rec().pipeline.move(actor, applicationId, 'SCREENING');
@@ -87,7 +87,7 @@ type CardItem = { id: number; criterionName: string };
 const rate = (items: CardItem[], values: Record<string, { score?: number; unrated?: boolean; note?: string }>) =>
   items.map((i) => ({ id: i.id, score: values[i.criterionName]?.score ?? null, unrated: values[i.criterionName]?.unrated ?? false, note: values[i.criterionName]?.note ?? null }));
 
-test('BR-REC-07, 09, 10 và phiếu phỏng vấn (chốt 13/12/2026): HR giao phiếu, chấm có bằng chứng, nộp thì khóa, điểm theo trọng số', async () => {
+test('BR-REC-07, 09, 10 và phiếu đánh giá phỏng vấn (chốt 13/12/2026): HR giao phiếu, chấm có dẫn chứng, nộp thì khóa, điểm theo trọng số', async () => {
   const actor = await hr();
   await expectCode('VALIDATION', () => rec().interviews.create(actor, applicationId, interviewInput({ location: null })));
   interviewId = (await rec().interviews.create(actor, applicationId, interviewInput())).id;
@@ -117,7 +117,7 @@ test('BR-REC-07, 09, 10 và phiếu phỏng vấn (chốt 13/12/2026): HR giao p
   setClock('2026-11-03 10:30:00');
   const submit = (items: ReturnType<typeof rate>) => rec().interviews.saveScorecard(person, interviewId, { comment: 'Tốt', recommendation: 'PASS', items, submit: true });
   await assert.rejects(submit(rate(mine.items, { Backend: { score: 5, note: 'Thiết kế API rõ' } })), /Chưa chấm tiêu chí "SQL"/);
-  await assert.rejects(submit(rate(mine.items, { Backend: { score: 5 }, SQL: { unrated: true } })), /cần ghi chú bằng chứng/);
+  await assert.rejects(submit(rate(mine.items, { Backend: { score: 5 }, SQL: { unrated: true } })), /cần ghi chú dẫn chứng/);
   await expectCode('NEEDS_CONFIRM', () => rec().interviews.recordResult(actor, interviewId, { result: 'PASS', note: null, force: false }));
   await expectCode('VALIDATION', () => rec().interviews.recordResult(actor, interviewId, { result: 'PASS', note: null, force: true, forceReason: null }));
 
@@ -163,7 +163,7 @@ test('Chốt 13/12/2026: HR chốt vòng khi thiếu phiếu phải ghi lý do, 
   await expectCode('VALIDATION', async () => rec().interviews.saveScorecard(await actorOf('pv@test.vn'), round.id, { comment: null, recommendation: null, items: [], submit: false }));
 });
 
-test('Chốt 13/12/2026: "Chưa đánh giá được" bỏ khỏi mẫu số; tiêu chí bắt buộc chưa đánh giá thì cần xác minh; điểm phải có bằng chứng', () => {
+test('Chốt 13/12/2026: "Chưa đánh giá được" bỏ khỏi mẫu số; tiêu chí bắt buộc chưa đánh giá thì cần xác minh; điểm phải có dẫn chứng', () => {
   const item = (criterionName: string, kind: 'REQUIRED' | 'PREFERRED', weight: number, score: number | null, unrated = false, note: string | null = 'Có ví dụ') => ({ criterionName, kind, weight, score, unrated, note });
   const items = [item('A', 'REQUIRED', 50, 4), item('B', 'REQUIRED', 30, null, true, null), item('C', 'PREFERRED', 20, 2)];
   // (4/5×50 + 2/5×20) / 70 × 100
@@ -172,14 +172,14 @@ test('Chốt 13/12/2026: "Chưa đánh giá được" bỏ khỏi mẫu số; ti
   assert.equal(scorecardScore([item('A', 'REQUIRED', 100, null, true)]), null);
   assert.equal(scorecardProblem(items, 'Ổn', 'PASS'), null);
   assert.match(scorecardProblem([item('A', 'REQUIRED', 100, null)], 'Ổn', 'PASS')!, /Chưa chấm tiêu chí "A"/);
-  assert.match(scorecardProblem([item('A', 'REQUIRED', 100, 3, false, ' ')], 'Ổn', 'PASS')!, /bằng chứng/);
+  assert.match(scorecardProblem([item('A', 'REQUIRED', 100, 3, false, ' ')], 'Ổn', 'PASS')!, /dẫn chứng/);
   assert.match(scorecardProblem(items, null, 'PASS')!, /nhận xét chung/);
   assert.match(scorecardProblem(items, 'Ổn', null)!, /đề xuất/);
   // Bộ tiêu chí phải còn ít nhất một tiêu chí AI chấm được từ CV.
   assert.match(criteriaProblem([{ name: 'Giao tiếp', weight: 100, interviewOnly: true }])!, /Chỉ PV/);
 });
 
-test('Chốt 13/12/2026: tag kết quả ở Sàng lọc do HR đặt, chuyển giai đoạn thì xóa', async () => {
+test('Chốt 13/12/2026: kết quả sàng lọc ở Sàng lọc do HR đặt, chuyển giai đoạn thì xóa', async () => {
   const actor = await hr();
   const row = await rec().candidates.create(actor, jobId, candidate({ fullName: 'Lê Tag', email: 'tag@ungvien.vn', phone: '0900000111' }), cv(), false);
   await expectCode('VALIDATION', () => rec().candidates.setOutcome(actor, row.id, 'PASS'));
@@ -210,7 +210,7 @@ test('REC mục 2.3: Interviewer chỉ thấy hồ sơ được phân công, kh�
   assert.deepEqual([full.email, full.expectedSalary], ['han@ungvien.vn', 25_000_000]);
 });
 
-test('BR-REC-13, 14: tuyển đủ thì chặn; nhu cầu hoàn thành; chuyển thành nhân viên đúng một lần', async () => {
+test('BR-REC-13, 14: tuyển đủ thì chặn; yêu cầu tuyển dụng hoàn thành; chuyển thành nhân viên đúng một lần', async () => {
   const actor = await hr();
   await rec().pipeline.move(actor, applicationId, 'OFFER');
   await rec().pipeline.move(actor, applicationId, 'HIRED');

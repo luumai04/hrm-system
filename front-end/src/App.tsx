@@ -140,7 +140,7 @@ export function App() {
           <Route path="loai-don/:kind/:id" element={<RequestTypeDetailPage />} />
           <Route path="dia-diem" element={<Suspense fallback={<LoadingRows />}><LocationsPage /></Suspense>} />
           <Route path="nguong-nhan-su" element={<StaffingRulesPage />} />
-          <Route path="nghi-phep" element={<SettingsPage title="Tham số nghỉ phép, Onsite" parts={[{ module: 'lvo' }]} />} />
+          <Route path="nghi-phep" element={<SettingsPage title="Tham số nghỉ phép, công tác" parts={[{ module: 'lvo' }]} />} />
           <Route path="tuyen-dung" element={<SettingsPage title="Tham số tuyển dụng" parts={[{ module: 'rec' }]} recWorkflows />} />
           <Route path="danh-gia-ai" element={<SettingsPage title="Đánh giá AI" parts={[{ module: 'aie' }]} />} />
           <Route path="mo-hinh-ai" element={<AiModelsPage />} />

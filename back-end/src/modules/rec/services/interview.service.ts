@@ -66,7 +66,7 @@ export function createInterviewService({ core, notifier, candidates, availabilit
   async function assertInterview(input: InterviewInput, exceptId?: number) {
     await assertInterviewers(input.interviewerIds);
     if (input.mode === 'ONSITE' && !input.location) fail('VALIDATION', 'Phỏng vấn trực tiếp bắt buộc có địa điểm.');
-    if (input.mode === 'ONLINE' && !input.link) fail('VALIDATION', 'Phỏng vấn online bắt buộc có link.');
+    if (input.mode === 'ONLINE' && !input.link) fail('VALIDATION', 'Phỏng vấn online bắt buộc có đường dẫn.');
     if (input.force) return;
     const [clash] = await repo.conflictingInterviews(input.interviewerIds, input.startAt, input.durationMinutes, exceptId);
     if (clash) {
@@ -124,8 +124,8 @@ export function createInterviewService({ core, notifier, candidates, availabilit
     const status = interviewMachine.next(row.status, 'COMPLETE');
     const missing = await missingCards(id);
     if (missing.length) {
-      if (!input.force) fail('NEEDS_CONFIRM', `Còn ${missing.length} phiếu đánh giá chưa nộp. Chốt kết quả khi thiếu phiếu cần ghi rõ lý do.`, 409);
-      if (!input.forceReason) fail('VALIDATION', 'Vui lòng ghi rõ lý do chốt kết quả khi còn thiếu phiếu đánh giá.');
+      if (!input.force) fail('NEEDS_CONFIRM', `Còn ${missing.length} phiếu đánh giá phỏng vấn chưa nộp. Chốt kết quả khi thiếu phiếu cần ghi rõ lý do.`, 409);
+      if (!input.forceReason) fail('VALIDATION', 'Vui lòng ghi rõ lý do chốt kết quả khi còn thiếu phiếu đánh giá phỏng vấn.');
     }
     const forceReason = missing.length ? (input.forceReason ?? null) : null;
     await tx(async () => {

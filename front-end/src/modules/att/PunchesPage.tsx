@@ -55,11 +55,11 @@ function Imports() {
   const confirm = useAction(() => api.post(`/att/imports/${preview?.id}/confirm`), { refresh: ['/att'], success: 'Đã nhập dữ liệu chấm công.', onDone: () => setPreview(null) });
   return (
     <Panel
-      title="Import file chấm công"
+      title="Nhập tệp chấm công"
       actions={
         <span className="flex gap-2">
-          <Button variant="outline" size="sm" asChild><a href={SAMPLE} download="mau-cham-cong.csv">Tải file mẫu</a></Button>
-          <Button size="sm" onClick={() => setUploading(true)}><Upload />Tải file lên</Button>
+          <Button variant="outline" size="sm" asChild><a href={SAMPLE} download="mau-cham-cong.csv">Tải tệp mẫu</a></Button>
+          <Button size="sm" onClick={() => setUploading(true)}><Upload />Tải tệp lên</Button>
         </span>
       }
     >
@@ -68,10 +68,10 @@ function Imports() {
           <DataTable
             rows={rows}
             rowKey={(r) => r.id}
-            empty="Chưa có lần import nào."
+            empty="Chưa có lần nhập nào."
             columns={[
               { header: 'Thời điểm', cell: (r) => <span className="num">{fmtDateTime(r.createdAt)}</span> },
-              { header: 'File', cell: (r) => r.fileName, primary: true },
+              { header: 'Tệp', cell: (r) => r.fileName, primary: true },
               { header: 'Dòng nhập', cell: (r) => r.okCount, align: 'right' },
               { header: 'Dòng lỗi', cell: (r) => r.errorCount, align: 'right' },
               { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status === 'DONE' ? 'DONE' : 'DRAFT'} label={r.status === 'DONE' ? 'Đã nhập' : 'Chưa xác nhận'} /> },
@@ -80,8 +80,8 @@ function Imports() {
           />
         )}
       </DataBlock>
-      <FormDialog open={uploading} onOpenChange={setUploading} title="Tải file chấm công" description="File .xlsx hoặc .csv, tối đa 10 MB và 50.000 dòng." fields={[{ name: 'file', label: 'File', type: 'file', required: true, accept: '.xlsx,.csv' }]} submitLabel="Xem trước" busy={upload.isPending} onSubmit={(v) => upload.mutate(v)} />
-      <FormDialog open={Boolean(preview)} onOpenChange={() => setPreview(null)} title="Xem trước file" fields={[]} submitLabel={`Nhập ${preview?.okCount ?? 0} dòng hợp lệ`} busy={confirm.isPending} onSubmit={() => confirm.mutate()}>
+      <FormDialog open={uploading} onOpenChange={setUploading} title="Tải tệp chấm công" description="Tệp .xlsx hoặc .csv, tối đa 10 MB và 50.000 dòng." fields={[{ name: 'file', label: 'Tệp', type: 'file', required: true, accept: '.xlsx,.csv' }]} submitLabel="Xem trước" busy={upload.isPending} onSubmit={(v) => upload.mutate(v)} />
+      <FormDialog open={Boolean(preview)} onOpenChange={() => setPreview(null)} title="Xem trước tệp" fields={[]} submitLabel={`Nhập ${preview?.okCount ?? 0} dòng hợp lệ`} busy={confirm.isPending} onSubmit={() => confirm.mutate()}>
         <p>Tổng <b className="num">{preview?.total}</b> dòng, hợp lệ <b className="num">{preview?.okCount}</b>, lỗi <b className="num">{preview?.errorCount}</b>.</p>
         {preview?.errors?.length ? (
           <ul className="text-muted-foreground max-h-40 overflow-y-auto text-xs">
@@ -137,7 +137,7 @@ export function PunchesPage() {
       <Tabs defaultValue="punches">
         <TabsList>
           <TabsTrigger value="punches">Lượt chấm</TabsTrigger>
-          {device && can('att.import', 'create') ? <TabsTrigger value="imports">Import file</TabsTrigger> : null}
+          {device && can('att.import', 'create') ? <TabsTrigger value="imports">Nhập tệp</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="punches"><Punches /></TabsContent>
         {device ? <TabsContent value="imports"><Imports /></TabsContent> : null}

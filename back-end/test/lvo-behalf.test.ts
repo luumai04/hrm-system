@@ -101,7 +101,7 @@ test('Tạo hộ được cho ngày đã qua; nhân viên tự gửi vẫn bị 
   await lvo().balance.adjust(await hr(), { employeeId: f.staff.id, year: 2026, delta: 5, reason: 'Trả lại số dư' });
 });
 
-test('HR hủy được đơn chờ duyệt đã tạo nhầm, hoàn tạm giữ; Manager không hủy được đơn của Team', async () => {
+test('HR hủy được đơn chờ duyệt đã tạo nhầm, hoàn chờ duyệt; Manager không hủy được đơn của nhân viên dưới quyền', async () => {
   const before = await balanceOf();
   const row = await lvo().leaves.createDefault(await hr(), await input('2026-11-17'), { employeeId: f.staff.id });
   await expectCode('FORBIDDEN', async () => lvo().leaves.cancel(await manager(), row.id, 'Không được'));

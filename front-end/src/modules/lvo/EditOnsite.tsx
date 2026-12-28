@@ -21,8 +21,8 @@ export function EditOnsite({ id, onClose }: { id: number; onClose: () => void })
       <Dialog open onOpenChange={onClose}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Sửa yêu cầu Onsite</DialogTitle>
-            <DialogDescription className="sr-only">Đang tải form của yêu cầu</DialogDescription>
+            <DialogTitle>Sửa đơn công tác</DialogTitle>
+            <DialogDescription className="sr-only">Đang tải biểu mẫu của yêu cầu</DialogDescription>
           </DialogHeader>
           <DataBlock query={query}>{() => null}</DataBlock>
         </DialogContent>
@@ -35,7 +35,7 @@ export function EditOnsite({ id, onClose }: { id: number; onClose: () => void })
 function EditDialog({ id, data, onClose }: { id: number; data: EditForm; onClose: () => void }) {
   const lookups = useLookups(data.form);
   // Ô File để trống là giữ file đã gửi.
-  const fields = formFields(data.form, lookups).map((f) => (f.type === 'files' && data.answers[f.name.slice(2)] !== undefined ? { ...f, help: 'Để trống để giữ file đã gửi; chọn file mới để thay.' } : f));
+  const fields = formFields(data.form, lookups).map((f) => (f.type === 'files' && data.answers[f.name.slice(2)] !== undefined ? { ...f, help: 'Để trống để giữ tệp đã gửi; chọn tệp mới để thay.' } : f));
   const save = useAction(async (values: Record<string, unknown>) => api.put(`/lvo/onsite/${id}`, { answers: await editedAnswersOf(data.form, values, data.answers) }), {
     refresh: ['/lvo', '/home'],
     success: 'Đã lưu yêu cầu.',
@@ -45,7 +45,7 @@ function EditDialog({ id, data, onClose }: { id: number; data: EditForm; onClose
     <FormDialog
       open
       onOpenChange={onClose}
-      title="Sửa yêu cầu Onsite"
+      title="Sửa đơn công tác"
       wide
       busy={save.isPending}
       initial={editValues(toValues(data.form, data.answers))}

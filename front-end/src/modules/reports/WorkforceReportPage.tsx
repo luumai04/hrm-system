@@ -96,7 +96,7 @@ const DIMENSIONS: Dimension<WorkforceFact>[] = [
     time: true,
   },
   { key: 'department', label: 'Phòng ban', value: (f) => f.department },
-  { key: 'workType', label: 'Hình thức làm việc', value: (f) => f.workType },
+  { key: 'workType', label: 'Loại hình làm việc', value: (f) => f.workType },
   {
     key: 'employeeType',
     label: 'Loại nhân viên',
@@ -243,7 +243,7 @@ export function WorkforceReportPage() {
                 {
                   label: 'Tỷ lệ nghỉ việc',
                   value: pct(r.totals.turnoverRate),
-                  note: 'nghỉ / quân số bình quân',
+                  note: 'nghỉ / số nhân sự bình quân',
                   icon: Percent,
                   tone: 'warn',
                 },
@@ -267,7 +267,7 @@ export function WorkforceReportPage() {
                   <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                     <Structure title="Nhân sự theo phòng ban" rows={r.structure.departments} total={r.totals.end} />
                     <div className="space-y-4">
-                      <Structure title="Hình thức làm việc" rows={r.structure.workTypes} total={r.totals.end} />
+                      <Structure title="Loại hình làm việc" rows={r.structure.workTypes} total={r.totals.end} />
                       <Structure title="Thâm niên" rows={r.structure.tenure} total={r.totals.end} />
                     </div>
                   </div>

@@ -45,12 +45,12 @@ function ManualSend({ open, onClose, link, ics }: { open: boolean; onClose: () =
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Chưa cấu hình email gửi đi</DialogTitle>
-          <DialogDescription>Thư đã được lưu nhưng chưa gửi tới ứng viên. Hãy gửi tay nội dung thư{link ? ' kèm đường link dưới đây' : ' và file lịch hẹn'}.</DialogDescription>
+          <DialogDescription>Thư đã được lưu nhưng chưa gửi tới ứng viên. Hãy gửi tay nội dung thư{link ? ' kèm đường dẫn dưới đây' : ' và tệp lịch hẹn'}.</DialogDescription>
         </DialogHeader>
         {link ? (
           <div className="flex gap-2">
-            <Input readOnly value={link} aria-label="Link phản hồi" className="code text-xs" />
-            <Button variant="outline" size="icon" aria-label="Sao chép link" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success('Đã sao chép link.'))}><Copy /></Button>
+            <Input readOnly value={link} aria-label="Đường dẫn phản hồi" className="code text-xs" />
+            <Button variant="outline" size="icon" aria-label="Sao chép đường dẫn" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success('Đã sao chép đường dẫn.'))}><Copy /></Button>
           </div>
         ) : null}
         {ics ? (
@@ -183,7 +183,7 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
   const active = offers.some((o) => ACTIVE.includes(o.status));
 
   return (
-    <Panel title="Thư mời nhận việc" actions={canEdit && stage === 'OFFER' && !active ? <Button size="sm" onClick={() => setStep('form')}><Send />Soạn offer</Button> : null}>
+    <Panel title="Thư mời nhận việc" actions={canEdit && stage === 'OFFER' && !active ? <Button size="sm" onClick={() => setStep('form')}><Send />Soạn thư mời nhận việc</Button> : null}>
       <DataBlock query={query} rows={2}>
         {(rows) =>
           rows.length ? (
@@ -220,7 +220,7 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">Chưa có thư mời. Thư được duyệt rồi mới gửi; ứng viên nhận link để bấm Nhận việc hoặc Từ chối.</p>
+            <p className="text-muted-foreground text-sm">Chưa có thư mời. Thư được duyệt rồi mới gửi; ứng viên nhận đường dẫn để bấm Nhận việc hoặc Từ chối.</p>
           )
         }
       </DataBlock>
@@ -233,7 +233,7 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
         busy={preview.isPending}
         initial={{ contractType: 'PROBATION', workplace: defaultWorkplace, deadline: shiftDate(todayText(), 3), startDate: shiftDate(todayText(), 10) }}
         fields={[
-          { name: 'startDate', label: 'Ngày nhận việc', type: 'date', required: true },
+          { name: 'startDate', label: 'Ngày vào làm', type: 'date', required: true },
           { name: 'contractType', label: 'Hợp đồng đầu tiên', type: 'select', required: true, options: toOptions(CONTRACT_TYPES) },
           { name: 'salary', label: 'Lương chính thức (đồng/tháng)', type: 'number', required: true },
           { name: 'probationSalary', label: 'Lương thử việc (đồng/tháng)', type: 'number', required: true, when: (v) => v.contractType === 'PROBATION' },

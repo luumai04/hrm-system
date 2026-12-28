@@ -41,11 +41,11 @@ function Balances() {
               { header: 'Phòng ban', cell: (r) => r.departmentName },
               { header: 'Thâm niên', cell: (r) => seniorityText(r.joinDate) },
               { header: 'Được cấp', cell: (r) => fmtNumber(r.balance.granted, 1), align: 'right' },
-              { header: 'Chuyển năm', cell: (r) => fmtNumber(r.balance.carryValid, 1), align: 'right' },
+              { header: 'Phép năm trước chuyển sang', cell: (r) => fmtNumber(r.balance.carryValid, 1), align: 'right' },
               { header: 'Điều chỉnh', cell: (r) => fmtNumber(r.balance.adjusted, 1), align: 'right' },
               { header: 'Đã dùng', cell: (r) => fmtNumber(r.balance.used, 1), align: 'right' },
-              { header: 'Tạm giữ', cell: (r) => fmtNumber(r.balance.held, 1), align: 'right' },
-              { header: 'Khả dụng', cell: (r) => <b>{fmtNumber(r.balance.available, 1)}</b>, align: 'right' },
+              { header: 'Chờ duyệt', cell: (r) => fmtNumber(r.balance.held, 1), align: 'right' },
+              { header: 'Còn lại', cell: (r) => <b>{fmtNumber(r.balance.available, 1)}</b>, align: 'right' },
             ]}
             actions={(r) => (
               <>
@@ -60,7 +60,7 @@ function Balances() {
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Lịch sử quỹ phép: {history?.fullName}</DialogTitle>
-            <DialogDescription>Năm {year}: cấp phép, chuyển năm, duyệt và hủy đơn, HR điều chỉnh.</DialogDescription>
+            <DialogDescription>Năm {year}: cấp phép, chuyển phép năm trước, duyệt và hủy đơn, HR điều chỉnh.</DialogDescription>
           </DialogHeader>
           {history ? <Ledger employeeId={history.balance.employeeId} year={year} /> : null}
         </DialogContent>

@@ -84,7 +84,7 @@ export function createProfileRequestService({ employeeService, notifier }: { emp
 
   async function create(actor: Actor, values: PersonalValues, note: string | null, files: UploadedFile[]) {
     const employeeId = employeeIdOf(actor);
-    checkFiles(files, ATTACHMENT, 'File minh chứng là JPG, PNG hoặc PDF, tối đa 3 file, mỗi file 5 MB.');
+    checkFiles(files, ATTACHMENT, 'Tệp minh chứng là JPG, PNG hoặc PDF, tối đa 3 tệp, mỗi tệp 5 MB.');
     const employee = (await employees.findEmployee(employeeId)) ?? notFound('Nhân viên');
     if (await repo.pendingOf(employeeId)) fail('VALIDATION', 'Bạn đang có một đề nghị chờ duyệt. Hãy chờ kết quả hoặc hủy đề nghị đó trước.');
     const changes = profileChanges(employee, values);

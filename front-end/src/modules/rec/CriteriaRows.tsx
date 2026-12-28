@@ -51,7 +51,7 @@ export function CriteriaRows({ rows, setRows, canEdit, actions }: { rows: Criter
           {actions}
         </div>
       ) : null}
-      {rows.length ? <p className="text-muted-foreground mt-3 text-xs">Tiêu chí "Chỉ PV" (giao tiếp, thái độ...) chỉ chấm trong phiếu phỏng vấn; AI chấm CV trên các tiêu chí còn lại.</p> : null}
+      {rows.length ? <p className="text-muted-foreground mt-3 text-xs">Tiêu chí "Chỉ PV" (giao tiếp, thái độ...) chỉ chấm trong phiếu đánh giá phỏng vấn; AI chấm CV trên các tiêu chí còn lại.</p> : null}
     </>
   );
 }

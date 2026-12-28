@@ -198,7 +198,7 @@ test('công ty tắt "Duyệt xong vẫn phải chấm công": đơn mới đủ
   await updateType(wfh, { requirePunch: true });
 });
 
-test('hồ sơ lưu chế độ làm việc, mặc định Tại văn phòng', async () => {
+test('hồ sơ lưu hình thức làm việc, mặc định Tại văn phòng', async () => {
   const actor = await hr();
   const { employees } = c.modules.core.services;
   assert.equal(((await employees.detail(actor, f.staff.id)) as { workMode?: string }).workMode, 'OFFICE');
@@ -286,7 +286,7 @@ test('xem trước đơn WFH qua hai tuần hiện quỹ của từng tuần', a
   await saveSetting('att.hybrid_max_days', 0);
 });
 
-test('sửa ca ngày đã xuất bản kèm đổi hình thức chấm: lưu cả hai, nhân viên nhận một thông báo', async () => {
+test('sửa ca ngày đã công bố kèm đổi hình thức chấm: lưu cả hai, nhân viên nhận một thông báo', async () => {
   setClock('2027-01-05 09:00:00');
   const [morning] = await att().scheduleService.effectiveShifts(hybrid.id, '2027-01-20');
   const before = (await titlesOf('hybrid@test.vn')).length;

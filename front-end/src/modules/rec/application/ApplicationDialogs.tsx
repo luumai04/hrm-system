@@ -36,7 +36,7 @@ export function ApplicationDialogs({ app, actions }: { app: ApplicationDetail; a
     { name: 'durationMinutes', label: 'Thời lượng (phút)', type: 'number', required: true },
     { name: 'mode', label: 'Hình thức', type: 'select', required: true, options: toOptions(INTERVIEW_MODES) },
     { name: 'location', label: 'Địa điểm', when: (v) => v.mode === 'ONSITE' },
-    { name: 'link', label: 'Link họp', when: (v) => v.mode === 'ONLINE' },
+    { name: 'link', label: 'Đường dẫn họp', when: (v) => v.mode === 'ONLINE' },
     { name: 'interviewerIds', label: 'Người phỏng vấn', type: 'multi', required: true, options: (interviewers ?? []).map((i) => ({ value: String(i.employeeId), label: i.fullName })) },
   ];
   const rejectReasons = (settings?.find((s) => s.key === 'rec.reject_reasons')?.value ?? []).map((value) => ({ value, label: value }));
@@ -79,8 +79,8 @@ export function ApplicationDialogs({ app, actions }: { app: ApplicationDetail; a
       <ReasonDialog open={Boolean(cancelling)} onOpenChange={close} title="Hủy vòng phỏng vấn" submitLabel="Hủy vòng" busy={cancelRound.isPending} onSubmit={(reason) => cancelRound.mutate({ interviewId: cancelling!.id, reason })} />
       <ConsiderDialog open={dialog?.kind === 'consider'} onClose={close} busy={move.isPending} onConfirm={() => move.mutate({ to: 'OFFER' })} />
       <ReasonDialog open={dialog?.kind === 'back'} onOpenChange={close} title="Lùi giai đoạn" busy={move.isPending} onSubmit={(reason) => move.mutate({ to: Object.keys(NEXT).find((k) => NEXT[k] === app.stage), reason })} />
-      <FormDialog open={dialog?.kind === 'reject'} onOpenChange={close} title="Loại hồ sơ" busy={conclude.isPending} fields={[{ name: 'reason', label: 'Lý do', type: 'select', required: true, options: rejectReasons }, { name: 'note', label: 'Ghi chú', type: 'textarea' }]} onSubmit={(v) => conclude.mutate({ ...v, stage: 'REJECTED' })} />
-      <ReasonDialog open={dialog?.kind === 'withdraw'} onOpenChange={close} title="Ứng viên rút" busy={conclude.isPending} onSubmit={(reason) => conclude.mutate({ stage: 'WITHDRAWN', reason })} />
+      <FormDialog open={dialog?.kind === 'reject'} onOpenChange={close} title="Đánh dấu không trúng tuyển" busy={conclude.isPending} fields={[{ name: 'reason', label: 'Lý do', type: 'select', required: true, options: rejectReasons }, { name: 'note', label: 'Ghi chú', type: 'textarea' }]} onSubmit={(v) => conclude.mutate({ ...v, stage: 'REJECTED' })} />
+      <ReasonDialog open={dialog?.kind === 'withdraw'} onOpenChange={close} title="Ứng viên rút hồ sơ" busy={conclude.isPending} onSubmit={(reason) => conclude.mutate({ stage: 'WITHDRAWN', reason })} />
       <ReasonDialog open={dialog?.kind === 'reopen'} onOpenChange={close} title="Mở lại hồ sơ" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate({ reason })} />
       <FormDialog
         open={dialog?.kind === 'interview'}
@@ -121,7 +121,7 @@ export function ApplicationDialogs({ app, actions }: { app: ApplicationDetail; a
         open={Boolean(resulting)}
         onOpenChange={close}
         title={`Chốt kết quả ${resulting?.name ?? ''}`}
-        description={missing.length ? `Còn ${missing.length} phiếu chưa nộp: ${missing.map((c) => c.name).join(', ')}. Chốt khi thiếu phiếu cần ghi rõ lý do.` : 'Kết quả vòng là tag kết quả của hồ sơ ở giai đoạn Phỏng vấn.'}
+        description={missing.length ? `Còn ${missing.length} phiếu chưa nộp: ${missing.map((c) => c.name).join(', ')}. Chốt khi thiếu phiếu cần ghi rõ lý do.` : 'Kết quả vòng cũng là kết quả của hồ sơ ở giai đoạn Phỏng vấn.'}
         busy={result.isPending}
         fields={[
           { name: 'result', label: 'Kết quả', type: 'select', required: true, options: Object.entries(OUTCOMES).map(([value, o]) => ({ value, label: o.label })) },
@@ -146,11 +146,11 @@ export function ApplicationDialogs({ app, actions }: { app: ApplicationDetail; a
       <FormDialog
         open={dialog?.kind === 'tag'}
         onOpenChange={close}
-        title="Tag kết quả sàng lọc"
-        description="Tag gắn với giai đoạn hiện tại và tự xóa khi hồ sơ chuyển giai đoạn."
+        title="Kết quả sàng lọc"
+        description="Kết quả gắn với giai đoạn hiện tại và tự xóa khi hồ sơ chuyển giai đoạn."
         busy={tag.isPending}
         initial={{ outcome: app.outcome ?? '' }}
-        fields={[{ name: 'outcome', label: 'Tag', type: 'select', options: Object.entries(OUTCOMES).map(([value, o]) => ({ value, label: o.label })) }]}
+        fields={[{ name: 'outcome', label: 'Kết quả', type: 'select', options: Object.entries(OUTCOMES).map(([value, o]) => ({ value, label: o.label })) }]}
         onSubmit={(v) => tag.mutate(v)}
       />
     </>

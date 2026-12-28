@@ -148,7 +148,7 @@ test('Loại nghỉ tự có quy trình: loại mới chép quy trình của Ngh
   assert.equal((await lvo().types.workflow(created.id)).levels[0].approvers[0].kind, 'ROLE');
 });
 
-test('Loại đơn ngừng dùng, loại hệ thống không ngừng, loại nghỉ tạo ở LVO, trùng mã', async () => {
+test('Loại đơn ngừng sử dụng, loại hệ thống không ngừng, loại nghỉ tạo ở LVO, trùng mã', async () => {
   const actor = await hr();
   const types = await core().workflows.listTypes();
   const far = types.find((t) => t.code === 'CTX')!;
@@ -178,7 +178,7 @@ test('Duyệt luôn khi tạo đi qua quy trình duyệt; nút Hủy theo chính
   assert.equal((await lvo().onsite.trail(await actorOf('junior@test.vn'), request.id)).canCancel, true);
   assert.equal((await lvo().onsite.trail(await actorOf('lead@test.vn'), request.id)).canCancel, false);
   const inbox = await c.modules.home.services.home.inbox(await actorOf('lead@test.vn'));
-  assert.ok(inbox.some((i) => i.type === 'onsite' && i.id === request.id && i.title === 'Onsite: Công tác'));
+  assert.ok(inbox.some((i) => i.type === 'onsite' && i.id === request.id && i.title === 'Công tác: Công tác'));
 
   // Hủy đơn lưu vào lịch sử xử lý của đơn: ai hủy, lúc nào, lý do.
   const juniorActor = await actorOf('junior@test.vn');
@@ -202,7 +202,7 @@ test('Cập nhật hồ sơ là loại đơn nhóm Đơn nhân sự: mặc đị
 
   await setDefaultLevels('profile', [level('ANY', { kind: 'MANAGER' }), level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') })]);
   const second = await profiles.create(await leadActor(), await form({ school: 'ĐH Vinh' }), null, []);
-  assert.equal((await profiles.list(await manager(), {})).length, 0, 'Manager không thấy hồ sơ của Team');
+  assert.equal((await profiles.list(await manager(), {})).length, 0, 'Manager không thấy hồ sơ của nhân viên dưới quyền');
   assert.ok((await c.modules.home.services.home.inbox(await manager())).some((i) => i.type === 'profile' && i.id === second.id && i.link === `/nhan-vien/${lead.id}`));
   await profiles.approve(await manager(), second.id);
   assert.equal((await detail()).school, 'ĐH Huế', 'Chưa duyệt xong cấp HR thì chưa cập nhật');

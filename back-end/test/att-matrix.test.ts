@@ -38,7 +38,7 @@ after(async () => {
   await closeDb();
 });
 
-test('Phạm vi: HR và Admin thấy cả công ty, Manager thấy Team, Employee thấy mình', async () => {
+test('Phạm vi: HR và Admin thấy cả công ty, Manager thấy nhân viên dưới quyền, Employee thấy mình', async () => {
   const rowsOf = async (actor: Awaited<ReturnType<typeof hr>>) => (await att().timesheet.matrix(actor, RANGE)).rows.map((r) => r.employeeId).sort();
   const everyone = [f.hr.id, f.manager.id, f.staff.id].sort();
   assert.deepEqual(await rowsOf(await hr()), everyone);

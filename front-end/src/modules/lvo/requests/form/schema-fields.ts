@@ -20,7 +20,7 @@ export function lookupsNeeded(form: FormSchema) {
   return { people: used('employee', 'employees'), shifts: used('shift'), locations: used('location'), dayTemplates: used('dayTemplate') };
 }
 
-const FILE_HELP = 'JPG, PNG, PDF. Tối đa 3 file, mỗi file 5 MB.';
+const FILE_HELP = 'JPG, PNG, PDF. Tối đa 3 tệp, mỗi tệp 5 MB.';
 
 // Mỗi kiểu trường cho biết ô nhập tương ứng của form chung (Strategy theo kiểu trường).
 const CONTROLS: Record<FieldType, (f: SchemaField, lookups: Lookups) => Partial<Field>> = {
@@ -37,7 +37,7 @@ const CONTROLS: Record<FieldType, (f: SchemaField, lookups: Lookups) => Partial<
   employee: (f, l) => ({ type: 'select', options: l.peopleOf?.[f.key] ?? l.people, placeholder: 'Chọn nhân viên' }),
   employees: (f, l) => ({ type: 'multi', options: l.peopleOf?.[f.key] ?? l.people, full: true }),
   shift: (_f, l) => ({ type: 'select', options: l.shifts, placeholder: l.shiftHint ?? 'Chọn ca' }),
-  dayTemplate: (_f, l) => ({ type: 'select', options: l.dayTemplates, placeholder: 'Chọn mẫu khung giờ' }),
+  dayTemplate: (_f, l) => ({ type: 'select', options: l.dayTemplates, placeholder: 'Chọn mẫu ca trong ngày' }),
   location: (_f, l) => ({ type: 'select', options: l.locations, placeholder: 'Chọn địa điểm' }),
   boolean: () => ({ type: 'bool' }),
   file: () => ({ type: 'files', accept: 'image/jpeg,image/png,application/pdf', help: FILE_HELP, full: true }),

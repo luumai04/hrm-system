@@ -44,7 +44,7 @@ async function download(path: string, body: unknown, fileName: string) {
   const response = await fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!response.ok) {
     const error = (await response.json().catch(() => null))?.error ?? {};
-    throw new ApiError(error.code ?? 'SERVER', error.message ?? 'Không xuất được file, vui lòng thử lại.', response.status);
+    throw new ApiError(error.code ?? 'SERVER', error.message ?? 'Không xuất được tệp, vui lòng thử lại.', response.status);
   }
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');

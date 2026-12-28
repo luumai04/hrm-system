@@ -11,7 +11,7 @@ export const REQUEST_SUB_LABELS: Record<RequestSubStatus, string> = {
   CONFIRMING: 'Chờ người tạo xác nhận',
 };
 // Duyệt, từ chối, hủy đi qua bộ duyệt chung (core/approval.ts); ở đây là các bước trước khi tới người duyệt.
-export const requestSubMachine = createStateMachine<RequestSubStatus, 'SUBMIT' | 'RETURN'>('Nhu cầu', {
+export const requestSubMachine = createStateMachine<RequestSubStatus, 'SUBMIT' | 'RETURN'>('Yêu cầu tuyển dụng', {
   SUBMIT: { from: ['DRAFTING'], to: 'CONFIRMING' },
   RETURN: { from: ['CONFIRMING'], to: 'DRAFTING' },
 }, REQUEST_SUB_LABELS);
@@ -35,10 +35,10 @@ export const STAGE_LABELS: Record<ApplicationStage, string> = {
   NEW: 'Mới',
   SCREENING: 'Sàng lọc',
   INTERVIEW: 'Phỏng vấn',
-  OFFER: 'Đề nghị',
+  OFFER: 'Mời nhận việc',
   HIRED: 'Đã tuyển',
-  REJECTED: 'Loại',
-  WITHDRAWN: 'Ứng viên rút',
+  REJECTED: 'Không trúng tuyển',
+  WITHDRAWN: 'Ứng viên rút hồ sơ',
   ANONYMIZED: 'Đã ẩn danh',
 };
 
@@ -58,7 +58,7 @@ export const interviewMachine = createStateMachine<InterviewStatus, 'COMPLETE' |
   REOPEN: { from: ['DONE'], to: 'SCHEDULED' },
 }, { SCHEDULED: 'Đã lên lịch', DONE: 'Hoàn thành', NO_SHOW: 'Ứng viên vắng', CANCELLED: 'Đã hủy' });
 
-export const scorecardMachine = createStateMachine<ScorecardStatus, 'SUBMIT' | 'REOPEN'>('Phiếu đánh giá', {
+export const scorecardMachine = createStateMachine<ScorecardStatus, 'SUBMIT' | 'REOPEN'>('Phiếu đánh giá phỏng vấn', {
   SUBMIT: { from: ['DRAFT'], to: 'SUBMITTED' },
   REOPEN: { from: ['SUBMITTED'], to: 'DRAFT' },
 }, { DRAFT: 'Chưa nộp', SUBMITTED: 'Đã nộp' });
@@ -119,7 +119,7 @@ export function scorecardProblem(items: (ScoreItem & { criterionName: string; no
   const missing = items.find((i) => i.score === null && !i.unrated);
   if (missing) return `Chưa chấm tiêu chí "${missing.criterionName}". Chọn điểm 1–5 hoặc "Chưa đánh giá được".`;
   const noNote = rated(items).find((i) => !i.note?.trim());
-  if (noNote) return `Tiêu chí "${noNote.criterionName}" cần ghi chú bằng chứng cho điểm đã chấm.`;
+  if (noNote) return `Tiêu chí "${noNote.criterionName}" cần ghi chú dẫn chứng cho điểm đã chấm.`;
   if (!comment?.trim()) return 'Vui lòng nhập nhận xét chung.';
   if (!recommendation) return 'Vui lòng chọn đề xuất.';
   return null;

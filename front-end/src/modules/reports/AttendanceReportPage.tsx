@@ -107,10 +107,10 @@ const additive = (key: string, label: string, unit: string, pick: (f: Attendance
 
 function measuresOf(leaveTypes: { code: string; name: string }[]): Measure<AttendanceFact>[] {
   return [
-    additive('otActual', 'OT thực tế', 'giờ', (f) => f.otActual, 1),
-    additive('otApproved', 'OT đã duyệt', 'giờ', (f) => f.otApproved, 1),
+    additive('otActual', 'Làm thêm thực tế', 'giờ', (f) => f.otActual, 1),
+    additive('otApproved', 'Làm thêm đã duyệt', 'giờ', (f) => f.otApproved, 1),
     additive('actual', 'Công thực tế', 'công', (f) => f.actual),
-    additive('standard', 'Công định mức', 'công', (f) => f.standard),
+    additive('standard', 'Công chuẩn', 'công', (f) => f.standard),
     {
       key: 'workRate',
       label: 'Công / định mức',
@@ -246,11 +246,11 @@ function ReportTable({ data }: { data: PeriodReport }) {
               {head('Thiếu chấm công')}
               {head('Vắng')}
               {data.leaveTypes.map((l) => head(l.name))}
-              {head('OT duyệt')}
-              {head('OT thực tế')}
-              {head(`OT tháng ${data.month.slice(5)}`)}
-              {head('OT năm')}
-              {head('Cảnh báo OT')}
+              {head('Làm thêm đã duyệt')}
+              {head('Làm thêm thực tế')}
+              {head(`Làm thêm tháng ${data.month.slice(5)}`)}
+              {head('Làm thêm năm')}
+              {head('Cảnh báo làm thêm giờ')}
             </tr>
           </thead>
           <tbody>
@@ -310,7 +310,7 @@ export function AttendanceReportPage() {
   return (
     <>
       <PageHeader
-        title="Báo cáo chấm công và OT"
+        title="Báo cáo chấm công và làm thêm giờ"
         note={`${fmtDate(range.from)} đến ${fmtDate(range.to)}${running ? ', kỳ đang chạy, công tính đến hết hôm qua' : ''}`}
         actions={
           <Button variant="outline" asChild>
@@ -321,7 +321,7 @@ export function AttendanceReportPage() {
       <FilterBar>
         {select}
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" className="w-full sm:w-60" />
-        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi hình thức" className="w-full sm:w-44" />
+        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi loại hình" className="w-full sm:w-44" />
       </FilterBar>
       <DataBlock query={query} rows={6}>
         {(data) =>
@@ -334,7 +334,7 @@ export function AttendanceReportPage() {
                   {
                     label: 'Công thực tế',
                     value: fmtNumber(data.total.actual),
-                    note: `trên ${fmtNumber(data.total.standard)} công định mức${data.total.standardShifts ? `; bán thời gian ${data.total.workedShifts}/${data.total.standardShifts} ca` : ''}`,
+                    note: `trên ${fmtNumber(data.total.standard)} công chuẩn${data.total.standardShifts ? `; bán thời gian ${data.total.workedShifts}/${data.total.standardShifts} ca` : ''}`,
                     icon: UserCheck,
                     tone: 'good',
                   },
@@ -353,14 +353,14 @@ export function AttendanceReportPage() {
                     tone: 'bad',
                   },
                   {
-                    label: 'Giờ OT thực tế',
+                    label: 'Giờ làm thêm thực tế',
                     value: fmtNumber(data.total.otActual, 1),
                     note: `${fmtNumber(data.total.otApproved, 1)} giờ đã duyệt`,
                     icon: Timer,
                     tone: 'info',
                   },
                   {
-                    label: 'Gần chạm giới hạn OT',
+                    label: 'Gần chạm giới hạn giờ làm thêm',
                     value: data.total.nearLimit,
                     note: `từ ${data.limits.percent}% giới hạn ${data.limits.month} giờ/tháng, ${data.limits.year} giờ/năm`,
                     icon: TriangleAlert,
@@ -370,7 +370,7 @@ export function AttendanceReportPage() {
               />
               <ReportExplorer
                 id="cham-cong"
-                title="Chấm công và OT"
+                title="Chấm công và làm thêm giờ"
                 facts={data.facts}
                 dimensions={DIMENSIONS}
                 measures={measuresOf(data.leaveTypes)}
@@ -387,8 +387,8 @@ export function AttendanceReportPage() {
                     <Panel title="Chi tiết theo phòng ban và từng người">
                       <ReportTable key={data.departments.map((d) => d.name).join()} data={data} />
                       <p className="text-muted-foreground mt-3 text-xs">
-                        Công tính theo ngày cho nhân viên toàn thời gian; bán thời gian tính theo ca có chấm công, ca định mức theo lịch trừ ngày lễ, có giới hạn OT tháng, năm riêng. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. OT duyệt và OT thực tế tính theo giờ trong kỳ; OT
-                        tháng {data.month.slice(5)} và OT năm là giờ OT thực tế cộng dồn đến {fmtDate(data.end)} so với giới hạn trong Cấu hình chung, ô tô màu khi đạt {data.limits.percent}% giới hạn trở lên.
+                        Công tính theo ngày cho nhân viên toàn thời gian; bán thời gian tính theo ca có chấm công, ca định mức theo lịch trừ ngày lễ, có giới hạn giờ làm thêm tháng, năm riêng. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. Làm thêm đã duyệt và làm thêm thực tế tính theo giờ trong kỳ; làm thêm giờ
+                        tháng {data.month.slice(5)} và làm thêm năm là giờ làm thêm thực tế cộng dồn đến {fmtDate(data.end)} so với giới hạn trong Cấu hình chung, ô tô màu khi đạt {data.limits.percent}% giới hạn trở lên.
                       </p>
                     </Panel>
                   </div>

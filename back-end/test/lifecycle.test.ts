@@ -106,7 +106,7 @@ async function titlesFor(email: string) {
 
 const mine = async (employeeId: number) => (await core().resignations.list(await hr(), { employeeId })).map((r) => r.request);
 
-test('Đơn xin nghỉ việc: qua Quản lý rồi HR, duyệt xong HR cho nghỉ việc ở hồ sơ thì đơn Hoàn thành', async () => {
+test('Đơn xin nghỉ việc: qua Quản lý rồi HR, duyệt xong HR xác nhận nghỉ việc ở hồ sơ thì đơn Hoàn thành', async () => {
   const quitter = await f.person('quit@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
   const actor = await actorOf('quit@test.vn');
   const home = c.modules.home.services.home;
@@ -191,7 +191,7 @@ test('Hồ sơ cần hoàn tất: thiếu tài khoản, hợp đồng, lịch, q
   assert.ok((await home.hrTasks(await hr())).incompleteProfiles >= 1);
 });
 
-test('Đơn xin nghỉ việc tạo bằng câu trả lời: kiểm form trước, ngày quá khứ bị chặn, trường thêm hiện ở chi tiết, ngày và lý do không hiện lặp', async () => {
+test('Đơn xin nghỉ việc tạo bằng câu trả lời: kiểm biểu mẫu trước, ngày quá khứ bị chặn, trường thêm hiện ở chi tiết, ngày và lý do không hiện lặp', async () => {
   await f.person('quit4@test.vn', 'EMPLOYEE', { managerId: f.manager.id });
   const actor = await actorOf('quit4@test.vn');
   const template = core().formVersions.templateFor('resignation')!;

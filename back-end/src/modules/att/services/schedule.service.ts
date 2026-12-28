@@ -181,7 +181,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
   async function setCell(actor: Actor, input: { employeeId: number; date: string; dayTemplateId?: number | null; shiftIds?: number[] }) {
     await assertInScope(actor, 'att.assign', input.employeeId);
     const entries = await repo.cellEntries(input.employeeId, input.date);
-    if (entries.some((e) => e.status === 'PUBLISHED')) fail('VALIDATION', 'Ngày đã xuất bản, hãy dùng chức năng sửa ca một ngày.');
+    if (entries.some((e) => e.status === 'PUBLISHED')) fail('VALIDATION', 'Ngày đã công bố, hãy dùng chức năng sửa ca một ngày.');
     const next = await shiftsFromInput(input);
     const violation = await cellViolation(input.employeeId, input.date, next);
     if (violation) fail('MSG-ATT-06', violation);
@@ -255,8 +255,8 @@ export function createScheduleService({ core, absence, calendar, periods, proces
         await processing.processDays(employeeId, dates);
         await events.emit('schedule.changed', { employeeId, dates });
       }
-      await audit(actor, 'Xuất bản lịch', 'att.assign', null, null, { ...input, count: published.length });
-      await notifier.toEmployees(affected, { code: 'NTF-ATT-05', title: 'Lịch làm việc mới đã xuất bản', link: '/cham-cong/cua-toi' });
+      await audit(actor, 'Công bố lịch', 'att.assign', null, null, { ...input, count: published.length });
+      await notifier.toEmployees(affected, { code: 'NTF-ATT-05', title: 'Lịch làm việc mới đã công bố', link: '/cham-cong/cua-toi' });
       return { count: published.length };
     });
   }
@@ -282,7 +282,7 @@ export function createScheduleService({ core, absence, calendar, periods, proces
     });
   }
 
-  const punchModeLabel = (online: boolean) => (online ? 'Online' : 'Theo chế độ làm việc trên hồ sơ');
+  const punchModeLabel = (online: boolean) => (online ? 'Online' : 'Theo hình thức làm việc trên hồ sơ');
 
   // Ghi hình thức chấm cho các ngày; đặt Online mà ngày đó đã có đơn làm từ xa thì trả lời nhắc, đơn vẫn giữ nguyên.
   async function applyPunchMode(employeeId: number, dates: string[], online: boolean, name?: string) {

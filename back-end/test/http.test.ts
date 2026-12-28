@@ -100,7 +100,7 @@ test('HR tạo hộ đơn nghỉ qua API và duyệt luôn; Employee gửi kèm 
   assert.deepEqual([leave.employeeId, leave.status], [staff.employeeId, 'APPROVED']);
 });
 
-test('Hợp đồng kèm file qua multipart: nhân viên mở được file của mình, Manager thì không, chỉ HR được sửa', async () => {
+test('Hợp đồng kèm tệp qua multipart: nhân viên mở được tệp của mình, Manager thì không, chỉ HR được sửa', async () => {
   const hrCookie = await loginAs('hr@test.vn', 'Test@123');
   const staffCookie = await loginAs('staff@test.vn', 'Test@123');
   const managerCookie = await loginAs('manager@test.vn', 'Test@123');
@@ -191,7 +191,7 @@ test('Đăng xuất làm phiên hết hiệu lực; API không có thì trả 40
   assert.equal((await call('/home', { cookie })).status, 401);
 });
 
-test('Trường thêm của loại nghỉ thành trường của form; tải file cho trường cần đăng nhập', async () => {
+test('Trường thêm của loại nghỉ thành trường của biểu mẫu; tải tệp cho trường cần đăng nhập', async () => {
   const hrCookie = await loginAs('hr@test.vn', 'Test@123');
   const staffCookie = await loginAs('staff@test.vn', 'Test@123');
   const template = (await call('/lvo/types/form-template', { cookie: hrCookie })).body as unknown as { form: { fields: unknown[] }; binding: Record<string, string> };
@@ -220,7 +220,7 @@ test('Trường thêm của loại nghỉ thành trường của form; tải fil
 });
 
 // Gọi qua API vì controller lọc bỏ khóa không khai báo, gọi thẳng service thì không thấy.
-test('Đơn OT, điều chỉnh công: HR thêm trường vào form loại đơn, nhân viên gửi câu trả lời qua API, người duyệt thấy trường thêm', async () => {
+test('Đơn làm thêm giờ, điều chỉnh công: HR thêm trường vào biểu mẫu loại đơn, nhân viên gửi câu trả lời qua API, người duyệt thấy trường thêm', async () => {
   const hrCookie = await loginAs('hr@test.vn', 'Test@123');
   const staffCookie = await loginAs('staff@test.vn', 'Test@123');
   const cases = [
@@ -260,14 +260,14 @@ test('Ngày không có thật hoặc ký tự lạ trên đường dẫn: báo 4
   assert.equal((await call('/att/schedule?from=2028-02-29&to=2028-02-29', { cookie })).status, 200);
 });
 
-test('Tải ảnh, logo, file chấm công mà không kèm file: báo 422 nhắc chọn file', async () => {
+test('Tải ảnh, logo, tệp chấm công mà không kèm tệp: báo 422 nhắc chọn tệp', async () => {
   const cookie = await loginAs('hr@test.vn', 'Test@123');
   const staff = await actorOf('staff@test.vn');
   // Chỉ nhập được file khi công ty dùng máy chấm công.
   await saveSetting('core.attendance_mode', 'DEVICE');
   for (const path of ['/org/company/logo', `/employees/${staff.employeeId}/avatar`, '/att/imports']) {
     const response = await call(path, { method: 'POST', cookie });
-    assert.deepEqual([response.status, response.body?.error.message], [422, 'Vui lòng chọn file.'], path);
+    assert.deepEqual([response.status, response.body?.error.message], [422, 'Vui lòng chọn tệp.'], path);
   }
   await saveSetting('core.attendance_mode', 'SYSTEM');
 });

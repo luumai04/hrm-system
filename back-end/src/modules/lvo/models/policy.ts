@@ -120,7 +120,7 @@ const SESSION_SUFFIX: Record<DaySession, string> = { ALL: '', AM: ' sáng', PM: 
 export function absenceLabel(kind: AbsenceKind, session: DaySession, typeName?: string) {
   if (kind === 'LEAVE') return `Nghỉ${SESSION_SUFFIX[session]}`;
   if (kind === 'AWAY') return `${typeName ?? 'Làm việc ngoài văn phòng'}${SESSION_SUFFIX[session]}`;
-  return kind === 'ONSITE' ? 'Onsite' : 'Đổi ca';
+  return kind === 'ONSITE' ? 'Công tác' : 'Đổi ca';
 }
 
 interface ShiftEntry {

@@ -58,7 +58,7 @@ function hourColumn(day: CalendarDay): DayColumn {
         <p className="num">{text}</p>
         {status ? <p>{status}</p> : null}
         {day.shifts.map((s) => <p key={s.code} className="text-muted-foreground num">{s.code} {s.checkIn ?? '–'}–{s.checkOut ?? '–'}</p>)}
-        {day.otHours ? <p className="text-muted-foreground num">OT {fmtNumber(day.otHours, 1)} giờ</p> : null}
+        {day.otHours ? <p className="text-muted-foreground num">Làm thêm giờ {fmtNumber(day.otHours, 1)} giờ</p> : null}
       </>
     ),
   };
@@ -93,7 +93,7 @@ export function MyMonthPanel({ employeeId }: { employeeId: number }) {
             { label: partTime ? 'Ca đã làm' : 'Ngày công', value: row ? fmtNumber(partTime ? row.workedShifts : row.actual) : '–', of: row ? fmtNumber(partTime ? row.standardShifts : row.standard) : null },
             { label: 'Ngày đi muộn, về sớm', value: days.filter((d) => d.tone === 'warn').length },
             { label: 'Ngày thiếu chấm công', value: days.filter((d) => d.tone === 'bad').length },
-            { label: 'Giờ OT', value: fmtNumber(days.reduce((sum, d) => sum + d.otHours, 0), 1) },
+            { label: 'Giờ làm thêm', value: fmtNumber(days.reduce((sum, d) => sum + d.otHours, 0), 1) },
           ];
           return (
             <>

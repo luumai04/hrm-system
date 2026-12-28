@@ -71,7 +71,7 @@ export function Evaluations({ id }: { id: number }) {
       <DataBlock query={query}>
         {(data) => (
           <>
-            {data.blind ? <p className="tone-info mb-2 rounded-md px-3 py-2 text-sm">Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Điểm AI, điểm phỏng vấn và phiếu của người khác hiện sau khi bạn nộp phiếu.</p> : null}
+            {data.blind ? <p className="tone-info mb-2 rounded-md px-3 py-2 text-sm">Bạn còn phiếu đánh giá phỏng vấn chưa nộp ở hồ sơ này. Điểm AI, điểm phỏng vấn và phiếu của người khác hiện sau khi bạn nộp phiếu.</p> : null}
             <p className="mb-2">
               Điểm phỏng vấn: <b className="num">{data.interviewScore ?? '–'}</b>
               {data.requiredWarning ? <span className="ml-2"><StatusBadge tone="bad" label="Chưa đạt tiêu chí bắt buộc" /></span> : null}
@@ -79,7 +79,7 @@ export function Evaluations({ id }: { id: number }) {
             <DataTable
               rows={data.cards}
               rowKey={(c) => c.scorecard.id}
-              empty="Chưa có phiếu đánh giá."
+              empty="Chưa có phiếu đánh giá phỏng vấn."
               columns={[
                 { header: 'Vòng', cell: (c) => c.round, width: '60px' },
                 { header: 'Người phỏng vấn', cell: (c) => c.interviewerName, primary: true },
@@ -107,7 +107,7 @@ export function Evaluations({ id }: { id: number }) {
           </>
         )}
       </DataBlock>
-      <ReasonDialog open={Boolean(reopening)} onOpenChange={() => setReopening(null)} title="Mở lại phiếu phỏng vấn" submitLabel="Mở lại" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
+      <ReasonDialog open={Boolean(reopening)} onOpenChange={() => setReopening(null)} title="Mở lại phiếu đánh giá phỏng vấn" submitLabel="Mở lại" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
       {viewing ? <CardView card={viewing} onClose={() => setViewing(null)} /> : null}
     </Panel>
   );

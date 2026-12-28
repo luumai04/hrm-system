@@ -21,7 +21,7 @@ function Detail({ item, actsAsHr, children }: DetailProps) {
     cancelNeedsReason: !profile,
     whenLabel: profile ? 'Nội dung' : item.kind === SERVICE ? 'Tiêu đề' : undefined,
     reasonLabel: profile ? 'Ghi chú' : undefined,
-    actions: item.kind === RESIGN && item.status === 'APPROVED' && actsAsHr ? <Button onClick={() => navigate(`/nhan-vien/${item.employeeId}?nghi-viec=1`)}><UserMinus />Cho nghỉ việc</Button> : null,
+    actions: item.kind === RESIGN && item.status === 'APPROVED' && actsAsHr ? <Button onClick={() => navigate(`/nhan-vien/${item.employeeId}?nghi-viec=1`)}><UserMinus />Xác nhận nghỉ việc</Button> : null,
     before: item.profile ? (
       <Section title="Thông tin đề nghị thay đổi">
         <ProfileChanges request={{ ...item.profile, note: null }} />

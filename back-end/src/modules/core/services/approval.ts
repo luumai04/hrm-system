@@ -173,7 +173,7 @@ export async function requestTypeFor(type: ApprovalType, requestTypeId?: number 
   if (!requestTypeId) return (await repo.findSystemType(type))?.id ?? null;
   const row = await repo.findRequestType(requestTypeId);
   if (!row || row.base !== type) fail('VALIDATION', 'Loại đơn không đúng.');
-  if (row.status !== 'ACTIVE') fail('VALIDATION', `Loại đơn ${row.name} đã ngừng dùng.`);
+  if (row.status !== 'ACTIVE') fail('VALIDATION', `Loại đơn ${row.name} đã ngừng sử dụng.`);
   return row.id;
 }
 

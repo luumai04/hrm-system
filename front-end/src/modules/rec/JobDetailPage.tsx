@@ -60,7 +60,7 @@ function Candidates({ jobId, view, onView }: { jobId: number; view: string; onVi
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>Tìm trong kho hồ sơ</DialogTitle>
-            <DialogDescription>Ứng viên đã Loại hoặc Rút ở vị trí khác có thể hợp với vị trí này.</DialogDescription>
+            <DialogDescription>Ứng viên không trúng tuyển hoặc đã rút hồ sơ ở vị trí khác có thể hợp với vị trí này.</DialogDescription>
           </DialogHeader>
           {talent ? <TalentPool jobId={jobId} /> : null}
         </DialogContent>
@@ -100,7 +100,7 @@ function JobQuestions({ job }: { job: JobDetail }) {
   const change = (index: number, patch: Partial<JobQuestion>) => setRows((list) => list.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   return (
     <Panel title="Câu hỏi chung" actions={canEdit ? <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>Lưu câu hỏi</Button> : null}>
-      <p className="text-muted-foreground mb-2 text-xs">Câu hỏi được chép vào phiếu phỏng vấn khi HR giao phiếu; người phỏng vấn vẫn sửa được trên phiếu của mình.</p>
+      <p className="text-muted-foreground mb-2 text-xs">Câu hỏi được chép vào phiếu đánh giá phỏng vấn khi HR giao phiếu; người phỏng vấn vẫn sửa được trên phiếu của mình.</p>
       <ol className="space-y-2">
         {rows.map((row, index) => (
           <li key={index} className="grid gap-2 sm:grid-cols-[24px_3fr_2fr_auto] sm:items-start">
@@ -228,7 +228,7 @@ export function JobDetailPage() {
                       { label: 'Chức danh', value: job.positionName },
                       { label: 'Người phụ trách', value: job.ownerName },
                       { label: 'Hạn nhận hồ sơ', value: job.deadline ? <Deadline date={job.deadline} open={job.status === 'OPEN'} /> : null },
-                      { label: 'Hình thức', value: WORK_TYPES[job.workType] },
+                      { label: 'Loại hình', value: WORK_TYPES[job.workType] },
                       { label: 'Nơi làm việc', value: job.workplace },
                       { label: 'Mức lương', value: fmtSalaryRange(job.salaryMin, job.salaryMax) },
                       { label: 'Kinh nghiệm yêu cầu', value: job.experience },
@@ -252,7 +252,7 @@ export function JobDetailPage() {
             </Tabs>
             <FormDialog open={editing} onOpenChange={setEditing} title="Sửa vị trí" wide busy={save.isPending} initial={job as unknown as FormValues} fields={fields} onSubmit={(v) => save.mutate(v)} />
             <AddCandidate jobId={jobId} open={adding} onOpenChange={setAdding} />
-            <ConfirmDialog open={closing} onOpenChange={setClosing} title="Đóng vị trí" description="Hồ sơ chưa kết thúc sẽ tự chuyển Loại với lý do Vị trí đã đóng, các vòng đã lên lịch bị hủy." confirmLabel="Đóng vị trí" busy={status.isPending} onConfirm={() => status.mutate('CLOSE')} />
+            <ConfirmDialog open={closing} onOpenChange={setClosing} title="Đóng vị trí" description="Hồ sơ chưa kết thúc sẽ tự chuyển Không trúng tuyển với lý do Vị trí đã đóng, các vòng đã lên lịch bị hủy." confirmLabel="Đóng vị trí" busy={status.isPending} onConfirm={() => status.mutate('CLOSE')} />
           </>
         );
       }}

@@ -53,7 +53,7 @@ test('Commit xong mới gửi, gửi được thì đánh dấu đã gửi', asy
   assert.equal((await rows())[0].sent, true);
 });
 
-test('Gửi lỗi thì lần chạy định kỳ sau gửi lại đủ cả file đính kèm, gửi được rồi thì thôi', async () => {
+test('Gửi lỗi thì lần chạy định kỳ sau gửi lại đủ cả tệp đính kèm, gửi được rồi thì thôi', async () => {
   failing = true;
   await notifier.email('a@test.vn', 'Lịch hẹn', 'Nội dung', [{ filename: 'lich.ics', content: 'BEGIN', contentType: 'text/calendar' }]);
   await settle();

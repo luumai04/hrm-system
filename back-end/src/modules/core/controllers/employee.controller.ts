@@ -35,8 +35,8 @@ const importOptionsSchema = z.object({ createAccounts: z.enum(['true', 'false'])
 const IMPORT_MAX_MB = 5;
 
 function checkImportFile(file: Express.Multer.File | undefined) {
-  if (!file) fail('FILE', 'Vui lòng chọn file.');
-  if (!/\.(xlsx|csv)$/i.test(file.originalname) || file.size > IMPORT_MAX_MB * 1024 * 1024) fail('FILE', `File phải là .xlsx hoặc .csv, tối đa ${IMPORT_MAX_MB} MB.`);
+  if (!file) fail('FILE', 'Vui lòng chọn tệp.');
+  if (!/\.(xlsx|csv)$/i.test(file.originalname) || file.size > IMPORT_MAX_MB * 1024 * 1024) fail('FILE', `Tệp phải là .xlsx hoặc .csv, tối đa ${IMPORT_MAX_MB} MB.`);
   return { buffer: file.buffer, name: file.originalname };
 }
 

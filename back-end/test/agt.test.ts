@@ -159,11 +159,11 @@ test('AGT-02: vi phạm BR thì không có thẻ, mô hình nhận nguyên văn 
   const [failed] = await callsOf(conversationId);
   assert.deepEqual([failed.status, failed.kind], ['FAILED', 'WRITE']);
 
-  await ask(await staff(), 'OT tối nay', [call('create_ot_request', { date: '2026-11-03', startTime: '20:00', endTime: '19:00', reason: 'Gấp' }), say('Giờ không hợp lệ.')]);
+  await ask(await staff(), 'Làm thêm giờ tối nay', [call('create_ot_request', { date: '2026-11-03', startTime: '20:00', endTime: '19:00', reason: 'Gấp' }), say('Giờ không hợp lệ.')]);
   assert.equal(lastToolResult(), 'Lỗi: Giờ kết thúc phải sau giờ bắt đầu.');
 });
 
-test('AGT-02: điều chỉnh chấm công và OT; hủy thẻ, thẻ quá 30 phút thì hết hạn', async () => {
+test('AGT-02: điều chỉnh chấm công và làm thêm giờ; hủy thẻ, thẻ quá 30 phút thì hết hạn', async () => {
   const adjust = await ask(await staff(), 'Hôm qua tôi quên chấm vào lúc 8h', [call('create_attendance_adjustment', { date: '2026-11-02', kind: 'IN', checkIn: '08:00', reason: 'Quên chấm' }), say('-')]);
   const adjustCard = adjust.reply.data!.proposals![0];
   assert.equal(adjustCard.card.title, 'Yêu cầu điều chỉnh chấm công');
@@ -171,14 +171,14 @@ test('AGT-02: điều chỉnh chấm công và OT; hủy thẻ, thẻ quá 30 ph
   assert.match(done.toolCall!.resultRef!, /^DCC/);
   fake.state.agentSteps.length = 0;
 
-  const ot = await ask(await staff(), 'Đăng ký OT tối nay 18h30 tới 20h', [call('create_ot_request', { date: '2026-11-03', startTime: '18:30', endTime: '20:00', reason: 'Phát hành bản mới' }), say('-')]);
+  const ot = await ask(await staff(), 'Đăng ký làm thêm giờ tối nay 18h30 tới 20h', [call('create_ot_request', { date: '2026-11-03', startTime: '18:30', endTime: '20:00', reason: 'Phát hành bản mới' }), say('-')]);
   const otCard = ot.reply.data!.proposals![0];
   assert.match(otCard.card.fields.find((x) => x.label === 'Thời gian')!.value, /1\.5 giờ/);
   assert.equal((await agt().chat.cancel(await staff(), otCard.toolCallId))?.status, 'CANCELLED');
   await expectCode('INVALID_STATE', async () => agt().chat.confirm(await staff(), otCard.toolCallId));
   fake.state.agentSteps.length = 0;
 
-  const again = await ask(await staff(), 'Đăng ký lại OT đó', [call('create_ot_request', { date: '2026-11-03', startTime: '18:30', endTime: '20:00', reason: 'Phát hành bản mới' }), say('-')]);
+  const again = await ask(await staff(), 'Đăng ký lại làm thêm giờ đó', [call('create_ot_request', { date: '2026-11-03', startTime: '18:30', endTime: '20:00', reason: 'Phát hành bản mới' }), say('-')]);
   fake.state.agentSteps.length = 0;
   setClock('2026-11-03 09:31:00');
   await expectCode('VALIDATION', async () => agt().chat.confirm(await staff(), again.reply.data!.proposals![0].toolCallId));
@@ -340,23 +340,23 @@ test('Kết quả công cụ nằm trong thẻ <du_lieu>; câu trả lời ghi p
   assert.deepEqual(offered, [...offered].sort());
 });
 
-test('Báo cáo nhanh OT cả nhóm: team = true trả từng người trong phạm vi được xem, theo cùng công thức với từng người', async () => {
+test('Báo cáo nhanh làm thêm giờ cả nhóm: team = true trả từng người trong phạm vi được xem, theo cùng công thức với từng người', async () => {
   const att = c.modules.att.services;
   await sendOt(c, await staff(), { date: '2026-11-05', startTime: '18:00', endTime: '20:00', reason: 'Phát hành' });
   await sendOt(c, await hr(), { date: '2026-11-05', startTime: '18:00', endTime: '19:00', reason: 'Chốt công' });
 
-  await ask(await manager(), 'Báo cáo nhanh OT tháng 11 của nhóm tôi', [call('get_ot_summary', { team: true, month: '2026-11' }), say('-')]);
+  await ask(await manager(), 'Báo cáo nhanh làm thêm tháng 11 của nhóm tôi', [call('get_ot_summary', { team: true, month: '2026-11' }), say('-')]);
   const team = JSON.parse(lastToolResult());
   const names = team.people.map((p: { fullName: string }) => p.fullName);
   assert.ok(names.includes(f.staff.fullName), 'Manager thấy người mình quản lý');
   assert.ok(!names.includes(f.hr.fullName), 'Không thấy người ngoài nhóm');
   const mine = team.people.find((p: { fullName: string }) => p.fullName === f.staff.fullName);
 
-  await ask(await staff(), 'OT tháng 11 của tôi', [call('get_ot_summary', { month: '2026-11' }), say('-')]);
+  await ask(await staff(), 'Làm thêm tháng 11 của tôi', [call('get_ot_summary', { month: '2026-11' }), say('-')]);
   const single = JSON.parse(lastToolResult());
   for (const key of ['approvedHours', 'pendingHours', 'limitMonthHours', 'remainingMonthHours']) assert.equal(mine[key], single[key], key);
 
-  await ask(await staff(), 'OT cả phòng tháng 11', [call('get_ot_summary', { team: true, month: '2026-11' }), say('-')]);
+  await ask(await staff(), 'Làm thêm giờ cả phòng tháng 11', [call('get_ot_summary', { team: true, month: '2026-11' }), say('-')]);
   assert.deepEqual(JSON.parse(lastToolResult()).people.map((p: { fullName: string }) => p.fullName), [f.staff.fullName], 'Nhân viên chỉ thấy mình');
 });
 
@@ -370,7 +370,7 @@ test('Chữ trong kết quả công cụ không đóng được thẻ <du_lieu>;
 test('Bấm Xác nhận hai lần cùng lúc chỉ gửi một đơn', async () => {
   setClock(NOW);
   fake.state.agentSteps.length = 0;
-  const { reply, conversationId } = await ask(await staff(), 'Đăng ký OT thứ Sáu', [call('create_ot_request', { date: '2026-11-06', startTime: '18:00', endTime: '19:00', reason: 'Phát hành' })]);
+  const { reply, conversationId } = await ask(await staff(), 'Đăng ký làm thêm giờ thứ Sáu', [call('create_ot_request', { date: '2026-11-06', startTime: '18:00', endTime: '19:00', reason: 'Phát hành' })]);
   const { toolCallId } = reply.data!.proposals![0];
   const actor = await staff();
   const results = await Promise.allSettled([agt().chat.confirm(actor, toolCallId), agt().chat.confirm(actor, toolCallId)]);
@@ -433,9 +433,9 @@ test('Hết số vòng tra cứu thì yêu cầu mô hình trả lời bằng d�
   assert.equal(reply.content, 'Tóm tắt phần đã có.');
 });
 
-test('Câu xác nhận viết đúng chữ hoa của "OT"', async () => {
-  const { reply } = await ask(await staff(), 'Đăng ký OT', [call('create_ot_request', { date: '2026-11-10', startTime: '18:30', endTime: '20:00', reason: 'Phát hành' }), say('-')]);
-  assert.match(reply.content, /yêu cầu OT/);
+test('Câu xác nhận viết đúng chữ hoa của "làm thêm giờ"', async () => {
+  const { reply } = await ask(await staff(), 'Đăng ký làm thêm giờ', [call('create_ot_request', { date: '2026-11-10', startTime: '18:30', endTime: '20:00', reason: 'Phát hành' }), say('-')]);
+  assert.match(reply.content, /đơn làm thêm giờ/);
   fake.state.agentSteps.length = 0;
 });
 

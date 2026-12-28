@@ -40,7 +40,7 @@ const CHECKS: Record<FieldType, (field: Field, value: unknown) => string | null>
   dayTemplate: id,
   location: id,
   boolean: (_f, v) => ([true, false, 'true', 'false'].includes(v as boolean | string) ? null : 'chỉ nhận Có hoặc Không'),
-  file: (_f, v) => (distinct(v) && v.length <= MAX_FILES && v.every(isId) ? null : `đính kèm từ 1 đến ${MAX_FILES} file`),
+  file: (_f, v) => (distinct(v) && v.length <= MAX_FILES && v.every(isId) ? null : `đính kèm từ 1 đến ${MAX_FILES} tệp`),
 };
 
 // Trường đang ẩn theo điều kiện thì không đòi nhập và không kiểm tra. visible chỉ để bên gọi tự quyết trường nào hiện.

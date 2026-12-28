@@ -60,7 +60,7 @@ test('Trường đang ẩn theo điều kiện không bị đòi nhập và khô
   await expectCode('VALIDATION', () => submit({ title: 'Đi Nhật', reason: 'Gặp khách', abroad: true }, 'DXCTP'));
 });
 
-test('Chọn người ngoài phạm vi hoặc file của người khác bị chặn; tên người, tên file được ghi vào bản chụp', async () => {
+test('Chọn người ngoài phạm vi hoặc tệp của người khác bị chặn; tên người, tên tệp được ghi vào bản chụp', async () => {
   const type = (await core().workflows.listTypes()).find((t) => t.code === 'DXDT')!;
   const form = {
     fields: [
@@ -82,7 +82,7 @@ test('Chọn người ngoài phạm vi hoặc file của người khác bị ch�
   assert.deepEqual(sub.snapshot.proof!.files, [{ id: mine, name: 'bao-gia.pdf' }]);
 });
 
-test('Loại đơn chưa có form hoặc đã ngừng dùng thì không tạo đơn được', async () => {
+test('Loại đơn chưa có biểu mẫu hoặc đã ngừng sử dụng thì không tạo đơn được', async () => {
   const hr = await actorOf('hr@test.vn');
   const bare = await core().workflows.saveType(hr, null, { code: 'TRONG', name: 'Tạm ngừng', base: 'proposal', description: null, status: 'INACTIVE' });
   await expectCode('VALIDATION', () => submit({ title: 'a', reason: 'b' }, 'TRONG'));
@@ -93,7 +93,7 @@ test('Loại đơn chưa có form hoặc đã ngừng dùng thì không tạo đ
   await expectCode('VALIDATION', async () => core().formSubmit.prepare(await actorOf('staff@test.vn'), profile.id, {}, []));
 });
 
-test('Trường Ca, Địa điểm, Mẫu khung giờ chỉ dùng được khi đã gắn vào tham số effect', async () => {
+test('Trường Ca, Địa điểm, Mẫu ca trong ngày chỉ dùng được khi đã gắn vào tham số effect', async () => {
   const type = (await core().workflows.listTypes()).find((t) => t.code === 'DXTB')!;
   const current = (await core().formVersions.current(type.id))!;
   for (const kind of ['shift', 'location', 'dayTemplate'] as const) {
@@ -102,7 +102,7 @@ test('Trường Ca, Địa điểm, Mẫu khung giờ chỉ dùng được khi �
   }
 });
 
-test('Danh sách loại đơn đang dùng kèm form, liên kết và mã phiên bản hiện hành', async () => {
+test('Danh sách loại đơn đang dùng kèm biểu mẫu, liên kết và mã phiên bản hiện hành', async () => {
   const list = await core().workflows.activeTypes('proposal');
   const dxtb = list.find((t) => t.code === 'DXTB')!;
   assert.equal(dxtb.version, 1);

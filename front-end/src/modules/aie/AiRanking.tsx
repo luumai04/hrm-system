@@ -72,7 +72,7 @@ function LevelCell({ level, note, name }: { level: string; note?: { reason: stri
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`Lý do và bằng chứng: ${name}`} className="cursor-pointer rounded-full focus-visible:ring-2 focus-visible:outline-none" onClick={(e) => e.stopPropagation()}>{badge}</button>
+        <button type="button" aria-label={`Lý do và dẫn chứng: ${name}`} className="cursor-pointer rounded-full focus-visible:ring-2 focus-visible:outline-none" onClick={(e) => e.stopPropagation()}>{badge}</button>
       </PopoverTrigger>
       <PopoverContent className="w-80 space-y-2 text-sm" onClick={(e) => e.stopPropagation()}>
         <p className="font-medium">{name}</p>
@@ -190,7 +190,7 @@ export function AiRanking({ jobId }: { jobId: number }) {
           />
         )}
       </DataBlock>
-      <p className="text-muted-foreground mt-3 text-xs">{AI_NOTE}. Hồ sơ đã loại hoặc ứng viên rút không được xếp hạng. Bảng rộng thì cuộn ngang để xem từng tiêu chí; chạm vào mức để xem lý do và câu trích. Tiêu chí "Không đủ thông tin" tính 0 điểm; "Cần xác minh" khi tiêu chí bắt buộc thiếu dữ liệu hoặc dưới 70% tiêu chí có dữ liệu.</p>
+      <p className="text-muted-foreground mt-3 text-xs">{AI_NOTE}. Hồ sơ không trúng tuyển hoặc đã rút không được xếp hạng. Bảng rộng thì cuộn ngang để xem từng tiêu chí; chạm vào mức để xem lý do và câu trích. Tiêu chí "Không đủ thông tin" tính 0 điểm; "Cần xác minh" khi tiêu chí bắt buộc thiếu dữ liệu hoặc dưới 70% tiêu chí có dữ liệu.</p>
       <CriteriaFromJd jobId={jobId} open={needCriteria} onClose={() => setNeedCriteria(false)} onSaved={() => runNew.mutate()} />
       <RescoreDialog jobId={jobId} open={rescoring} onClose={() => setRescoring(false)} />
       <ConfirmDialog

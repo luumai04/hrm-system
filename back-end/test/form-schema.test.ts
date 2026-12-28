@@ -32,7 +32,7 @@ const has = (issues: Issue[], key: string, pattern: RegExp) =>
     `Thiếu lỗi ${pattern} ở "${key}": ${JSON.stringify(issues)}`,
   );
 
-test('Form và liên kết hợp lệ thì không có lỗi', () => {
+test('Biểu mẫu và liên kết hợp lệ thì không có lỗi', () => {
   assert.deepEqual(check(FORM), []);
   assert.equal(parseForm(FORM).form?.fields.length, 5);
 });

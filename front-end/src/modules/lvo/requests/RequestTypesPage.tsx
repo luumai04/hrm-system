@@ -16,7 +16,7 @@ import { filterRows, tagOf, typePath, typeRows, type LeaveType, type RequestType
 
 const STATUSES: Option[] = [
   { value: 'ACTIVE', label: 'Hoạt động' },
-  { value: 'INACTIVE', label: 'Ngừng dùng' },
+  { value: 'INACTIVE', label: 'Ngừng sử dụng' },
 ];
 
 export function TypeTag({ row }: { row: Pick<TypeRow, 'isSystem' | 'base'> }) {
@@ -96,7 +96,7 @@ function AddTypeDialog({ onClose, onCreated }: { onClose: () => void; onCreated:
       const row = await api.post<{ id: number }>('/request-types', { code: v.code, name: v.name, base: v.base, description: null, status: 'ACTIVE' });
       return { kind: 'request' as const, id: row.id };
     },
-    { refresh: ['/lvo/types', '/request-types'], success: 'Đã thêm loại đơn. Hãy hoàn thiện form và quy trình duyệt.', onDone: (r: { kind: 'leave' | 'request'; id: number }) => onCreated(typePath(r)) },
+    { refresh: ['/lvo/types', '/request-types'], success: 'Đã thêm loại đơn. Hãy hoàn thiện biểu mẫu và quy trình duyệt.', onDone: (r: { kind: 'leave' | 'request'; id: number }) => onCreated(typePath(r)) },
   );
   return (
     <FormDialog

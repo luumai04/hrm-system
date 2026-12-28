@@ -35,7 +35,7 @@ import { createLeaveReportService } from './services/leave-report.service.ts';
 import { createStaffingService } from './services/staffing.service.ts';
 
 const LEAVE = 'Chính sách phép';
-const ONSITE = 'Onsite và GPS';
+const ONSITE = 'Công tác và GPS';
 
 defineSettings('lvo', [
   { key: 'lvo.annual_days', label: 'Số ngày phép năm cơ bản', type: 'number', group: LEAVE, min: 0, max: 30, step: 0.5, default: 12, unit: 'ngày' },
@@ -45,10 +45,10 @@ defineSettings('lvo', [
   { key: 'lvo.probation_use', label: 'Được dùng phép năm khi thử việc', type: 'bool', group: LEAVE, default: false },
   { key: 'lvo.allow_overdraw', label: 'Cho phép dùng vượt số dư', type: 'bool', group: LEAVE, default: false },
   { key: 'lvo.carry_max', label: 'Số ngày chuyển phép tối đa', type: 'number', group: LEAVE, min: 0, max: 30, default: 5, unit: 'ngày' },
-  { key: 'lvo.carry_expiry', label: 'Hạn dùng phép chuyển năm', type: 'text', group: LEAVE, default: '30/06', help: 'Dạng ngày/tháng' },
+  { key: 'lvo.carry_expiry', label: 'Hạn dùng phép năm trước chuyển sang', type: 'text', group: LEAVE, default: '30/06', help: 'Dạng ngày/tháng' },
   { key: 'lvo.default_radius', label: 'Bán kính mặc định của địa điểm', type: 'number', group: ONSITE, min: 50, max: 1000, default: 200, unit: 'm' },
-  { key: 'lvo.gps_accuracy', label: 'Độ chính xác GPS tối đa chấp nhận', type: 'number', group: ONSITE, min: 10, max: 500, default: 100, unit: 'm', help: 'Áp dụng cho cả chấm công hằng ngày và Onsite' },
-  { key: 'lvo.onsite_deadline', label: 'Hạn tạo yêu cầu Onsite', type: 'number', group: ONSITE, min: 0, max: 30, default: 1, unit: 'ngày trước' },
+  { key: 'lvo.gps_accuracy', label: 'Độ chính xác GPS tối đa chấp nhận', type: 'number', group: ONSITE, min: 10, max: 500, default: 100, unit: 'm', help: 'Áp dụng cho cả chấm công hằng ngày và công tác' },
+  { key: 'lvo.onsite_deadline', label: 'Hạn tạo đơn công tác', type: 'number', group: ONSITE, min: 0, max: 30, default: 1, unit: 'ngày trước' },
 ]);
 
 // Nghỉ phép năm là loại gốc của đơn nghỉ: không ngừng, không xóa.
@@ -105,7 +105,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     async relatedRequests(employeeId, date) {
       const leave = await leaveRepo.activeDaysInRange(employeeId, date, date);
       const trips = await onsiteRepo.relatedOnDate(employeeId, date);
-      return [...leave.map((l) => ({ type: l.typeName, code: l.code, status: l.status })), ...trips.map((t) => ({ type: 'Onsite', ...t }))];
+      return [...leave.map((l) => ({ type: l.typeName, code: l.code, status: l.status })), ...trips.map((t) => ({ type: 'Công tác', ...t }))];
     },
     remoteRequestDays: async (employeeId, from, to) => (await leaveRepo.activeDaysInRange(employeeId, from, to)).filter((d) => d.remote).map((d) => ({ date: d.date, code: d.code })),
     typeNames: async () => (await leaveRepo.listTypes()).map((t) => ({ code: t.code, name: t.name })),

@@ -57,7 +57,7 @@ export function createVersioning(store: VersionStore) {
 
   async function get(typeId: number, version: number) {
     await store.specOf(typeId);
-    return present((await store.find(typeId, version)) ?? notFound('Phiên bản form'));
+    return present((await store.find(typeId, version)) ?? notFound('Phiên bản biểu mẫu'));
   }
 
   async function save(actor: Actor, typeId: number, input: VersionInput) {
@@ -74,7 +74,7 @@ export function createVersioning(store: VersionStore) {
       // Lưu y hệt bản đang dùng thì không tạo thêm phiên bản.
       if (latest && isDeepStrictEqual({ form: latest.form, binding: latest.binding, effectConfig: latest.effectConfig }, content)) return { ...present(latest), changed: false };
       const row = await store.insert(typeId, (latest?.version ?? 0) + 1, content, actor.name);
-      await audit(actor, 'Lưu phiên bản form loại đơn', store.fn, typeId, latest ? { version: latest.version } : null, { version: row.version, fields: content.form.fields.length });
+      await audit(actor, 'Lưu phiên bản biểu mẫu loại đơn', store.fn, typeId, latest ? { version: latest.version } : null, { version: row.version, fields: content.form.fields.length });
       return { ...present(row), changed: true };
     });
   }
@@ -109,7 +109,7 @@ export function createFormVersionService() {
   async function typeOf(id: number) {
     const type = (await approvals.findRequestType(id)) ?? notFound('Loại đơn');
     // Đề nghị cập nhật hồ sơ gửi từ trang hồ sơ, không có form tạo đơn.
-    if (type.base === 'profile') fail('VALIDATION', 'Cập nhật hồ sơ không có form riêng nên không lưu phiên bản form.');
+    if (type.base === 'profile') fail('VALIDATION', 'Cập nhật hồ sơ không có biểu mẫu riêng nên không lưu phiên bản biểu mẫu.');
     return type;
   }
 

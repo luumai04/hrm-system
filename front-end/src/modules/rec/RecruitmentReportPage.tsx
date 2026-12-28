@@ -22,7 +22,7 @@ interface Report {
   jobs: { jobId: number; jobTitle: string; applications: number; interviewed: number; offered: number; hired: number; avgDaysToHire: number | null }[];
 }
 
-const AI_LABELS = { HIRED: 'Đã tuyển', ENDED: 'Bị loại hoặc rút', OPEN: 'Đang xử lý' };
+const AI_LABELS = { HIRED: 'Đã tuyển', ENDED: 'Không trúng tuyển hoặc rút hồ sơ', OPEN: 'Đang xử lý' };
 const pct = (value: number | null) => (value === null ? '–' : `${fmtNumber(value, 1)}%`);
 
 export function RecruitmentReportPage() {
@@ -34,7 +34,7 @@ export function RecruitmentReportPage() {
 
   return (
     <>
-      <PageHeader title="Báo cáo tuyển dụng" note="Tính theo hồ sơ nộp trong khoảng ngày đã chọn, kể cả hồ sơ đã bị loại hoặc rút." />
+      <PageHeader title="Báo cáo tuyển dụng" note="Tính theo hồ sơ nộp trong khoảng ngày đã chọn, kể cả hồ sơ không trúng tuyển hoặc đã rút." />
       <FilterBar>
         <label className="flex items-center gap-2 text-sm">
           Từ
@@ -57,7 +57,7 @@ export function RecruitmentReportPage() {
                   { label: 'Hồ sơ nộp', value: r.total, icon: BriefcaseBusiness, tone: 'info' },
                   { label: 'Đã tuyển', value: r.hired, note: pct(r.total ? (r.hired / r.total) * 100 : null), icon: UserCheck, tone: 'good' },
                   { label: 'Thời gian tuyển trung bình', value: r.avgDaysToHire === null ? '–' : fmtNumber(r.avgDaysToHire, 1), note: 'ngày từ lúc nộp đến Đã tuyển', icon: Clock, tone: 'off' },
-                  { label: 'Tỷ lệ nhận offer', value: pct(r.offers.acceptRate), note: `${r.offers.accepted}/${r.offers.accepted + r.offers.declined + r.offers.expired} offer đã có kết quả`, icon: MailCheck, tone: 'warn' },
+                  { label: 'Tỷ lệ đồng ý nhận việc', value: pct(r.offers.acceptRate), note: `${r.offers.accepted}/${r.offers.accepted + r.offers.declined + r.offers.expired} thư mời nhận việc đã có kết quả`, icon: MailCheck, tone: 'warn' },
                 ]}
               />
               <div className="grid items-start gap-4 lg:grid-cols-2">
@@ -67,7 +67,7 @@ export function RecruitmentReportPage() {
                       <BarRow key={s.stage} label={s.label} value={s.count} max={r.total} text={`${s.count} · ${pct(s.rate)}`} hint={`${s.label}: ${s.count} hồ sơ, ${pct(s.rate)} số hồ sơ nộp`} />
                     ))}
                   </ol>
-                  <p className="text-muted-foreground mt-3 text-xs">Hồ sơ bị loại hoặc rút vẫn tính ở các bước đã qua.</p>
+                  <p className="text-muted-foreground mt-3 text-xs">Hồ sơ không trúng tuyển hoặc đã rút vẫn tính ở các bước đã qua.</p>
                 </Panel>
                 <Panel title="Thư mời nhận việc">
                   {!r.offers.sent ? (
@@ -103,15 +103,15 @@ export function RecruitmentReportPage() {
                     ]}
                   />
                 </Panel>
-                <Panel title="Lý do loại, rút">
+                <Panel title="Lý do không trúng tuyển, rút hồ sơ">
                   {r.endReasons.length ? (
                     <ul className="space-y-2.5">
                       {r.endReasons.map((e) => (
-                        <BarRow key={`${e.stage}-${e.reason}`} label={e.reason} value={e.count} max={r.endReasons[0].count} text={`${e.count} · ${e.stage === 'REJECTED' ? 'Loại' : 'Rút'}`} hint={`${e.reason} (${e.stage === 'REJECTED' ? 'Loại' : 'Ứng viên rút'}): ${e.count} hồ sơ`} />
+                        <BarRow key={`${e.stage}-${e.reason}`} label={e.reason} value={e.count} max={r.endReasons[0].count} text={`${e.count} · ${e.stage === 'REJECTED' ? 'Không trúng tuyển' : 'Rút'}`} hint={`${e.reason} (${e.stage === 'REJECTED' ? 'Không trúng tuyển' : 'Ứng viên rút hồ sơ'}): ${e.count} hồ sơ`} />
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-muted-foreground text-sm">Chưa có hồ sơ nào bị loại hoặc rút.</p>
+                    <p className="text-muted-foreground text-sm">Chưa có hồ sơ nào không trúng tuyển hoặc đã rút.</p>
                   )}
                 </Panel>
               </div>
@@ -135,7 +135,7 @@ export function RecruitmentReportPage() {
                     { header: 'Vị trí', primary: true, cell: (j) => j.jobTitle },
                     { header: 'Hồ sơ', align: 'right', cell: (j) => <Count value={j.applications} /> },
                     { header: 'Phỏng vấn', align: 'right', cell: (j) => <Count value={j.interviewed} /> },
-                    { header: 'Đề nghị', align: 'right', cell: (j) => <Count value={j.offered} /> },
+                    { header: 'Mời nhận việc', align: 'right', cell: (j) => <Count value={j.offered} /> },
                     { header: 'Đã tuyển', align: 'right', cell: (j) => <Count value={j.hired} strong /> },
                     { header: 'Ngày tuyển TB', align: 'right', cell: (j) => (j.avgDaysToHire === null ? <Dash /> : <span className="num">{fmtNumber(j.avgDaysToHire, 1)}</span>) },
                   ]}

@@ -44,7 +44,7 @@ export function ApplicationPage() {
               actions={
                 isHr ? (
                   <>
-                    {canEnd(app) ? <Button variant="outline" size="sm" onClick={() => open({ kind: 'reject' })}>Loại</Button> : null}
+                    {canEnd(app) ? <Button variant="outline" size="sm" onClick={() => open({ kind: 'reject' })}>Không trúng tuyển</Button> : null}
                     {primary ? <Button size="sm" disabled={move.isPending} onClick={primary.run}>{primary.label}</Button> : null}
                     {more.length ? (
                       <DropdownMenu>

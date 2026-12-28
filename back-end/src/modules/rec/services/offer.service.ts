@@ -57,7 +57,7 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
       departmentOf,
       setStatus: (id, status, d) => repo.updateOffer(id, { status: status as OfferStatus, decisionReason: d.reason ?? null }),
       async assertOpen(offer) {
-        if ((await applicationOf(offer.applicationId)).application.stage !== 'OFFER') fail('VALIDATION', 'Hồ sơ không còn ở giai đoạn Đề nghị.');
+        if ((await applicationOf(offer.applicationId)).application.stage !== 'OFFER') fail('VALIDATION', 'Hồ sơ không còn ở giai đoạn Mời nhận việc.');
       },
       canCancel: () => false,
       // Không lọc theo người soạn: ai duyệt được là do quy trình quyết định.
@@ -81,10 +81,10 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
 
   async function offerContext(actor: Actor, applicationId: number, input: OfferInput) {
     const { application, job } = await applicationOf(applicationId);
-    if (application.stage !== 'OFFER') fail('VALIDATION', 'Chỉ gửi thư mời nhận việc khi hồ sơ ở giai đoạn Đề nghị.');
+    if (application.stage !== 'OFFER') fail('VALIDATION', 'Chỉ gửi thư mời nhận việc khi hồ sơ ở giai đoạn Mời nhận việc.');
     if (!application.email) fail('VALIDATION', 'Ứng viên chưa có email.');
     if (input.deadline < today()) fail('VALIDATION', 'Hạn phản hồi phải từ hôm nay trở đi.');
-    if (input.startDate < input.deadline) fail('VALIDATION', 'Ngày nhận việc phải sau hạn phản hồi.');
+    if (input.startDate < input.deadline) fail('VALIDATION', 'Ngày vào làm phải sau hạn phản hồi.');
     if (input.contractType === 'PROBATION' && !input.probationSalary) fail('VALIDATION', 'Vui lòng nhập lương thử việc.');
     const probation = input.contractType === 'PROBATION' ? input.probationSalary : null;
     const vars = {
@@ -128,7 +128,7 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
     const offer = (await repo.findOffer(offerId)) ?? notFound('Thư mời nhận việc');
     const status = offerMachine.next(offer.status, 'SEND');
     const { application } = await applicationOf(offer.applicationId);
-    if (application.stage !== 'OFFER') fail('VALIDATION', 'Chỉ gửi thư mời nhận việc khi hồ sơ ở giai đoạn Đề nghị.');
+    if (application.stage !== 'OFFER') fail('VALIDATION', 'Chỉ gửi thư mời nhận việc khi hồ sơ ở giai đoạn Mời nhận việc.');
     if (!application.email) fail('VALIDATION', 'Ứng viên chưa có email.');
     if (offer.deadline < today()) fail('VALIDATION', 'Thư đã quá hạn phản hồi trước khi gửi. Hãy hủy và soạn thư mới.');
     const token = randomBytes(32).toString('base64url');
@@ -206,7 +206,7 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
     let stageNote = '';
     await tx(async () => {
       await repo.updateOffer(offer.id, { status, responseNote: input.note, respondedAt: nowStr() });
-      await audit(candidate, input.accept ? 'Ứng viên nhận việc' : 'Ứng viên từ chối offer', 'rec.pipeline', offer.applicationId, offer.status, { status, note: input.note });
+      await audit(candidate, input.accept ? 'Ứng viên nhận việc' : 'Ứng viên từ chối thư mời nhận việc', 'rec.pipeline', offer.applicationId, offer.status, { status, note: input.note });
     });
     // HR có thể đã tự chuyển sang Đã tuyển trong lúc thư còn chờ.
     if (input.accept && application.stage === 'OFFER') {

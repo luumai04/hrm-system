@@ -39,7 +39,7 @@ after(async () => {
   await closeDb();
 });
 
-test('Danh sách loại đang dùng kèm form; gửi đơn bằng câu trả lời; thiếu trường thì 422 kèm lỗi theo trường', async () => {
+test('Danh sách loại đang dùng kèm biểu mẫu; gửi đơn bằng câu trả lời; thiếu trường thì 422 kèm lỗi theo trường', async () => {
   const types = (await (await call(staff, 'GET', '/request-types/active?base=proposal')).json()) as { id: number; code: string; form: { fields: { key: string }[] }; version: number }[];
   const type = types.find((t) => t.code === 'DXTB')!;
   assert.deepEqual(type.form.fields.map((f) => f.key), ['title', 'reason', 'amount', 'attachment']);
@@ -57,7 +57,7 @@ test('Danh sách loại đang dùng kèm form; gửi đơn bằng câu trả l�
   assert.equal((await call(staff, 'POST', '/proposals', { requestTypeId: type.id, title: 'a', reason: 'b' })).status, 422);
 });
 
-test('HR lấy form mặc định của đơn gốc để thêm loại đơn, kèm form riêng; nhân viên không có quyền', async () => {
+test('HR lấy biểu mẫu mặc định của đơn gốc để thêm loại đơn, kèm biểu mẫu riêng; nhân viên không có quyền', async () => {
   const template = (await (await call(hr, 'GET', '/request-types/form-template/proposal')).json()) as { form: { fields: unknown[] }; binding: Record<string, string>; spec: { params: { name: string }[] } };
   assert.deepEqual(template.spec.params.map((p) => p.name), ['title', 'reason', 'amount']);
   assert.equal(template.form.fields.length, 2);

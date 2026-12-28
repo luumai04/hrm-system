@@ -70,7 +70,7 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
   return [
     defineTool({
       name: 'get_work_schedule',
-      description: 'Lịch làm việc đã xuất bản (các ca từng ngày) của một nhân viên trong khoảng ngày. Bỏ trống employeeId là của người hỏi; bỏ trống ngày là kỳ công hiện tại.',
+      description: 'Lịch làm việc đã công bố (các ca từng ngày) của một nhân viên trong khoảng ngày. Bỏ trống employeeId là của người hỏi; bỏ trống ngày là kỳ công hiện tại.',
       kind: 'READ',
       fn: 'att.schedule',
       action: 'view',
@@ -101,7 +101,7 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
     }),
     defineTool({
       name: 'get_timesheet',
-      description: 'Bảng công tổng hợp theo kỳ: công chuẩn, công làm việc, nghỉ có lương, đi muộn, về sớm, vắng, OT. Trả các nhân viên người hỏi được xem; q để lọc theo tên hoặc mã NV. Số liệu theo phòng ban, cả nhóm hoặc cả công ty thì dùng get_attendance_report.',
+      description: 'Bảng công tổng hợp theo kỳ: công chuẩn, công làm việc, nghỉ có lương, đi muộn, về sớm, vắng, làm thêm giờ. Trả các nhân viên người hỏi được xem; q để lọc theo tên hoặc mã NV. Số liệu theo phòng ban, cả nhóm hoặc cả công ty thì dùng get_attendance_report.',
       kind: 'READ',
       fn: 'att.timesheet',
       action: 'view',
@@ -113,7 +113,7 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
     // Chủ dự án chốt 25/12/2026: mở báo cáo cho trợ lý, cùng số liệu và quyền với trang Báo cáo chấm công và OT.
     defineTool({
       name: 'get_attendance_report',
-      description: 'Báo cáo chấm công và OT trong khoảng ngày (mặc định kỳ công này): tổng và từng phòng ban về công định mức, công thực tế, đi muộn, về sớm, thiếu chấm công, vắng, nghỉ theo loại, giờ OT; kèm những người đi muộn về sớm nhiều nhất, thiếu chấm công nhiều nhất, gần chạm giới hạn OT.',
+      description: 'Báo cáo chấm công và làm thêm giờ trong khoảng ngày (mặc định kỳ công này): tổng và từng phòng ban về công chuẩn, công thực tế, đi muộn, về sớm, thiếu chấm công, vắng, nghỉ theo loại, giờ làm thêm; kèm những người đi muộn về sớm nhiều nhất, thiếu chấm công nhiều nhất, gần chạm giới hạn giờ làm thêm.',
       kind: 'READ',
       fn: 'att.report',
       action: 'view',
@@ -139,7 +139,7 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
     }),
     defineTool({
       name: 'get_ot_summary',
-      description: 'OT trong tháng (YYYY-MM, mặc định tháng này): giờ đã duyệt, giờ thực tế, giờ đang chờ duyệt, giới hạn tháng, năm và số giờ còn được đăng ký. Mặc định của một nhân viên; team = true để báo cáo nhanh cả nhóm: từng người có OT trong năm thuộc phạm vi được xem (Manager: người mình quản lý; HR, Ban giám đốc: cả công ty), xếp theo giờ đã đăng ký trong tháng.',
+      description: 'Làm thêm giờ trong tháng (YYYY-MM, mặc định tháng này): giờ đã duyệt, giờ thực tế, giờ đang chờ duyệt, giới hạn tháng, năm và số giờ còn được đăng ký. Mặc định của một nhân viên; team = true để báo cáo nhanh cả nhóm: từng người có làm thêm giờ trong năm thuộc phạm vi được xem (Manager: người mình quản lý; HR, Ban giám đốc: cả công ty), xếp theo giờ đã đăng ký trong tháng.',
       kind: 'READ',
       fn: 'att.ot',
       action: 'view',
@@ -182,7 +182,7 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
     }),
     defineTool({
       name: 'get_pending_requests',
-      description: 'Yêu cầu đổi ca, điều chỉnh chấm công, OT đang chờ duyệt: của người hỏi và của người họ quản lý; waitingForMe = true là đang chờ chính người hỏi duyệt. Đơn nghỉ xem bằng get_leave_requests.',
+      description: 'Yêu cầu đổi ca, điều chỉnh chấm công, làm thêm giờ đang chờ duyệt: của người hỏi và của người họ quản lý; waitingForMe = true là đang chờ chính người hỏi duyệt. Đơn nghỉ xem bằng get_leave_requests.',
       kind: 'READ',
       fn: 'att.adjustment',
       action: 'view',
@@ -238,7 +238,7 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
     }),
     defineTool({
       name: 'create_ot_request',
-      description: 'Tạo yêu cầu OT cho chính người hỏi (ngày, giờ bắt đầu, giờ kết thúc, lý do). Hệ thống hiện thẻ để người dùng xác nhận rồi mới gửi.',
+      description: 'Tạo đơn làm thêm giờ cho chính người hỏi (ngày, giờ bắt đầu, giờ kết thúc, lý do). Hệ thống hiện thẻ để người dùng xác nhận rồi mới gửi.',
       kind: 'WRITE',
       fn: 'att.ot',
       action: 'create',
@@ -246,7 +246,7 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
       async confirm(actor, input) {
         await ot.check(actor, input);
         return {
-          title: 'Yêu cầu OT',
+          title: 'Đơn làm thêm giờ',
           fields: [
             { label: 'Ngày', value: dmy(input.date) },
             { label: 'Thời gian', value: `${input.startTime}–${input.endTime} (${round1(hoursOf(input.startTime, input.endTime))} giờ)` },

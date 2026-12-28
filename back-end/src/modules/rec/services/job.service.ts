@@ -27,10 +27,10 @@ export function createJobService({ events, notifier, closeOpenApplications }: De
   // BR-REC-02: tổng số lượng các vị trí từ một nhu cầu không vượt số lượng của nhu cầu.
   async function assertRequestQuota(requestId: number | null | undefined, quantity: number, exceptJobId?: number) {
     if (!requestId) return;
-    const request = (await repo.findRequest(requestId)) ?? notFound('Nhu cầu');
-    if (request.status !== 'APPROVED') fail('VALIDATION', 'Chỉ mở vị trí từ nhu cầu đã duyệt.');
+    const request = (await repo.findRequest(requestId)) ?? notFound('Yêu cầu tuyển dụng');
+    if (request.status !== 'APPROVED') fail('VALIDATION', 'Chỉ mở vị trí từ yêu cầu tuyển dụng đã duyệt.');
     if ((await repo.allocatedQuantity(requestId, exceptJobId)) + quantity > request.quantity) {
-      fail('VALIDATION', `Tổng số lượng các vị trí vượt số lượng của nhu cầu (${request.quantity}).`);
+      fail('VALIDATION', `Tổng số lượng các vị trí vượt số lượng của yêu cầu tuyển dụng (${request.quantity}).`);
     }
   }
 
@@ -54,7 +54,7 @@ export function createJobService({ events, notifier, closeOpenApplications }: De
     const inherited = request ? await repo.requestCriteriaOf(request.id) : [];
     if (inherited.length) await replaceCriteria(row, inherited.map(({ name, groupName, level, weight, kind, interviewOnly }) => ({ name, groupName, level, weight, kind, interviewOnly })));
     await audit(actor, 'Tạo vị trí tuyển dụng', 'rec.job', row.id, null, data);
-    if (request) await notifier.toEmployees([request.createdById], { code: 'NTF-REC-02', title: `Vị trí ${row.title} đã được mở từ nhu cầu của bạn` });
+    if (request) await notifier.toEmployees([request.createdById], { code: 'NTF-REC-02', title: `Vị trí ${row.title} đã được mở từ yêu cầu tuyển dụng của bạn` });
     return row;
   }
 
@@ -96,7 +96,7 @@ export function createJobService({ events, notifier, closeOpenApplications }: De
   async function tellRequestCreator(job: RecJob, what: string) {
     if (!job.requestId || job.status === 'DRAFT') return;
     const request = await repo.findRequest(job.requestId);
-    await notifier.toEmployees([request?.createdById], { code: 'NTF-REC-15', title: `Vị trí ${job.title} ${what}`, body: `Vị trí mở từ nhu cầu ${request?.code}.`, link: '/tuyen-dung/vi-tri' });
+    await notifier.toEmployees([request?.createdById], { code: 'NTF-REC-15', title: `Vị trí ${job.title} ${what}`, body: `Vị trí mở từ yêu cầu tuyển dụng ${request?.code}.`, link: '/tuyen-dung/vi-tri' });
   }
 
   // Mỗi lần đổi bộ tiêu chí là một phiên bản mới; AIE nghe sự kiện để chấm lại (BR-REC-03, BR-AIE-10).

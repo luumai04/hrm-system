@@ -96,7 +96,7 @@ export function createRecTools({ jobs, candidates, pipeline, interviews, scoreca
     }),
     defineTool({
       name: 'get_my_interviews',
-      description: 'Lịch phỏng vấn người hỏi được phân công trong 30 ngày tới và các phiếu đánh giá đã tới giờ mà chưa nộp.',
+      description: 'Lịch phỏng vấn người hỏi được phân công trong 30 ngày tới và các phiếu đánh giá phỏng vấn đã tới giờ mà chưa nộp.',
       kind: 'READ',
       fn: 'rec.interview',
       action: 'view',

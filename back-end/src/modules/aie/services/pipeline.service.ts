@@ -156,7 +156,7 @@ export function createPipeline({ rec, models, notifier }: { rec: RecApi; models:
     if (saved) return saved;
     const cv = await rec.currentCv(evaluation.applicationId);
     const stored = cv ? await readStoredFile(cv.fileId) : undefined;
-    if (!stored) throw new UnreadableFile('Không còn file CV');
+    if (!stored) throw new UnreadableFile('Không còn tệp CV');
     const maxPages = setting<number>('aie.max_pages');
     const read = await readCv(await stored.read(), stored.mime, maxPages, signal);
     // BR-AIE-15, chốt 13/12/2026: dịch vụ bên ngoài không nhận thông tin cá nhân nào, kể cả ở bước trích xuất.

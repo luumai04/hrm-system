@@ -35,13 +35,13 @@ export function CandidateInfo({ app }: { app: ApplicationDetail }) {
           ...(seesAll
             ? [
                 { label: 'Mức lương mong muốn', value: app.expectedSalary ? `${fmtNumber(app.expectedSalary, 0)} đ` : null },
-                { label: 'Link hồ sơ', value: app.profileLink ? <a className="break-all underline" href={app.profileLink} target="_blank" rel="noreferrer">{app.profileLink}</a> : null },
+                { label: 'Đường dẫn hồ sơ', value: app.profileLink ? <a className="break-all underline" href={app.profileLink} target="_blank" rel="noreferrer">{app.profileLink}</a> : null },
                 { label: 'Nguồn', value: app.source },
                 { label: 'Ghi chú nội bộ', value: app.note },
                 { label: 'Lưu hồ sơ cho cơ hội sau', value: app.retainConsentAt ? `Đồng ý từ ${fmtDate(app.retainConsentAt.slice(0, 10))}` : 'Không, xóa 30 ngày sau khi kết thúc' },
               ]
             : []),
-          ...(seesAll || hasRole('MANAGER') ? [{ label: 'Điểm AI', value: app.aiHidden ? <span className="text-muted-foreground">Hiện sau khi bạn nộp phiếu phỏng vấn</span> : <AiScore score={app.aiScore} stale={app.aiStale} empty="Chưa có" /> }] : []),
+          ...(seesAll || hasRole('MANAGER') ? [{ label: 'Điểm AI', value: app.aiHidden ? <span className="text-muted-foreground">Hiện sau khi bạn nộp phiếu đánh giá phỏng vấn</span> : <AiScore score={app.aiScore} stale={app.aiStale} empty="Chưa có" /> }] : []),
           { label: 'Lý do kết thúc', value: app.endReason },
           { label: 'Đã gửi email từ chối', value: fmtDateTime(app.rejectionEmailedAt) },
         ])}

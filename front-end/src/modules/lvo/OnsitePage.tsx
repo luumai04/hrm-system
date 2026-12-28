@@ -47,7 +47,7 @@ function TrackingDialog({ id, onClose }: { id: number | null; onClose: () => voi
             <DataTable
               rows={data.rows}
               rowKey={(r) => `${r.employeeId}-${r.date}`}
-              empty="Chưa đến ngày Onsite."
+              empty="Chưa đến ngày đi công tác."
               columns={[
                 { header: 'Nhân viên', cell: (r) => r.employeeName, primary: true },
                 { header: 'Ngày', cell: (r) => <span className="num">{fmtDate(r.date)}</span> },
@@ -81,7 +81,7 @@ function Requests() {
   const changeMember = useAction((v: FormValues) => api.post(`/lvo/onsite/${memberOf?.onsite.id}/members`, { employeeId: Number(v.employeeId), add: v.action === 'ADD' }), { refresh, success: 'Đã cập nhật người tham gia.', onDone: () => setMemberOf(null) });
   return (
     <Panel
-      title="Yêu cầu Onsite"
+      title="Đơn công tác"
       actions={<Button size="sm" onClick={() => setCreating(true)}><Plus />Tạo yêu cầu</Button>}
     >
       <DataBlock query={query}>
@@ -89,7 +89,7 @@ function Requests() {
           <DataTable
             rows={rows}
             rowKey={(r) => r.onsite.id}
-            empty="Chưa có yêu cầu Onsite."
+            empty="Chưa có đơn công tác."
             columns={[
               { header: 'Tiêu đề', cell: (r) => r.onsite.title, primary: true },
               { header: 'Loại', cell: (r) => ONSITE_KINDS[r.onsite.kind] },
@@ -109,7 +109,7 @@ function Requests() {
           />
         )}
       </DataBlock>
-      {creating ? <CreateRequest open title="Tạo yêu cầu Onsite" preset={ONSITE_PRESET} onOpenChange={setCreating} /> : null}
+      {creating ? <CreateRequest open title="Tạo đơn công tác" preset={ONSITE_PRESET} onOpenChange={setCreating} /> : null}
       {editing ? <EditOnsite id={editing.onsite.id} onClose={() => setEditing(null)} /> : null}
       <FormDialog
         open={Boolean(memberOf)}
@@ -132,7 +132,7 @@ function Requests() {
 function EvidenceList() {
   const query = useFetch<Evidence[]>('/lvo/gps/evidence');
   return (
-    <Panel title="Bằng chứng GPS">
+    <Panel title="Dữ liệu GPS">
       <DataBlock query={query}>
         {(rows) => (
           <DataTable
@@ -142,7 +142,7 @@ function EvidenceList() {
             columns={[
               { header: 'Thời điểm', cell: (r) => <span className="num">{fmtDateTime(r.evidence.at)}</span> },
               { header: 'Nhân viên', cell: (r) => r.employeeName, primary: true },
-              { header: 'Loại', cell: (r) => (r.evidence.type === 'IN' ? 'Check-in' : 'Check-out') },
+              { header: 'Loại', cell: (r) => (r.evidence.type === 'IN' ? 'Giờ vào' : 'Giờ ra') },
               { header: 'Khoảng cách', cell: (r) => (r.evidence.distance === null ? <Dash /> : `${Math.round(r.evidence.distance)} m`), align: 'right' },
               { header: 'Độ chính xác', cell: (r) => `±${Math.round(r.evidence.accuracy)} m`, align: 'right' },
               { header: 'Tọa độ', cell: (r) => <a className="text-primary font-medium hover:underline" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${r.evidence.lat}&mlon=${r.evidence.lng}#map=17/${r.evidence.lat}/${r.evidence.lng}`}>Xem bản đồ</a> },
@@ -161,13 +161,13 @@ export function OnsitePage() {
   return (
     <>
       <PageHeader
-        title="Onsite"
-        actions={can('lvo.gps', 'create') ? <Button variant="outline" asChild><Link to="/cham-cong?che-do=onsite"><MapPin />Chấm công Onsite</Link></Button> : null}
+        title="Công tác"
+        actions={can('lvo.gps', 'create') ? <Button variant="outline" asChild><Link to="/cham-cong?che-do=onsite"><MapPin />Chấm công khi đi công tác</Link></Button> : null}
       />
       <Tabs defaultValue="requests">
         <TabsList>
           <TabsTrigger value="requests">Yêu cầu</TabsTrigger>
-          {can('lvo.gps') ? <TabsTrigger value="evidence">Bằng chứng GPS</TabsTrigger> : null}
+          {can('lvo.gps') ? <TabsTrigger value="evidence">Dữ liệu GPS</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="requests"><Requests /></TabsContent>
         <TabsContent value="evidence"><EvidenceList /></TabsContent>

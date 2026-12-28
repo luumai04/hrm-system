@@ -96,7 +96,7 @@ export function createAuthService({ notifier }: { notifier: Notifier }) {
     const expires = addMinutes(nowStr(), setting('core.reset_minutes'));
     await repo.insertReset(hashToken(token), userId, expires);
     const link = `${process.env.APP_URL || ''}/dat-lai-mat-khau?token=${token}`;
-    await notifier.email(user.email, 'Đặt lại mật khẩu Onroll', `Mở link sau để đặt lại mật khẩu (hết hạn lúc ${expires.slice(11, 16)}): ${link}`);
+    await notifier.email(user.email, 'Đặt lại mật khẩu Onroll', `Mở đường dẫn sau để đặt lại mật khẩu (hết hạn lúc ${expires.slice(11, 16)}): ${link}`);
     return notifier.mailLive() ? null : link;
   }
 
@@ -108,7 +108,7 @@ export function createAuthService({ notifier }: { notifier: Notifier }) {
 
   async function resetPassword(token: string, newPassword: string) {
     const row = await repo.findReset(hashToken(token));
-    if (!row || row.usedAt || row.expiresAt <= nowStr()) fail('VALIDATION', 'Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.');
+    if (!row || row.usedAt || row.expiresAt <= nowStr()) fail('VALIDATION', 'Đường dẫn đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.');
     await assertPasswordRules(row.userId, newPassword);
     await tx(async () => {
       await storePassword(row.userId, newPassword);

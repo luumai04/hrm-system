@@ -54,7 +54,7 @@ test('suggestBinding: liên kết trỏ tới trường không còn thì bỏ qu
   assert.equal(suggestBinding(FORM, SPEC, { date: 'khong-con' }).date, 'when');
 });
 
-test('Kiểu Nhiều ngày và Mẫu khung giờ: câu trả lời đúng và sai', () => {
+test('Kiểu Nhiều ngày và Mẫu ca trong ngày: câu trả lời đúng và sai', () => {
   const form: FormSchema = { fields: [field('ds', 'dates'), field('dt', 'dayTemplate')] };
   assert.deepEqual(checkAnswers(form, { ds: ['2026-12-18', '2026-12-21'], dt: '3' }), []);
   const bad = checkAnswers(form, { ds: ['2026-12-18', '2026-12-18'], dt: 0 });

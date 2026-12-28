@@ -51,8 +51,8 @@ export function createScorecardService({ core, notifier, candidates, questions, 
     const specific = (await questions.forInterview(interviewId)).map((q) => ({ section: 'SPECIFIC' as const, source: 'AI' as const, ...q }));
     await tx(async () => {
       for (const employeeId of assignees) await repo.insertScorecard({ interviewId, employeeId, assignedBy: actor.name }, items, [...general, ...specific]);
-      await audit(actor, 'Giao phiếu phỏng vấn', 'rec.evaluation', interviewId, null, { employeeIds: assignees });
-      await notifier.toEmployees(assignees, { code: 'NTF-REC-09', title: 'Bạn được giao phiếu phỏng vấn', body: `${interview.name}, ${interview.startAt.slice(0, 16)}`, link: '/tuyen-dung/phong-van' });
+      await audit(actor, 'Giao phiếu đánh giá phỏng vấn', 'rec.evaluation', interviewId, null, { employeeIds: assignees });
+      await notifier.toEmployees(assignees, { code: 'NTF-REC-09', title: 'Bạn được giao phiếu đánh giá phỏng vấn', body: `${interview.name}, ${interview.startAt.slice(0, 16)}`, link: '/tuyen-dung/phong-van' });
     });
     return { assigned: assignees.length };
   }
@@ -95,7 +95,7 @@ export function createScorecardService({ core, notifier, candidates, questions, 
   async function saveScorecard(actor: Actor, interviewId: number, input: ScoreInput) {
     const employeeId = employeeIdOf(actor);
     const interview = (await repo.findInterview(interviewId)) ?? notFound('Vòng phỏng vấn');
-    const card = (await repo.findScorecard(interviewId, employeeId)) ?? fail('VALIDATION', 'HR chưa giao phiếu đánh giá vòng này cho bạn.');
+    const card = (await repo.findScorecard(interviewId, employeeId)) ?? fail('VALIDATION', 'HR chưa giao phiếu đánh giá phỏng vấn vòng này cho bạn.');
     if (card.status === 'SUBMITTED') fail('VALIDATION', 'Phiếu đã nộp và bị khóa. Mở lại phiếu để sửa.');
     if (interview.status !== 'SCHEDULED') fail('VALIDATION', 'Vòng phỏng vấn đã có kết quả, phiếu bị khóa.');
     const scoring = input.submit || Boolean(input.comment || input.recommendation) || input.items.some((i) => i.score !== null || i.unrated) || Boolean(input.questions?.some((q) => q.answer));
@@ -121,7 +121,7 @@ export function createScorecardService({ core, notifier, candidates, questions, 
       }
       await repo.updateScorecard(card.id, { comment: input.comment, recommendation: input.recommendation, status, score: input.submit ? scorecardScore(items) : null, submittedAt: input.submit ? nowStr() : null });
       if (input.submit) {
-        await audit(actor, 'Nộp phiếu đánh giá', 'rec.evaluation', card.id);
+        await audit(actor, 'Nộp phiếu đánh giá phỏng vấn', 'rec.evaluation', card.id);
         await events.emit('rec.scorecard.changed', { applicationId: interview.applicationId });
         await notifyOwner(interview.applicationId);
         if (!(await missingCards(interviewId)).length) await askHeadToConclude(interview);
@@ -140,7 +140,7 @@ export function createScorecardService({ core, notifier, candidates, questions, 
   async function notifyOwner(applicationId: number) {
     const application = await repo.findApplication(applicationId);
     const job = application ? await repo.findJob(application.jobId) : undefined;
-    const notice = { code: 'NTF-REC-05', title: 'Có phiếu đánh giá mới được nộp', link: `/tuyen-dung/ho-so/${applicationId}` };
+    const notice = { code: 'NTF-REC-05', title: 'Có phiếu đánh giá phỏng vấn mới được nộp', link: `/tuyen-dung/ho-so/${applicationId}` };
     if (job?.ownerId) await notifier.toEmployees([job.ownerId], notice);
     else await notifier.toRole('HR', notice);
   }
@@ -148,7 +148,7 @@ export function createScorecardService({ core, notifier, candidates, questions, 
   // F07.2. Chốt 13/12/2026: người phỏng vấn tự mở lại phiếu của mình khi vòng chưa có kết quả;
   // vòng đã chốt thì chỉ HR mở lại, kết quả vòng quay về chờ chốt lại. Mọi lần mở lại đều ghi lý do.
   async function reopenScorecard(actor: Actor, id: number, reason: string) {
-    const card = (await repo.scorecardById(id)) ?? notFound('Phiếu đánh giá');
+    const card = (await repo.scorecardById(id)) ?? notFound('Phiếu đánh giá phỏng vấn');
     const interview = (await repo.findInterview(card.interviewId))!;
     const hr = has(actor, 'rec.interview', 'update');
     if (interview.status === 'DONE' && !hr) fail('VALIDATION', 'Vòng đã chốt kết quả, chỉ HR mở lại được phiếu.');
@@ -163,8 +163,8 @@ export function createScorecardService({ core, notifier, candidates, questions, 
         await repo.updateInterview(interview.id, { status: interviewMachine.next(interview.status, 'REOPEN'), result: null, forceReason: null });
         await refreshOutcome(interview.applicationId);
       }
-      await audit(actor, 'Mở lại phiếu đánh giá', 'rec.evaluation', id, null, { reason, roundReopened });
-      if (card.employeeId !== actor.employeeId) await notifier.toEmployees([card.employeeId], { code: 'NTF-REC-09', title: `Phiếu phỏng vấn được mở lại: ${interview.name}`, body: reason, link: '/tuyen-dung/phong-van' });
+      await audit(actor, 'Mở lại phiếu đánh giá phỏng vấn', 'rec.evaluation', id, null, { reason, roundReopened });
+      if (card.employeeId !== actor.employeeId) await notifier.toEmployees([card.employeeId], { code: 'NTF-REC-09', title: `Phiếu đánh giá phỏng vấn được mở lại: ${interview.name}`, body: reason, link: '/tuyen-dung/phong-van' });
       await events.emit('rec.scorecard.changed', { applicationId: interview.applicationId });
     });
   }
@@ -204,7 +204,7 @@ export function createScorecardService({ core, notifier, candidates, questions, 
   async function runOverdueCheck() {
     for (const interview of await repo.overdueScorecardInterviews(addMinutes(nowStr(), -setting<number>('rec.scorecard_hours') * 60))) {
       const missing = (await repo.scorecardsOfInterview(interview.id)).filter((c) => c.status === 'DRAFT').map((c) => c.employeeId);
-      if (missing.length) await notifier.toEmployees(missing, { code: 'NTF-REC-06', title: `Phiếu đánh giá quá hạn: ${interview.name}`, link: '/tuyen-dung/phong-van', email: true });
+      if (missing.length) await notifier.toEmployees(missing, { code: 'NTF-REC-06', title: `Phiếu đánh giá phỏng vấn quá hạn: ${interview.name}`, link: '/tuyen-dung/phong-van', email: true });
     }
   }
 

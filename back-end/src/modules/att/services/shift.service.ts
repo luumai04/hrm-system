@@ -17,7 +17,7 @@ export function createShiftService() {
     if (await repo.shiftCodeTaken(data.code, id)) fail('VALIDATION', 'Mã ca đã tồn tại.');
     if (await repo.activeShiftNameTaken(data.name, id)) fail('VALIDATION', 'Tên ca đã tồn tại trong các ca đang hoạt động.');
     if (data.endTime <= data.startTime) fail('VALIDATION', 'Giờ ra phải sau giờ vào.');
-    if (data.checkInCount === 0 && data.checkOutCount === 0) fail('VALIDATION', 'Ca phải có ít nhất 1 lần check-in hoặc check-out.');
+    if (data.checkInCount === 0 && data.checkOutCount === 0) fail('VALIDATION', 'Ca phải có ít nhất 1 lần chấm vào hoặc chấm ra.');
     const hasBreak = data.breakStart && data.breakEnd;
     if (hasBreak && (data.breakStart! < data.startTime || data.breakEnd! > data.endTime || data.breakStart! >= data.breakEnd!)) {
       fail('VALIDATION', 'Nghỉ giữa ca phải nằm trong ca.');
@@ -50,46 +50,46 @@ export function createShiftService() {
   }
 
   async function saveDayTemplate(actor: Actor, id: number | null, input: { name: string; shiftIds: number[] }) {
-    if (await repo.dayTemplateNameTaken(input.name, id ?? undefined)) fail('VALIDATION', 'Tên mẫu khung giờ đã tồn tại.');
+    if (await repo.dayTemplateNameTaken(input.name, id ?? undefined)) fail('VALIDATION', 'Tên mẫu ca trong ngày đã tồn tại.');
     const shifts = await repo.shiftsByIds(input.shiftIds);
     const clash = findOverlap(shifts);
     if (clash) fail('MSG-ATT-06', `Ca ${clash[0].code} chồng giờ với ca ${clash[1].code} (tính cả cửa sổ chấm công).`);
     const saved = await tx(() => repo.saveDayTemplate(id, input.name, input.shiftIds));
-    await audit(actor, 'Lưu mẫu khung giờ', 'att.setup', saved, null, input);
+    await audit(actor, 'Lưu mẫu ca trong ngày', 'att.setup', saved, null, input);
     return repo.findDayTemplate(saved);
   }
 
   async function saveScheduleTemplate(actor: Actor, id: number | null, input: repo.ScheduleTemplateInput) {
-    if (await repo.scheduleTemplateNameTaken(input.name, id ?? undefined)) fail('VALIDATION', 'Tên lịch mẫu đã tồn tại.');
+    if (await repo.scheduleTemplateNameTaken(input.name, id ?? undefined)) fail('VALIDATION', 'Tên mẫu lịch làm việc đã tồn tại.');
     const saved = await tx(() => repo.saveScheduleTemplate(id, input));
-    await audit(actor, 'Lưu lịch mẫu', 'att.setup', saved, null, input);
+    await audit(actor, 'Lưu mẫu lịch làm việc', 'att.setup', saved, null, input);
     return repo.findScheduleTemplate(saved);
   }
 
   // Ca đã nằm trong mẫu khung giờ hoặc đã có lịch, chấm công thì khóa ngoại chặn: chỉ ngừng dùng.
   async function removeShift(actor: Actor, id: number) {
     const before = (await repo.findShift(id)) ?? notFound('Ca mẫu');
-    await deleteUnlessUsed('Ca đã nằm trong mẫu khung giờ hoặc đã có lịch, chấm công, chỉ ngừng dùng được.', async () => {
+    await deleteUnlessUsed('Ca đã nằm trong mẫu ca trong ngày hoặc đã có lịch, chấm công, chỉ ngừng sử dụng được.', async () => {
       await repo.deleteShift(id);
       await audit(actor, 'Xóa ca mẫu', 'att.setup', id, before, null);
     });
   }
 
   async function removeDayTemplate(actor: Actor, id: number) {
-    const before = (await repo.findDayTemplate(id)) ?? notFound('Mẫu khung giờ');
-    await deleteUnlessUsed('Mẫu khung giờ đang nằm trong lịch mẫu hoặc đơn đổi ca, không xóa được.', async () => {
+    const before = (await repo.findDayTemplate(id)) ?? notFound('Mẫu ca trong ngày');
+    await deleteUnlessUsed('Mẫu ca trong ngày đang nằm trong mẫu lịch làm việc hoặc đơn đổi ca, không xóa được.', async () => {
       await repo.deleteDayTemplate(id);
-      await audit(actor, 'Xóa mẫu khung giờ', 'att.setup', id, before, null);
+      await audit(actor, 'Xóa mẫu ca trong ngày', 'att.setup', id, before, null);
     });
   }
 
   // Lịch mẫu mặc định lưu trong cấu hình, không có khóa ngoại nên kiểm tra tay.
   async function removeScheduleTemplate(actor: Actor, id: number) {
-    const before = (await repo.findScheduleTemplate(id)) ?? notFound('Lịch mẫu');
-    if (setting<number | null>('att.default_schedule') === id) fail('IN_USE', 'Đây là lịch mẫu mặc định của công ty, hãy chọn lịch mặc định khác trước khi xóa.');
-    await deleteUnlessUsed('Lịch mẫu đang được dùng, không xóa được.', async () => {
+    const before = (await repo.findScheduleTemplate(id)) ?? notFound('Mẫu lịch làm việc');
+    if (setting<number | null>('att.default_schedule') === id) fail('IN_USE', 'Đây là mẫu lịch làm việc mặc định của công ty, hãy chọn mẫu mặc định khác trước khi xóa.');
+    await deleteUnlessUsed('Mẫu lịch làm việc đang được dùng, không xóa được.', async () => {
       await repo.deleteScheduleTemplate(id);
-      await audit(actor, 'Xóa lịch mẫu', 'att.setup', id, before, null);
+      await audit(actor, 'Xóa mẫu lịch làm việc', 'att.setup', id, before, null);
     });
   }
 

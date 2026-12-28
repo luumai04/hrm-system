@@ -94,7 +94,7 @@ export function createOrgService() {
 
   async function removeDepartment(actor: Actor, id: number) {
     const before = (await repo.findDepartment(id)) ?? notFound('Phòng ban');
-    await deleteUnlessUsed('Phòng ban đã có nhân viên, phòng con hoặc dữ liệu khác, chỉ ngừng dùng được.', async () => {
+    await deleteUnlessUsed('Phòng ban đã có nhân viên, phòng con hoặc dữ liệu khác, chỉ ngừng sử dụng được.', async () => {
       await repo.deleteDepartment(id);
       await audit(actor, 'Xóa phòng ban', 'department', id, before, null);
     });
@@ -128,7 +128,7 @@ export function createOrgService() {
 
   async function removePosition(actor: Actor, id: number) {
     const before = (await repo.findPosition(id)) ?? notFound('Chức danh');
-    await deleteUnlessUsed('Chức danh đã có nhân viên hoặc dữ liệu khác, chỉ ngừng dùng được.', async () => {
+    await deleteUnlessUsed('Chức danh đã có nhân viên hoặc dữ liệu khác, chỉ ngừng sử dụng được.', async () => {
       await repo.deletePosition(id);
       await audit(actor, 'Xóa chức danh', 'position', id, before, null);
     });

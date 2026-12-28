@@ -55,7 +55,7 @@ export function InterviewsPage() {
                   { header: 'Hình thức', cell: (r) => INTERVIEW_MODES[r.mode] },
                   { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} /> },
                 ]}
-                actions={canScore ? (r) => (r.status === 'SCHEDULED' ? <Button size="sm" variant="ghost" onClick={() => openCard(r.id)}>Phiếu phỏng vấn</Button> : null) : undefined}
+                actions={canScore ? (r) => (r.status === 'SCHEDULED' ? <Button size="sm" variant="ghost" onClick={() => openCard(r.id)}>Phiếu đánh giá phỏng vấn</Button> : null) : undefined}
               />
             )}
           </DataBlock>

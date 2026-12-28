@@ -59,7 +59,7 @@ test('Khai báo tham số hợp lệ: tên không trùng, kiểu có thật, ô 
 const field = (key: string, type: Field['type'], label: string, more: Partial<Field> = {}): Field => ({ key, type, label, required: true, ...more });
 const opts = (...values: string[]) => values.map((v) => ({ value: v, label: v }));
 
-test('Form đủ trường cho Đi muộn, về sớm gắn được hết và lưu được thành phiên bản', async () => {
+test('Biểu mẫu đủ trường cho Đi muộn, về sớm gắn được hết và lưu được thành phiên bản', async () => {
   const lateEarly = (await types()).find((t) => t.base === 'late-early')!;
   const form: FormSchema = {
     fields: [field('d', 'date', 'Ngày'), field('s', 'shift', 'Ca'), field('k', 'select', 'Đi muộn hay về sớm', { options: opts('LATE', 'EARLY') }), field('m', 'number', 'Số phút'), field('r', 'textarea', 'Lý do')],
@@ -72,7 +72,7 @@ test('Form đủ trường cho Đi muộn, về sớm gắn được hết và l
   assert.equal(saved.version, 2);
 });
 
-test('Form thiếu tham số bắt buộc của đơn gốc không lưu được', async () => {
+test('Biểu mẫu thiếu tham số bắt buộc của đơn gốc không lưu được', async () => {
   const ot = (await types()).find((t) => t.base === 'ot')!;
   await assert.rejects(
     async () => versions().save(await actorOf('hr@test.vn'), ot.id, { form: { fields: [field('d', 'date', 'Ngày')] }, binding: { date: 'd' } }),

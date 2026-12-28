@@ -7,7 +7,7 @@ const FN = 'lvo.leave_type';
 
 // Loại bắt buộc đính kèm thì form phải có chỗ đính kèm (chủ dự án chốt 21/12/2026).
 export const assertAttachable = (requireAttachment: boolean, binding: Record<string, string>) => {
-  if (requireAttachment && !binding.files) fail('VALIDATION', 'Loại nghỉ bắt buộc đính kèm nên form phải có trường File đính kèm gắn với Đính kèm.');
+  if (requireAttachment && !binding.files) fail('VALIDATION', 'Loại nghỉ bắt buộc đính kèm nên biểu mẫu phải có trường tệp đính kèm gắn với Đính kèm.');
 };
 
 // Phiên bản form của loại nghỉ: bảng riêng của LVO, cách lưu và khôi phục dùng chung với loại đơn ở CORE.

@@ -37,7 +37,7 @@ function PunchAction({ data }: { data: TodayPunch }) {
       <Button asChild size="lg" className={PUNCH_BUTTON}>
         <Link to="/cham-cong?che-do=onsite">
           <MapPin />
-          Chấm công Onsite
+          Chấm công khi đi công tác
         </Link>
       </Button>
     );
@@ -109,7 +109,7 @@ interface Shortcut {
 // Lối tắt theo quyền: không có quyền thì không hiện.
 const SHORTCUTS: Shortcut[] = [
   { label: 'Tạo đơn từ', to: '/don-tu?tao=1', icon: CalendarPlus, fn: 'lvo.leave', action: 'create', needsEmployee: true },
-  { label: 'Yêu cầu OT', to: '/don-tu/ot', icon: ClipboardList, fn: 'att.ot', action: 'create', needsEmployee: true },
+  { label: 'Đơn làm thêm giờ', to: '/don-tu/ot', icon: ClipboardList, fn: 'att.ot', action: 'create', needsEmployee: true },
   { label: 'Thêm nhân viên', to: '/nhan-vien?tao=1', icon: UserPlus, fn: 'core.employee', action: 'create' },
   { label: 'Phân ca', to: '/cham-cong/phan-ca', icon: CalendarClock, fn: 'att.assign', action: 'create' },
   { label: 'Bảng công', to: '/cham-cong/bang-cong', icon: FileSpreadsheet, fn: 'att.export' },
@@ -205,7 +205,7 @@ function Columns({ mine, news, figures, tasks, main, side }: Record<'mine' | 'ne
 }
 
 // Vai trò quản lý cao nhất quyết định phần đầu trang; người giữ nhiều vai trò thấy các phần gộp trên một trang (quyết định của chủ dự án).
-const ABSENT_TITLE = { BOARD: 'Toàn công ty hôm nay', HR: 'Ai vắng hôm nay', MANAGER: 'Team hôm nay' };
+const ABSENT_TITLE = { BOARD: 'Toàn công ty hôm nay', HR: 'Ai vắng hôm nay', MANAGER: 'Nhân viên dưới quyền hôm nay' };
 
 // Thứ tự trang: cột chính là khung của tôi, số liệu, chấm công; cột phụ là bảng tin, việc cần làm rồi khối của riêng mình.
 export function HomePage() {
@@ -236,7 +236,7 @@ export function HomePage() {
                   {leader && data.attendance ? <AttendancePanel /> : personal ? <MyMonthPanel employeeId={personal} /> : null}
                   {leader && leader !== 'BOARD' ? absent : null}
                   {leader ? (
-                    <AlertsBlock title={leader === 'MANAGER' ? 'Cảnh báo quá tải trong team' : 'Cảnh báo quá tải'} />
+                    <AlertsBlock title={leader === 'MANAGER' ? 'Cảnh báo quá tải của nhân viên dưới quyền' : 'Cảnh báo quá tải'} />
                   ) : personal ? (
                     <AlertsBlock title="Cảnh báo của tôi" mineOnly employeeId={personal} />
                   ) : null}

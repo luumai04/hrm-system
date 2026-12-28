@@ -15,7 +15,7 @@ const FN = 'core.document';
 const FILE_TYPE = 'company-document';
 // Chủ dự án chốt 18/11/2026: PDF, Word để trợ lý AI đọc được chữ.
 const DOCUMENT_FILE: FileRule = { types: ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'], maxMb: 20, maxFiles: 1 };
-const FILE_MESSAGE = 'Văn bản phải là file PDF hoặc Word (.docx), tối đa 20 MB.';
+const FILE_MESSAGE = 'Văn bản phải là tệp PDF hoặc Word (.docx), tối đa 20 MB.';
 
 export interface VersionInput {
   effectiveDate: string;
@@ -67,7 +67,7 @@ export function createDocumentService({ announcements }: { announcements: Announ
   }
 
   function assertFile(file: UploadedFile | undefined): asserts file is UploadedFile {
-    if (!file) fail('VALIDATION', 'Vui lòng đính kèm file văn bản.');
+    if (!file) fail('VALIDATION', 'Vui lòng đính kèm tệp văn bản.');
     checkFiles([file!], DOCUMENT_FILE, FILE_MESSAGE);
   }
 

@@ -80,7 +80,7 @@ test('F05.1: điều chuyển tương lai chờ hiệu lực rồi System áp d�
   assert.ok(history.some((h) => h.field === 'Phòng ban' && h.newValue === 'Kinh doanh'));
 });
 
-test('BR-CORE-12: cho nghỉ việc người đang quản lý phải chọn người thay thế, xong khóa tài khoản', async () => {
+test('BR-CORE-12: xác nhận nghỉ việc người đang quản lý phải chọn người thay thế, xong khóa tài khoản', async () => {
   await expectCode('MSG-CORE-05', () =>
     core().employees.changeStatus(SYSTEM_HR, f.manager.id, { action: 'RESIGN', date: '2026-10-01', reason: 'Nghỉ', headReplacementId: null, managerReplacementId: null }),
   );
@@ -101,7 +101,7 @@ test('BR-CORE-17: sai mật khẩu đủ số lần thì khóa tạm, hết hạ
   setClock('2026-10-30 09:00:00');
 });
 
-test('Phạm vi dữ liệu: Employee chỉ thấy mình, Manager thấy Team, Admin thấy đủ như HR', async () => {
+test('Phạm vi dữ liệu: Employee chỉ thấy mình, Manager thấy nhân viên dưới quyền, Admin thấy đủ như HR', async () => {
   const staff = await actorOf('staff@test.vn');
   const manager = await actorOf('manager@test.vn');
   const hr = await actorOf('hr@test.vn');

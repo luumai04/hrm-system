@@ -77,7 +77,7 @@ test('Mỗi người thấy đúng phạm vi; danh sách Đơn từ hiện tên 
   await core().proposals.cancel(await as('other'), mine.id);
 });
 
-test('Đính kèm file báo giá và HR thêm được loại đề xuất mới', async () => {
+test('Đính kèm tệp báo giá và HR thêm được loại đề xuất mới', async () => {
   const fileId = (await core().requestForms.upload(await as('staff'), [file as Express.Multer.File]))[0].id;
   const request = await core().proposals.create(await as('staff'), { requestTypeId: (await typeNamed('Chi phí đào tạo')).id, answers: { title: 'Học AWS', reason: 'Nâng cao kỹ năng', amount: 3_000_000, attachment: [fileId] } });
   assert.deepEqual((await core().proposals.trail(await as('manager'), request.id)).fields.map((v) => v.text), ['3.000.000 đ', 'bao-gia.pdf']);
@@ -93,7 +93,7 @@ test('Nghỉ việc thì đơn đề xuất còn chờ bị hủy', async () => 
   assert.equal((await core().proposals.list(await as('hr'), {})).find((r) => r.request.id === request.id)!.request.status, 'CANCELLED');
 });
 
-test('Đơn tạo bằng câu trả lời: tiêu đề, nội dung lưu như trước, phiên bản form được ghi, trường khác hiện ở chi tiết', async () => {
+test('Đơn tạo bằng câu trả lời: tiêu đề, nội dung lưu như trước, phiên bản biểu mẫu được ghi, trường khác hiện ở chi tiết', async () => {
   const request = await send('staff', 4_000_000, 'Mua chuột');
   assert.equal(request.title, 'Mua chuột');
   assert.equal(request.reason, 'Phục vụ công việc');
@@ -105,19 +105,19 @@ test('Đơn tạo bằng câu trả lời: tiêu đề, nội dung lưu như tr�
   await expectCode('VALIDATION', async () => core().proposals.create(await as('staff'), { requestTypeId: type.id, answers: { title: 'Thiếu nội dung' } }));
 });
 
-test('Loại đề xuất HR thêm có form mặc định ngay; thêm kèm form riêng thì dùng form đó; sửa form tạo phiên bản mới', async () => {
+test('Loại đề xuất HR thêm có biểu mẫu mặc định ngay; thêm kèm biểu mẫu riêng thì dùng biểu mẫu đó; sửa biểu mẫu tạo phiên bản mới', async () => {
   const hr = await as('hr');
   const plain = await core().workflows.saveType(hr, null, { code: 'MD', name: 'Mặc định', base: 'proposal', description: null, status: 'ACTIVE' });
   assert.deepEqual((await core().formVersions.current(plain.id))!.form.fields.map((x) => x.key), ['title', 'reason']);
 
   const template = core().formVersions.templateFor('proposal')!;
   const form = { fields: [...template.form.fields, { key: 'venue', type: 'text' as const, label: 'Địa điểm tổ chức', required: false }] };
-  const own = await core().workflows.saveType(hr, null, { code: 'RG', name: 'Có form riêng', base: 'proposal', description: null, status: 'ACTIVE', form: { form, binding: template.binding } });
+  const own = await core().workflows.saveType(hr, null, { code: 'RG', name: 'Có biểu mẫu riêng', base: 'proposal', description: null, status: 'ACTIVE', form: { form, binding: template.binding } });
   assert.equal((await core().formVersions.current(own.id))!.version, 1);
   assert.equal((await core().formVersions.current(own.id))!.form.fields.length, 3);
 
   // Lưu lại không đổi gì thì không thêm phiên bản; sửa form thì thành phiên bản 2.
-  const input = { code: 'RG', name: 'Có form riêng', base: 'proposal' as const, description: null, status: 'ACTIVE' as const };
+  const input = { code: 'RG', name: 'Có biểu mẫu riêng', base: 'proposal' as const, description: null, status: 'ACTIVE' as const };
   await core().workflows.saveType(hr, own.id, { ...input, form: { form, binding: template.binding } });
   assert.equal((await core().formVersions.current(own.id))!.version, 1);
   await core().workflows.saveType(hr, own.id, { ...input, form: { form: { fields: template.form.fields }, binding: template.binding } });

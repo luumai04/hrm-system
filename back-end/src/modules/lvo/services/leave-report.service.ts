@@ -28,7 +28,7 @@ function tally(year: number) {
   return { months, types, detail, add };
 }
 
-const ONSITE = { code: 'ONSITE', name: 'Onsite' };
+const ONSITE = { code: 'ONSITE', name: 'Công tác' };
 
 // Báo cáo Phép và vắng mặt: số dư từng người và số ngày nghỉ theo tháng, loại đơn. Phạm vi theo quyền lvo.report.
 export function createLeaveReportService({ core, att, balance }: { core: CoreApi; att: AttApi; balance: BalanceService }) {

@@ -123,7 +123,7 @@ export function ScorecardPage() {
         questions: questions.map(({ id, section, criterionName, question, expected, answer }) => ({ id, section, criterionName, question, expected, answer })),
         submit,
       }),
-    { refresh: ['/rec', '/aie'], success: 'Đã lưu phiếu phỏng vấn.' },
+    { refresh: ['/rec', '/aie'], success: 'Đã lưu phiếu đánh giá phỏng vấn.' },
   );
   const reopen = useAction((reason: string) => api.post(`/rec/scorecards/${data?.scorecard?.id}/reopen`, { reason }), { refresh: ['/rec', '/aie'], success: 'Đã mở lại phiếu.', onDone: () => setReopening(false) });
 
@@ -168,7 +168,7 @@ export function ScorecardPage() {
               {!canEdit && card.status === 'DRAFT' ? <p className="tone-warn rounded-md px-3 py-2 text-sm print:hidden">Vòng phỏng vấn đã có kết quả nên phiếu bị khóa.</p> : null}
 
               <section>
-                <SectionTitle title="I. Khung năng lực" note={'Chấm 1 (rất kém) đến 5 (rất tốt), mỗi điểm cần ghi bằng chứng. Không đủ thông tin thì chọn "Chưa đánh giá được": tiêu chí đó không tính vào điểm.'} />
+                <SectionTitle title="I. Khung năng lực" note={'Chấm 1 (rất kém) đến 5 (rất tốt), mỗi điểm cần ghi dẫn chứng. Không đủ thông tin thì chọn "Chưa đánh giá được": tiêu chí đó không tính vào điểm.'} />
                 {/* Màn rộng và bản in: bảng tick điểm như phiếu giấy. */}
                 <table className="hidden w-full border-collapse text-sm md:table print:table">
                   <thead>
@@ -177,7 +177,7 @@ export function ScorecardPage() {
                       <th className="w-16">Tỷ lệ</th>
                       {SCALE.map((n) => <th key={n} className="num w-11">{n}</th>)}
                       <th className="w-20 text-xs leading-tight">Chưa đánh giá được</th>
-                      <th className="text-left">Bằng chứng</th>
+                      <th className="text-left">Dẫn chứng</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -194,7 +194,7 @@ export function ScorecardPage() {
                           </td>
                         ))}
                         <td className="p-1">
-                          <FormText editable={canScore} label={`Bằng chứng cho ${item.criterionName}`} className="border-0 shadow-none" placeholder={item.unrated ? 'Lý do (không bắt buộc)' : 'Ứng viên đã nói hoặc làm gì'} value={item.note ?? ''} onChange={(note) => editItem(item.id, { note })} />
+                          <FormText editable={canScore} label={`Dẫn chứng cho ${item.criterionName}`} className="border-0 shadow-none" placeholder={item.unrated ? 'Lý do (không bắt buộc)' : 'Ứng viên đã nói hoặc làm gì'} value={item.note ?? ''} onChange={(note) => editItem(item.id, { note })} />
                         </td>
                       </tr>
                     ))}
@@ -218,7 +218,7 @@ export function ScorecardPage() {
                           );
                         })}
                       </div>
-                      <FormText editable={canScore} label={`Bằng chứng cho ${item.criterionName}`} placeholder={item.unrated ? 'Lý do chưa đánh giá được (không bắt buộc)' : 'Bằng chứng: ứng viên đã nói hoặc làm gì'} value={item.note ?? ''} onChange={(note) => editItem(item.id, { note })} />
+                      <FormText editable={canScore} label={`Dẫn chứng cho ${item.criterionName}`} placeholder={item.unrated ? 'Lý do chưa đánh giá được (không bắt buộc)' : 'Dẫn chứng: ứng viên đã nói hoặc làm gì'} value={item.note ?? ''} onChange={(note) => editItem(item.id, { note })} />
                     </fieldset>
                   ))}
                 </div>
@@ -326,7 +326,7 @@ export function ScorecardPage() {
           )}
         </div>
       ) : null}
-      <ReasonDialog open={reopening} onOpenChange={setReopening} title="Mở lại phiếu phỏng vấn" submitLabel="Mở lại" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
+      <ReasonDialog open={reopening} onOpenChange={setReopening} title="Mở lại phiếu đánh giá phỏng vấn" submitLabel="Mở lại" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
     </div>
   );
 }

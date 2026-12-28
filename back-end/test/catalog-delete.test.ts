@@ -20,7 +20,7 @@ after(async () => {
 
 const core = () => c.modules.core.services;
 
-test('Phòng ban: chưa dùng thì xóa được; còn nhân viên hoặc phòng con thì chỉ ngừng dùng', async () => {
+test('Phòng ban: chưa dùng thì xóa được; còn nhân viên hoặc phòng con thì chỉ ngừng sử dụng', async () => {
   const empty = (await core().org.createDepartment(SYSTEM_HR, { code: 'XOA', name: 'Phòng tạm', parentId: null, headEmployeeId: null, description: null }))!;
   await core().org.removeDepartment(SYSTEM_HR, empty.id);
   assert.equal((await core().org.listDepartments()).some((d) => d.id === empty.id), false);
@@ -31,7 +31,7 @@ test('Phòng ban: chưa dùng thì xóa được; còn nhân viên hoặc phòng
   await expectCode('IN_USE', () => core().org.removeDepartment(SYSTEM_HR, parent.id));
 });
 
-test('Chức danh: chưa dùng thì xóa được; đã có nhân viên thì chỉ ngừng dùng', async () => {
+test('Chức danh: chưa dùng thì xóa được; đã có nhân viên thì chỉ ngừng sử dụng', async () => {
   const empty = (await core().org.createPosition(SYSTEM_HR, { name: 'Chức danh tạm', description: null }))!;
   await core().org.removePosition(SYSTEM_HR, empty.id);
   assert.equal((await core().org.listPositions()).some((p) => p.id === empty.id), false);
@@ -41,7 +41,7 @@ test('Chức danh: chưa dùng thì xóa được; đã có nhân viên thì ch�
 const att = () => c.modules.att.services;
 const shiftInput = (code: string) => ({ code, name: `Ca ${code}`, startTime: '18:00', endTime: '21:00', breakStart: null, breakEnd: null, workValue: 0.5, flexMinutes: 5, earlyWindow: 30, lateWindow: 30, color: null });
 
-test('Ca, mẫu khung giờ, lịch mẫu: chưa dùng thì xóa được; đang nằm trong mẫu khác hoặc là lịch mặc định thì chỉ ngừng dùng', async () => {
+test('Ca, mẫu ca trong ngày, mẫu lịch làm việc: chưa dùng thì xóa được; đang nằm trong mẫu khác hoặc là lịch mặc định thì chỉ ngừng sử dụng', async () => {
   const lone = await att().shiftService.createShift(SYSTEM_HR, shiftInput('XA'));
   await att().shiftService.removeShift(SYSTEM_HR, lone.id);
   assert.equal((await att().shiftService.listShifts()).some((s) => s.id === lone.id), false);
@@ -64,7 +64,7 @@ test('Ca, mẫu khung giờ, lịch mẫu: chưa dùng thì xóa được; đang
 const lvo = () => c.modules.lvo.services;
 const site = (name: string) => ({ name, address: '1 Tràng Tiền, Hà Nội', lat: 21.02, lng: 105.85, radius: 150, forAttendance: false });
 
-test('Địa điểm: chưa có Onsite thì xóa được; đã có Onsite thì chỉ ngừng dùng', async () => {
+test('Địa điểm: chưa có lịch công tác thì xóa được; đã có lịch công tác thì chỉ ngừng sử dụng', async () => {
   const unused = await lvo().locations.create(SYSTEM_HR, site('Kho tạm'));
   await lvo().locations.remove(SYSTEM_HR, unused.id);
   assert.equal((await lvo().locations.list(SYSTEM_HR)).some((l) => l.id === unused.id), false);

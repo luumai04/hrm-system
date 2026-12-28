@@ -44,8 +44,8 @@ const JD_PARTS: { key: keyof Jd; label: string }[] = [
 ];
 
 const STEP_HINTS: Record<string, string> = {
-  DRAFTING: 'HR làm rõ JD và lập tiêu chí, trọng số, rồi gửi người tạo nhu cầu xác nhận.',
-  CONFIRMING: 'Người tạo nhu cầu xem JD, tiêu chí và trọng số rồi xác nhận hoặc trả lại HR.',
+  DRAFTING: 'HR làm rõ JD và lập tiêu chí, trọng số, rồi gửi người tạo yêu cầu tuyển dụng xác nhận.',
+  CONFIRMING: 'Người tạo yêu cầu tuyển dụng xem JD, tiêu chí và trọng số rồi xác nhận hoặc trả lại HR.',
 };
 
 const jdOf = (row: RequestRow): Jd => ({ description: row.description ?? '', requirements: row.requirements ?? '', benefits: row.benefits ?? '' });
@@ -86,11 +86,11 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
     },
   });
   const submit = useAction(() => api.post(`${path}/submit`), done('Đã gửi người tạo xác nhận.', onClose));
-  const confirm = useAction(() => api.post(`${path}/confirm`), done('Đã xác nhận, nhu cầu chờ duyệt.', onClose));
-  const approve = useAction(() => api.post(`${path}/approve`), done('Đã duyệt nhu cầu.', onClose));
+  const confirm = useAction(() => api.post(`${path}/confirm`), done('Đã xác nhận, yêu cầu tuyển dụng chờ duyệt.', onClose));
+  const approve = useAction(() => api.post(`${path}/approve`), done('Đã duyệt yêu cầu tuyển dụng.', onClose));
   const ask = useAction((reason: string) => api.post(`${path}/${asking === 'return' ? 'return' : asking === 'reject' ? 'reject' : 'cancel'}`, { reason }), {
     refresh,
-    success: asking === 'return' ? 'Đã trả lại HR.' : asking === 'reject' ? 'Đã từ chối.' : 'Đã hủy nhu cầu.',
+    success: asking === 'return' ? 'Đã trả lại HR.' : asking === 'reject' ? 'Đã từ chối.' : 'Đã hủy yêu cầu tuyển dụng.',
     onDone: () => {
       setAsking(null);
       onClose();
@@ -211,7 +211,7 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
               : null}
             {clarified.issues.length ? (
               <div>
-                <span className="text-muted-foreground text-xs">Cần hỏi lại người tạo nhu cầu</span>
+                <span className="text-muted-foreground text-xs">Cần hỏi lại người tạo yêu cầu tuyển dụng</span>
                 <ul className="list-disc pl-5">
                   {clarified.issues.map((issue) => <li key={issue}>{issue}</li>)}
                 </ul>
@@ -252,7 +252,7 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
       </section>
 
       <DialogFooter className="bg-background sticky -bottom-6 -mx-6 items-center border-t px-6 py-3 max-sm:flex-row max-sm:flex-wrap max-sm:justify-end">
-        {c.cancel ? <Button variant="ghost" className="sm:mr-auto" onClick={() => setAsking('cancel')}>Hủy nhu cầu</Button> : null}
+        {c.cancel ? <Button variant="ghost" className="sm:mr-auto" onClick={() => setAsking('cancel')}>Hủy yêu cầu tuyển dụng</Button> : null}
         <Button variant="outline" onClick={onClose}>Đóng</Button>
         {c.submit ? (
           <Button disabled={busy || dirtyJd || dirtyCriteria} title={dirtyJd || dirtyCriteria ? 'Lưu JD và tiêu chí trước khi gửi.' : undefined} onClick={() => submit.mutate()}>Gửi người tạo xác nhận</Button>
@@ -284,9 +284,9 @@ function RequestBody({ row, onClose, onOpenJob }: { row: RequestDetailData; onCl
       <ReasonDialog
         open={asking !== null}
         onOpenChange={(open) => !open && setAsking(null)}
-        title={asking === 'return' ? 'Trả lại HR' : asking === 'reject' ? 'Từ chối nhu cầu' : 'Hủy nhu cầu'}
+        title={asking === 'return' ? 'Trả lại HR' : asking === 'reject' ? 'Từ chối yêu cầu tuyển dụng' : 'Hủy yêu cầu tuyển dụng'}
         label={asking === 'return' ? 'Cần HR sửa gì' : 'Lý do'}
-        submitLabel={asking === 'return' ? 'Trả lại' : asking === 'reject' ? 'Từ chối' : 'Hủy nhu cầu'}
+        submitLabel={asking === 'return' ? 'Trả lại' : asking === 'reject' ? 'Từ chối' : 'Hủy yêu cầu tuyển dụng'}
         busy={ask.isPending}
         onSubmit={(reason) => ask.mutate(reason)}
       />

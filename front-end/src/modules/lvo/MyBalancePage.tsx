@@ -27,10 +27,10 @@ function Figures({ balance: b }: { balance: MyBalance }) {
     <div className="space-y-2">
       <KpiStrip
         items={[
-          { label: 'Khả dụng', value: days(b.available), note: 'ngày', icon: CalendarCheck, tone: 'good' },
-          { label: 'Phép năm cũ', value: days(b.carryValid), note: b.carryValid && b.carryExpiry ? `hết hạn ${fmtDate(b.carryExpiry)}` : 'ngày', icon: Hourglass, tone: b.carryValid ? 'warn' : 'info' },
+          { label: 'Còn lại', value: days(b.available), note: 'ngày', icon: CalendarCheck, tone: 'good' },
+          { label: 'Phép năm trước chuyển sang', value: days(b.carryValid), note: b.carryValid && b.carryExpiry ? `hết hạn ${fmtDate(b.carryExpiry)}` : 'ngày', icon: Hourglass, tone: b.carryValid ? 'warn' : 'info' },
           { label: 'Đã dùng', value: days(b.used + b.carryUsed), note: 'ngày', icon: CalendarClock, tone: 'info' },
-          { label: 'Tạm giữ', value: days(b.held), note: 'đơn chờ duyệt', icon: CalendarPlus, tone: 'off' },
+          { label: 'Chờ duyệt', value: days(b.held), note: 'ngày', icon: CalendarPlus, tone: 'off' },
         ]}
       />
       <p className="text-muted-foreground num text-sm">

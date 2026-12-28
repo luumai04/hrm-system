@@ -89,7 +89,7 @@ export function createStaffingService({ core, att }: { core: CoreApi; att: AttAp
       return { requesterId: r.employeeId, status: r.status, employeeIds: [r.employeeId], dates: (await leaveRepo.requestDays(id)).map((d) => d.date) };
     }
     if (type === 'onsite') {
-      const r = (await onsiteRepo.findOnsite(id)) ?? notFound('Yêu cầu Onsite');
+      const r = (await onsiteRepo.findOnsite(id)) ?? notFound('Đơn công tác');
       return { requesterId: r.employeeId, status: r.status, employeeIds: await onsiteRepo.memberIds(id), dates: eachDay(r.fromDate, r.toDate) };
     }
     const r = (await att.shiftChange(id)) ?? notFound('Yêu cầu đổi ca');

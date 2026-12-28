@@ -146,7 +146,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
         if (clash) return violation('MSG-LVO-03', `Ngày ${dm(d.date)} đã có đơn nghỉ ${clash.code} đang chờ duyệt hoặc đã duyệt.`);
       }
       const trip = await onsite.activeForMember(c.employeeId, c.fromDate, c.toDate);
-      return trip ? violation('MSG-LVO-03', `Ngày ${dm(c.fromDate > trip.fromDate ? c.fromDate : trip.fromDate)} đã có Onsite ${trip.code} đang chờ duyệt hoặc đã duyệt.`) : null;
+      return trip ? violation('MSG-LVO-03', `Ngày ${dm(c.fromDate > trip.fromDate ? c.fromDate : trip.fromDate)} đã có lịch công tác ${trip.code} đang chờ duyệt hoặc đã duyệt.`) : null;
     },
     // Quỹ làm từ xa (chốt 25/12/2026); HR tạo hộ không áp. Đặt sau kiểm tra trùng để đơn trùng ngày báo đúng MSG-LVO-03.
     async (c) => {
@@ -167,7 +167,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       if (employee.employeeType === 'PROBATION' && !setting<boolean>('lvo.probation_use')) return violation('MSG-LVO-08', 'Bạn chưa được dùng phép năm trong thời gian thử việc.');
       if (setting<boolean>('lvo.allow_overdraw')) return null;
       const free = await balance.available(await balance.ensureBalance(c.employeeId, Number(c.fromDate.slice(0, 4))));
-      return c.total > free ? violation('MSG-LVO-01', `Số dư phép năm không đủ (khả dụng ${free} ngày, đơn cần ${c.total} ngày).`) : null;
+      return c.total > free ? violation('MSG-LVO-01', `Số dư phép năm không đủ (còn lại ${free} ngày, đơn cần ${c.total} ngày).`) : null;
     },
   ];
 
@@ -206,7 +206,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     return preview(actor, input);
   }
 
-  const formOf = async (typeId: number) => (await forms.current(typeId)) ?? fail('VALIDATION', 'Loại nghỉ này chưa có form. Hãy báo HR thiết lập form cho loại nghỉ.');
+  const formOf = async (typeId: number) => (await forms.current(typeId)) ?? fail('VALIDATION', 'Loại nghỉ này chưa có biểu mẫu. Hãy báo HR thiết lập biểu mẫu cho loại nghỉ.');
 
   const dates = async (r: LeaveRequest) => (await repo.requestDays(r.id)).map((d) => d.date);
 

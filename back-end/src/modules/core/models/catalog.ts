@@ -43,7 +43,7 @@ export const FUNCTIONS: FunctionDef[] = [
   F('home.board', 'Trang số liệu công ty', 'v', { BOARD: 'ALL:v' }),
   // Báo cáo theo kỳ (quyết định của chủ dự án 18/11/2026): nhân sự có hợp đồng nên chỉ HR và Ban giám đốc; chấm công, phép thì Manager xem team.
   F('core.report', 'Báo cáo nhân sự', 'v', { BOARD: 'ALL:v', HR: 'ALL:v' }),
-  F('att.report', 'Báo cáo chấm công và OT', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v' }),
+  F('att.report', 'Báo cáo chấm công và làm thêm giờ', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v' }),
   F('lvo.report', 'Báo cáo phép và vắng mặt', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v' }),
   // HOME-01: HR đăng tin (quyết định của chủ dự án); mọi người đọc qua trang Tổng quan, không cần quyền này.
   F('core.announcement', 'Bảng tin nội bộ', 'vcud', { HR: 'ALL:vcud' }),
@@ -54,42 +54,42 @@ export const FUNCTIONS: FunctionDef[] = [
   F('alerts.settings', 'Ngưỡng cảnh báo quá tải', 'vu', { HR: 'ALL:vu' }),
 
   F('att.calendar', 'Working Calendar', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'ALL:v', EMP: 'ALL:v' }),
-  F('att.setup', 'Cách xếp lịch, ca mẫu, lịch mẫu', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'ALL:v' }),
-  F('att.assign', 'Phân ca, xuất bản lịch', 'vcu', { HR: 'ALL:vcu', MANAGER: 'TEAM:vcu' }),
+  F('att.setup', 'Cách xếp lịch, ca mẫu, mẫu lịch làm việc', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'ALL:v' }),
+  F('att.assign', 'Phân ca, công bố lịch', 'vcu', { HR: 'ALL:vcu', MANAGER: 'TEAM:vcu' }),
   F('att.schedule', 'Xem lịch làm việc', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v', EMP: 'SELF:v' }),
   F('att.shift_change', 'Yêu cầu đổi ca', 'vca', { BOARD: 'ALL:va', HR: 'ALL:v', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),
-  F('att.settings', 'Cấu hình nguồn chấm công, OT', 'vu', { HR: 'ALL:vu' }),
+  F('att.settings', 'Cấu hình nguồn chấm công, làm thêm giờ', 'vu', { HR: 'ALL:vu' }),
   F('att.punch', 'Chấm công, lượt chấm', 'vc', { BOARD: 'ALL:v', HR: 'ALL:vc', MANAGER: 'TEAM:vc', EMP: 'SELF:vc' }),
-  F('att.import', 'Import file chấm công', 'vc', { HR: 'ALL:vc' }),
+  F('att.import', 'Nhập tệp chấm công', 'vc', { HR: 'ALL:vc' }),
   // Khóa API cho máy chấm công / phần mềm bên thứ 3; chỉ Admin quản lý (quyết định của chủ dự án).
   F('att.device', 'Thiết bị chấm công, khóa API', 'vcu'),
   F('att.result', 'Kết quả chấm công', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v', EMP: 'SELF:v' }),
   F('att.adjustment', 'Điều chỉnh chấm công', 'vcua', { BOARD: 'ALL:va', HR: 'ALL:vu', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),
   // Đơn đi muộn, về sớm (chủ dự án chốt 13/12/2026): cùng phạm vi như điều chỉnh chấm công.
   F('att.late_early', 'Đơn đi muộn, về sớm', 'vca', { BOARD: 'ALL:va', HR: 'ALL:v', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),
-  F('att.ot', 'Yêu cầu OT', 'vca', { BOARD: 'ALL:va', HR: 'ALL:v', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),
+  F('att.ot', 'Đơn làm thêm giờ', 'vca', { BOARD: 'ALL:va', HR: 'ALL:v', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),
   F('att.timesheet', 'Bảng công', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'TEAM:v', EMP: 'SELF:v' }),
   F('att.export', 'Xuất Excel bảng công', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v' }),
   F('att.closing', 'Chốt kỳ công', 'vu', { HR: 'ALL:vu' }),
 
   F('lvo.leave_type', 'Loại nghỉ', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'ALL:v', EMP: 'ALL:v' }),
-  F('lvo.settings', 'Chính sách phép, cấu hình Onsite', 'vu', { HR: 'ALL:vu', MANAGER: 'ALL:v', EMP: 'ALL:v' }),
+  F('lvo.settings', 'Chính sách phép, cấu hình công tác', 'vu', { HR: 'ALL:vu', MANAGER: 'ALL:v', EMP: 'ALL:v' }),
   F('lvo.balance', 'Số dư phép', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'TEAM:v', EMP: 'SELF:v' }),
   F('lvo.leave', 'Đơn nghỉ', 'vcua', { BOARD: 'ALL:va', HR: 'ALL:vcu', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),
   F('lvo.location', 'Địa điểm làm việc', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'ALL:vcu', EMP: 'ALL:v' }),
-  F('lvo.onsite', 'Yêu cầu Onsite', 'vca', { BOARD: 'ALL:va', HR: 'ALL:vc', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),
+  F('lvo.onsite', 'Đơn công tác', 'vca', { BOARD: 'ALL:va', HR: 'ALL:vc', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),
   // LVO-05: HR đặt ngưỡng; người duyệt thấy cảnh báo qua đơn nên không cần quyền này.
   F('lvo.staffing', 'Ngưỡng nhân sự tối thiểu', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu' }),
-  F('lvo.gps', 'GPS Check-in, bằng chứng GPS', 'vc', { BOARD: 'ALL:v', HR: 'ALL:vc', MANAGER: 'TEAM:vc', EMP: 'SELF:vc' }),
+  F('lvo.gps', 'Chấm công GPS, dữ liệu GPS', 'vc', { BOARD: 'ALL:v', HR: 'ALL:vc', MANAGER: 'TEAM:vc', EMP: 'SELF:vc' }),
 
   F('rec.settings', 'Cấu hình tuyển dụng', 'vu', { HR: 'ALL:vu' }),
-  F('rec.request', 'Nhu cầu tuyển dụng', 'vcua', { BOARD: 'ALL:va', HR: 'ALL:vcua', MANAGER: 'DEPT:vcu' }),
+  F('rec.request', 'Yêu cầu tuyển dụng', 'vcua', { BOARD: 'ALL:va', HR: 'ALL:vcua', MANAGER: 'DEPT:vcu' }),
   F('rec.job', 'Vị trí tuyển dụng, JD', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'DEPT:v', INT: 'SELF:v' }),
   F('rec.criteria', 'Bộ tiêu chí đánh giá', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'DEPT:v', INT: 'SELF:v' }),
   F('rec.candidate', 'Ứng viên, CV', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'DEPT:v', INT: 'SELF:v' }),
   F('rec.interview', 'Lịch phỏng vấn', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'DEPT:v', INT: 'SELF:v' }),
-  F('rec.evaluation', 'Phiếu đánh giá', 'vc', { BOARD: 'ALL:v', HR: 'ALL:vc', MANAGER: 'DEPT:vc', INT: 'SELF:c' }),
-  F('rec.pipeline', 'Pipeline, kết luận hồ sơ', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'DEPT:v' }),
+  F('rec.evaluation', 'Phiếu đánh giá phỏng vấn', 'vc', { BOARD: 'ALL:v', HR: 'ALL:vc', MANAGER: 'DEPT:vc', INT: 'SELF:c' }),
+  F('rec.pipeline', 'Quy trình tuyển dụng, kết luận hồ sơ', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'DEPT:v' }),
   // REC-07: báo cáo hiệu quả tuyển dụng cho HR và Ban giám đốc.
   F('rec.report', 'Báo cáo tuyển dụng', 'v', { BOARD: 'ALL:v', HR: 'ALL:v' }),
 
@@ -107,9 +107,9 @@ export const FUNCTIONS: FunctionDef[] = [
 
 export const ROLES = [
   { code: 'ADMIN', name: 'System Admin', description: 'Toàn quyền hệ thống: mọi chức năng, toàn công ty.' },
-  { code: 'BOARD', name: 'Ban giám đốc', description: 'Xem số liệu toàn công ty, duyệt đơn và nhu cầu tuyển dụng, không sửa dữ liệu.' },
+  { code: 'BOARD', name: 'Ban giám đốc', description: 'Xem số liệu toàn công ty, duyệt đơn và yêu cầu tuyển dụng, không sửa dữ liệu.' },
   { code: 'HR', name: 'HR', description: 'Quản lý hồ sơ, tổ chức, chấm công, nghỉ phép và tuyển dụng.' },
-  { code: 'MANAGER', name: 'Manager', description: 'Quản lý Team, phê duyệt yêu cầu.' },
+  { code: 'MANAGER', name: 'Manager', description: 'Quản lý nhân viên dưới quyền, phê duyệt yêu cầu.' },
   { code: 'EMPLOYEE', name: 'Employee', description: 'Xem thông tin cá nhân, chấm công, tạo yêu cầu.' },
   { code: 'INTERVIEWER', name: 'Interviewer', description: 'Phỏng vấn và đánh giá ứng viên được phân công.' },
 ];

@@ -38,9 +38,9 @@ export const ATTACHMENT: FileRule = { types: ['image/jpeg', 'image/png', 'applic
 export function checkFiles(list: (UploadedFile | undefined)[], rule: FileRule, message?: string) {
   if (rule.maxFiles && list.length > rule.maxFiles) fail('FILE', `Tối đa ${rule.maxFiles} file.`);
   for (const file of list) {
-    if (!file) return fail('FILE', 'Vui lòng chọn file.');
+    if (!file) return fail('FILE', 'Vui lòng chọn tệp.');
     if (!rule.types.includes(file.mimetype) || file.size > rule.maxMb * 1024 * 1024) {
-      fail('FILE', message ?? `File phải đúng định dạng cho phép và không quá ${rule.maxMb} MB.`);
+      fail('FILE', message ?? `Tệp phải đúng định dạng cho phép và không quá ${rule.maxMb} MB.`);
     }
   }
 }
@@ -94,7 +94,7 @@ type FileRow = typeof files.$inferSelect;
 
 async function contentOf(row: FileRow) {
   if (row.storage === 'S3') {
-    if (!objectStore) notFound('Kho lưu trữ S3 chưa cấu hình nên file');
+    if (!objectStore) notFound('Kho lưu trữ S3 chưa cấu hình nên tệp');
     return objectStore!.get(row.path);
   }
   const path = join(storageDir(), row.path);

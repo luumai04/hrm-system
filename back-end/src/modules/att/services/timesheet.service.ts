@@ -242,7 +242,7 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
 
   async function exportExcel(actor: Actor, filter: TimesheetFilter) {
     const rows = await list(actor, filter);
-    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Hình thức', 'Ca chuẩn', 'Ca thực tế', 'Công chuẩn', 'Công làm việc', 'Công lễ', 'Nghỉ có lương', 'Nghỉ không lương', 'Công thực tế', 'Đi muộn (lần)', 'Đi muộn (phút)', 'Về sớm (lần)', 'Về sớm (phút)', 'Thiếu chấm công', 'Vắng mặt', 'OT ngày làm việc (giờ)', 'OT nghỉ tuần (giờ)', 'OT lễ (giờ)'];
+    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Loại hình', 'Ca chuẩn', 'Ca thực tế', 'Công chuẩn', 'Công làm việc', 'Công lễ', 'Nghỉ có lương', 'Nghỉ không lương', 'Công thực tế', 'Đi muộn (lần)', 'Đi muộn (phút)', 'Về sớm (lần)', 'Về sớm (phút)', 'Thiếu chấm công', 'Vắng mặt', 'Làm thêm ngày làm việc (giờ)', 'Làm thêm ngày nghỉ hằng tuần (giờ)', 'Làm thêm ngày lễ (giờ)'];
     return buildWorkbook(
       'Bảng công',
       header,

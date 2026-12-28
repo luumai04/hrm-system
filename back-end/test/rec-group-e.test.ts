@@ -10,7 +10,7 @@ import { notifications } from '../src/shared/schema.ts';
 import { actorOf, boot, closeDb, expectCode, orgFixture } from './helpers.ts';
 
 // REC-04 gợi ý lịch phỏng vấn, REC-06 thư mời và offer, REC-07 báo cáo hiệu quả tuyển dụng (chủ dự án chốt 17/11/2026:
-// thư mời chỉ gửi khi HR bấm, ứng viên từ chối offer thì hồ sơ vẫn ở Đề nghị, đơn nghỉ đang chờ tính là bận).
+// thư mời chỉ gửi khi HR bấm, ứng viên từ chối offer thì hồ sơ vẫn ở Mời nhận việc, đơn nghỉ đang chờ tính là bận).
 let c: Awaited<ReturnType<typeof boot>>;
 let f: Awaited<ReturnType<typeof orgFixture>>;
 let interviewer: { id: number };
@@ -113,14 +113,14 @@ test('REC-06: mẫu thư điền biến, lịch .ics theo giờ UTC; thư mời 
   await rec().interviews.recordResult(actor, interviewId, { result: 'PASS', note: null, force: true, forceReason: 'Phỏng vấn nhanh' });
 });
 
-test('REC-06: offer chỉ ở giai đoạn Đề nghị; từ chối thì vẫn ở Đề nghị và báo HR; hết hạn tự đóng', async () => {
+test('REC-06: thư mời nhận việc chỉ ở giai đoạn Mời nhận việc; từ chối thì vẫn ở Mời nhận việc và báo HR; hết hạn tự đóng', async () => {
   const actor = await hr();
-  await assert.rejects(async () => rec().offers.previewOffer(actor, applicationId, offerInput()), /giai đoạn Đề nghị/);
+  await assert.rejects(async () => rec().offers.previewOffer(actor, applicationId, offerInput()), /giai đoạn Mời nhận việc/);
   await rec().pipeline.move(actor, applicationId, 'OFFER');
   await assert.rejects(async () => rec().offers.previewOffer(actor, applicationId, offerInput({ startDate: '2026-11-05' })), /sau hạn phản hồi/);
 
   const letter = await rec().offers.previewOffer(actor, applicationId, offerInput());
-  assert.match(letter.body, /Ngày nhận việc: 16\/11\/2026/);
+  assert.match(letter.body, /Ngày vào làm: 16\/11\/2026/);
   assert.match(letter.body, /\{link_phan_hoi\}/);
   const sent = await sendApproved(applicationId);
   assert.equal('tokenHash' in sent.offer, false);
@@ -144,7 +144,7 @@ test('REC-06: offer chỉ ở giai đoạn Đề nghị; từ chối thì vẫn 
   await assert.rejects(async () => rec().offers.respond(second.link!.split('/').at(-1)!, { accept: true, note: null }), /Hết hạn/);
 });
 
-test('REC-06: ứng viên nhận việc thì hồ sơ sang Đã tuyển, ngày vào làm theo offer', async () => {
+test('REC-06: ứng viên nhận việc thì hồ sơ sang Đã tuyển, ngày vào làm theo thư mời nhận việc', async () => {
   const sent = await sendApproved(applicationId, offerInput({ deadline: '2026-11-08', startDate: '2026-11-16' }));
   const accepted = await rec().offers.respond(sent.link!.split('/').at(-1)!, { accept: true, note: null });
   assert.equal(accepted.status, 'ACCEPTED');
@@ -152,7 +152,7 @@ test('REC-06: ứng viên nhận việc thì hồ sơ sang Đã tuyển, ngày v
   assert.equal(await rec().offers.acceptedStartDate(applicationId), '2026-11-16');
 });
 
-test('REC-07: phễu tuyển dụng, tỷ lệ nhận offer, nguồn ứng viên, điểm AI theo kết quả', async () => {
+test('REC-07: phễu tuyển dụng, tỷ lệ nhận thư mời nhận việc, nguồn ứng viên, điểm AI theo kết quả', async () => {
   const report = await rec().pipeline.report({ from: '2026-11-01', to: '2026-11-30' });
   assert.equal(report.total, 1);
   assert.deepEqual(report.funnel.map((s) => s.count), [1, 1, 1, 1, 1]);
@@ -180,7 +180,7 @@ test('REC-07: phễu tuyển dụng, tỷ lệ nhận offer, nguồn ứng viên
   assert.equal(r.offers.acceptRate, null);
 });
 
-// Chốt 17/12/2026: sang Đề nghị theo vòng mới nhất; thư mời đang chờ bị hủy khi hồ sơ rời Đề nghị.
+// Chốt 17/12/2026: sang Mời nhận việc theo vòng mới nhất; thư mời đang chờ bị hủy khi hồ sơ rời Mời nhận việc.
 async function atInterview(name: string, email: string, phone: string) {
   const actor = await hr();
   const { id } = await rec().candidates.create(actor, jobId, { fullName: name, email, phone, source: 'LinkedIn', referrerId: null, consent: true, note: null }, cv(), false);
@@ -203,7 +203,7 @@ async function sendOfferTo(id: number) {
 
 const offerStatus = async (applicationId: number, offerId: number) => (await offersOf(applicationId)).find((o) => o.id === offerId)?.status;
 
-test('BR-REC-12: chỉ vòng gần nhất quyết định; Cân nhắc vẫn sang Đề nghị được', async () => {
+test('BR-REC-12: chỉ vòng gần nhất quyết định; Cân nhắc vẫn sang Mời nhận việc được', async () => {
   const actor = await hr();
   const id = await atInterview('Đỗ Minh Anh', 'anh@ungvien.vn', '0911000001');
   await round(id, '2026-11-10', 'PASS');
@@ -213,7 +213,7 @@ test('BR-REC-12: chỉ vòng gần nhất quyết định; Cân nhắc vẫn san
   assert.equal((await rec().pipeline.move(actor, id, 'OFFER'))!.stage, 'OFFER');
 });
 
-test('REC-06: hồ sơ rời Đề nghị thì thư đang chờ bị hủy; sang Đã tuyển thì giữ để ứng viên xác nhận', async () => {
+test('REC-06: hồ sơ rời Mời nhận việc thì thư đang chờ bị hủy; sang Đã tuyển thì giữ để ứng viên xác nhận', async () => {
   const actor = await hr();
   const id = await atInterview('Vũ Thu Trang', 'trang@ungvien.vn', '0911000002');
   await round(id, '2026-11-13', 'PASS');
@@ -302,7 +302,7 @@ test('REC-04: trưởng phòng đang tuyển chốt được kết quả vòng, 
   assert.equal((await rec().interviews.recordResult(await actorOf('manager@test.vn'), interview.id, input))!.result, 'PASS');
 });
 
-test('REC-05: nhận việc rồi không đến thì đóng được hồ sơ, nhu cầu mở lại chỉ tiêu', async () => {
+test('REC-05: nhận việc rồi không đến thì đóng được hồ sơ, yêu cầu tuyển dụng mở lại chỉ tiêu', async () => {
   const actor = await hr();
   const made = await newJob('Trợ lý dự án', 1);
   jobId = made.jobId;
@@ -320,7 +320,7 @@ test('REC-05: nhận việc rồi không đến thì đóng được hồ sơ, n
   assert.equal((await c.modules.rec.api.findApplication(id))!.stage, 'OFFER');
 });
 
-test('REC-05: email từ chối chỉ gửi cho hồ sơ đã Loại và khi HR bấm', async () => {
+test('REC-05: email từ chối chỉ gửi cho hồ sơ Không trúng tuyển và khi HR bấm', async () => {
   const actor = await hr();
   const id = await atInterview('Cao Bảo Ngọc', 'ngoc@ungvien.vn', '0911000007');
   await expectCode('VALIDATION', () => rec().offers.previewRejection(actor, id));

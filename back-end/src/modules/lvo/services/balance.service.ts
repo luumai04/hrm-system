@@ -74,8 +74,8 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     const remaining = balance.carry - balance.carryUsed - balance.carryExpired;
     if (remaining <= 0) return;
     await repo.updateBalance(balance.id, { carryExpired: balance.carryExpired + remaining });
-    await record(balance, 'EXPIRE', -remaining, null, 'Phép chuyển năm hết hạn');
-    await notifier.toEmployees([balance.employeeId], { code: 'NTF-LVO-04', title: `${remaining} ngày phép chuyển năm đã hết hạn`, link: '/phep-cua-toi' });
+    await record(balance, 'EXPIRE', -remaining, null, 'Phép năm trước chuyển sang hết hạn');
+    await notifier.toEmployees([balance.employeeId], { code: 'NTF-LVO-04', title: `${remaining} ngày phép năm trước chuyển sang đã hết hạn`, link: '/phep-cua-toi' });
   }
 
   // Việc 00:00 hằng ngày của System (LVO mục 6.3). Dừng cấp với nhân viên đã nghỉ việc.
@@ -88,7 +88,7 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
       if (!balance.carryExpiry) continue;
       if (balance.carryExpiry < now) await tx(() => expireCarry(balance));
       if (balance.carryExpiry === addDays(now, 30)) {
-        await notifier.toEmployees([balance.employeeId], { code: 'NTF-LVO-04', title: 'Phép chuyển năm sắp hết hạn', body: `Hạn dùng đến ${dmy(balance.carryExpiry)}.`, link: '/phep-cua-toi' });
+        await notifier.toEmployees([balance.employeeId], { code: 'NTF-LVO-04', title: 'Phép năm trước chuyển sang sắp hết hạn', body: `Hạn dùng đến ${dmy(balance.carryExpiry)}.`, link: '/phep-cua-toi' });
       }
     }
   }

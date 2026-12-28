@@ -114,7 +114,7 @@ test('Chốt 15/12/2026 (aie-5): chỉ cộng tháng mục đúng vai trò; có 
   assert.equal(experienceDecision({ requiredMonths: null, relevantExperience: [], adjacentExperience: [] }, [ba], '2026-12'), null);
 });
 
-test('BR-AIE-06: bằng chứng theo số dòng; thiếu bằng chứng hạ Không đủ thông tin, kể cả Không đáp ứng', () => {
+test('BR-AIE-06: dẫn chứng theo số dòng; thiếu dẫn chứng hạ Không đủ thông tin, kể cả Không đáp ứng', () => {
   const cv = numberLines('Xây dựng API bằng\n\n  Node.js   cho hệ thống  \nIELTS 5.0');
   assert.equal(cv.text, '[1] Xây dựng API bằng\n[2] Node.js   cho hệ thống\n[3] IELTS 5.0');
   assert.deepEqual(evidenceOf([2, 2, 0, 9, 3], cv.lines), ['Node.js   cho hệ thống', 'IELTS 5.0']);
@@ -408,7 +408,7 @@ test('aie-7: lý do, tóm tắt bỏ số dòng CV mô hình chép vào, điểm
   assert.equal(cleanReason('Ứng viên đạt 72.5/100, mô hình hóa quy trình bằng BPMN 2.0 từ năm 2023 (2 năm).'), 'Ứng viên đạt 72,5/100, mô hình hóa quy trình bằng BPMN 2.0 từ năm 2023 (2 năm).');
 });
 
-test('Tổng hợp phiếu phỏng vấn: đề xuất gửi cho mô hình bằng tiếng Việt, không gửi mã PASS, FAIL, CONSIDER', async () => {
+test('Tổng hợp phiếu đánh giá phỏng vấn: đề xuất gửi cho mô hình bằng tiếng Việt, không gửi mã PASS, FAIL, CONSIDER', async () => {
   const { interviewSummaryPrompt } = await import('../src/modules/aie/services/prompts.ts');
   const card = (recommendation: string | null) => ({ label: 'A', recommendation, comment: 'Ổn', items: [] });
   const { user } = interviewSummaryPrompt([card('PASS'), card('CONSIDER'), card('FAIL'), card(null)]);

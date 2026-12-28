@@ -14,7 +14,7 @@ export const candidateProfileFields: Field[] = [
   { name: 'major', label: 'Chuyên ngành', section: 'Kinh nghiệm và học vấn' },
   { name: 'expectedSalary', label: 'Mức lương mong muốn (đồng)', type: 'number', section: 'Mong muốn' },
   { name: 'availableDate', label: 'Ngày có thể đi làm', type: 'date', section: 'Mong muốn' },
-  { name: 'profileLink', label: 'Link hồ sơ', placeholder: 'https://linkedin.com/in/...', full: true, section: 'Mong muốn' },
+  { name: 'profileLink', label: 'Đường dẫn hồ sơ', placeholder: 'https://linkedin.com/in/...', full: true, section: 'Mong muốn' },
 ];
 
 export const CANDIDATE_PROFILE_KEYS = candidateProfileFields.map((f) => f.name);
@@ -26,6 +26,6 @@ export const RETAIN_FIELD: Field = {
   label: 'Ứng viên đồng ý lưu hồ sơ cho cơ hội sau (không bắt buộc)',
   type: 'bool',
   full: true,
-  help: 'Không đồng ý thì 30 ngày sau khi Loại hoặc Rút, hệ thống xóa CV, thông tin cá nhân và kết quả AI. Có đồng ý thì hồ sơ được giữ và có thể được gợi ý cho vị trí khác.',
+  help: 'Không đồng ý thì 30 ngày sau khi không trúng tuyển hoặc rút hồ sơ, hệ thống xóa CV, thông tin cá nhân và kết quả AI. Có đồng ý thì hồ sơ được giữ và có thể được gợi ý cho vị trí khác.',
   section: 'Đồng ý',
 };

@@ -211,7 +211,7 @@ export function FormBuilder({ value, onChange, bound = {}, issues = [] }: Props)
           </ul>
         </SortableContext>
       </DndContext>
-      {!value.fields.length ? <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-6 text-center text-sm">Form chưa có trường nào.</p> : null}
+      {!value.fields.length ? <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-6 text-center text-sm">Biểu mẫu chưa có trường nào.</p> : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button type="button" size="sm" variant="outline">

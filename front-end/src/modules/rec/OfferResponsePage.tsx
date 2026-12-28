@@ -45,7 +45,7 @@ export function OfferResponsePage() {
     <main className="bg-background flex min-h-dvh items-start justify-center px-4 py-10 sm:items-center">
       <section className="bg-card w-full max-w-lg space-y-5 rounded-2xl border p-6 shadow-sm">
         {query.isLoading ? <LoadingRows rows={4} /> : null}
-        {query.error ? <p className="tone-bad rounded-lg px-3 py-2">Đường link không đúng hoặc thư mời không còn. Vui lòng kiểm tra lại email.</p> : null}
+        {query.error ? <p className="tone-bad rounded-lg px-3 py-2">Đường dẫn không đúng hoặc thư mời không còn. Vui lòng kiểm tra lại email.</p> : null}
         {offer ? (
           <>
             <header className="space-y-1">
@@ -55,7 +55,7 @@ export function OfferResponsePage() {
             </header>
             <KeyValues
               items={[
-                { label: 'Ngày nhận việc', value: fmtDate(offer.startDate) },
+                { label: 'Ngày vào làm', value: fmtDate(offer.startDate) },
                 { label: 'Hợp đồng đầu tiên', value: offer.contractType },
                 { label: 'Lương chính thức', value: money(offer.salary) },
                 ...(offer.probationSalary ? [{ label: 'Lương thử việc', value: money(offer.probationSalary) }] : []),

@@ -38,7 +38,7 @@ export function MonthCalendar({ days, onPick }: { days: CalendarDay[]; onPick: (
             ) : (
               <span className="truncate">{day.plannedShifts.join(' ')}</span>
             )}
-            {day.otHours ? <span className="num">OT {day.otHours}h</span> : null}
+            {day.otHours ? <span className="num">Làm thêm giờ {day.otHours}h</span> : null}
           </button>
         ))}
       </div>

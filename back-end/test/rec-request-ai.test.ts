@@ -69,7 +69,7 @@ test('Làm rõ JD: chỉ HR, chỉ khi đang soạn JD, và JD phải có nội 
   await expectCode('VALIDATION', async () => hiring().clarifyRequestJd(await hr(), row.id));
 });
 
-test('Sinh tiêu chí từ JD của nhu cầu: tối đa 15, tổng trọng số 100, chưa lưu; HR chọn rồi lưu mới thành tiêu chí', async () => {
+test('Sinh tiêu chí từ JD của yêu cầu tuyển dụng: tối đa 15, tổng trọng số 100, chưa lưu; HR chọn rồi lưu mới thành tiêu chí', async () => {
   const row = await hiring().createRequest(await manager(), input());
   fake.state.suggestion = Array.from({ length: 17 }, (_, i) => ({ name: `Tiêu chí ${i}`, groupName: 'Kỹ năng chuyên môn', meets: 'Khá', exceeds: '', partial: '', interviewOnly: false, kind: 'PREFERRED', weight: 15, sources: [2] }));
   const items = await hiring().suggestRequestCriteria(await hr(), row.id);
@@ -125,7 +125,7 @@ test('Gợi ý tiêu chí: mô hình đánh Bắt buộc mà dòng JD không ghi
   assert.ok(system.includes('sources'));
 });
 
-test('Mô hình lỗi thì báo MSG-AIE-04, nhu cầu giữ nguyên để HR tự soạn tay', async () => {
+test('Mô hình lỗi thì báo MSG-AIE-04, yêu cầu tuyển dụng giữ nguyên để HR tự soạn tay', async () => {
   const row = await hiring().createRequest(await manager(), input());
   fake.state.failNext = 5;
   await expectCode('MSG-AIE-04', async () => hiring().clarifyRequestJd(await hr(), row.id));

@@ -11,7 +11,7 @@ import { createHomeService } from './services/home.service.ts';
 
 // SHR-04: ngưỡng cảnh báo quá tải; giới hạn OT lấy từ cấu hình Chấm công.
 defineSettings('alerts', [
-  { key: 'alerts.ot_percent', label: 'Cảnh báo khi OT đạt', type: 'number', min: 50, max: 100, default: 80, unit: '% giới hạn tháng, năm' },
+  { key: 'alerts.ot_percent', label: 'Cảnh báo khi làm thêm giờ đạt', type: 'number', min: 50, max: 100, default: 80, unit: '% giới hạn tháng, năm' },
   { key: 'alerts.streak_days', label: 'Cảnh báo khi làm liền không nghỉ', type: 'number', min: 3, max: 31, default: 7, unit: 'ngày' },
   { key: 'alerts.carry_days', label: 'Cảnh báo phép năm trước sắp hết hạn trước', type: 'number', min: 1, max: 90, default: 30, unit: 'ngày' },
 ]);

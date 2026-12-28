@@ -31,7 +31,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
   const flow = createApprovalFlow<OtRequest>({
     type: 'ot',
     fn: 'att.ot',
-    title: 'Yêu cầu OT',
+    title: 'Đơn làm thêm giờ',
     find: repo.findOt,
     setStatus: repo.setOtStatus,
     assertOpen: (r) => periods.assertOpen(r.date),
@@ -44,10 +44,10 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     pendingInRange: repo.pendingOtInRange,
     async afterApprove(r) {
       await processing.processDays(r.employeeId, [r.date]);
-      await notifier.toEmployees([r.employeeId], resultNotice('Yêu cầu OT', true));
+      await notifier.toEmployees([r.employeeId], resultNotice('Đơn làm thêm giờ', true));
     },
     async afterReject(r, _actor, reason) {
-      await notifier.toEmployees([r.employeeId], resultNotice('Yêu cầu OT', false, reason));
+      await notifier.toEmployees([r.employeeId], resultNotice('Đơn làm thêm giờ', false, reason));
     },
     async afterCancel(r) {
       await processing.processDays(r.employeeId, r.makeupDate ? [r.date, r.makeupDate] : [r.date]);
@@ -71,25 +71,25 @@ export function createOtService({ core, calendar, periods, processing, notifier 
   const hours = (minutes: number) => Math.round((minutes / 60) * 10) / 10;
 
   const limitViolation = (scope: string, used: number, extra: number, maxHours: number) =>
-    used + extra > maxHours * 60 ? { code: 'MSG-ATT-04', message: `Vượt giới hạn OT ${scope}: đã có ${hours(used)} giờ, tối đa ${maxHours} giờ` } : null;
+    used + extra > maxHours * 60 ? { code: 'MSG-ATT-04', message: `Vượt giới hạn giờ làm thêm ${scope}: đã có ${hours(used)} giờ, tối đa ${maxHours} giờ` } : null;
 
   // BR-ATT-15.
   const rules: Rule<OtContext>[] = [
     (c) => (toMin(c.endTime) <= toMin(c.startTime) ? { code: 'VALIDATION', message: 'Giờ kết thúc phải sau giờ bắt đầu.' } : null),
-    (c) => (minutesOf(c) < setting<number>('att.ot_min') ? { code: 'VALIDATION', message: `Thời lượng OT tối thiểu ${setting('att.ot_min')} phút.` } : null),
+    (c) => (minutesOf(c) < setting<number>('att.ot_min') ? { code: 'VALIDATION', message: `Thời lượng làm thêm tối thiểu ${setting('att.ot_min')} phút.` } : null),
     (c) => {
       if (!setting<boolean>('att.ot_pre_approval')) return null;
       const late = minutesBetween(`${c.date} ${c.startTime}:00`, nowStr()) > 0 && diffDays(c.date, today()) > setting<number>('att.ot_late_days');
-      return late ? { code: 'VALIDATION', message: `Yêu cầu OT phải tạo trước giờ bắt đầu hoặc tối đa ${setting('att.ot_late_days')} ngày sau.` } : null;
+      return late ? { code: 'VALIDATION', message: `Đơn làm thêm giờ phải tạo trước giờ bắt đầu hoặc tối đa ${setting('att.ot_late_days')} ngày sau.` } : null;
     },
     async (c) => {
       const overlaps = (s: { startTime: string; endTime: string }) => c.startTime < s.endTime && s.startTime < c.endTime;
       const shift = (await schedule.effectiveShifts(c.employeeId, c.date)).find(overlaps);
-      return shift ? { code: 'MSG-ATT-04', message: `Thời gian OT trùng ca ${shift.code} (${shift.startTime}–${shift.endTime}).` } : null;
+      return shift ? { code: 'MSG-ATT-04', message: `Thời gian làm thêm trùng ca ${shift.code} (${shift.startTime}–${shift.endTime}).` } : null;
     },
     async (c) => {
       const clash = (await repo.otOfDay(c.employeeId, c.date)).find((r) => c.startTime < r.endTime && r.startTime < c.endTime);
-      return clash ? { code: 'MSG-ATT-04', message: `Thời gian OT trùng yêu cầu ${clash.code}.` } : null;
+      return clash ? { code: 'MSG-ATT-04', message: `Thời gian làm thêm trùng đơn ${clash.code}.` } : null;
     },
     async (c) => {
       const type = await calendar.dayType(c.date);
@@ -114,8 +114,8 @@ export function createOtService({ core, calendar, periods, processing, notifier 
   async function assertMakeup(input: OtInput, config: Record<string, string>, targets: number[], self: number) {
     const date = input.makeupDate!;
     const enabled = config.makeup ? config.makeup === 'ON' : setting<boolean>('att.ot_makeup');
-    if (!enabled) fail('VALIDATION', 'Loại đơn OT này không dùng để làm bù đi muộn, về sớm. Hãy bỏ trống ô Làm bù cho ngày.');
-    if (targets.some((id) => id !== self)) fail('VALIDATION', 'Làm bù chỉ dùng khi tạo OT cho chính bạn.');
+    if (!enabled) fail('VALIDATION', 'Loại đơn làm thêm giờ này không dùng để làm bù đi muộn, về sớm. Hãy bỏ trống ô Làm bù cho ngày.');
+    if (targets.some((id) => id !== self)) fail('VALIDATION', 'Làm bù chỉ dùng khi tạo đơn làm thêm giờ cho chính bạn.');
     if (periods.rangeOf(date).start !== periods.rangeOf(input.date).start) fail('VALIDATION', 'Ngày làm bù phải cùng kỳ công với ngày làm thêm.');
     if (date > today()) fail('VALIDATION', 'Ngày làm bù phải là ngày đã qua.');
     await periods.assertOpen(date);
@@ -141,7 +141,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
         const { date, startTime, endTime, reason, makeupDate = null } = input;
         const insert = (code: string) => repo.insertOt({ code, employeeId, date, startTime, endTime, reason, makeupDate, requestTypeId: sent.requestTypeId, createdById: self });
         if (employeeId === self) {
-          const notice = await newRequestNotice(core, employeeId, 'Có yêu cầu OT mới');
+          const notice = await newRequestNotice(core, employeeId, 'Có đơn làm thêm giờ mới');
           rows.push(await flow.submit(actor, sent, { prefix: 'OT', insert, notice: () => notice }));
         } else {
           const row = await flow.record(sent, 'OT', insert);
@@ -157,13 +157,13 @@ export function createOtService({ core, calendar, periods, processing, notifier 
   async function check(actor: Actor, input: OtInput) {
     await periods.assertOpen(input.date);
     await assertRules(rules, { ...input, employeeId: employeeIdOf(actor) });
-    const requestTypeId = (await requestTypeFor('ot', null)) ?? fail('VALIDATION', 'Chưa có loại đơn OT.');
+    const requestTypeId = (await requestTypeFor('ot', null)) ?? fail('VALIDATION', 'Chưa có loại đơn làm thêm giờ.');
     await prepareSubmission(actor, requestTypeId, await answersFromParams(requestTypeId, input), NATIVE);
   }
 
   // Trợ lý AI và dữ liệu mẫu gửi bằng loại hệ thống, câu trả lời dựng từ giá trị đã biết.
   async function createDefault(actor: Actor, input: OtInput) {
-    const requestTypeId = (await requestTypeFor('ot', null)) ?? fail('VALIDATION', 'Chưa có loại đơn OT.');
+    const requestTypeId = (await requestTypeFor('ot', null)) ?? fail('VALIDATION', 'Chưa có loại đơn làm thêm giờ.');
     return create(actor, { requestTypeId, answers: await answersFromParams(requestTypeId, input) });
   }
 

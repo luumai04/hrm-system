@@ -79,7 +79,7 @@ export function createCoreTools({ employees, org, workforceReport }: { employees
     // Chủ dự án chốt 25/12/2026: mở báo cáo cho trợ lý, cùng số liệu và quyền với trang Báo cáo nhân sự.
     defineTool({
       name: 'get_workforce_report',
-      description: 'Báo cáo nhân sự toàn công ty trong khoảng ngày (mặc định tháng này): quân số đầu và cuối kỳ, vào, nghỉ, điều chuyển, tỷ lệ nghỉ việc, từng phòng ban, hình thức làm việc, thâm niên, người vào, người nghỉ, hợp đồng sắp hết hạn trong 90 ngày.',
+      description: 'Báo cáo nhân sự toàn công ty trong khoảng ngày (mặc định tháng này): số nhân sự đầu và cuối kỳ, vào, nghỉ, điều chuyển, tỷ lệ nghỉ việc, từng phòng ban, loại hình làm việc, thâm niên, người vào, người nghỉ, hợp đồng sắp hết hạn trong 90 ngày.',
       kind: 'READ',
       fn: 'core.report',
       action: 'view',

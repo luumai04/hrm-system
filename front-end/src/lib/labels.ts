@@ -22,17 +22,17 @@ export const STATUS = {
   LATE: pair('Đi muộn', 'warn'),
   EARLY: pair('Về sớm', 'warn'),
   LATE_EARLY: pair('Đi muộn và về sớm', 'warn'),
-  MISSING_IN: pair('Thiếu check-in', 'bad'),
-  MISSING_OUT: pair('Thiếu check-out', 'bad'),
-  ABSENT: pair('Vắng mặt', 'bad'),
+  MISSING_IN: pair('Thiếu giờ vào', 'bad'),
+  MISSING_OUT: pair('Thiếu giờ ra', 'bad'),
+  ABSENT: pair('Vắng không phép', 'bad'),
   LEAVE: pair('Nghỉ phép', 'off'),
   UNPAID: pair('Nghỉ không lương', 'off'),
-  HOLIDAY: pair('Lễ', 'off'),
+  HOLIDAY: pair('Nghỉ lễ', 'off'),
 
   OPEN: pair('Mở', 'good'),
   CLOSED: pair('Đã chốt', 'none'),
   DRAFT: pair('Nháp', 'none'),
-  PUBLISHED: pair('Đã xuất bản', 'good'),
+  PUBLISHED: pair('Đã công bố', 'good'),
   PAUSED: pair('Tạm dừng', 'warn'),
 
   SCHEDULED: pair('Đã lên lịch', 'info'),
@@ -44,9 +44,9 @@ export const STATUS = {
   NEW: pair('Mới', 'info'),
   SCREENING: pair('Sàng lọc', 'info'),
   INTERVIEW: pair('Phỏng vấn', 'warn'),
-  OFFER: pair('Đề nghị', 'warn'),
+  OFFER: pair('Mời nhận việc', 'warn'),
   HIRED: pair('Đã tuyển', 'good'),
-  WITHDRAWN: pair('Ứng viên rút', 'none'),
+  WITHDRAWN: pair('Ứng viên rút hồ sơ', 'none'),
   ANONYMIZED: pair('Đã ẩn danh', 'none'),
 } satisfies Record<string, { label: string; tone: Tone }>;
 
@@ -54,16 +54,16 @@ export type StatusCode = keyof typeof STATUS;
 
 export const statusLabel = (code: string) => STATUS[code as StatusCode]?.label ?? code;
 
-// Giai đoạn hồ sơ ứng tuyển theo thứ tự pipeline (BR-REC-11). REJECTED của hồ sơ đọc là "Loại", không phải "Từ chối" của đơn.
+// Giai đoạn hồ sơ ứng tuyển theo thứ tự pipeline (BR-REC-11). REJECTED của hồ sơ đọc là "Không trúng tuyển", không phải "Từ chối" của đơn.
 export const BOARD_STAGES = ['CONFIRMING', 'NEW', 'SCREENING', 'INTERVIEW', 'OFFER', 'HIRED'];
 export const ENDED_STAGES = ['REJECTED', 'WITHDRAWN'];
-export const stageLabel = (code: string) => (code === 'REJECTED' ? 'Loại' : statusLabel(code));
+export const stageLabel = (code: string) => (code === 'REJECTED' ? 'Không trúng tuyển' : statusLabel(code));
 
 export const toOptions = (map: Record<string, string>) => Object.entries(map).map(([value, label]) => ({ value, label }));
 
 export const DAY_TYPES: Record<string, string> = {
   WORK: 'Làm việc',
-  WEEKLY_OFF: 'Nghỉ tuần',
+  WEEKLY_OFF: 'Nghỉ hằng tuần',
   HOLIDAY: 'Lễ',
   SPECIAL_OFF: 'Nghỉ đặc biệt',
   MAKEUP: 'Làm bù',
@@ -77,8 +77,8 @@ export const EDUCATION_LEVELS: Record<string, string> = { HIGH_SCHOOL: 'THPT', V
 export const GENDERS: Record<string, string> = { Nam: 'Nam', Nữ: 'Nữ', Khác: 'Khác' };
 export const WORK_MODES: Record<string, string> = { FIXED: 'Cố định', SHIFT: 'Theo ca', MIXED: 'Kết hợp' };
 export const PUNCH_SOURCES: Record<string, string> = { WEB: 'Web', GPS: 'GPS', FILE: 'File import', DEVICE: 'Máy chấm công (API)', ADJUST: 'Điều chỉnh' };
-export const ONSITE_KINDS: Record<string, string> = { CUSTOMER: 'Onsite khách hàng', CONFERENCE: 'Hội nghị', TRAINING: 'Tập huấn' };
-export const SCOPES: Record<string, string> = { SELF: 'Cá nhân', TEAM: 'Team', DEPT: 'Phòng ban', ALL: 'Toàn hệ thống' };
+export const ONSITE_KINDS: Record<string, string> = { CUSTOMER: 'Làm việc tại khách hàng', CONFERENCE: 'Hội nghị', TRAINING: 'Tập huấn' };
+export const SCOPES: Record<string, string> = { SELF: 'Cá nhân', TEAM: 'Nhân viên dưới quyền', DEPT: 'Phòng ban', ALL: 'Toàn hệ thống' };
 export const REQUEST_REASONS: Record<string, string> = { REPLACE: 'Thay thế', EXPAND: 'Mở rộng', NEW: 'Vị trí mới' };
 export const CRITERION_KINDS: Record<string, string> = { REQUIRED: 'Bắt buộc', PREFERRED: 'Ưu tiên' };
 export const RECOMMENDATIONS: Record<string, string> = { PASS: 'Đạt', FAIL: 'Không đạt', CONSIDER: 'Cân nhắc' };
@@ -127,7 +127,7 @@ export const MODEL_STATUSES: Record<string, { label: string; tone: Tone }> = {
   ERROR: pair('Lỗi', 'bad'),
 };
 
-export const LEDGER_KINDS: Record<string, string> = { GRANT: 'Cấp tháng', CARRY: 'Chuyển năm', EXPIRE: 'Hết hạn', APPROVE: 'Duyệt đơn', CANCEL: 'Hủy đơn', ADJUST: 'HR điều chỉnh' };
+export const LEDGER_KINDS: Record<string, string> = { GRANT: 'Cấp tháng', CARRY: 'Phép năm trước chuyển sang', EXPIRE: 'Hết hạn', APPROVE: 'Duyệt đơn', CANCEL: 'Hủy đơn', ADJUST: 'HR điều chỉnh' };
 
 // AGT: trạng thái lượt gọi công cụ của trợ lý (bảng 54).
 export const AGT_CALL_STATUSES: Record<string, { label: string; tone: Tone }> = {

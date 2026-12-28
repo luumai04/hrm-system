@@ -203,7 +203,7 @@ function Welcome({ problem, pending, busy, onAsk }: { problem: string | null; pe
       </span>
       <h2 className="mt-3">Bạn cần tra cứu gì?</h2>
       <p className="text-muted-foreground mt-1">
-        Hỏi về công, phép, OT, Onsite, tuyển dụng hoặc nội quy công ty, nhờ làm báo cáo nhanh hay tạo đơn. Trợ lý chỉ trả lời trong phạm vi bạn được xem, và chỉ gửi đơn khi bạn bấm Xác nhận.
+        Hỏi về công, phép, làm thêm giờ, công tác, tuyển dụng hoặc nội quy công ty, nhờ làm báo cáo nhanh hay tạo đơn. Trợ lý chỉ trả lời trong phạm vi bạn được xem, và chỉ gửi đơn khi bạn bấm Xác nhận.
       </p>
       {problem ? (
         <div className="mt-5 w-full text-left"><ErrorBlock message={`Trợ lý AI chưa dùng được: ${problem} Hãy báo System Admin.`} /></div>

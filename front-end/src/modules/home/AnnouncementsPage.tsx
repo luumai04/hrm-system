@@ -106,9 +106,9 @@ export function AnnouncementsPage() {
         initial={current ? { title: current.title, body: current.body, pinned: current.pinned, visibleUntil: current.visibleUntil, departmentIds: current.departmentIds.map(String), removeFileIds: [] } : { pinned: false, departmentIds: [] }}
         fields={[
           { name: 'title', label: 'Tiêu đề', required: true, full: true },
-          { name: 'body', label: 'Nội dung', type: 'textarea', required: true, full: true, rows: 8, help: 'Dán link (bắt đầu bằng https://) vào nội dung, người đọc bấm được' },
-          { name: 'files', label: current?.files.length ? 'Thêm file' : 'File đính kèm', type: 'files', accept: '.jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx', full: true, help: 'Ảnh JPG, PNG hoặc PDF, Word, Excel; mỗi tin tối đa 5 file, mỗi file 10 MB' },
-          ...(current?.files.length ? [{ name: 'removeFileIds', label: 'Bỏ file đã đính kèm', type: 'multi' as const, full: true, options: current.files.map((f) => ({ value: String(f.id), label: f.name })) }] : []),
+          { name: 'body', label: 'Nội dung', type: 'textarea', required: true, full: true, rows: 8, help: 'Dán đường dẫn (bắt đầu bằng https://) vào nội dung, người đọc bấm được' },
+          { name: 'files', label: current?.files.length ? 'Thêm tệp' : 'Tệp đính kèm', type: 'files', accept: '.jpg,.jpeg,.png,.pdf,.doc,.docx,.xls,.xlsx', full: true, help: 'Ảnh JPG, PNG hoặc PDF, Word, Excel; mỗi tin tối đa 5 tệp, mỗi tệp 10 MB' },
+          ...(current?.files.length ? [{ name: 'removeFileIds', label: 'Bỏ tệp đã đính kèm', type: 'multi' as const, full: true, options: current.files.map((f) => ({ value: String(f.id), label: f.name })) }] : []),
           { name: 'departmentIds', label: 'Phòng ban nhận', type: 'multi', options: departments, help: 'Không chọn là gửi cả công ty; chọn phòng ban thì gồm cả phòng con', full: true },
           { name: 'visibleUntil', label: 'Hiện đến ngày', type: 'date', help: 'Sau ngày này tin rời Tổng quan, xuống cuối Bảng tin. Bỏ trống là luôn hiện' },
           { name: 'pinned', label: 'Ghim lên đầu', type: 'bool' },

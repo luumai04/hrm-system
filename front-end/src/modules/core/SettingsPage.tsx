@@ -85,7 +85,7 @@ function RecWorkflows() {
   if (!can('core.approval')) return null;
   return (
     <div className="mt-4 grid gap-4 xl:grid-cols-2">
-      <Panel title="Quy trình duyệt nhu cầu tuyển dụng">
+      <Panel title="Quy trình duyệt yêu cầu tuyển dụng">
         <WorkflowPanel path="/approval-workflows/recruitment/hiring-request" canEdit={can('core.approval', 'update')} />
       </Panel>
       <Panel title="Quy trình duyệt thư mời nhận việc">

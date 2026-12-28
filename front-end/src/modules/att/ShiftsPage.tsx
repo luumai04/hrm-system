@@ -49,15 +49,15 @@ const shiftFields: Field[] = [
   { name: 'endTime', label: 'Giờ ra', type: 'time', required: true, help: 'Không hỗ trợ ca qua đêm' },
   { name: 'breakStart', label: 'Nghỉ giữa ca từ', type: 'time' },
   { name: 'breakEnd', label: 'Nghỉ giữa ca đến', type: 'time' },
-  { name: 'workValue', label: 'Định mức công', type: 'number', step: '0.01', required: true },
+  { name: 'workValue', label: 'Số công của ca', type: 'number', step: '0.01', required: true },
   { name: 'flexMinutes', label: 'Thời gian linh hoạt (phút)', type: 'number', required: true },
   { name: 'earlyWindow', label: 'Nhận chấm trước ca (phút)', type: 'number', required: true },
   { name: 'lateWindow', label: 'Nhận chấm sau ca (phút)', type: 'number', required: true },
-  { name: 'checkInCount', label: 'Số lần check-in', type: 'number', required: true, help: '0 là ca này không cần check-in' },
-  { name: 'checkOutCount', label: 'Số lần check-out', type: 'number', required: true, help: '0 là ca này không cần check-out' },
+  { name: 'checkInCount', label: 'Số lần chấm vào', type: 'number', required: true, help: '0 là ca này không cần chấm vào' },
+  { name: 'checkOutCount', label: 'Số lần chấm ra', type: 'number', required: true, help: '0 là ca này không cần chấm ra' },
 ];
 
-const SHIFT_HELP = 'Muốn chấm 2 lần mỗi ngày mà vẫn cho nghỉ nửa ngày: ca sáng đặt 1 check-in, 0 check-out; ca chiều đặt 0 check-in, 1 check-out.';
+const SHIFT_HELP = 'Muốn chấm 2 lần mỗi ngày mà vẫn cho nghỉ nửa ngày: ca sáng đặt 1 lần chấm vào, 0 lần chấm ra; ca chiều đặt 0 lần chấm vào, 1 lần chấm ra.';
 
 const sum = (shifts: ShiftRow[], pick: (s: ShiftRow) => number) => shifts.reduce((total, s) => total + pick(s), 0);
 
@@ -93,7 +93,7 @@ export function ShiftsPage() {
                 label={r.name}
                 items={[
                   { label: 'Sửa', onSelect: () => setEditing(r) },
-                  { label: r.status === 'ACTIVE' ? 'Ngừng dùng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
+                  { label: r.status === 'ACTIVE' ? 'Ngừng sử dụng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
                   { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) },
                 ]}
               />
@@ -117,11 +117,11 @@ export function DayTemplatesPage() {
   const save = useAction((v: FormValues) => {
     const body = { name: v.name, shiftIds: (v.shiftIds as string[]).map(Number) };
     return editing?.id ? api.put(`/att/day-templates/${editing.id}`, body) : api.post('/att/day-templates', body);
-  }, { refresh: '/att/day-templates', success: 'Đã lưu mẫu khung giờ.', onDone: close });
-  const removing = useRemoveDialog<DayTemplate>({ noun: 'mẫu khung giờ', name: (r) => r.name, path: (r) => `/att/day-templates/${r.id}`, refresh: '/att/day-templates' });
+  }, { refresh: '/att/day-templates', success: 'Đã lưu mẫu ca trong ngày.', onDone: close });
+  const removing = useRemoveDialog<DayTemplate>({ noun: 'mẫu ca trong ngày', name: (r) => r.name, path: (r) => `/att/day-templates/${r.id}`, refresh: '/att/day-templates' });
   return (
     <>
-    <PageHeader title="Mẫu khung giờ" actions={can('att.setup', 'create') ? <Button onClick={() => setEditing({})}><Plus />Thêm mẫu</Button> : null} />
+    <PageHeader title="Mẫu ca trong ngày" actions={can('att.setup', 'create') ? <Button onClick={() => setEditing({})}><Plus />Thêm mẫu</Button> : null} />
     <Panel>
       <DataBlock query={query}>
         {(rows) => (
@@ -131,7 +131,7 @@ export function DayTemplatesPage() {
             columns={[
               { header: 'Tên mẫu', cell: (r) => r.name, primary: true },
               { header: 'Các ca', cell: (r) => r.shifts.map((s) => `${s.code} ${s.startTime}–${s.endTime}`).join(', ') },
-              { header: 'Mỗi ngày', cell: (r) => `${r.shifts.length} ca, ${sum(r.shifts, (s) => s.checkInCount)} lần check-in, ${sum(r.shifts, (s) => s.checkOutCount)} lần check-out` },
+              { header: 'Mỗi ngày', cell: (r) => `${r.shifts.length} ca, ${sum(r.shifts, (s) => s.checkInCount)} lần chấm vào, ${sum(r.shifts, (s) => s.checkOutCount)} lần chấm ra` },
             ]}
             actions={can('att.setup', 'update') ? (r) => <RowActions label={r.name} items={[{ label: 'Sửa', onSelect: () => setEditing(r) }, { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) }]} /> : undefined}
           />
@@ -140,7 +140,7 @@ export function DayTemplatesPage() {
       <FormDialog
         open={Boolean(editing)}
         onOpenChange={close}
-        title={editing?.id ? 'Sửa mẫu khung giờ' : 'Thêm mẫu khung giờ'}
+        title={editing?.id ? 'Sửa mẫu ca trong ngày' : 'Thêm mẫu ca trong ngày'}
         description="Các ca trong mẫu không được chồng giờ, tính cả cửa sổ chấm công. Sửa mẫu đang dùng thì lịch tự động đổi theo từ ngày mai."
         fields={[
           { name: 'name', label: 'Tên mẫu', required: true },
@@ -170,8 +170,8 @@ export function ScheduleTemplatesPage() {
     const days = Array.from({ length: dayCount(v) }, (_, i) => ({ dayIndex: i + 1, dayTemplateId: v[`day${i + 1}`] ? Number(v[`day${i + 1}`]) : null }));
     const body = { name: v.name, kind: v.kind, cycleDays: dayCount(v), days };
     return editing?.id ? api.put(`/att/schedule-templates/${editing.id}`, body) : api.post('/att/schedule-templates', body);
-  }, { refresh: '/att/schedule-templates', success: 'Đã lưu lịch mẫu.', onDone: close });
-  const removing = useRemoveDialog<ScheduleTemplate>({ noun: 'lịch mẫu', name: (r) => r.name, path: (r) => `/att/schedule-templates/${r.id}`, refresh: '/att/schedule-templates' });
+  }, { refresh: '/att/schedule-templates', success: 'Đã lưu mẫu lịch làm việc.', onDone: close });
+  const removing = useRemoveDialog<ScheduleTemplate>({ noun: 'mẫu lịch làm việc', name: (r) => r.name, path: (r) => `/att/schedule-templates/${r.id}`, refresh: '/att/schedule-templates' });
   const dayField = (index: number, label: string, kind: 'WEEK' | 'CYCLE'): Field => ({
     name: `day${index + 1}`,
     label,
@@ -186,7 +186,7 @@ export function ScheduleTemplatesPage() {
     : undefined;
   return (
     <>
-    <PageHeader title="Lịch mẫu" actions={can('att.setup', 'create') ? <Button onClick={() => setEditing({})}><Plus />Thêm lịch mẫu</Button> : null} />
+    <PageHeader title="Mẫu lịch làm việc" actions={can('att.setup', 'create') ? <Button onClick={() => setEditing({})}><Plus />Thêm mẫu lịch làm việc</Button> : null} />
     <Panel>
       <DataBlock query={query}>
         {(rows) => (
@@ -205,7 +205,7 @@ export function ScheduleTemplatesPage() {
       <FormDialog
         open={Boolean(editing)}
         onOpenChange={close}
-        title={editing?.id ? 'Sửa lịch mẫu' : 'Thêm lịch mẫu'}
+        title={editing?.id ? 'Sửa mẫu lịch làm việc' : 'Thêm mẫu lịch làm việc'}
         wide
         fields={[
           { name: 'name', label: 'Tên lịch', required: true, full: true },
@@ -282,14 +282,14 @@ export function WorkModePage() {
           </Select>
         </label>
         <label className="space-y-1.5">
-          <span className="font-medium">Lịch mẫu mặc định</span>
+          <span className="font-medium">Mẫu lịch làm việc mặc định</span>
           <Select value={scheduleId} onValueChange={setScheduleId}>
-            <SelectTrigger className="w-full"><SelectValue placeholder="Chọn lịch mẫu" /></SelectTrigger>
+            <SelectTrigger className="w-full"><SelectValue placeholder="Chọn mẫu lịch làm việc" /></SelectTrigger>
             <SelectContent>{templates.data?.map((t) => <SelectItem key={t.id} value={String(t.id)}>{t.name}</SelectItem>)}</SelectContent>
           </Select>
         </label>
       </div>
-      <p className="text-muted-foreground mt-2">Nhân viên xếp lịch Cố định được sinh lịch tự động theo lịch mẫu mặc định. {query.data ? null : <Dash />}</p>
+      <p className="text-muted-foreground mt-2">Nhân viên xếp lịch Cố định được sinh lịch tự động theo mẫu lịch làm việc mặc định. {query.data ? null : <Dash />}</p>
       <Button className="mt-3" disabled={save.isPending} onClick={() => save.mutate()}>Lưu</Button>
       {query.data?.companyMode === 'MIXED' ? <EmployeeModes modes={query.data.employeeModes} /> : null}
     </Panel>

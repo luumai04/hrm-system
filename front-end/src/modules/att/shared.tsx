@@ -125,7 +125,7 @@ export function DayDetailDialog({ employeeId, date, onClose, actions }: { employ
                         Vào {s.checkIn ?? '–'}, ra {s.checkOut ?? '–'}, công {s.workValue}
                         {s.lateMinutes ? `, muộn ${s.lateMinutes} phút` : ''}
                         {s.earlyMinutes ? `, sớm ${s.earlyMinutes} phút` : ''}
-                        {s.onsite ? ', Onsite' : ''}
+                        {s.onsite ? ', công tác' : ''}
                         {s.adjusted ? ', đã điều chỉnh' : ''}
                       </div>
                     </li>
@@ -184,7 +184,7 @@ export function DayDetailDialog({ employeeId, date, onClose, actions }: { employ
                 <h3 className="mb-1 font-medium">HR đã sửa</h3>
                 {data.edits.map((e) => (
                   <p key={e.field} className="text-muted-foreground">
-                    {e.field === 'WORK' ? 'Công ngày' : 'OT'}: {e.systemValue} thành {e.value}, {e.actorName}. {e.reason}
+                    {e.field === 'WORK' ? 'Công ngày' : 'Làm thêm giờ'}: {e.systemValue} thành {e.value}, {e.actorName}. {e.reason}
                     {e.needsReview ? ' Cần xem lại vì dữ liệu gốc đã đổi.' : ''}
                   </p>
                 ))}
@@ -220,7 +220,7 @@ export function AdjustmentDialog({ detail, title, description, submitLabel, busy
   const shift = detail?.shifts.find((s) => NEEDS_ADJUSTING.includes(s.status)) ?? detail?.shifts[0];
   const system: Field[] = [
     { name: 'shiftId', label: 'Ca', type: 'select', required: true, options: detail?.shifts.map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` })) },
-    { name: 'kind', label: 'Loại', type: 'select', required: true, options: [{ value: 'IN', label: 'Check-in' }, { value: 'OUT', label: 'Check-out' }, { value: 'BOTH', label: 'Cả hai' }] },
+    { name: 'kind', label: 'Loại', type: 'select', required: true, options: [{ value: 'IN', label: 'Giờ vào' }, { value: 'OUT', label: 'Giờ ra' }, { value: 'BOTH', label: 'Cả hai' }] },
     { name: 'checkIn', label: 'Giờ vào', type: 'time', when: (v) => v.kind !== 'OUT' },
     { name: 'checkOut', label: 'Giờ ra', type: 'time', when: (v) => v.kind !== 'IN' },
     { name: 'reason', label: 'Lý do', type: 'textarea', required: true },

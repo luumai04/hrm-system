@@ -32,7 +32,7 @@ export function createCalendarService({ events }: { events: EventBus }) {
     const clash = await repo.firstOverlap(data.fromDate, data.toDate, id);
     if (clash) fail('MSG-ATT-07', `Khoảng ngày trùng với ${clash.name} (${dm(clash.fromDate)}–${dm(clash.toDate)}).`);
     if (data.type === 'MAKEUP' && eachDay(data.fromDate, data.toDate).some((d) => !weeklyOff().includes(weekday(d)))) {
-      fail('VALIDATION', 'Ngày làm bù chỉ đặt vào ngày nghỉ hàng tuần.');
+      fail('VALIDATION', 'Ngày làm bù chỉ đặt vào ngày nghỉ hằng tuần.');
     }
   }
 

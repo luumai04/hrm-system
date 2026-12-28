@@ -16,7 +16,7 @@ const CHANGE = 'shift-change';
 const LATE_EARLY = 'late-early';
 const NOTES: Record<string, string> = {
   [ADJUST]: 'Bổ sung giờ vào / ra khi quên chấm công hoặc máy chấm lỗi. Được duyệt thì công ngày đó tính lại.',
-  [CHANGE]: 'Đổi sang mẫu khung giờ khác cho các ngày đã có lịch. Được duyệt thì lịch mới thay lịch cũ.',
+  [CHANGE]: 'Đổi sang mẫu ca trong ngày khác cho các ngày đã có lịch. Được duyệt thì lịch mới thay lịch cũ.',
   [LATE_EARLY]: 'Báo trước hoặc sau khi đi muộn, về sớm. Được duyệt thì số phút đăng ký không bị tính muộn / sớm, không trừ công; muộn hơn số phút đăng ký thì phần dư vẫn tính.',
 };
 
@@ -77,4 +77,4 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
   };
 }
 
-export const attendanceGroup: RequestGroup = { label: 'Đơn sửa công', kinds: ['ot', 'adjustment', 'shift-change', 'late-early'], Detail, useCreate };
+export const attendanceGroup: RequestGroup = { label: 'Đơn chấm công', kinds: ['ot', 'adjustment', 'shift-change', 'late-early'], Detail, useCreate };

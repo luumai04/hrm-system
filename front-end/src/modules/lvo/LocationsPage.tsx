@@ -137,7 +137,7 @@ export default function LocationsPage() {
                   label={r.name}
                   items={[
                     { label: 'Sửa', onSelect: () => setEditing(r) },
-                    { label: r.status === 'ACTIVE' ? 'Ngừng dùng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
+                    { label: r.status === 'ACTIVE' ? 'Ngừng sử dụng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
                     { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) },
                   ]}
                 />

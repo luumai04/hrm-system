@@ -72,7 +72,7 @@ export function ProfileRequestDialog({ open, onOpenChange, profile }: { open: bo
       .map((f) => (f.name === 'fullName' ? { ...f, section: 'Cá nhân' } : f))
       .sort((a, b) => Number(a.section !== 'Cá nhân') - Number(b.section !== 'Cá nhân')),
     { name: 'note', label: 'Ghi chú cho HR', type: 'textarea' as const, full: true, section: 'Gửi HR', placeholder: 'Ví dụ: chuyển nhà, đổi CCCD gắn chip' },
-    { name: 'files', label: 'File minh chứng', type: 'files' as const, full: true, section: 'Gửi HR', accept: 'image/jpeg,image/png,application/pdf', help: 'Không bắt buộc. JPG, PNG hoặc PDF, tối đa 3 file, mỗi file 5 MB.' },
+    { name: 'files', label: 'Tệp minh chứng', type: 'files' as const, full: true, section: 'Gửi HR', accept: 'image/jpeg,image/png,application/pdf', help: 'Không bắt buộc. JPG, PNG hoặc PDF, tối đa 3 tệp, mỗi tệp 5 MB.' },
   ];
   const initial = Object.fromEntries(PERSONAL_FIELDS.map((name) => [name, profile[name] ?? null]));
   const send = useAction((values: FormValues) => api.post('/profile-requests', toFormData(values)), { refresh: REFRESH, success: 'Đã gửi đề nghị, HR sẽ xem và duyệt.', onDone: () => onOpenChange(false) });

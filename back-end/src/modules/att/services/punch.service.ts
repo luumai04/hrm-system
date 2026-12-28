@@ -63,7 +63,7 @@ export function createPunchService({ core, absence, location, periods, processin
       if (!ipAllowed(ip, setting<string[]>('att.ip_allow'))) fail('MSG-ATT-02', 'Bạn chỉ được chấm công trên mạng của công ty.');
     }
     await periods.assertOpen(today());
-    if (await absence.hasOnsite(employeeId, today())) fail('VALIDATION', 'Hôm nay bạn có Onsite, hãy chấm công ở chế độ Onsite.');
+    if (await absence.hasOnsite(employeeId, today())) fail('VALIDATION', 'Hôm nay bạn có lịch công tác, hãy chấm công ở chế độ Công tác.');
     const photo = requiredPhoto(upload);
     const { name, distance } = isOnline ? await location.placeOf(position) : await location.matchSite(position);
     const at = nowStr();
@@ -101,7 +101,7 @@ export function createPunchService({ core, absence, location, periods, processin
 
   async function parseRows(file: { buffer: Buffer; name: string }) {
     const rows = await readRows(file.buffer, file.name);
-    if (rows.length > MAX_ROWS) fail('FILE', `File tối đa ${MAX_ROWS} dòng.`);
+    if (rows.length > MAX_ROWS) fail('FILE', `Tệp tối đa ${MAX_ROWS} dòng.`);
     return checkPunches(rows.map(([rawCode, rawAt, device], index) => ({ line: index + 2, code: (rawCode ?? '').trim(), at: toTimestamp(rawAt ?? ''), device: device?.trim().slice(0, 50) || null })));
   }
 
@@ -131,13 +131,13 @@ export function createPunchService({ core, absence, location, periods, processin
   }
 
   const assertFileImport = () => {
-    if (!deviceSourcesOn(setting('core.attendance_mode'))) fail('VALIDATION', 'Công ty đang chấm công trên hệ thống nên không nhập file chấm công.');
+    if (!deviceSourcesOn(setting('core.attendance_mode'))) fail('VALIDATION', 'Công ty đang chấm công trên hệ thống nên không nhập tệp chấm công.');
   };
 
   async function previewImport(actor: Actor, file: UploadedFile | undefined) {
     assertFileImport();
-    if (!file) return fail('FILE', 'Vui lòng chọn file.');
-    if (!/\.(xlsx|csv)$/i.test(file.originalname) || file.size > MAX_MB * 1024 * 1024) fail('FILE', `File phải là .xlsx hoặc .csv, tối đa ${MAX_MB} MB.`);
+    if (!file) return fail('FILE', 'Vui lòng chọn tệp.');
+    if (!/\.(xlsx|csv)$/i.test(file.originalname) || file.size > MAX_MB * 1024 * 1024) fail('FILE', `Tệp phải là .xlsx hoặc .csv, tối đa ${MAX_MB} MB.`);
     const rows = await parseRows({ buffer: file.buffer, name: file.originalname });
     const errors = rows.filter((r) => r.error);
     const fileId = await saveFile(actor, file, 'att-import', null);
@@ -147,8 +147,8 @@ export function createPunchService({ core, absence, location, periods, processin
 
   async function confirmImport(actor: Actor, id: number) {
     assertFileImport();
-    const record = (await imports.findImport(id)) ?? notFound('Lần import');
-    if (record.status === 'DONE') fail('VALIDATION', 'File này đã được nhập.');
+    const record = (await imports.findImport(id)) ?? notFound('Lần nhập');
+    if (record.status === 'DONE') fail('VALIDATION', 'Tệp này đã được nhập.');
     const stored = (await readStoredFile(record.fileId)) ?? notFound('File');
     const rows = await parseRows({ buffer: await stored.read(), name: record.fileName });
     return tx(async () => {
@@ -158,7 +158,7 @@ export function createPunchService({ core, absence, location, periods, processin
       const resultFileId = await saveFile(actor, resultFile, 'att-import', id);
       const ok = rows.filter((r) => !r.error).length;
       await imports.completeImport(id, ok, rows.length - ok, resultFileId);
-      await audit(actor, 'Import chấm công', 'att.import', id, null, { fileName: record.fileName, ok, errors: rows.length - ok });
+      await audit(actor, 'Nhập chấm công', 'att.import', id, null, { fileName: record.fileName, ok, errors: rows.length - ok });
       return imports.findImport(id);
     });
   }

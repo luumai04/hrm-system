@@ -4,7 +4,7 @@ import { identityTemplate, options, templateField as f, type EffectDef } from '.
 export const onsiteEffect: EffectDef = {
   spec: {
     params: [
-      { name: 'kind', label: 'Loại onsite', types: ['select'], required: true, values: ['CUSTOMER', 'CONFERENCE', 'TRAINING'] },
+      { name: 'kind', label: 'Loại công tác', types: ['select'], required: true, values: ['CUSTOMER', 'CONFERENCE', 'TRAINING'] },
       { name: 'title', label: 'Tiêu đề', types: ['text'], required: true },
       { name: 'locationId', label: 'Địa điểm', types: ['location'], required: true },
       { name: 'period', label: 'Từ ngày, đến ngày', types: ['daterange'], required: true },
@@ -15,11 +15,11 @@ export const onsiteEffect: EffectDef = {
   template: identityTemplate(
     [
       f('title', 'text', 'Tiêu đề', true),
-      f('kind', 'select', 'Loại onsite', true, { options: options(['CUSTOMER', 'Onsite khách hàng'], ['CONFERENCE', 'Hội nghị'], ['TRAINING', 'Tập huấn']) }),
+      f('kind', 'select', 'Loại công tác', true, { options: options(['CUSTOMER', 'Làm việc tại khách hàng'], ['CONFERENCE', 'Hội nghị'], ['TRAINING', 'Tập huấn']) }),
       f('locationId', 'location', 'Địa điểm', true),
       f('period', 'daterange', 'Từ ngày, đến ngày', true),
       f('purpose', 'textarea', 'Mục đích', true),
-      f('memberIds', 'employees', 'Nhân viên tham gia', false, { help: 'Bỏ trống là chỉ bạn tham gia. Nhân viên Team được duyệt ngay.' }),
+      f('memberIds', 'employees', 'Nhân viên tham gia', false, { help: 'Bỏ trống là chỉ bạn tham gia. Nhân viên dưới quyền được duyệt ngay.' }),
     ],
   ),
 };

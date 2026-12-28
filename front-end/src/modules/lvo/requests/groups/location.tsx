@@ -35,7 +35,7 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
       note: onsite.description,
       // Onsite đi từ ngày mai (phải tạo trước ít nhất một ngày), loại Onsite khách hàng.
       defaults: byBinding(onsite.binding, { period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, kind: 'CUSTOMER' }),
-      success: 'Đã gửi yêu cầu Onsite.',
+      success: 'Đã gửi đơn công tác.',
       // Người vướng lịch bị loại riêng, đơn vẫn tạo cho người còn lại: báo rõ ai bị loại và vì sao.
       submit: async (answers: Record<string, unknown>) => {
         const result = await api.post<{ skipped: { employeeId: number; name: string; reason: string }[] }>('/lvo/onsite', { requestTypeId: onsite.id, answers });

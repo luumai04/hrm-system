@@ -36,7 +36,7 @@ after(async () => {
   await closeDb();
 });
 
-test('Loại nghỉ có sẵn và loại HR tạo không kèm form có phiên bản 1 theo form mặc định; tạo kèm form thì dùng form đó', async () => {
+test('Loại nghỉ có sẵn và loại HR tạo không kèm biểu mẫu có phiên bản 1 theo biểu mẫu mặc định; tạo kèm biểu mẫu thì dùng biểu mẫu đó', async () => {
   const unpaid = await lvo().leaveForms.current(await typeId('KL'));
   assert.equal(unpaid!.version, 1);
   assert.deepEqual(unpaid!.binding, { period: 'period', firstSession: 'firstSession', lastSession: 'lastSession', reason: 'reason', files: 'files' });
@@ -51,7 +51,7 @@ test('Loại nghỉ có sẵn và loại HR tạo không kèm form có phiên b�
   assert.deepEqual(form.fields.map((x) => x.key), ['period', 'firstSession', 'lastSession', 'reason', 'files', 'note']);
 });
 
-test('Lưu form loại nghỉ là phiên bản mới; lưu y hệt không thêm; khôi phục tạo phiên bản mới', async () => {
+test('Lưu biểu mẫu loại nghỉ là phiên bản mới; lưu y hệt không thêm; khôi phục tạo phiên bản mới', async () => {
   const id = await typeId('KL');
   const { form, binding } = (await lvo().leaveForms.current(id))!;
   const extra: Field = { key: 'phone', type: 'text', label: 'Số điện thoại khi nghỉ', required: false };
@@ -65,7 +65,7 @@ test('Lưu form loại nghỉ là phiên bản mới; lưu y hệt không thêm;
   await expectCode('VALIDATION', async () => lvo().leaveForms.save(await hr(), id, { form, binding: { reason: 'reason' } }));
 });
 
-test('Loại bắt buộc đính kèm thì form phải có trường File gắn với Đính kèm', async () => {
+test('Loại bắt buộc đính kèm thì biểu mẫu phải có trường tệp gắn với Đính kèm', async () => {
   const type = await lvo().types.create(await hr(), { ...TYPE, code: 'OMG', name: 'Nghỉ ốm có giấy', requireAttachment: true });
   const { form, binding } = (await lvo().leaveForms.current(type.id))!;
   const withoutFiles = { form: { fields: form.fields.filter((x) => x.key !== 'files') }, binding: { ...binding } as Record<string, string> };
@@ -78,7 +78,7 @@ test('Loại bắt buộc đính kèm thì form phải có trường File gắn 
   await expectCode('VALIDATION', async () => lvo().types.update(await hr(), loose.id, { ...TYPE, code: 'OMK', name: 'Nghỉ ốm không giấy', requireAttachment: true }));
 });
 
-test('Gửi đơn nghỉ theo form: thiếu trường báo theo từng trường, khoảng ngày tách đúng, buổi bỏ trống là cả ngày, đính kèm theo trường File', async () => {
+test('Gửi đơn nghỉ theo biểu mẫu: thiếu trường báo theo từng trường, khoảng ngày tách đúng, buổi bỏ trống là cả ngày, đính kèm theo trường tệp', async () => {
   const id = await typeId('OMG');
   const missing = await lvo().leaves.create(await staff(), { typeId: id, answers: { reason: 'Ốm' } }).catch((e) => e);
   assert.equal(missing.code, 'VALIDATION');
@@ -101,7 +101,7 @@ test('Gửi đơn nghỉ theo form: thiếu trường báo theo từng trường
   await expectCode('FORBIDDEN', () => readFile('other@test.vn', fileId));
 });
 
-test('HR tạo hộ theo form; trợ lý và dữ liệu mẫu gửi bằng tham số, loại có trường bắt buộc khác thì báo ngay', async () => {
+test('HR tạo hộ theo biểu mẫu; trợ lý và dữ liệu mẫu gửi bằng tham số, loại có trường bắt buộc khác thì báo ngay', async () => {
   const unpaid = await typeId('KL');
   const row = await lvo().leaves.create(await hr(), { typeId: unpaid, answers: { period: { from: '2026-11-09', to: '2026-11-09' }, reason: 'Nằm viện' } }, { employeeId: f.staff.id });
   assert.equal(row.employeeId, f.staff.id);

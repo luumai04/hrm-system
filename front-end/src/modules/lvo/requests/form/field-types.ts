@@ -15,9 +15,9 @@ export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   employee: 'Chọn một nhân viên',
   employees: 'Chọn nhiều nhân viên',
   shift: 'Chọn ca',
-  dayTemplate: 'Mẫu khung giờ',
+  dayTemplate: 'Mẫu ca trong ngày',
   location: 'Chọn địa điểm',
   boolean: 'Có / Không',
-  file: 'File đính kèm',
+  file: 'Tệp đính kèm',
 };
 export const FIELD_TYPES = Object.keys(FIELD_TYPE_LABELS) as FieldType[];

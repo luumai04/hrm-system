@@ -13,7 +13,7 @@ export function FormDesigner({ value, onChange, bound, issues }: { value: FormSc
       <section aria-label="Xem trước" className="space-y-2">
         <h3 className="text-sm font-semibold">Xem trước</h3>
         <div className="bg-muted/30 rounded-lg border p-3">
-          {value.fields.length ? <SchemaForm form={value} values={sample} onChange={setSample} /> : <p className="text-muted-foreground text-sm">Thêm trường để xem form.</p>}
+          {value.fields.length ? <SchemaForm form={value} values={sample} onChange={setSample} /> : <p className="text-muted-foreground text-sm">Thêm trường để xem biểu mẫu.</p>}
         </div>
       </section>
     </div>

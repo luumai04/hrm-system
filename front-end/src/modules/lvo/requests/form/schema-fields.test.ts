@@ -47,7 +47,7 @@ describe('toFields', () => {
     expect(by('place').options).toEqual(lookups.locations);
   });
 
-  it('Nhiều ngày dùng ô chọn nhiều ngày, Mẫu khung giờ là ô chọn từ danh sách mẫu', () => {
+  it('Nhiều ngày dùng ô chọn nhiều ngày, Mẫu ca trong ngày là ô chọn từ danh sách mẫu', () => {
     expect(by('days').type).toBe('dates');
     expect(by('tpl')).toMatchObject({ type: 'select', options: lookups.dayTemplates });
   });
@@ -63,7 +63,7 @@ describe('toFields', () => {
 });
 
 describe('lookupsNeeded', () => {
-  it('chỉ tải danh sách mà form dùng', () => {
+  it('chỉ tải danh sách mà biểu mẫu dùng', () => {
     expect(lookupsNeeded(form)).toEqual({ people: true, shifts: true, locations: true, dayTemplates: true });
     expect(lookupsNeeded({ fields: [form.fields[0]!] })).toEqual({ people: false, shifts: false, locations: false, dayTemplates: false });
     expect(lookupsNeeded({ fields: [form.fields[10]!] })).toMatchObject({ dayTemplates: true });
@@ -77,7 +77,7 @@ describe('checkValues', () => {
     expect(issues.map((i) => i.field)).toEqual(['period', 'handover']);
   });
 
-  it('nhận giá trị lấy thẳng từ ô nhập (id là chuỗi, file là File)', () => {
+  it('nhận giá trị lấy thẳng từ ô nhập (id là chuỗi, tệp là tệp)', () => {
     const values = { period: { from: '2026-12-21', to: '2026-12-22' }, handover: '7', amount: '500000', proof: [new File(['x'], 'a.pdf')] };
     expect(checkValues(form, values)).toEqual([]);
   });
@@ -87,7 +87,7 @@ describe('checkValues', () => {
     expect(issues.map((i) => i.field)).toEqual(['period']);
   });
 
-  it('quá 3 file bị chặn', () => {
+  it('quá 3 tệp bị chặn', () => {
     const files = [1, 2, 3, 4].map((n) => new File(['x'], `${n}.pdf`));
     const issues = checkValues(form, { handover: '7', period: { from: '2026-12-21', to: '2026-12-21' }, proof: files });
     expect(issues.map((i) => i.field)).toEqual(['proof']);
@@ -106,7 +106,7 @@ describe('toAnswers', () => {
     proof: [new File(['x'], 'a.pdf')],
   };
 
-  it('đổi về đúng dạng server nhận: số là số, file là mã đã tải lên, ô trống bị bỏ', async () => {
+  it('đổi về đúng dạng server nhận: số là số, tệp là mã đã tải lên, ô trống bị bỏ', async () => {
     const uploaded: File[][] = [];
     const answers = await toAnswers(form, values, async (files) => {
       uploaded.push(files);
@@ -124,7 +124,7 @@ describe('toAnswers', () => {
     expect(uploaded).toHaveLength(1);
   });
 
-  it('không tải file khi người dùng không chọn', async () => {
+  it('không tải tệp khi người dùng không chọn', async () => {
     const answers = await toAnswers(form, { ...values, proof: [] }, async () => {
       throw new Error('không được tải');
     });
@@ -151,20 +151,20 @@ describe('điều kiện hiện/ẩn', () => {
     expect(checkValues(cond, { kind: 'SICK' }).map((i) => i.field)).toEqual(['proof']);
   });
 
-  it('không tải file của trường đang ẩn dù ô nhập còn giá trị cũ', async () => {
+  it('không tải tệp của trường đang ẩn dù ô nhập còn giá trị cũ', async () => {
     const answers = await toAnswers(cond, { kind: 'OTHER', proof: [new File(['x'], 'a.pdf')] }, async () => {
       throw new Error('không được tải');
     });
     expect(answers).toEqual({ kind: 'OTHER' });
   });
 
-  it('trường hiện thì tải file bình thường', async () => {
+  it('trường hiện thì tải tệp bình thường', async () => {
     const answers = await toAnswers(cond, { kind: 'SICK', proof: [new File(['x'], 'a.pdf')] }, async () => [5]);
     expect(answers).toEqual({ kind: 'SICK', proof: [5] });
   });
 });
 
-describe('Nhiều ngày và Mẫu khung giờ', () => {
+describe('Nhiều ngày và Mẫu ca trong ngày', () => {
   const swap: FormSchema = {
     fields: [
       { key: 'days', type: 'dates', label: 'Các ngày đổi', required: true },
@@ -172,18 +172,18 @@ describe('Nhiều ngày và Mẫu khung giờ', () => {
     ],
   };
 
-  it('kiểm tra ngay trên form', () => {
+  it('kiểm tra ngay trên biểu mẫu', () => {
     expect(checkValues(swap, {}).map((i) => i.field)).toEqual(['days', 'tpl']);
     expect(checkValues(swap, { days: ['2026-12-21', '2026-12-22'], tpl: '3' })).toEqual([]);
   });
 
-  it('gửi lên: danh sách ngày giữ nguyên, mẫu khung giờ là số', async () => {
+  it('gửi lên: danh sách ngày giữ nguyên, mẫu ca trong ngày là số', async () => {
     expect(await toAnswers(swap, { days: ['2026-12-21'], tpl: '3' }, async () => [])).toEqual({ days: ['2026-12-21'], tpl: 3 });
   });
 });
 
 describe('toValues', () => {
-  it('câu trả lời đã lưu thành giá trị ô nhập để mở hộp sửa; file đã gửi không nạp lại vào ô', () => {
+  it('câu trả lời đã lưu thành giá trị ô nhập để mở hộp sửa; tệp đã gửi không nạp lại vào ô', () => {
     const saved: FormSchema = {
       fields: [
         { key: 'who', type: 'employee', label: 'Người bàn giao', required: false },

@@ -52,7 +52,7 @@ export function createLeaveTypeService({ leaveForms }: { leaveForms: LeaveFormSe
 
   async function setStatus(actor: Actor, id: number, status: ActiveStatus) {
     const row = (await repo.findType(id)) ?? notFound('Loại nghỉ');
-    if (row.isSystem && status !== 'ACTIVE') fail('VALIDATION', 'Nghỉ phép năm là loại gốc của đơn nghỉ, không ngừng dùng được.');
+    if (row.isSystem && status !== 'ACTIVE') fail('VALIDATION', 'Nghỉ phép năm là loại gốc của đơn nghỉ, không ngừng sử dụng được.');
     await repo.updateType(id, { status });
     await audit(actor, 'Đổi trạng thái loại nghỉ', 'lvo.leave_type', id, null, status);
     return repo.findType(id);
@@ -62,7 +62,7 @@ export function createLeaveTypeService({ leaveForms }: { leaveForms: LeaveFormSe
   async function remove(actor: Actor, id: number) {
     const row = (await repo.findType(id)) ?? notFound('Loại nghỉ');
     if (row.isSystem) fail('VALIDATION', 'Nghỉ phép năm là loại gốc của đơn nghỉ, không xóa được.');
-    if (await repo.typeUsed(id)) fail('VALIDATION', 'Loại đơn đã có đơn sử dụng, chỉ ngừng dùng được.');
+    if (await repo.typeUsed(id)) fail('VALIDATION', 'Loại đơn đã có đơn sử dụng, chỉ ngừng sử dụng được.');
     await tx(async () => {
       await forms.removeAll(id);
       await repo.deleteType(id);

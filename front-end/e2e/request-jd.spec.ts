@@ -9,11 +9,11 @@ async function signIn(browser: Browser, email: string) {
 }
 
 // Nhu cầu tuyển dụng có JD (chốt 22/12/2026): Trưởng phòng tạo kèm JD nháp, HR lập tiêu chí, người tạo xác nhận, rồi duyệt.
-test('Nhu cầu đi hết luồng: Trưởng phòng tạo, HR lập tiêu chí, người tạo xác nhận, Ban giám đốc duyệt', async ({ browser }) => {
+test('Yêu cầu tuyển dụng đi hết luồng: Trưởng phòng tạo, HR lập tiêu chí, người tạo xác nhận, Ban giám đốc duyệt', async ({ browser }) => {
   test.setTimeout(180_000);
   let page = await signIn(browser, ACCOUNTS.manager);
   await page.goto('/tuyen-dung/vi-tri');
-  await page.getByRole('button', { name: 'Tạo nhu cầu' }).click();
+  await page.getByRole('button', { name: 'Tạo yêu cầu tuyển dụng' }).click();
   const create = page.getByRole('dialog');
   await create.getByRole('combobox', { name: /^Phòng ban/ }).click();
   await page.getByRole('option', { name: 'Kỹ thuật', exact: true }).click();
@@ -63,7 +63,7 @@ test('Nhu cầu đi hết luồng: Trưởng phòng tạo, HR lập tiêu chí, 
   await page.goto('/tuyen-dung/vi-tri');
   await page.getByRole('row', { name: /Kiểm thử viên.*Chờ duyệt/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Duyệt', exact: true }).click();
-  await expect(page.getByText('Đã duyệt nhu cầu.')).toBeVisible();
+  await expect(page.getByText('Đã duyệt yêu cầu tuyển dụng.')).toBeVisible();
 });
 
 // AI làm rõ JD chỉ là gợi ý (chốt 23/12/2026): HR tick từng dòng, phần không tick giữ bản nháp, rồi vẫn sửa tay trước khi lưu.
@@ -73,7 +73,7 @@ test('HR chọn từng dòng AI gợi ý, sửa tay rồi lưu JD', async ({ bro
   const summary = `Cần kiểm thử viên cho AI gợi ý JD ${Date.now()}`;
   let page = await signIn(browser, ACCOUNTS.manager);
   await page.goto('/tuyen-dung/vi-tri');
-  await page.getByRole('button', { name: 'Tạo nhu cầu' }).click();
+  await page.getByRole('button', { name: 'Tạo yêu cầu tuyển dụng' }).click();
   const create = page.getByRole('dialog');
   await create.getByRole('combobox', { name: /^Phòng ban/ }).click();
   await page.getByRole('option', { name: 'Kỹ thuật', exact: true }).click();

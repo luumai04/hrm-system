@@ -36,7 +36,7 @@ export function OtPage() {
     rows.filter((r) => (owner === 'mine' ? r.request.employeeId === me?.employeeId : owner === 'team' ? r.request.employeeId !== me?.employeeId : true) && (!status || r.request.status === status));
   return (
     <>
-      <PageHeader title="OT" note="Làm thêm giờ 90 ngày gần đây và 60 ngày tới." actions={me?.employeeId || canTeam ? <Button onClick={() => setCreating(true)}><Plus />Tạo yêu cầu OT</Button> : null} />
+      <PageHeader title="Làm thêm giờ" note="Làm thêm giờ 90 ngày gần đây và 60 ngày tới." actions={me?.employeeId || canTeam ? <Button onClick={() => setCreating(true)}><Plus />Tạo đơn làm thêm giờ</Button> : null} />
       <div className="mb-3 flex flex-wrap gap-2">
         {canTeam ? <FilterSelect value={owner} onChange={setOwner} options={[{ value: 'mine', label: 'Của tôi' }, { value: 'team', label: 'Của nhân viên' }]} placeholder="Tất cả" /> : null}
         <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder="Mọi trạng thái" />
@@ -47,7 +47,7 @@ export function OtPage() {
             <DataTable
               rows={visible(rows)}
               rowKey={(r) => r.request.id}
-              empty="Chưa có yêu cầu OT phù hợp."
+              empty="Chưa có đơn làm thêm giờ phù hợp."
               columns={[
                 { header: 'Ngày', cell: (r) => <span className="num">{fmtDate(r.request.date)}</span> },
                 { header: 'Nhân viên', cell: (r) => r.employeeName, primary: true },
@@ -64,7 +64,7 @@ export function OtPage() {
       </Panel>
       {creating ? (
         <Suspense fallback={null}>
-          <CreateRequest open title="Tạo yêu cầu OT" preset={OT_PRESET} onOpenChange={setCreating} />
+          <CreateRequest open title="Tạo đơn làm thêm giờ" preset={OT_PRESET} onOpenChange={setCreating} />
         </Suspense>
       ) : null}
     </>

@@ -123,7 +123,7 @@ export function InterviewQuestions({ applicationId, jobId }: { applicationId: nu
                   : undefined
               }
             />
-            <p className="text-muted-foreground text-xs">Người phỏng vấn chỉ thấy câu hỏi và ý cần nghe trong phiếu đánh giá của vòng được gán, không thấy kết quả AI. {data.note}.</p>
+            <p className="text-muted-foreground text-xs">Người phỏng vấn chỉ thấy câu hỏi và ý cần nghe trong phiếu đánh giá phỏng vấn của vòng được gán, không thấy kết quả AI. {data.note}.</p>
           </div>
         )}
       </DataBlock>

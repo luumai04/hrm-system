@@ -67,7 +67,7 @@ function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean
       const status = active ? 'INACTIVE' : 'ACTIVE';
       return leave ? api.post(`${path}/status`, { status }) : api.put(path, requestBody(type as RequestType, { status }));
     },
-    { refresh, success: active ? 'Đã ngừng dùng loại đơn.' : 'Đã dùng lại loại đơn.' },
+    { refresh, success: active ? 'Đã ngừng sử dụng loại đơn.' : 'Đã dùng lại loại đơn.' },
   );
   const remove = useAction(() => api.delete(path), { refresh, success: 'Đã xóa loại đơn.', onDone: () => navigate(LIST) });
 
@@ -91,7 +91,7 @@ function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean
           <>
             {type.isSystem ? null : (
               <Button variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate()}>
-                {active ? 'Ngừng dùng' : 'Dùng lại'}
+                {active ? 'Ngừng sử dụng' : 'Dùng lại'}
               </Button>
             )}
             {type.deletable ? (
@@ -103,12 +103,12 @@ function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean
         }
       />
       {type.isSystem ? <p className="tone-good mb-4 rounded-lg px-3 py-2 text-sm">Loại gốc của đơn gốc {REQUEST_BASES[base].shortLabel}: luôn dùng được, không ngừng và không xóa. Đơn cũ và đơn không chọn loại thuộc loại này.</p> : null}
-      {!type.isSystem && !type.deletable ? <p className="bg-muted mb-4 rounded-lg px-3 py-2 text-sm">Loại này đã có đơn sử dụng nên không xóa được, chỉ ngừng dùng để giữ lịch sử.</p> : null}
+      {!type.isSystem && !type.deletable ? <p className="bg-muted mb-4 rounded-lg px-3 py-2 text-sm">Loại này đã có đơn sử dụng nên không xóa được, chỉ ngừng sử dụng để giữ lịch sử.</p> : null}
 
       <Tabs defaultValue="info">
         <TabsList className="max-w-full overflow-x-auto">
           <TabsTrigger value="info">Thông tin</TabsTrigger>
-          {hasForm ? <TabsTrigger value="form">Form</TabsTrigger> : null}
+          {hasForm ? <TabsTrigger value="form">Biểu mẫu</TabsTrigger> : null}
           {hasForm ? <TabsTrigger value="link">Liên kết</TabsTrigger> : null}
           <TabsTrigger value="flow">Quy trình duyệt</TabsTrigger>
         </TabsList>
@@ -143,7 +143,7 @@ function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean
         open={removing}
         onOpenChange={setRemoving}
         title="Xóa loại đơn"
-        description={`Xóa hẳn loại "${type.name}" cùng các phiên bản form của nó. Loại này chưa có đơn nào nên không ảnh hưởng dữ liệu cũ.`}
+        description={`Xóa hẳn loại "${type.name}" cùng các phiên bản biểu mẫu của nó. Loại này chưa có đơn nào nên không ảnh hưởng dữ liệu cũ.`}
         confirmLabel="Xóa"
         busy={remove.isPending}
         onConfirm={() => remove.mutate()}
@@ -183,8 +183,8 @@ function useSaveDesign(leave: boolean, typeId: number, design: Design | null, su
 }
 
 function DesignState({ designed }: { designed: Designed }) {
-  if (designed.failed) return <p role="alert" className="text-destructive text-sm">Không tải được form của loại đơn. Hãy tải lại trang.</p>;
-  return designed.loading ? <p className="text-muted-foreground text-sm">Đang tải form...</p> : null;
+  if (designed.failed) return <p role="alert" className="text-destructive text-sm">Không tải được biểu mẫu của loại đơn. Hãy tải lại trang.</p>;
+  return designed.loading ? <p className="text-muted-foreground text-sm">Đang tải biểu mẫu...</p> : null;
 }
 
 // Đang gõ tên trường mà bấm Enter thì không gửi gì.
@@ -196,7 +196,7 @@ function FormTab({ typeId, leave, designed }: { typeId: number; leave: boolean; 
   const { design, setDesign, spec } = designed;
   const issues = design && spec ? checkFormVersion({ ...design }, spec) : [];
   const issue = issues[0];
-  const save = useSaveDesign(leave, typeId, design, 'Đã lưu phiên bản form mới.');
+  const save = useSaveDesign(leave, typeId, design, 'Đã lưu phiên bản biểu mẫu mới.');
   return (
     <div className="space-y-4" onKeyDown={keepEnter}>
       <Panel>
@@ -262,7 +262,7 @@ function Versions({ typeId, leave, onRestored }: { typeId: number; leave: boolea
             ]}
             actions={(r) =>
               r.version === rows[0]?.version ? (
-                <span className="text-muted-foreground text-xs">Đang dùng</span>
+                <span className="text-muted-foreground text-xs">Đang sử dụng</span>
               ) : (
                 <Button size="sm" variant="ghost" disabled={restore.isPending} onClick={() => restore.mutate(r.version)}>
                   Khôi phục

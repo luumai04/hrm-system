@@ -95,7 +95,7 @@ function BalanceTable({ rows }: { rows: BalanceRow[] }) {
             ),
           },
           {
-            header: 'Phép chuyển năm còn',
+            header: 'Phép năm trước chuyển sang còn lại',
             align: 'right',
             hideOnMobile: true,
             cell: (b) =>
@@ -137,11 +137,11 @@ export function LeaveReportPage() {
   );
   return (
     <>
-      <PageHeader title="Báo cáo phép và vắng mặt" note="Số ngày nghỉ đã duyệt theo tháng và số dư phép từng người. Làm từ xa, đào tạo, Onsite xem ở mục Làm việc ngoài văn phòng." />
+      <PageHeader title="Báo cáo phép và vắng mặt" note="Số ngày nghỉ đã duyệt theo tháng và số dư phép từng người. Làm từ xa, đào tạo, công tác xem ở mục Làm việc ngoài văn phòng." />
       <FilterBar>
         <FilterSelect value={year} onChange={setYear} options={years} placeholder="Năm" className="w-full sm:w-36" />
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" className="w-full sm:w-60" />
-        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi hình thức" className="w-full sm:w-44" />
+        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi loại hình" className="w-full sm:w-44" />
       </FilterBar>
       <DataBlock query={query} rows={6}>
         {(data) => (
@@ -149,9 +149,9 @@ export function LeaveReportPage() {
             <KpiStrip
               items={[
                 { label: 'Phép được cấp', value: fmtNumber(data.totals.granted), note: 'ngày, gồm điều chỉnh', icon: CalendarCheck, tone: 'info' },
-                { label: 'Đã dùng', value: fmtNumber(data.totals.used), note: 'ngày, gồm phép chuyển năm', icon: CalendarOff, tone: 'off' },
+                { label: 'Đã dùng', value: fmtNumber(data.totals.used), note: 'ngày, gồm phép năm trước chuyển sang', icon: CalendarOff, tone: 'off' },
                 { label: 'Còn lại', value: fmtNumber(data.totals.available), note: 'ngày, đã trừ đơn chờ duyệt', icon: Hourglass, tone: 'good' },
-                { label: 'Phép chuyển năm sắp hết hạn', value: data.totals.carryExpiring, note: 'người cần dùng sớm', icon: TriangleAlert, tone: data.totals.carryExpiring ? 'warn' : 'good' },
+                { label: 'Phép năm trước chuyển sang sắp hết hạn', value: data.totals.carryExpiring, note: 'người cần dùng sớm', icon: TriangleAlert, tone: data.totals.carryExpiring ? 'warn' : 'good' },
               ]}
             />
             <ReportExplorer
@@ -166,7 +166,7 @@ export function LeaveReportPage() {
             />
             <section className="space-y-2" aria-labelledby="away-title">
               <h2 id="away-title" className="font-semibold">Làm việc ngoài văn phòng</h2>
-              <p className="text-muted-foreground text-sm">Ngày làm từ xa, đào tạo, hội nghị và Onsite đã duyệt; Onsite tính theo ngày làm việc của từng người.</p>
+              <p className="text-muted-foreground text-sm">Ngày làm từ xa, đào tạo, hội nghị và công tác đã duyệt; công tác tính theo ngày làm việc của từng người.</p>
               <ReportExplorer
                 id="ngoai-van-phong"
                 title="Làm việc ngoài văn phòng"

@@ -53,7 +53,7 @@ test('Quy tắc 2, 7: số lượng do code so với mốc; mốc AI đề xuấ
   assert.equal(decide(level, { ...near, level: 'MEETS' }, { cv, jd: 'Đã đối chiếu tối thiểu 100 hợp đồng' }).level, 'PARTIAL');
 });
 
-test('Quy tắc 3: bằng chứng chỉ ở mục kỹ năng hoặc giới thiệu thì tối đa Một phần, trừ bằng cấp, chứng chỉ, ngoại ngữ', () => {
+test('Quy tắc 3: dẫn chứng chỉ ở mục kỹ năng hoặc giới thiệu thì tối đa Một phần, trừ bằng cấp, chứng chỉ, ngoại ngữ', () => {
   assert.deepEqual([cvSections(CV)[1], cvSections(CV)[5], cvSections(CV)[10], cvSections(CV)[12]], ['INTRO', 'WORK', 'SKILLS', 'CERT']);
   const capped = decide('Đã dùng SAP', { level: 'MEETS', evidenceLines: [11] });
   assert.equal(capped.level, 'PARTIAL');
@@ -124,7 +124,7 @@ test('Quy tắc 6: mọi nhánh của nghề đều tính kinh nghiệm dù mô 
   assert.equal(years([job('Kế toán kho', 2020, 2024)], { adjacentExperience: [1] }, 'Kinh nghiệm kế toán', 'Tối thiểu 4 năm làm kế toán trong lĩnh vực ngân hàng').level, 'PARTIAL');
 });
 
-test('Giữ kết luận của mô hình khi không quy tắc nào chạm tới, và vẫn hạ xuống Không đủ thông tin khi thiếu bằng chứng', () => {
+test('Giữ kết luận của mô hình khi không quy tắc nào chạm tới, và vẫn hạ xuống Không đủ thông tin khi thiếu dẫn chứng', () => {
   assert.deepEqual(decide('Lập báo cáo thuế', { level: 'MEETS' }), { level: 'MEETS', evidence: [CV[5]], reason: 'Lý do.' });
   assert.equal(decide('Lập báo cáo thuế', { level: 'MEETS', evidenceLines: [] }).level, 'UNKNOWN');
   assert.equal(decide('Lập báo cáo thuế', { level: 'NOT_MET' }).level, 'NOT_MET');

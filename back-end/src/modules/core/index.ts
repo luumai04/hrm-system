@@ -96,7 +96,7 @@ defineSettings('core', [
   { key: 'core.login_attempts', label: 'Số lần đăng nhập sai trước khi khóa', type: 'number', min: 3, max: 10, default: 5 },
   { key: 'core.lock_minutes', label: 'Thời gian tự mở khóa', type: 'number', min: 5, max: 1440, default: 30, unit: 'phút' },
   { key: 'core.session_idle', label: 'Thời gian hết phiên khi không thao tác', type: 'number', min: 15, max: 480, default: 60, unit: 'phút' },
-  { key: 'core.reset_minutes', label: 'Thời hạn link đặt lại mật khẩu', type: 'number', min: 15, max: 1440, default: 30, unit: 'phút' },
+  { key: 'core.reset_minutes', label: 'Thời hạn đường dẫn đặt lại mật khẩu', type: 'number', min: 15, max: 1440, default: 30, unit: 'phút' },
   // Admin chọn (quyết định của chủ dự án, thay att.source_web và att.source_file của HR). Máy / thiết bị: hệ thống chỉ quản lý
   // thông tin chấm công, dữ liệu vào bằng File Import hoặc API thiết bị. Trên hệ thống: có trang và menu Chấm công, không import.
   {
@@ -107,7 +107,7 @@ defineSettings('core', [
     default: 'SYSTEM',
     options: [
       { value: 'SYSTEM', label: 'Chấm công trên hệ thống (GPS, có menu Chấm công)' },
-      { value: 'DEVICE', label: 'Máy chấm công / thiết bị bên thứ 3 (File Import, API thiết bị)' },
+      { value: 'DEVICE', label: 'Máy chấm công / thiết bị bên thứ 3 (tệp nhập, API thiết bị)' },
     ],
     help: 'Đổi cách thu thập thì lượt chấm đã có vẫn giữ nguyên',
   },

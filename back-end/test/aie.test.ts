@@ -161,7 +161,7 @@ test('BR-AIE-15: dịch vụ bên ngoài bị chặn đến khi Admin cho phép,
   await aie().models.activate(actor, local.id);
 });
 
-test('AIE mục 6.1, BR-AIE-05, 06, 07, 08, 09: chấm đúng, ẩn danh trước khi đối chiếu, bằng chứng do code kiểm tra', async () => {
+test('AIE mục 6.1, BR-AIE-05, 06, 07, 08, 09: chấm đúng, ẩn danh trước khi đối chiếu, dẫn chứng do code kiểm tra', async () => {
   fake.state.decisions['Node.js'] = { level: 'EXCEEDS', evidence: ['building API with Node.js and PostgreSQL', 'mười năm Java tại Google'] };
   fake.state.decisions['Kinh nghiệm'] = { level: 'NOT_MET', evidence: ['Backend developer at Sao Viet'], requiredMonths: 24, relevantExperience: [1, 7] };
   fake.state.decisions['Tiếng Anh'] = { level: 'MEETS', evidence: ['IELTS 8.0'] };
@@ -456,7 +456,7 @@ test('Xác nhận hồ sơ tạm bằng ứng viên có sẵn: chặn nếu đã
   assert.equal((await db().select().from(recCandidates).where(eq(recCandidates.id, second.candidateId))).length, 0);
 });
 
-test('Tải nhiều CV: tối đa 10 file mỗi lần (chốt 15/12/2026)', async () => {
+test('Tải nhiều CV: tối đa 10 tệp mỗi lần (chốt 15/12/2026)', async () => {
   const files = Array.from({ length: 11 }, (_, i) => file(makePdf([CV_LINES]), `cv-${i}.pdf`));
   const actor = await hr();
   await expectCode('VALIDATION', () => rec().candidates.bulkUpload(actor, jobId, files));
@@ -543,7 +543,7 @@ test('AIE mục 4: quá thời gian tối đa mỗi lượt thì Lỗi', async (
   assert.deepEqual([evaluation.status, evaluation.errorType], ['FAILED', 'TIMEOUT']);
 });
 
-test('BR-AIE-01, MSG-AIE-01: file hỏng báo Lỗi ngay, không thử lại, không gọi mô hình', async () => {
+test('BR-AIE-01, MSG-AIE-01: tệp hỏng báo Lỗi ngay, không thử lại, không gọi mô hình', async () => {
   await clearNotices();
   await saveSetting('aie.retries', 2);
   const row = await rec().candidates.create(await hr(), jobId, candidate(), file(Buffer.from('%PDF hỏng')), true);

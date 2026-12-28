@@ -42,8 +42,8 @@ test.describe('Hồ sơ ứng viên', () => {
     await page.getByRole('button', { name: 'Lưu' }).click();
     await expect(page.getByText('Công ty An Phát')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Loại', exact: true }).click();
-    const reject = page.getByRole('dialog', { name: 'Loại hồ sơ' });
+    await page.getByRole('button', { name: 'Không trúng tuyển', exact: true }).click();
+    const reject = page.getByRole('dialog', { name: 'Đánh dấu không trúng tuyển' });
     await reject.getByRole('combobox', { name: /^Lý do/ }).click();
     await page.getByRole('option', { name: 'Đã tuyển đủ' }).click();
     await reject.getByRole('button', { name: 'Lưu' }).click();

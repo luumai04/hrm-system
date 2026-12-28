@@ -51,7 +51,7 @@ after(async () => {
   await closeDb();
 });
 
-test('Loại đơn chưa lưu form nào thì chưa có phiên bản', async () => {
+test('Loại đơn chưa lưu biểu mẫu nào thì chưa có phiên bản', async () => {
   const type = await freshType('NOV');
   assert.equal(await versions().current(type.id), null);
   assert.deepEqual(await versions().history(type.id), []);
@@ -97,7 +97,7 @@ test('Lịch sử xếp mới nhất lên đầu; xem lại được đúng nộ
   await expectCode('NOT_FOUND', () => versions().get(type.id, 9));
 });
 
-test('Form sai không được lưu và báo từng lỗi theo trường', async () => {
+test('Biểu mẫu sai không được lưu và báo từng lỗi theo trường', async () => {
   const type = await freshType('ERR');
   await assert.rejects(
     async () => versions().save(await hr(), type.id, { form: form(field('a', 'text'), field('a', 'text', { label: 'Khác' }), field('s', 'select')) }),
@@ -127,7 +127,7 @@ test('Khôi phục phiên bản cũ tạo phiên bản mới có nội dung củ
   assert.equal(again.changed, false);
 });
 
-test('Cập nhật hồ sơ không có form riêng; loại đơn lạ báo không tồn tại', async () => {
+test('Cập nhật hồ sơ không có biểu mẫu riêng; loại đơn lạ báo không tồn tại', async () => {
   const profile = await typeOf('HS');
   await expectCode('VALIDATION', async () => versions().save(await hr(), profile.id, { form: form(field('a', 'text')) }));
   await expectCode('NOT_FOUND', async () => versions().save(await hr(), 99999, { form: form() }));
@@ -184,7 +184,7 @@ async function call(path: string, options: { method?: string; body?: unknown; co
 }
 const loginAs = async (email: string) => (await call('/auth/login', { body: { email, password: 'Test@123' } })).cookie!;
 
-test('API: HR lưu, xem lịch sử và khôi phục; nhân viên không có quyền; form sai trả từng lỗi', async () => {
+test('API: HR lưu, xem lịch sử và khôi phục; nhân viên không có quyền; biểu mẫu sai trả từng lỗi', async () => {
   const type = await freshType('API');
   const hrCookie = await loginAs('hr@test.vn');
   const staffCookie = await loginAs('staff@test.vn');
@@ -216,7 +216,7 @@ test('API: HR lưu, xem lịch sử và khôi phục; nhân viên không có quy
   assert.equal((await call(path)).status, 401);
 });
 
-test('Hai người lưu form cùng lúc thì thành hai phiên bản liên tiếp, không báo lỗi hệ thống', async () => {
+test('Hai người lưu biểu mẫu cùng lúc thì thành hai phiên bản liên tiếp, không báo lỗi hệ thống', async () => {
   const type = await freshType('FSC');
   const actor = await hr();
   const saved = await Promise.all(['a', 'b', 'c', 'd', 'e'].map((key) => versions().save(actor, type.id, { form: form(field(key, 'text')) })));

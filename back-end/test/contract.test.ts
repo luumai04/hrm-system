@@ -121,7 +121,7 @@ test('Hồ sơ: hợp đồng chưa tới ngày hiệu lực thì chờ, tới n
   setClock(`${NOW} 09:00:00`);
 });
 
-test('Phân quyền: nhân viên chỉ xem của mình và không thấy ghi chú nội bộ; Manager không xem hợp đồng của Team', async () => {
+test('Phân quyền: nhân viên chỉ xem của mình và không thấy ghi chú nội bộ; Manager không xem hợp đồng của nhân viên dưới quyền', async () => {
   const actor = await hr();
   const own = await contracts().create(actor, fixed(f.staff.id, '2025-01-01', '2025-12-31', { note: 'Không gia hạn nếu đánh giá thấp' }));
   const seen = (await contracts().ofEmployee(await staff(), f.staff.id)).find((r) => r.id === own.id)!;

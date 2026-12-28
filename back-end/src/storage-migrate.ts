@@ -8,6 +8,6 @@ import { configureObjectStore, moveToObjectStore } from './shared/files.ts';
 await openDb(process.env.DATABASE_URL || 'pglite://data/pglite');
 configureObjectStore(createS3Store(process.env), S3_FILE_TYPES);
 const { moved, missing } = await moveToObjectStore();
-console.log(`Đã chuyển ${moved} file lên S3. Bản trên ổ đĩa (STORAGE_DIR) vẫn giữ, xóa tay sau khi kiểm tra.`);
-if (missing.length) console.log(`Không tìm thấy trên ổ đĩa ${missing.length} file (id: ${missing.join(', ')}).`);
+console.log(`Đã chuyển ${moved} tệp lên S3. Bản trên ổ đĩa (STORAGE_DIR) vẫn giữ, xóa tay sau khi kiểm tra.`);
+if (missing.length) console.log(`Không tìm thấy trên ổ đĩa ${missing.length} tệp (id: ${missing.join(', ')}).`);
 await closeDb();

@@ -201,7 +201,7 @@ export const relatedOfDay = async (employeeId: number, date: string) => {
     .from(attShiftChangeDays)
     .innerJoin(attShiftChanges, eq(attShiftChanges.id, attShiftChangeDays.requestId))
     .where(and(eq(attShiftChanges.employeeId, employeeId), eq(attShiftChangeDays.date, date), ne(attShiftChanges.status, 'CANCELLED')));
-  return [...ot.map((r) => ({ type: 'OT', ...r })), ...changes.map((r) => ({ type: 'Đổi ca', ...r }))];
+  return [...ot.map((r) => ({ type: 'Làm thêm giờ', ...r })), ...changes.map((r) => ({ type: 'Đổi ca', ...r }))];
 };
 
 // HOME-02: ca đã có đơn điều chỉnh đang chờ hoặc đã duyệt thì không còn là việc cần làm.

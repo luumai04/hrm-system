@@ -174,7 +174,7 @@ export function AddCandidate({ jobId, open, onOpenChange }: { jobId: number; ope
         title="Thêm ứng viên"
         submitLabel="Đọc CV"
         busy={read.isPending}
-        fields={[{ name: 'files', label: 'CV', type: 'files', required: true, accept: '.pdf,.docx', help: `PDF hoặc DOCX, tối đa ${MAX_BULK_CV} file một lần` }]}
+        fields={[{ name: 'files', label: 'CV', type: 'files', required: true, accept: '.pdf,.docx', help: `PDF hoặc DOCX, tối đa ${MAX_BULK_CV} tệp một lần` }]}
         onSubmit={(v) => {
           if ((v.files as File[]).length > MAX_BULK_CV) toast.error(`Mỗi lần chỉ tải tối đa ${MAX_BULK_CV} CV, vui lòng chọn bớt.`);
           else read.mutate(v);

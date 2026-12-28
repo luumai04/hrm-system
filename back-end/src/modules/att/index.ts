@@ -52,7 +52,7 @@ const LATE_EARLY = 'Đi muộn, về sớm';
 const GENERAL = 'Chung';
 
 defineSettings('att', [
-  { key: 'att.weekly_off', label: 'Ngày nghỉ hàng tuần', type: 'multi', group: GENERAL, default: [6, 7], options: [
+  { key: 'att.weekly_off', label: 'Ngày nghỉ hằng tuần', type: 'multi', group: GENERAL, default: [6, 7], options: [
     { value: 1, label: 'Thứ 2' }, { value: 2, label: 'Thứ 3' }, { value: 3, label: 'Thứ 4' }, { value: 4, label: 'Thứ 5' },
     { value: 5, label: 'Thứ 6' }, { value: 6, label: 'Thứ 7' }, { value: 7, label: 'Chủ nhật' },
   ] },
@@ -66,27 +66,27 @@ defineSettings('att', [
     { value: 'SCHEDULE', label: 'Theo lịch và đơn' }, { value: 'FREE', label: 'Tự do mọi ngày' },
   ], help: 'Theo lịch và đơn: chấm Online vào ngày HR đặt hình thức chấm Online trên bảng phân ca hoặc có đơn Làm việc từ xa đã duyệt. Tự do mọi ngày: chấm Online mọi ngày như người Từ xa' },
   { key: 'att.hybrid_max_days', label: 'Hybrid: số ngày làm từ xa tự đăng ký tối đa mỗi tuần', type: 'number', group: SOURCE, min: 0, max: 7, default: 0, unit: 'ngày', help: 'Chỉ áp dụng khi Theo lịch và đơn. Tính đơn Làm việc từ xa chờ duyệt và đã duyệt, nửa ngày tính 0,5; HR tạo hộ không giới hạn. 0 là không giới hạn' },
-  { key: 'att.source_gps', label: 'Bật chấm công GPS Onsite', type: 'bool', group: SOURCE, default: true },
-  { key: 'att.ip_allow', label: 'Giới hạn IP cho Web Check-in', type: 'list', group: SOURCE, default: [], help: 'Chỉ áp dụng khi chấm công trên hệ thống. Mỗi dòng một IP hoặc dải IP, để trống là không giới hạn' },
-  { key: 'att.dedupe_minutes', label: 'Khoảng khử trùng lượt chấm', type: 'number', group: SOURCE, min: 1, max: 10, default: 2, unit: 'phút' },
+  { key: 'att.source_gps', label: 'Bật chấm công GPS khi đi công tác', type: 'bool', group: SOURCE, default: true },
+  { key: 'att.ip_allow', label: 'Giới hạn IP cho chấm công trên web', type: 'list', group: SOURCE, default: [], help: 'Chỉ áp dụng khi chấm công trên hệ thống. Mỗi dòng một IP hoặc dải IP, để trống là không giới hạn' },
+  { key: 'att.dedupe_minutes', label: 'Khoảng thời gian bỏ lượt chấm trùng', type: 'number', group: SOURCE, min: 1, max: 10, default: 2, unit: 'phút' },
   { key: 'att.adjust_deadline', label: 'Hạn tạo yêu cầu điều chỉnh', type: 'number', group: ADJUST, min: 0, max: 30, default: 3, unit: 'ngày' },
   { key: 'att.adjust_max', label: 'Số lần điều chỉnh tối đa mỗi kỳ', type: 'number', group: ADJUST, min: 0, max: 31, default: 3, help: '0 là không giới hạn' },
   { key: 'att.shift_change_deadline', label: 'Hạn tạo yêu cầu đổi ca', type: 'number', group: ADJUST, min: 0, max: 30, default: 1, unit: 'ngày trước' },
   { key: 'att.late_early_max', label: 'Số đơn đi muộn, về sớm tối đa mỗi kỳ', type: 'number', group: LATE_EARLY, min: 0, max: 31, default: 3, help: '0 là không giới hạn' },
   { key: 'att.late_early_minutes', label: 'Số phút tối đa mỗi đơn', type: 'number', group: LATE_EARLY, min: 1, max: 240, default: 60, unit: 'phút', help: 'Hạn tạo đơn theo Hạn tạo yêu cầu điều chỉnh' },
-  { key: 'att.ot_pre_approval', label: 'OT yêu cầu duyệt trước', type: 'bool', group: OT, default: true },
-  { key: 'att.ot_makeup', label: 'Cho dùng giờ OT làm bù đi muộn, về sớm', type: 'bool', group: OT, default: false, help: 'Đơn OT có thêm ô Làm bù cho ngày; từng loại đơn OT bật hoặc tắt riêng được' },
-  { key: 'att.ot_late_days', label: 'Cho phép tạo OT bổ sung sau khi làm', type: 'number', group: OT, min: 0, max: 7, default: 1, unit: 'ngày' },
-  { key: 'att.ot_min', label: 'Thời lượng OT tối thiểu', type: 'number', group: OT, min: 0, max: 120, default: 30, unit: 'phút' },
+  { key: 'att.ot_pre_approval', label: 'Làm thêm giờ phải được duyệt trước', type: 'bool', group: OT, default: true },
+  { key: 'att.ot_makeup', label: 'Cho dùng giờ làm thêm để bù đi muộn, về sớm', type: 'bool', group: OT, default: false, help: 'Đơn làm thêm giờ có thêm ô Làm bù cho ngày; từng loại đơn làm thêm giờ bật hoặc tắt riêng được' },
+  { key: 'att.ot_late_days', label: 'Cho phép tạo đơn bổ sung sau khi làm thêm', type: 'number', group: OT, min: 0, max: 7, default: 1, unit: 'ngày' },
+  { key: 'att.ot_min', label: 'Thời lượng làm thêm tối thiểu', type: 'number', group: OT, min: 0, max: 120, default: 30, unit: 'phút' },
   { key: 'att.ot_round', label: 'Làm tròn xuống theo bội số', type: 'select', group: OT, default: 15, options: [
     { value: 1, label: '1 phút' }, { value: 15, label: '15 phút' }, { value: 30, label: '30 phút' }, { value: 60, label: '60 phút' },
   ] },
-  { key: 'att.ot_limit_workday', label: 'Giới hạn OT ngày làm việc', type: 'number', group: OT, min: 0, max: 12, default: 4, unit: 'giờ' },
-  { key: 'att.ot_limit_offday', label: 'Giới hạn OT ngày nghỉ', type: 'number', group: OT, min: 0, max: 12, default: 12, unit: 'giờ' },
-  { key: 'att.ot_limit_month', label: 'Giới hạn OT tháng', type: 'number', group: OT, min: 0, max: 60, default: 40, unit: 'giờ' },
-  { key: 'att.ot_limit_year', label: 'Giới hạn OT năm', type: 'number', group: OT, min: 0, max: 300, default: 200, unit: 'giờ' },
-  { key: 'att.ot_limit_month_part', label: 'Giới hạn OT tháng (bán thời gian)', type: 'number', group: OT, min: 0, max: 60, default: 40, unit: 'giờ' },
-  { key: 'att.ot_limit_year_part', label: 'Giới hạn OT năm (bán thời gian)', type: 'number', group: OT, min: 0, max: 300, default: 200, unit: 'giờ' },
+  { key: 'att.ot_limit_workday', label: 'Giới hạn giờ làm thêm ngày làm việc', type: 'number', group: OT, min: 0, max: 12, default: 4, unit: 'giờ' },
+  { key: 'att.ot_limit_offday', label: 'Giới hạn giờ làm thêm ngày nghỉ', type: 'number', group: OT, min: 0, max: 12, default: 12, unit: 'giờ' },
+  { key: 'att.ot_limit_month', label: 'Giới hạn giờ làm thêm tháng', type: 'number', group: OT, min: 0, max: 60, default: 40, unit: 'giờ' },
+  { key: 'att.ot_limit_year', label: 'Giới hạn giờ làm thêm năm', type: 'number', group: OT, min: 0, max: 300, default: 200, unit: 'giờ' },
+  { key: 'att.ot_limit_month_part', label: 'Giới hạn giờ làm thêm tháng (bán thời gian)', type: 'number', group: OT, min: 0, max: 60, default: 40, unit: 'giờ' },
+  { key: 'att.ot_limit_year_part', label: 'Giới hạn giờ làm thêm năm (bán thời gian)', type: 'number', group: OT, min: 0, max: 300, default: 200, unit: 'giờ' },
 ]);
 
 // Cài sẵn lịch "Hành chính". Cửa sổ chấm công giữa trưa là 30 phút vì 60/60 làm hai ca chồng nhau (BR-ATT-03).

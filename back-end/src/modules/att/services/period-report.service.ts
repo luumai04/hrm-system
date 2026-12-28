@@ -154,9 +154,9 @@ export function createPeriodReportService({ timesheet, absence, periods }: { tim
 
   async function exportExcel(actor: Actor, filter: TimesheetFilter) {
     const data = await report(actor, filter);
-    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Hình thức', 'Ca chuẩn', 'Ca thực tế', 'Công định mức', 'Công thực tế', 'Đi muộn (lần)', 'Về sớm (lần)', 'Thiếu chấm công', 'Vắng (công)', ...data.leaveTypes.map((t) => `${t.name} (công)`), 'OT đã duyệt (giờ)', 'OT thực tế (giờ)', `OT tháng ${data.month} (giờ)`, 'OT năm (giờ)', 'Cảnh báo OT'];
+    const header = ['Mã NV', 'Họ tên', 'Phòng ban', 'Loại hình', 'Ca chuẩn', 'Ca thực tế', 'Công chuẩn', 'Công thực tế', 'Đi muộn (lần)', 'Về sớm (lần)', 'Thiếu chấm công', 'Vắng (công)', ...data.leaveTypes.map((t) => `${t.name} (công)`), 'Làm thêm đã duyệt (giờ)', 'Làm thêm thực tế (giờ)', `Làm thêm tháng ${data.month} (giờ)`, 'Làm thêm năm (giờ)', 'Cảnh báo làm thêm giờ'];
     return buildWorkbook(
-      'Chấm công và OT',
+      'Chấm công và làm thêm giờ',
       header,
       data.people.map((p) => [p.code, p.fullName, p.departmentName, p.workType === 'PART_TIME' ? 'Bán thời gian' : 'Toàn thời gian', p.standardShifts, p.workedShifts, p.standard, p.actual, p.lateCount, p.earlyCount, p.missing, p.absentValue, ...data.leaveTypes.map((t) => p.leaveByCode[t.code] ?? 0), p.otApproved, p.otActual, p.monthHours, p.yearHours, LEVEL_TEXT[p.level]]),
     );

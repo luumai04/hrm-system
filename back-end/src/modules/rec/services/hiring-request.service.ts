@@ -34,7 +34,7 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     {
       type: 'hiring-request',
       fn: 'rec.request',
-      title: 'Nhu cầu tuyển dụng',
+      title: 'Yêu cầu tuyển dụng',
       link: '/tuyen-dung/vi-tri',
       find: async (id) => {
         const row = await repo.findRequest(id);
@@ -49,17 +49,17 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
           employeeId: r.createdById ?? 0,
           code: r.code,
           employeeName: '',
-          title: `Nhu cầu tuyển dụng ${r.positionName}`,
+          title: `Yêu cầu tuyển dụng ${r.positionName}`,
           detail: `${r.departmentName}, ${r.quantity} người, cần trước ${r.neededBy}. ${r.summary}`,
           reason: null,
           createdAt: r.createdAt,
           link: requestLink(r.id),
         })),
       afterApprove: async (row) => {
-        await notifier.toEmployees([row.createdById], { code: 'NTF-REC-02', title: `Nhu cầu ${row.code} đã được duyệt`, link: requestLink(row.id) });
+        await notifier.toEmployees([row.createdById], { code: 'NTF-REC-02', title: `Yêu cầu tuyển dụng ${row.code} đã được duyệt`, link: requestLink(row.id) });
       },
       afterReject: async (row, _actor, reason) => {
-        await notifier.toEmployees([row.createdById], { code: 'NTF-REC-02', title: `Nhu cầu ${row.code} bị từ chối`, body: reason, link: requestLink(row.id) });
+        await notifier.toEmployees([row.createdById], { code: 'NTF-REC-02', title: `Yêu cầu tuyển dụng ${row.code} bị từ chối`, body: reason, link: requestLink(row.id) });
       },
     },
     notifier,
@@ -70,21 +70,21 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
   const hasJd = (row: { description: string | null; requirements: string | null; benefits: string | null }) => Boolean(row.description?.trim() && row.requirements?.trim() && row.benefits?.trim());
   const JD_MISSING = 'Cần đủ 3 phần JD: Mô tả công việc, Yêu cầu ứng viên, Quyền lợi.';
   const isCreator = (actor: Actor, row: RecRequest) => actor.employeeId !== null && actor.employeeId === row.createdById;
-  const loadRequest = async (id: number) => (await repo.findRequest(id)) ?? notFound('Nhu cầu');
+  const loadRequest = async (id: number) => (await repo.findRequest(id)) ?? notFound('Yêu cầu tuyển dụng');
 
   // JD và tiêu chí sửa được khi HR đang soạn; nhu cầu HR tạo (duyệt ngay, chưa qua xác nhận) sửa được đến khi mở vị trí đầu tiên.
   async function jdEditable(row: RecRequest) {
     return (row.status === 'PENDING' && row.subStatus === 'DRAFTING') || (row.status === 'APPROVED' && !row.confirmedAt && !(await repo.allocatedQuantity(row.id)));
   }
   async function assertJdEditable(row: RecRequest) {
-    if (!(await jdEditable(row))) fail('VALIDATION', 'Nhu cầu không còn ở bước soạn JD nên không sửa được JD và tiêu chí.');
+    if (!(await jdEditable(row))) fail('VALIDATION', 'Yêu cầu tuyển dụng không còn ở bước soạn JD nên không sửa được JD và tiêu chí.');
   }
 
   // BR-REC-01.
   async function assertRequestInput(actor: Actor, data: repo.RequestInput) {
     if (data.neededBy < today()) fail('VALIDATION', 'Hạn cần người phải từ hôm nay trở đi.');
     if (actor.perms['rec.request']?.scope !== 'ALL' && !(await actorDepartmentIds(actor)).includes(data.departmentId)) {
-      fail('VALIDATION', 'Manager chỉ tạo nhu cầu cho phòng ban mình và phòng ban con.');
+      fail('VALIDATION', 'Manager chỉ tạo yêu cầu tuyển dụng cho phòng ban mình và phòng ban con.');
     }
     if (!(await core.isActiveDepartment(data.departmentId))) fail('VALIDATION', 'Phòng ban không còn hoạt động.');
     if (!(await core.isActivePosition(data.positionId))) fail('VALIDATION', 'Chức danh không còn hoạt động.');
@@ -96,8 +96,8 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     const direct = has(actor, 'rec.request', 'approve');
     return tx(async () => {
       const row = await repo.insertRequest({ ...data, code: await requestCode('NC'), status: direct ? 'APPROVED' : 'PENDING', subStatus: direct ? null : 'DRAFTING', createdById: actor.employeeId });
-      if (!direct) await notifier.toRole('HR', { code: 'NTF-REC-01', title: `Nhu cầu ${row.code} cần HR soạn JD`, body: row.summary, link: requestLink(row.id), email: true });
-      await audit(actor, 'Tạo nhu cầu tuyển dụng', 'rec.request', row.id, null, data);
+      if (!direct) await notifier.toRole('HR', { code: 'NTF-REC-01', title: `Yêu cầu tuyển dụng ${row.code} cần HR soạn JD`, body: row.summary, link: requestLink(row.id), email: true });
+      await audit(actor, 'Tạo yêu cầu tuyển dụng', 'rec.request', row.id, null, data);
       return row;
     });
   }
@@ -108,7 +108,7 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     await assertJdEditable(row);
     await assertRequestInput(actor, data);
     await repo.updateRequest(id, data);
-    await audit(actor, 'Sửa nhu cầu tuyển dụng', 'rec.request', id, null, data);
+    await audit(actor, 'Sửa yêu cầu tuyển dụng', 'rec.request', id, null, data);
     return repo.findRequest(id);
   }
 
@@ -119,7 +119,7 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     const problem = criteriaProblem(items);
     if (problem) fail('MSG-REC-01', problem);
     await tx(() => repo.replaceRequestCriteria(id, items));
-    await audit(actor, 'Sửa tiêu chí của nhu cầu', 'rec.request', id, null, items);
+    await audit(actor, 'Sửa tiêu chí của yêu cầu tuyển dụng', 'rec.request', id, null, items);
     return repo.requestCriteriaOf(id);
   }
 
@@ -133,43 +133,43 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     if (problem) fail('MSG-REC-01', problem);
     await repo.updateRequest(id, { subStatus, decisionReason: null });
     await audit(actor, 'Gửi người tạo xác nhận JD', 'rec.request', id, row.subStatus, { subStatus });
-    await notifier.toEmployees([row.createdById], { code: 'NTF-REC-13', title: `Nhu cầu ${row.code} cần bạn xác nhận JD và tiêu chí`, link: requestLink(id), email: true });
+    await notifier.toEmployees([row.createdById], { code: 'NTF-REC-13', title: `Yêu cầu tuyển dụng ${row.code} cần bạn xác nhận JD và tiêu chí`, link: requestLink(id), email: true });
     return repo.findRequest(id);
   }
 
   async function returnRequest(actor: Actor, id: number, reason: string) {
     const row = await loadRequest(id);
-    if (!isCreator(actor, row)) forbidden('Chỉ người tạo nhu cầu được trả lại.');
+    if (!isCreator(actor, row)) forbidden('Chỉ người tạo yêu cầu tuyển dụng được trả lại.');
     if (!reason.trim()) fail('VALIDATION', 'Trả lại bắt buộc nhập lý do.');
     const subStatus = stepOf(row, 'RETURN');
     await repo.updateRequest(id, { subStatus, decisionReason: reason });
     await audit(actor, 'Trả lại JD cho HR', 'rec.request', id, row.subStatus, { subStatus, reason });
-    await notifier.toRole('HR', { code: 'NTF-REC-14', title: `Nhu cầu ${row.code} bị trả lại, cần soạn lại JD`, body: reason, link: requestLink(id), email: true });
+    await notifier.toRole('HR', { code: 'NTF-REC-14', title: `Yêu cầu tuyển dụng ${row.code} bị trả lại, cần soạn lại JD`, body: reason, link: requestLink(id), email: true });
     return repo.findRequest(id);
   }
 
   // Xác nhận chưa phải duyệt: nhu cầu chuyển sang Chờ duyệt và người duyệt theo quy trình nhận thông báo.
   async function confirmRequest(actor: Actor, id: number) {
     const row = await loadRequest(id);
-    if (!isCreator(actor, row)) forbidden('Chỉ người tạo nhu cầu được xác nhận.');
-    if (row.status !== 'PENDING' || row.subStatus !== 'CONFIRMING') fail('INVALID_STATE', 'Nhu cầu không ở bước chờ người tạo xác nhận.');
+    if (!isCreator(actor, row)) forbidden('Chỉ người tạo yêu cầu tuyển dụng được xác nhận.');
+    if (row.status !== 'PENDING' || row.subStatus !== 'CONFIRMING') fail('INVALID_STATE', 'Yêu cầu tuyển dụng không ở bước chờ người tạo xác nhận.');
     return tx(async () => {
       await repo.updateRequest(id, { subStatus: null, confirmedAt: nowStr(), decisionReason: null });
       const request = asApproval((await repo.findRequest(id))!);
-      if (!(await core.currentApprovers('hiring-request', request)).length) fail('VALIDATION', 'Chưa có ai duyệt được nhu cầu này. Hãy sửa quy trình duyệt nhu cầu tuyển dụng.');
+      if (!(await core.currentApprovers('hiring-request', request)).length) fail('VALIDATION', 'Chưa có ai duyệt được yêu cầu tuyển dụng này. Hãy sửa quy trình duyệt yêu cầu tuyển dụng.');
       await audit(actor, 'Xác nhận JD và tiêu chí', 'rec.request', id, row.subStatus, { subStatus: null });
-      await flow.notifySubmitted(request, { code: 'NTF-REC-01', title: `Nhu cầu ${row.code} chờ bạn duyệt`, body: row.summary, link: requestLink(id), email: true });
+      await flow.notifySubmitted(request, { code: 'NTF-REC-01', title: `Yêu cầu tuyển dụng ${row.code} chờ bạn duyệt`, body: row.summary, link: requestLink(id), email: true });
       return repo.findRequest(id);
     });
   }
 
   // Chuyển trạng thái phụ; nhu cầu đã duyệt, từ chối, hủy không còn trạng thái phụ nên báo sai bước.
   function stepOf(row: RecRequest, action: 'SUBMIT' | 'RETURN') {
-    if (row.status !== 'PENDING' || !row.subStatus) fail('INVALID_STATE', 'Nhu cầu không còn ở bước chờ duyệt.');
+    if (row.status !== 'PENDING' || !row.subStatus) fail('INVALID_STATE', 'Yêu cầu tuyển dụng không còn ở bước chờ duyệt.');
     return requestSubMachine.next(row.subStatus, action);
   }
   function assertApproving(row: RecRequest) {
-    if (row.status !== 'PENDING' || row.subStatus) fail('INVALID_STATE', row.subStatus ? `Nhu cầu đang ở bước "${REQUEST_SUB_LABELS[row.subStatus]}", chưa tới người duyệt.` : 'Nhu cầu không còn chờ duyệt.');
+    if (row.status !== 'PENDING' || row.subStatus) fail('INVALID_STATE', row.subStatus ? `Yêu cầu tuyển dụng đang ở bước "${REQUEST_SUB_LABELS[row.subStatus]}", chưa tới người duyệt.` : 'Yêu cầu tuyển dụng không còn chờ duyệt.');
   }
   async function approveRequest(actor: Actor, id: number) {
     assertApproving(await loadRequest(id));
@@ -186,10 +186,10 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
   async function cancelRequest(actor: Actor, id: number, reason?: string) {
     const row = await loadRequest(id);
     if (!canCancel(actor, row)) forbidden();
-    if (row.status === 'APPROVED' && !reason) fail('VALIDATION', 'Hủy nhu cầu đã duyệt bắt buộc nhập lý do.');
+    if (row.status === 'APPROVED' && !reason) fail('VALIDATION', 'Hủy yêu cầu tuyển dụng đã duyệt bắt buộc nhập lý do.');
     const status = requestMachine.next(row.status, 'CANCEL');
     await repo.updateRequest(id, { status, subStatus: null, decisionReason: reason ?? null });
-    await audit(actor, 'Hủy nhu cầu', 'rec.request', id, row.status, { status, reason });
+    await audit(actor, 'Hủy yêu cầu tuyển dụng', 'rec.request', id, row.status, { status, reason });
     return repo.findRequest(id);
   }
 
@@ -212,7 +212,7 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
 
   async function requestDetail(actor: Actor, id: number) {
     const [row] = await repo.listRequests(await requestScope(actor), id);
-    if (!row) notFound('Nhu cầu');
+    if (!row) notFound('Yêu cầu tuyển dụng');
     const editable = await jdEditable(row);
     const hr = actsAsHr(actor);
     const can = {

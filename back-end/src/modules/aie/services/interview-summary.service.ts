@@ -59,7 +59,7 @@ export function createInterviewSummaryService({ rec, models }: { rec: RecApi; mo
 
   async function generate(actor: Actor, applicationId: number, interviewId: number | null) {
     const { application, cards } = await context(actor, applicationId, interviewId);
-    if (await rec.isBlind(actor, applicationId)) fail('VALIDATION', 'Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Nộp phiếu trước khi tổng hợp.');
+    if (await rec.isBlind(actor, applicationId)) fail('VALIDATION', 'Bạn còn phiếu đánh giá phỏng vấn chưa nộp ở hồ sơ này. Nộp phiếu trước khi tổng hợp.');
     if (!cards.length) fail('VALIDATION', 'Chưa có phiếu đã nộp để tổng hợp.');
     const { llm } = await usableModels(models);
     const labelled = cards.map((c, i) => ({ ...c, label: LABELS[i % LABELS.length] }));
@@ -78,7 +78,7 @@ export function createInterviewSummaryService({ rec, models }: { rec: RecApi; mo
         scorecardCount: cards.length,
         llmModel: llm.name,
       });
-      await audit(actor, 'Tổng hợp phiếu phỏng vấn', 'aie.interview_summary', applicationId, null, { interviewId, scorecards: cards.length });
+      await audit(actor, 'Tổng hợp phiếu đánh giá phỏng vấn', 'aie.interview_summary', applicationId, null, { interviewId, scorecards: cards.length });
     });
     return get(actor, applicationId, interviewId);
   }

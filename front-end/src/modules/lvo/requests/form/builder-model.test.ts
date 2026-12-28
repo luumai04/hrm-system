@@ -26,7 +26,7 @@ describe('addField', () => {
     expect(field.options![0]).toMatchObject({ label: '' });
   });
 
-  it('không sửa form cũ', () => {
+  it('không sửa biểu mẫu cũ', () => {
     addField(base, 'text');
     expect(base.fields).toHaveLength(3);
   });
@@ -98,7 +98,7 @@ describe('lựa chọn', () => {
 });
 
 describe('hợp với luật lưu ở bước 1', () => {
-  it('form dựng bằng model rồi điền đủ thì qua parseForm', () => {
+  it('biểu mẫu dựng bằng model rồi điền đủ thì qua parseForm', () => {
     let form = addField(base, 'select');
     const key = form.fields[3]!.key;
     form = renameOption(updateField(form, key, { label: 'Hình thức' }), key, 0, 'Trực tiếp');
@@ -173,7 +173,7 @@ describe('điều kiện hiện của trường', () => {
     expect(newRule(form.fields[1]!)).toEqual({ field: 'tags', op: 'in', value: 'x' });
   });
 
-  describe('conditionIssues báo điều kiện đã hỏng sau khi HR sửa form', () => {
+  describe('conditionIssues báo điều kiện đã hỏng sau khi HR sửa biểu mẫu', () => {
     const withRule = (rule: ConditionDraft['rules'][number]) => setCondition(form, 'proof', { match: 'and', rules: [rule] });
     it('điều kiện đúng thì không có lỗi', () => {
       expect(conditionIssues(withRule({ field: 'kind', op: '==', value: 'SICK' }))).toEqual([]);

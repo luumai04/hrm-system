@@ -40,6 +40,6 @@ export const setStatus = (id: number, status: RequestStatus, d: Decision) =>
 export async function settleOnResign(employeeId: number) {
   for (const r of await openOf(employeeId)) {
     if (r.status === 'APPROVED') await setStatus(r.id, 'COMPLETED', {});
-    else await setStatus(r.id, 'CANCELLED', { reason: 'HR đã cho nghỉ việc' });
+    else await setStatus(r.id, 'CANCELLED', { reason: 'HR đã xác nhận nghỉ việc' });
   }
 }

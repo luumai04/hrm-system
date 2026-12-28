@@ -82,7 +82,7 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
   const departments = useOptions('/departments', { status: 'ACTIVE' });
   const positions = useOptions('/positions', { status: 'ACTIVE' });
   const refresh = ['/rec', '/home'];
-  const create = useAction((v: FormValues) => api.post('/rec/requests', v), { refresh, success: 'Đã tạo nhu cầu, HR sẽ làm rõ JD và lập tiêu chí.', onDone: () => setCreating(false) });
+  const create = useAction((v: FormValues) => api.post('/rec/requests', v), { refresh, success: 'Đã tạo yêu cầu tuyển dụng, HR sẽ làm rõ JD và lập tiêu chí.', onDone: () => setCreating(false) });
   const all = query.data ?? [];
   const open = all.filter(isOpen);
   const closed = all.length - open.length;
@@ -90,16 +90,16 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
 
   return (
     <Panel
-      title={`Nhu cầu tuyển dụng${open.length ? ` (${open.length} cần xử lý)` : ''}`}
+      title={`Yêu cầu tuyển dụng${open.length ? ` (${open.length} cần xử lý)` : ''}`}
       className="mb-4"
       actions={
         <span className="flex flex-wrap items-center justify-end gap-2">
           {closed ? (
             <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
-              {showAll ? 'Chỉ xem nhu cầu cần xử lý' : `Xem cả ${closed} nhu cầu đã xong`}
+              {showAll ? 'Chỉ xem yêu cầu tuyển dụng cần xử lý' : `Xem cả ${closed} yêu cầu tuyển dụng đã xong`}
             </Button>
           ) : null}
-          {canCreate ? <Button size="sm" variant="outline" onClick={() => setCreating(true)}><Plus />Tạo nhu cầu</Button> : null}
+          {canCreate ? <Button size="sm" variant="outline" onClick={() => setCreating(true)}><Plus />Tạo yêu cầu tuyển dụng</Button> : null}
         </span>
       }
     >
@@ -107,13 +107,13 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
         {() =>
           // Không có việc gì thì chỉ một dòng, để danh sách vị trí lên gần đầu trang.
           !showAll && !open.length ? (
-            <p className="text-muted-foreground">Không có nhu cầu chờ duyệt hoặc chờ mở vị trí.</p>
+            <p className="text-muted-foreground">Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí.</p>
           ) : (
             <DataTable
               rows={showAll ? all : open}
               rowKey={(r) => r.id}
               onRowClick={(r) => view(r.id)}
-              empty="Không có nhu cầu chờ duyệt hoặc chờ mở vị trí."
+              empty="Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí."
               columns={[
                 {
                   header: 'Chức danh',
@@ -140,7 +140,7 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
       <FormDialog
         open={creating}
         onOpenChange={setCreating}
-        title="Tạo nhu cầu tuyển dụng"
+        title="Tạo yêu cầu tuyển dụng"
         wide
         submitLabel="Gửi"
         busy={create.isPending}

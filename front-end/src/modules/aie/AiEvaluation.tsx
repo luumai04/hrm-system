@@ -227,7 +227,7 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
                 {evaluation?.warnings.map((name) => <StatusBadge key={name} tone="bad" label={`Chưa đạt tiêu chí bắt buộc: ${name}`} />)}
               </div>
 
-              {data.hiddenUntilSubmit ? <p className="text-muted-foreground">Bạn còn phiếu phỏng vấn chưa nộp ở hồ sơ này. Kết quả AI hiện sau khi bạn nộp phiếu, để đánh giá không bị ảnh hưởng.</p> : null}
+              {data.hiddenUntilSubmit ? <p className="text-muted-foreground">Bạn còn phiếu đánh giá phỏng vấn chưa nộp ở hồ sơ này. Kết quả AI hiện sau khi bạn nộp phiếu, để đánh giá không bị ảnh hưởng.</p> : null}
               {!status && !data.hiddenUntilSubmit ? <p className="text-muted-foreground">{data.canManage ? 'Hồ sơ chưa được phân tích.' : 'Chưa có kết quả đã xác nhận.'}</p> : null}
               {status && WAITING_TEXT[status] ? <p className="text-muted-foreground">{WAITING_TEXT[status]}</p> : null}
               {status === 'FAILED' && evaluation?.errorMessage ? <ErrorBlock message={evaluation.errorMessage} /> : null}
@@ -272,7 +272,7 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
                           },
                           { header: 'Điểm', cell: (r) => r.score, align: 'right' },
                           {
-                            header: 'Lý do và bằng chứng',
+                            header: 'Lý do và dẫn chứng',
                             wrap: true,
                             cell: (r) => (
                               <span className="block">
@@ -293,7 +293,7 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
                   {document ? <TabsContent value="profile"><ProfileView document={document} /></TabsContent> : null}
                   {evaluation?.scoringText ? (
                     <TabsContent value="cv" className="space-y-2">
-                      <p className="text-muted-foreground text-xs">Văn bản AI dùng để chấm{evaluation.anonymized ? ', thông tin cá nhân đã được ẩn' : ''}. File gốc xem ở khối CV.</p>
+                      <p className="text-muted-foreground text-xs">Văn bản AI dùng để chấm{evaluation.anonymized ? ', thông tin cá nhân đã được ẩn' : ''}. Tệp gốc xem ở khối CV.</p>
                       <CvText text={evaluation.scoringText} quote={quote} />
                     </TabsContent>
                   ) : null}

@@ -13,7 +13,7 @@ const shiftSchema = z.object({
   endTime: timeStr,
   breakStart: timeStr.nullish().or(z.literal('')).transform((v) => v || null),
   breakEnd: timeStr.nullish().or(z.literal('')).transform((v) => v || null),
-  workValue: z.coerce.number().gt(0, 'Định mức công phải lớn hơn 0.').max(1, 'Định mức công tối đa là 1.'),
+  workValue: z.coerce.number().gt(0, 'Số công của ca phải lớn hơn 0.').max(1, 'Số công của ca tối đa là 1.'),
   flexMinutes: z.coerce.number().int().min(0).max(60),
   earlyWindow: z.coerce.number().int().min(0).max(240),
   lateWindow: z.coerce.number().int().min(0).max(240),
@@ -27,7 +27,7 @@ const statusSchema = z.object({ status: z.enum(['ACTIVE', 'INACTIVE']) });
 const dayTemplateSchema = z.object({ name: z.string().trim().min(1, 'Vui lòng nhập tên mẫu.').max(100), shiftIds: z.array(id).min(1, 'Chọn ít nhất 1 ca.') });
 
 const scheduleTemplateSchema = z.object({
-  name: z.string().trim().min(1, 'Vui lòng nhập tên lịch mẫu.').max(100),
+  name: z.string().trim().min(1, 'Vui lòng nhập tên mẫu lịch làm việc.').max(100),
   kind: z.enum(['WEEK', 'CYCLE']),
   cycleDays: z.coerce.number().int().min(2).max(31).default(7),
   anchorDate: dateStr.default(() => today()),

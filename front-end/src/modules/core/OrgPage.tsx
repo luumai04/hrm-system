@@ -54,7 +54,7 @@ function TreeNode({ node, depth, actions, canEdit }: { node: DepartmentNode; dep
             items={[
               { label: 'Sửa', onSelect: () => actions.onEdit(node) },
               { label: 'Thêm phòng con', onSelect: () => actions.onAdd(node) },
-              { label: 'Ngừng dùng', onSelect: () => actions.onStop(node) },
+              { label: 'Ngừng sử dụng', onSelect: () => actions.onStop(node) },
               { label: 'Xóa', danger: true, onSelect: () => actions.onRemove(node) },
             ]}
           />
@@ -80,7 +80,7 @@ export function DepartmentsPage() {
   const people = useEmployeeOptions();
   const close = () => setEditing(null);
   const save = useAction((values: FormValues) => (editing?.id ? api.put(`/departments/${editing.id}`, values) : api.post('/departments', values)), { refresh: ['/org', '/departments'], success: 'Đã lưu phòng ban.', onDone: close });
-  const deactivate = useAction((id: number) => api.post(`/departments/${id}/status`, { status: 'INACTIVE' }), { refresh: ['/org', '/departments'], success: 'Đã ngừng dùng phòng ban.' });
+  const deactivate = useAction((id: number) => api.post(`/departments/${id}/status`, { status: 'INACTIVE' }), { refresh: ['/org', '/departments'], success: 'Đã ngừng sử dụng phòng ban.' });
   const removing = useRemoveDialog<DepartmentNode>({ noun: 'phòng ban', name: (d) => d.name, path: (d) => `/departments/${d.id}`, refresh: ['/org', '/departments'] });
   const actions: TreeActions = { onEdit: setEditing, onAdd: (n) => setEditing({ parentId: n.id }), onStop: (n) => deactivate.mutate(n.id), onRemove: removing.ask };
   const fields: Field[] = [
@@ -142,7 +142,7 @@ export function PositionsPage() {
                 label={r.name}
                 items={[
                   { label: 'Sửa', onSelect: () => setEditing(r) },
-                  { label: r.status === 'ACTIVE' ? 'Ngừng dùng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
+                  { label: r.status === 'ACTIVE' ? 'Ngừng sử dụng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
                   { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) },
                 ]}
               />

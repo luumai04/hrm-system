@@ -47,7 +47,7 @@ export function createLvoTools({ balance, types, leaves, onsite, leaveReport, st
   return [
     defineTool({
       name: 'get_leave_balance',
-      description: 'Số dư phép năm (khả dụng, chuyển từ năm trước và hạn dùng, đã dùng, đang tạm giữ) của một nhân viên trong năm. Bỏ trống employeeId là của người hỏi.',
+      description: 'Số dư phép năm (còn lại, chuyển từ năm trước và hạn dùng, đã dùng, đang chờ duyệt) của một nhân viên trong năm. Bỏ trống employeeId là của người hỏi.',
       kind: 'READ',
       fn: 'lvo.balance',
       action: 'view',
@@ -97,7 +97,7 @@ export function createLvoTools({ balance, types, leaves, onsite, leaveReport, st
     // Chủ dự án chốt 25/12/2026: mở báo cáo cho trợ lý, cùng số liệu và quyền với trang Báo cáo phép và vắng mặt.
     defineTool({
       name: 'get_leave_report',
-      description: 'Báo cáo phép và vắng mặt của năm: phép được cấp, đã dùng, còn lại; số ngày nghỉ đã duyệt theo tháng và theo phòng ban, chia theo loại; làm việc ngoài văn phòng (từ xa, đào tạo, Onsite) tính riêng. Có month thì phần theo phòng ban chỉ tính tháng đó. Đơn đang chờ duyệt xem bằng get_leave_requests.',
+      description: 'Báo cáo phép và vắng mặt của năm: phép được cấp, đã dùng, còn lại; số ngày nghỉ đã duyệt theo tháng và theo phòng ban, chia theo loại; làm việc ngoài văn phòng (từ xa, đào tạo, công tác) tính riêng. Có month thì phần theo phòng ban chỉ tính tháng đó. Đơn đang chờ duyệt xem bằng get_leave_requests.',
       kind: 'READ',
       fn: 'lvo.report',
       action: 'view',
@@ -124,7 +124,7 @@ export function createLvoTools({ balance, types, leaves, onsite, leaveReport, st
     defineTool({
       name: 'get_absences',
       description:
-        'Ai nghỉ hoặc làm ngoài văn phòng (nghỉ phép, làm từ xa, đào tạo, Onsite...) trong khoảng ngày, tối đa 62 ngày; mặc định hôm nay. Mỗi người kèm từng ngày, loại vắng, buổi, trạng thái đơn (PENDING là đang chờ duyệt). Nhân viên thấy phòng ban mình, Trưởng phòng thêm Team, HR và Ban giám đốc cả công ty; departmentId để lọc theo phòng ban.',
+        'Ai nghỉ hoặc làm ngoài văn phòng (nghỉ phép, làm từ xa, đào tạo, công tác...) trong khoảng ngày, tối đa 62 ngày; mặc định hôm nay. Mỗi người kèm từng ngày, loại vắng, buổi, trạng thái đơn (PENDING là đang chờ duyệt). Nhân viên thấy phòng ban mình, Trưởng phòng thêm nhân viên dưới quyền, HR và Ban giám đốc cả công ty; departmentId để lọc theo phòng ban.',
       kind: 'READ',
       fn: 'lvo.leave',
       action: 'view',
@@ -139,7 +139,7 @@ export function createLvoTools({ balance, types, leaves, onsite, leaveReport, st
     }),
     defineTool({
       name: 'get_onsite_list',
-      description: 'Yêu cầu Onsite của người hỏi hoặc Team trong khoảng ngày: địa điểm, ngày, người tham gia, trạng thái.',
+      description: 'Đơn công tác của người hỏi hoặc nhân viên dưới quyền trong khoảng ngày: địa điểm, ngày, người tham gia, trạng thái.',
       kind: 'READ',
       fn: 'lvo.onsite',
       action: 'view',
@@ -151,7 +151,7 @@ export function createLvoTools({ balance, types, leaves, onsite, leaveReport, st
     }),
     defineTool({
       name: 'create_leave_request',
-      description: 'Tạo đơn cho chính người hỏi với mọi loại trong get_leave_types: nghỉ phép năm, không lương, làm việc từ xa, đào tạo, hội nghị... Không đính kèm được file: loại nghỉ bắt buộc minh chứng phải tạo trên màn hình Đơn từ. Hệ thống hiện thẻ (loại, ngày, buổi, số ngày, số dư sau khi nghỉ) để người dùng xác nhận rồi mới gửi.',
+      description: 'Tạo đơn cho chính người hỏi với mọi loại trong get_leave_types: nghỉ phép năm, không lương, làm việc từ xa, đào tạo, hội nghị... Không đính kèm được tệp: loại nghỉ bắt buộc minh chứng phải tạo trên màn hình Đơn từ. Hệ thống hiện thẻ (loại, ngày, buổi, số ngày, số dư sau khi nghỉ) để người dùng xác nhận rồi mới gửi.',
       kind: 'WRITE',
       fn: 'lvo.leave',
       action: 'create',

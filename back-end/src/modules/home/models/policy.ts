@@ -44,10 +44,10 @@ export function overloadAlerts(input: AlertInput): OverloadAlert[] {
     const month = round2((input.otMonth.get(id) ?? 0) / 60);
     const year = round2((input.otYear.get(id) ?? 0) / 60);
     if (limits.month && month >= (limits.month * limits.percent) / 100) {
-      alerts.push({ employeeId: id, kind: 'OT_MONTH', text: `OT tháng này ${month}/${limits.month} giờ`, key: `ot-month:${today.slice(0, 7)}:${id}` });
+      alerts.push({ employeeId: id, kind: 'OT_MONTH', text: `Làm thêm tháng này ${month}/${limits.month} giờ`, key: `ot-month:${today.slice(0, 7)}:${id}` });
     }
     if (limits.year && year >= (limits.year * limits.percent) / 100) {
-      alerts.push({ employeeId: id, kind: 'OT_YEAR', text: `OT năm nay ${year}/${limits.year} giờ`, key: `ot-year:${today.slice(0, 4)}:${id}` });
+      alerts.push({ employeeId: id, kind: 'OT_YEAR', text: `Làm thêm năm nay ${year}/${limits.year} giờ`, key: `ot-year:${today.slice(0, 4)}:${id}` });
     }
     const streak = workStreak(input.workedDates.get(id) ?? new Set(), today);
     if (input.streakDays && streak.length >= input.streakDays) {

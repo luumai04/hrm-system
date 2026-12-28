@@ -12,7 +12,7 @@ test.describe('Nút quay lại', () => {
     await expect(page).toHaveURL(/\/tuyen-dung\/ung-vien$/);
   });
 
-  test('mở thẳng hồ sơ nhân viên bằng đường link, bấm quay lại thì về danh sách nhân viên', async ({ page }) => {
+  test('mở thẳng hồ sơ nhân viên bằng đường dẫn, bấm quay lại thì về danh sách nhân viên', async ({ page }) => {
     await login(page, ACCOUNTS.hr);
     await page.goto('/nhan-vien/1');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

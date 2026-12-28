@@ -56,13 +56,13 @@ export function useJobFields(): Field[] {
   const jd = 'Mô tả công việc (JD)';
   return [
     { name: 'title', label: 'Tiêu đề', required: true, full: true, section: general },
-    { name: 'requestId', label: 'Từ nhu cầu', type: 'select', options: (requests ?? []).filter(waitingForJob).map((r) => ({ value: String(r.id), label: `${r.code}: ${r.positionName}, ${r.departmentName}` })), section: general },
+    { name: 'requestId', label: 'Từ yêu cầu tuyển dụng', type: 'select', options: (requests ?? []).filter(waitingForJob).map((r) => ({ value: String(r.id), label: `${r.code}: ${r.positionName}, ${r.departmentName}` })), section: general },
     { name: 'quantity', label: 'Số lượng', type: 'number', required: true, section: general },
     { name: 'departmentId', label: 'Phòng ban', type: 'select', required: true, options: departments, section: general },
     { name: 'positionId', label: 'Chức danh', type: 'select', required: true, options: positions, section: general },
     { name: 'ownerId', label: 'Người phụ trách', type: 'select', options: owners, section: general },
     { name: 'deadline', label: 'Hạn nhận hồ sơ', type: 'date', section: general },
-    { name: 'workType', label: 'Hình thức', type: 'select', required: true, options: toOptions(WORK_TYPES), section: condition },
+    { name: 'workType', label: 'Loại hình', type: 'select', required: true, options: toOptions(WORK_TYPES), section: condition },
     { name: 'workplace', label: 'Nơi làm việc', placeholder: 'VD: Tầng 5, 12 Duy Tân, Hà Nội', section: condition },
     { name: 'salaryMin', label: 'Mức lương từ (đồng)', type: 'number', help: 'Bỏ trống cả hai ô là "Thỏa thuận"', section: condition },
     { name: 'salaryMax', label: 'Mức lương đến (đồng)', type: 'number', section: condition },

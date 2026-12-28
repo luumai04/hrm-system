@@ -38,12 +38,12 @@ test('HR sửa quy trình ngay trong loại nghỉ: cấp chỉ áp dụng khi n
   await expect(page.getByRole('tabpanel').getByRole('combobox', { name: 'Cách duyệt' })).toHaveText('Tất cả (lần lượt)');
 });
 
-test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt xem được nội dung và file', async ({ browser }) => {
+test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt xem được nội dung và tệp', async ({ browser }) => {
   test.setTimeout(90_000);
   const hr = await browser.newPage();
   await login(hr, ACCOUNTS.hr);
   await addRequestType(hr, 'Đổi ca', 'DCDA', 'Đổi ca dự án');
-  await hr.getByRole('tab', { name: 'Form' }).click();
+  await hr.getByRole('tab', { name: 'Biểu mẫu' }).click();
   const tab = hr.getByRole('tabpanel');
 
   // Ba trường của đơn đã gắn với tính năng nên không bỏ được; HR thêm Mã dự án, Người bàn giao, Biên bản.
@@ -56,7 +56,7 @@ test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt
   await addField('Chữ ngắn', 'Mã dự án nội bộ');
   await tab.getByLabel('Bắt buộc điền').click();
   await addField('Chọn một nhân viên', 'Người bàn giao công việc');
-  await addField('File đính kèm', 'Biên bản');
+  await addField('Tệp đính kèm', 'Biên bản');
   const preview = tab.getByRole('region', { name: 'Xem trước' });
   await expect(preview.getByText('Mã dự án nội bộ')).toBeVisible();
   await expect(preview.getByText('Người bàn giao công việc')).toBeVisible();
@@ -66,8 +66,8 @@ test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt
   await hr.screenshot({ path: 'e2e/results/fields-editor-390.png' });
   await hr.setViewportSize({ width: 1440, height: 900 });
   await tab.getByRole('button', { name: 'Lưu' }).click();
-  await toast(hr, 'Đã lưu phiên bản form mới.');
-  await expect(tab.getByText('Đang dùng').first()).toBeVisible();
+  await toast(hr, 'Đã lưu phiên bản biểu mẫu mới.');
+  await expect(tab.getByText('Đang sử dụng').first()).toBeVisible();
 
   // Loại mới đã mang sẵn quy trình của loại gốc Đổi ca.
   await hr.getByRole('tab', { name: 'Quy trình duyệt' }).click();
@@ -81,7 +81,7 @@ test('HR thêm trường cho loại đơn; nhân viên điền, người duyệt
   await form.getByRole('combobox', { name: 'Loại đơn' }).click();
   await employee.getByRole('option', { name: 'Đổi ca dự án' }).click();
   await form.getByLabel(/^Các ngày đổi/).fill(workday(20));
-  await form.getByRole('combobox', { name: 'Mẫu khung giờ mới' }).click();
+  await form.getByRole('combobox', { name: 'Mẫu ca trong ngày mới' }).click();
   await employee.getByRole('option').first().click();
   await form.getByLabel('Lý do').fill('Theo lịch dự án');
   await form.getByRole('button', { name: 'Gửi đơn' }).click();
@@ -144,12 +144,12 @@ test('Đề xuất mua thiết bị từ 20 triệu: quản lý duyệt rồi t�
   await employee.screenshot({ path: 'e2e/results/proposal-done-390.png' });
 });
 
-test('HR dựng form cho loại đề xuất mới; nhân viên điền; người duyệt thấy trường thêm', async ({ browser }) => {
+test('HR dựng biểu mẫu cho loại đề xuất mới; nhân viên điền; người duyệt thấy trường thêm', async ({ browser }) => {
   test.setTimeout(90_000);
   const hr = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await login(hr, ACCOUNTS.hr);
   await addRequestType(hr, 'Đề xuất', 'DXDA', 'Đề xuất dự án');
-  await hr.getByRole('tab', { name: 'Form' }).click();
+  await hr.getByRole('tab', { name: 'Biểu mẫu' }).click();
   const tab = hr.getByRole('tabpanel');
 
   // Form mặc định có Tiêu đề, Nội dung đã gắn với tính năng nên không bỏ được.
@@ -165,7 +165,7 @@ test('HR dựng form cho loại đề xuất mới; nhân viên điền; ngườ
   await hr.screenshot({ path: 'e2e/results/proposal-designer-390.png' });
   await expect(tab.getByRole('region', { name: 'Xem trước' }).getByText('Mã dự án')).toBeVisible();
   await tab.getByRole('button', { name: 'Lưu' }).click();
-  await toast(hr, 'Đã lưu phiên bản form mới.');
+  await toast(hr, 'Đã lưu phiên bản biểu mẫu mới.');
 
   const employee = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await login(employee, ACCOUNTS.employee);
@@ -193,11 +193,11 @@ test('HR dựng form cho loại đề xuất mới; nhân viên điền; ngườ
   await expect(manager.getByText('Dự án cổng khách hàng').first()).toBeVisible();
 });
 
-test('Loại nghỉ có tab Form như loại đơn: trường gắn với tính ngày nghỉ không bỏ được', async ({ page }) => {
+test('Loại nghỉ có tab biểu mẫu như loại đơn: trường gắn với tính ngày nghỉ không bỏ được', async ({ page }) => {
   await login(page, ACCOUNTS.hr);
   await page.goto('/cau-hinh/loai-don');
   await page.getByRole('row').filter({ hasText: 'Nghỉ không lương' }).click();
-  await page.getByRole('tab', { name: 'Form' }).click();
+  await page.getByRole('tab', { name: 'Biểu mẫu' }).click();
   const tab = page.getByRole('tabpanel');
   await expect(tab.getByRole('button', { name: 'Bỏ trường Thời gian nghỉ' })).toBeDisabled();
   await expect(tab.getByRole('button', { name: 'Thêm trường' })).toBeVisible();

@@ -38,7 +38,7 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
         await notifier.toRole('HR', {
           code: NOTICE,
           title: `Đơn xin nghỉ việc của ${person?.fullName} đã duyệt xong`,
-          body: `Ngày nghỉ dự kiến ${dmy(r.lastDate)}. Hãy cho nghỉ việc ở hồ sơ nhân viên.`,
+          body: `Ngày nghỉ dự kiến ${dmy(r.lastDate)}. Hãy xác nhận nghỉ việc ở hồ sơ nhân viên.`,
           link: `/nhan-vien/${r.employeeId}`,
           email: true,
         });
