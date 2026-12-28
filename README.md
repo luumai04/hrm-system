@@ -126,6 +126,15 @@ back-end/src/modules/att/
 
 Chiều gọi: `routes.ts` → `controllers/` → `services/` → `models/`. Controller không gọi repo; service, model không biết Express; model không gọi service. Mỗi controller ứng với một service cùng tên (`punch.controller.ts` → `punch.service.ts` → `punch.repo.ts`). Middleware chung (`session`, `requireLogin`, `can`) ở `core/controllers/middleware.ts`.
 
+## Đa ngôn ngữ
+
+Tiếng Việt là chính, có thêm tiếng Anh. Mỗi tài khoản nhớ ngôn ngữ riêng (mặc định tiếng Việt), đổi ở menu người dùng.
+
+- Câu tiếng Việt viết ngay trong code và là khóa: `t('Còn {n} ngày', { n })`. Bản tiếng Anh ở `back-end/src/shared/i18n/en`, front-end dùng chung. Từ trùng chữ khác nghĩa ghi thêm sau `@@`: `t('Nhân viên@@menu')`.
+- Lỗi, Excel theo ngôn ngữ người gọi; thông báo và email theo ngôn ngữ người nhận; trợ lý AI trả lời theo ngôn ngữ tài khoản.
+- Giữ tiếng Việt: dữ liệu người dùng nhập, thư gửi ứng viên, nhật ký thao tác, nhận xét của AI khi chấm CV.
+- Thêm chữ mới mà quên bản tiếng Anh thì `front-end/src/lib/i18n.test.ts` báo lỗi.
+
 ## Cấu hình
 
 Xem `back-end/.env.example`. Không đặt `SMTP_HOST` thì email không gửi thật mà lưu ở bảng `email_outbox` và in ra console; khi đó màn hình hiện mật khẩu tạm và link đặt lại mật khẩu cho HR chuyển tay. Chuyển địa chỉ thành tọa độ dùng OpenStreetMap Nominatim; không có mạng hoặc không tìm thấy thì người dùng đặt ghim trên bản đồ.
