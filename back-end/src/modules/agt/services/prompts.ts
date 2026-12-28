@@ -1,4 +1,5 @@
 import { dmy, weekday } from '../../../shared/clock.ts';
+import type { Language } from '../../../shared/i18n/index.ts';
 
 export const SEARCH_TOOL = 'search_company_documents';
 
@@ -9,7 +10,8 @@ export const SEARCH_TOOL = 'search_company_documents';
 // agt-4: câu hỏi về quy định của công ty ở mọi chủ đề (kể cả CNTT, bảo mật) là trong phạm vi (eval 18/12/2026).
 // agt-5: bản tóm tắt hội thoại cũng là dữ liệu trong thẻ <du_lieu>; lời nhắc tóm tắt bỏ câu lệnh.
 // agt-6 (thử Gemini 25/12/2026): làm việc từ xa cũng là đơn trợ lý tạo được; báo cáo dùng công cụ báo cáo; không chép mã trạng thái, không emoji.
-export const PROMPT_VERSION = 'agt-6';
+// agt-7: trả lời theo ngôn ngữ của tài khoản (29/12/2026).
+export const PROMPT_VERSION = 'agt-7';
 
 const WEEKDAYS = ['', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
 const ROLE_NAMES: Record<string, string> = { ADMIN: 'System Admin', BOARD: 'Ban giám đốc', HR: 'HR', MANAGER: 'Manager', EMPLOYEE: 'Nhân viên', INTERVIEWER: 'Interviewer' };
@@ -18,6 +20,7 @@ interface Asker {
   name: string;
   roles: string[];
   hasEmployee: boolean;
+  language: Language;
 }
 
 // Kết quả công cụ chứa chữ do người khác viết (nội quy, lý do trong đơn, ghi chú, CV), giống <cv>, <jd> của AIE.
@@ -50,12 +53,17 @@ const DOCUMENT_RULES = `- Câu hỏi về nội quy, quy chế, chính sách, ch
 - Quy định liên quan nghỉ phép, làm thêm giờ, chấm công thì gợi ý người dùng có thể nhờ bạn tạo đơn ngay.
 - Người dùng có thể gọi làm thêm giờ là OT, đơn công tác là Onsite, giờ vào và giờ ra là check-in và check-out; khi trả lời dùng từ của hệ thống.`;
 
-const FORMAT_RULES = `- Trả lời bằng tiếng Việt, ngắn gọn, thân thiện, đi thẳng vào việc.
+const FORMAT_RULES = `- Trả lời bằng ngôn ngữ ghi ở phần người hỏi, ngắn gọn, thân thiện, đi thẳng vào việc.
 - Khi gọi công cụ, ngày viết YYYY-MM-DD, giờ HH:mm. Khi trả lời, ngày viết dd/mm/yyyy.
 - Không dùng emoji. Bảng viết đúng Markdown, luôn có dòng | --- | ngay dưới dòng tiêu đề. Không chép mã tiếng Anh của hệ thống: PENDING là Chờ duyệt, APPROVED là Đã duyệt, REJECTED là Từ chối, CANCELLED là Đã hủy, EXPIRED là Hết hạn; vị trí OPEN là Đang tuyển, PAUSED là Tạm dừng, CLOSED là Đã đóng; hồ sơ NEW là Mới, SCREENING là Sàng lọc, INTERVIEW là Phỏng vấn, OFFER là Mời nhận việc, HIRED là Đã tuyển, REJECTED là Không trúng tuyển, WITHDRAWN là Ứng viên rút hồ sơ.`;
 
 // Phần quy tắc giống hệt nhau với mọi người dùng nên đứng đầu: dịch vụ AI tự cache phần đầu lời nhắc lặp lại
 // (Gemini implicit caching, đo ngày 18/12/2026). Ngày và người hỏi thay đổi nên đứng cuối.
+const ANSWER_LANGUAGE: Record<Language, string> = {
+  vi: 'Trả lời bằng tiếng Việt.',
+  en: 'Trả lời bằng tiếng Anh, kể cả khi dữ liệu là tiếng Việt; giữ nguyên tên người, tên phòng ban, mã đơn. Dùng từ của giao diện tiếng Anh: ca là shift, công là workday, làm thêm giờ là overtime, công tác là business trip, phép năm là annual leave; PENDING là Pending, APPROVED là Approved, REJECTED là Rejected (hồ sơ ứng viên là Not selected), CANCELLED là Cancelled, EXPIRED là Expired. Trích nội quy thì diễn đạt lại bằng tiếng Anh, vẫn ghi số trích dẫn.',
+};
+
 export function systemPrompt(company: string, date: string, asker: Asker) {
   const roles = asker.roles.map((r) => ROLE_NAMES[r] ?? r).join(', ') || 'chưa có vai trò';
   return `Bạn là trợ lý HR của ${company}.
@@ -86,6 +94,7 @@ ${FORMAT_RULES}
 
 <nguoi_hoi>
 Hôm nay là ${WEEKDAYS[weekday(date)]}, ${dmy(date)} (${date}). Người đang hỏi: ${asker.name}, vai trò: ${roles}.${asker.hasEmployee ? '' : ' Tài khoản này không gắn với hồ sơ nhân viên nên không có công, phép, đơn của riêng mình.'}
+${ANSWER_LANGUAGE[asker.language]}
 </nguoi_hoi>`;
 }
 

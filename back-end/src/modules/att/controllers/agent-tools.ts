@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { t } from '../../../shared/i18n/index.ts';
 import { defineTool, type ConfirmCard } from '../../../shared/agent-tool.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { addDays, diffDays, dm, dmy, lastDayOfMonth, toMin, today } from '../../../shared/clock.ts';
@@ -44,8 +45,8 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
   // Không nói ca thì lấy ca có giờ vào (hoặc giờ ra) gần giờ đề nghị nhất; thẻ xác nhận hiện rõ ca để người dùng kiểm tra.
   async function shiftOf(actor: Actor, a: { date: string; shiftCode?: string; checkIn?: string; checkOut?: string }) {
     const shifts = await scheduleService.effectiveShifts(employeeIdOf(actor), a.date);
-    if (a.shiftCode) return shifts.find((s) => s.code.toLowerCase() === a.shiftCode!.toLowerCase()) ?? fail('VALIDATION', `Ngày ${dm(a.date)} bạn không có ca ${a.shiftCode}.`);
-    if (!shifts.length) fail('VALIDATION', `Ngày ${dm(a.date)} bạn không có ca làm việc nào.`);
+    if (a.shiftCode) return shifts.find((s) => s.code.toLowerCase() === a.shiftCode!.toLowerCase()) ?? fail('VALIDATION', t('Ngày {date} bạn không có ca {shiftCode}.', { date: dm(a.date), shiftCode: a.shiftCode }));
+    if (!shifts.length) fail('VALIDATION', t('Ngày {date} bạn không có ca làm việc nào.', { date: dm(a.date) }));
     const distance = (s: (typeof shifts)[number]) => (a.checkIn ? Math.abs(toMin(s.startTime) - toMin(a.checkIn)) : Math.abs(toMin(s.endTime) - toMin(a.checkOut ?? s.endTime)));
     return shifts.toSorted((x, y) => distance(x) - distance(y))[0];
   }
@@ -220,14 +221,14 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
         const { shift, input } = await toAdjustment(actor, a);
         const employeeId = await adjustments.check(actor, input);
         return {
-          title: 'Yêu cầu điều chỉnh chấm công',
+          title: t('Yêu cầu điều chỉnh chấm công'),
           fields: [
-            { label: 'Ngày', value: dmy(a.date) },
-            { label: 'Ca', value: `${shift.code} (${shift.startTime}–${shift.endTime})` },
-            ...(input.checkIn ? [{ label: 'Giờ vào', value: input.checkIn }] : []),
-            ...(input.checkOut ? [{ label: 'Giờ ra', value: input.checkOut }] : []),
-            { label: 'Lý do', value: a.reason },
-            { label: 'Người duyệt', value: (await core.approverNames(await core.workflowOfType('adjustment', null), employeeId)).join(' → ') },
+            { label: t('Ngày'), value: dmy(a.date) },
+            { label: t('Ca'), value: `${shift.code} (${shift.startTime}–${shift.endTime})` },
+            ...(input.checkIn ? [{ label: t('Giờ vào'), value: input.checkIn }] : []),
+            ...(input.checkOut ? [{ label: t('Giờ ra'), value: input.checkOut }] : []),
+            { label: t('Lý do'), value: a.reason },
+            { label: t('Người duyệt'), value: (await core.approverNames(await core.workflowOfType('adjustment', null), employeeId)).join(' → ') },
           ],
         };
       },
@@ -246,12 +247,12 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
       async confirm(actor, input) {
         await ot.check(actor, input);
         return {
-          title: 'Đơn làm thêm giờ',
+          title: t('Đơn làm thêm giờ'),
           fields: [
-            { label: 'Ngày', value: dmy(input.date) },
-            { label: 'Thời gian', value: `${input.startTime}–${input.endTime} (${round1(hoursOf(input.startTime, input.endTime))} giờ)` },
-            { label: 'Lý do', value: input.reason },
-            { label: 'Người duyệt', value: (await core.approverNames(await core.workflowOfType('ot', null), employeeIdOf(actor))).join(' → ') },
+            { label: t('Ngày'), value: dmy(input.date) },
+            { label: t('Thời gian'), value: t('{start}–{end} ({n} giờ)', { start: input.startTime, end: input.endTime, n: round1(hoursOf(input.startTime, input.endTime)) }) },
+            { label: t('Lý do'), value: input.reason },
+            { label: t('Người duyệt'), value: (await core.approverNames(await core.workflowOfType('ot', null), employeeIdOf(actor))).join(' → ') },
           ],
         };
       },

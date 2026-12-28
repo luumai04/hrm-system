@@ -6,6 +6,7 @@ import { keywordScores, rankChunks, splitSections } from '../src/modules/agt/mod
 import { PROMPT_VERSION, SUMMARY_PROMPT, systemPrompt, toolData } from '../src/modules/agt/services/prompts.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
+import { runInLanguage } from '../src/shared/language.ts';
 import { saveSetting } from '../src/shared/settings.ts';
 import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, sendOt, SYSTEM_HR } from './helpers.ts';
 import { makePdf, startFakeLlm, type AgentStep } from './fake-llm.ts';
@@ -146,6 +147,25 @@ test('AGT-02: loại tính là đi làm (làm việc từ xa) thì thẻ không 
   const { card } = reply.data!.proposals![0];
   assert.equal(card.title, 'Đơn làm việc từ xa');
   assert.deepEqual(card.fields.map((x) => x.label), ['Loại đơn', 'Từ ngày', 'Đến ngày', 'Số ngày', 'Lý do', 'Người duyệt']);
+});
+
+test('Tài khoản dùng tiếng Anh: mô hình được yêu cầu trả lời tiếng Anh, thẻ xác nhận và câu cố định bằng tiếng Anh', async () => {
+  const actor = { ...(await staff()), language: 'en' as const };
+  await runInLanguage('en', async () => {
+    const { reply } = await ask(actor, 'Remote work on 27 Nov please', [call('create_leave_request', { leaveType: 'WFH', fromDate: '2026-11-27', toDate: '2026-11-27', firstSession: 'AM', reason: 'Plumber visit' })]);
+    assert.match(fake.state.agentRequests.at(-1)!.messages[0].content!, /Trả lời bằng tiếng Anh/);
+    const { card, toolCallId } = reply.data!.proposals![0];
+    assert.equal(card.title, 'Remote work request');
+    assert.deepEqual(card.fields.map((x) => x.label), ['Request type', 'From date', 'To date', 'Days', 'Reason', 'Approver']);
+    assert.deepEqual(card.fields.slice(0, 4).map((x) => x.value), ['Remote work', '27/11/2026 (morning)', '27/11/2026', '0.5 days']);
+    assert.match(reply.content, /^I have prepared your remote work request\. Check the details below, then click Confirm/);
+    const done = await agt().chat.confirm(actor, toolCallId);
+    assert.equal(done.message?.content, `Your remote work request ${done.toolCall!.resultRef} has been sent. You can follow its status in Requests.`);
+
+    const failed = await ask(actor, 'Overtime tonight', [call('create_ot_request', { date: '2026-11-03', startTime: '18:00', endTime: '19:30', reason: 'Release' })]);
+    assert.equal(failed.reply.data!.proposals![0].card.title, 'Overtime request');
+    assert.equal(failed.reply.data!.proposals![0].card.fields[1].value, '18:00–19:30 (1.5 hours)');
+  });
 });
 
 test('AGT-02: vi phạm BR thì không có thẻ, mô hình nhận nguyên văn thông báo lỗi', async () => {
@@ -313,8 +333,8 @@ test('AGT-03: tìm lai vector + từ khóa; từ khóa không phân biệt dấu
 });
 
 test('Prompt theo style HRM: có phiên bản; quy tắc cố định đứng trước, thông tin người hỏi đứng cuối để dịch vụ AI cache được phần đầu', () => {
-  const a = systemPrompt('Công ty Cổ phần Future', '2026-12-18', { name: 'Nguyễn Văn A', roles: ['EMPLOYEE'], hasEmployee: true });
-  const b = systemPrompt('Công ty Cổ phần Future', '2026-12-19', { name: 'Trần Thị B', roles: ['MANAGER', 'EMPLOYEE'], hasEmployee: true });
+  const a = systemPrompt('Công ty Cổ phần Future', '2026-12-18', { name: 'Nguyễn Văn A', roles: ['EMPLOYEE'], hasEmployee: true, language: 'vi' });
+  const b = systemPrompt('Công ty Cổ phần Future', '2026-12-19', { name: 'Trần Thị B', roles: ['MANAGER', 'EMPLOYEE'], hasEmployee: true, language: 'vi' });
   const [ruleA, askerA] = a.split('<nguoi_hoi>');
   assert.equal(ruleA, b.split('<nguoi_hoi>')[0], 'Phần quy tắc giống hệt nhau giữa hai người, hai ngày');
   assert.match(askerA, /Thứ Sáu, 18\/12\/2026/);
@@ -325,7 +345,11 @@ test('Prompt theo style HRM: có phiên bản; quy tắc cố định đứng tr
   assert.match(ruleA, /ngoài nghiệp vụ nhân sự/);
   // Eval 18/12/2026: "Mã nguồn lưu ở đâu" bị từ chối nhầm; câu về quy định của công ty, kể cả CNTT, bảo mật, phải tìm tài liệu trước.
   assert.match(ruleA, /kể cả CNTT/);
-  assert.equal(PROMPT_VERSION, 'agt-6');
+  assert.equal(PROMPT_VERSION, 'agt-7');
+  const english = systemPrompt('Công ty Cổ phần Future', '2026-12-18', { name: 'Trần Thị B', roles: ['BOARD'], hasEmployee: true, language: 'en' });
+  assert.equal(english.split('<nguoi_hoi>')[0], ruleA, 'Ngôn ngữ trả lời nằm ở phần cuối, không làm mất cache');
+  assert.match(askerA, /Trả lời bằng tiếng Việt/);
+  assert.match(english.split('<nguoi_hoi>')[1], /Trả lời bằng tiếng Anh/);
   // Chạy thử 25/12/2026: mô hình bảo người dùng tự tạo đơn làm việc từ xa, và chép mã APPROVED vào câu trả lời.
   assert.match(ruleA, /làm việc từ xa/);
   assert.match(ruleA, /PENDING là Chờ duyệt/);

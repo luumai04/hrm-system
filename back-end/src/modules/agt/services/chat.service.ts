@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { t } from '../../../shared/i18n/index.ts';
 import type { AgentTool, ConfirmCard } from '../../../shared/agent-tool.ts';
 import { chatJson, chatWithTools, ModelError, type ChatMessage, type ToolCallRequest, type ToolSpec } from '../../../shared/adapters/llm.ts';
 import type { Actor } from '../../../shared/actor.ts';
@@ -36,10 +37,10 @@ interface Turn {
 const searchInput = z.object({ query: z.string().trim().min(1, 'Thiếu nội dung cần tìm.').max(300) });
 const MODEL_DOWN = 'Trợ lý đang không kết nối được mô hình AI. Bạn thử lại sau ít phút, nếu vẫn lỗi hãy báo System Admin.';
 const NO_ANSWER = 'Mình chưa tìm ra câu trả lời. Bạn hỏi cụ thể hơn giúp mình nhé (ví dụ nói rõ ngày, tên người hoặc mã đơn).';
-const toolSpec = (t: AgentTool): ToolSpec => ({
-  name: t.name,
-  description: t.kind === 'WRITE' ? `${t.description} Chỉ tạo thẻ xác nhận, chưa gửi.` : t.description,
-  parameters: z.toJSONSchema(t.input, { io: 'input', unrepresentable: 'any' }),
+const toolSpec = (item: AgentTool): ToolSpec => ({
+  name: item.name,
+  description: item.kind === 'WRITE' ? `${item.description} Chỉ tạo thẻ xác nhận, chưa gửi.` : item.description,
+  parameters: z.toJSONSchema(item.input, { io: 'input', unrepresentable: 'any' }),
 });
 const SEARCH_SPEC: ToolSpec = {
   name: SEARCH_TOOL,
@@ -52,12 +53,12 @@ export type ChatService = ReturnType<typeof createChatService>;
 // AGT-01, AGT-02, AGT-03. Mỗi lượt gọi công cụ kiểm tra quyền chức năng của người đang chat, rồi gọi đúng hàm
 // nghiệp vụ của module với chính người đó, nên phạm vi dữ liệu và mọi BR giống hệt thao tác trên màn hình.
 export function createChatService({ tools, knowledge, usableModels, companyName }: Deps) {
-  const byName = new Map(tools.map((t) => [t.name, t]));
+  const byName = new Map(tools.map((item) => [item.name, item]));
   const signal = () => AbortSignal.timeout(setting<number>('aie.timeout_seconds') * 1000);
 
   async function models() {
     const state = await usableModels();
-    if (state.problem !== null) fail('VALIDATION', `Trợ lý AI chưa dùng được: ${state.problem} Hãy báo System Admin.`);
+    if (state.problem !== null) fail('VALIDATION', t('Trợ lý AI chưa dùng được: {problem} Hãy báo System Admin.', { problem: t(state.problem) }));
     return state;
   }
 
@@ -133,12 +134,12 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
       // CORE mục 9.1: ngoài phạm vi thì trả "Không có quyền", không trả một phần.
       const denied = error.code === 'FORBIDDEN';
       await record(turn, { ...base, status: denied ? 'DENIED' : 'FAILED', error: error.message }, args);
-      return denied ? 'Không có quyền.' : `Lỗi: ${error.message}`;
+      return denied ? 'Không có quyền.' : `Lỗi: ${t(error.message)}`;
     }
   }
 
   const proposalText = (cards: ConfirmCard[]) =>
-    `Mình đã chuẩn bị ${cards.map((c) => midSentence(c.title)).join(', ')}. Bạn kiểm tra thông tin bên dưới rồi bấm Xác nhận để gửi, hoặc Hủy nếu chưa đúng.`;
+    t('Mình đã chuẩn bị {requests}. Bạn kiểm tra thông tin bên dưới rồi bấm Xác nhận để gửi, hoặc Hủy nếu chưa đúng.', { requests: cards.map((c) => midSentence(c.title)).join(', ') });
 
   async function summarize(conversation: AgtConversation, llm: Endpoint) {
     const rows = await repo.unsummarized(conversation.id, conversation.summarizedUntil);
@@ -155,12 +156,12 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
     const conversation = input.conversationId ? await own(actor, input.conversationId) : await repo.insertConversation(actor.id!, titleOf(input.text));
     const question = await repo.insertMessage({ conversationId: conversation.id, role: 'USER', content: input.text });
     const messages: ChatMessage[] = [
-      { role: 'system', content: systemPrompt(await companyName(), today(), { name: actor.name, roles: actor.roles, hasEmployee: Boolean(actor.employeeId) }) },
+      { role: 'system', content: systemPrompt(await companyName(), today(), { name: actor.name, roles: actor.roles, hasEmployee: Boolean(actor.employeeId), language: actor.language }) },
       ...(await history(conversation, question.id)),
       { role: 'user', content: input.text },
     ];
     // Thứ tự cố định theo tên: người cùng quyền gửi cùng một danh sách công cụ, dịch vụ AI cache được.
-    const specs = [SEARCH_SPEC, ...tools.filter((t) => has(actor, t.fn, t.action)).map(toolSpec)].sort((a, b) => a.name.localeCompare(b.name));
+    const specs = [SEARCH_SPEC, ...tools.filter((item) => has(actor, item.fn, item.action)).map(toolSpec)].sort((a, b) => a.name.localeCompare(b.name));
     const turn: Turn = { actor, conversationId: conversation.id, embedding, citations: [], callIds: [], proposals: [] };
     const usage = { input: 0, output: 0 };
     let answer: string | null = null;
@@ -175,7 +176,7 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
         usage.input += reply.usage.input;
         usage.output += reply.usage.output;
         if (!reply.toolCalls.length) {
-          answer = reply.content ?? NO_ANSWER;
+          answer = reply.content ?? t(NO_ANSWER);
           break;
         }
         messages.push(reply.assistant);
@@ -192,10 +193,10 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
       // Người dùng chỉ thấy câu báo thử lại; lý do thật in ra để Admin xem log server.
       console.error(`Trợ lý AI lỗi gọi mô hình (${error.type}):`, error.message);
       modelDown = true;
-      answer = MODEL_DOWN;
+      answer = t(MODEL_DOWN);
     }
 
-    const content = answer ?? NO_ANSWER;
+    const content = answer ?? t(NO_ANSWER);
     const reply = await repo.insertMessage({
       conversationId: conversation.id,
       role: 'ASSISTANT',
@@ -217,7 +218,7 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
     if (call.userId !== actor.id || call.kind !== 'WRITE') forbidden();
     if (call.status === 'PROPOSED' && call.expiresAt! < nowStr()) {
       await repo.decideProposed(call.id, { status: toolCallMachine.next(call.status, 'expire'), decidedAt: nowStr() });
-      fail('VALIDATION', `Thẻ xác nhận đã hết hạn sau ${CARD_MINUTES} phút. Hãy nhờ trợ lý tạo lại.`);
+      fail('VALIDATION', t('Thẻ xác nhận đã hết hạn sau {CARD_MINUTES} phút. Hãy nhờ trợ lý tạo lại.', { CARD_MINUTES }));
     }
     return call;
   }
@@ -240,7 +241,7 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
     await decide(call, 'confirm');
     const tool = byName.get(call.tool)!;
     const source = call.messageId ? await repo.findMessage(call.messageId) : undefined;
-    const title = source?.data?.proposals?.find((p) => p.toolCallId === call.id)?.card.title ?? 'Yêu cầu';
+    const title = source?.data?.proposals?.find((p) => p.toolCallId === call.id)?.card.title ?? t('Yêu cầu');
     let status: ToolCallStatus;
     let content: string;
     try {
@@ -248,12 +249,12 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
       const { ref } = (await tool.run(actor, parse(tool.input, call.input))) as { ref: string };
       status = toolCallMachine.next('CONFIRMED', 'finish');
       await repo.updateToolCall(call.id, { status, resultRef: ref });
-      content = `Đã gửi ${midSentence(title)} ${ref}. Bạn theo dõi trạng thái ở mục Đơn từ.`;
+      content = t('Đã gửi {request} {ref}. Bạn theo dõi trạng thái ở mục Đơn từ.', { request: midSentence(title), ref });
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       status = toolCallMachine.next('CONFIRMED', error.code === 'FORBIDDEN' ? 'deny' : 'fail');
       await repo.updateToolCall(call.id, { status, error: error.message });
-      content = `Chưa gửi được ${midSentence(title)}: ${error.message}`;
+      content = t('Chưa gửi được {request}: {error}', { request: midSentence(title), error: t(error.message) });
     }
     const message = call.conversationId ? await reply(call.conversationId, content) : null;
     return { toolCall: await repo.findToolCall(call.id), message };
@@ -284,7 +285,7 @@ export function createChatService({ tools, knowledge, usableModels, companyName 
   // Trang trợ lý mở lên biết ngay có dùng được không, thay vì để người dùng gõ xong mới báo lỗi.
   async function state(actor: Actor) {
     const { problem } = await usableModels();
-    return { problem, conversations: await repo.listConversations(actor.id!) };
+    return { problem: problem && t(problem), conversations: await repo.listConversations(actor.id!) };
   }
 
   return { state, send, detail, confirm, cancel, remove };

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { t } from '../../../shared/i18n/index.ts';
 import { defineTool } from '../../../shared/agent-tool.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { dmy, round2, today } from '../../../shared/clock.ts';
@@ -22,6 +23,8 @@ interface Deps {
 }
 
 const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED'] as const;
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const SESSION_LABELS = { ALL: 'cả ngày', AM: 'buổi sáng', PM: 'buổi chiều' };
 
 // LVO mục 9.1. Trợ lý không duyệt, không điều chỉnh số dư, không tạo địa điểm, không GPS Check-in thay,
@@ -39,8 +42,8 @@ export function createLvoTools({ balance, types, leaves, onsite, leaveReport, st
 
   async function toLeave(actor: Actor, { leaveType, ...input }: LeaveArgs) {
     const wanted = leaveType.toLowerCase();
-    const type = (await types.list(actor)).find((t) => t.status === 'ACTIVE' && (t.code.toLowerCase() === wanted || t.name.toLowerCase() === wanted));
-    if (!type) fail('VALIDATION', `Không có loại nghỉ "${leaveType}". Hãy chọn một loại trong danh sách loại nghỉ.`);
+    const type = (await types.list(actor)).find((item) => item.status === 'ACTIVE' && (item.code.toLowerCase() === wanted || item.name.toLowerCase() === wanted));
+    if (!type) fail('VALIDATION', t('Không có loại nghỉ "{leaveType}". Hãy chọn một loại trong danh sách loại nghỉ.', { leaveType }));
     return { type, input: { ...input, typeId: type.id } };
   }
 
@@ -63,8 +66,8 @@ export function createLvoTools({ balance, types, leaves, onsite, leaveReport, st
       input: z.object({}),
       async run(actor) {
         return (await types.list(actor))
-          .filter((t) => t.status === 'ACTIVE')
-          .map((t) => ({ code: t.code, name: t.name, paid: t.paid, deductAnnual: t.deductAnnual, noticeDays: t.noticeDays, backdateDays: t.backdateDays, allowHalfDay: t.allowHalfDay, requireAttachment: t.requireAttachment, maxDays: t.maxDays }));
+          .filter((item) => item.status === 'ACTIVE')
+          .map((item) => ({ code: item.code, name: item.name, paid: item.paid, deductAnnual: item.deductAnnual, noticeDays: item.noticeDays, backdateDays: item.backdateDays, allowHalfDay: item.allowHalfDay, requireAttachment: item.requireAttachment, maxDays: item.maxDays }));
       },
     }),
     defineTool({
@@ -159,17 +162,17 @@ export function createLvoTools({ balance, types, leaves, onsite, leaveReport, st
       async confirm(actor, args) {
         const { type, input } = await toLeave(actor, args);
         const preview = await leaves.check(actor, input);
-        const sessionNote = (session: keyof typeof SESSION_LABELS) => (session === 'ALL' ? '' : ` (${SESSION_LABELS[session]})`);
+        const sessionNote = (session: keyof typeof SESSION_LABELS) => (session === 'ALL' ? '' : ` (${t(SESSION_LABELS[session])})`);
         return {
-          title: type.countsAsWork ? `Đơn ${type.name.charAt(0).toLowerCase()}${type.name.slice(1)}` : 'Đơn nghỉ',
+          title: type.countsAsWork ? upperFirst(t('Đơn {type}', { type: lowerFirst(t(type.name)) })) : t('Đơn nghỉ'),
           fields: [
-            { label: type.countsAsWork ? 'Loại đơn' : 'Loại nghỉ', value: type.name },
-            { label: 'Từ ngày', value: dmy(input.fromDate) + sessionNote(input.firstSession) },
-            { label: 'Đến ngày', value: dmy(input.toDate) + (input.toDate === input.fromDate ? '' : sessionNote(input.lastSession)) },
-            { label: type.countsAsWork ? 'Số ngày' : 'Số ngày nghỉ', value: `${preview.total} ngày` },
-            ...(type.deductAnnual ? [{ label: 'Phép năm còn lại sau khi nghỉ', value: `${preview.afterLeave} ngày` }] : []),
-            { label: 'Lý do', value: input.reason },
-            { label: 'Người duyệt', value: preview.approvers.join(' → ') },
+            { label: type.countsAsWork ? t('Loại đơn@@một') : t('Loại nghỉ@@một'), value: t(type.name) },
+            { label: t('Từ ngày'), value: dmy(input.fromDate) + sessionNote(input.firstSession) },
+            { label: t('Đến ngày'), value: dmy(input.toDate) + (input.toDate === input.fromDate ? '' : sessionNote(input.lastSession)) },
+            { label: type.countsAsWork ? t('Số ngày') : t('Số ngày nghỉ'), value: t('{n} ngày', { n: preview.total }) },
+            ...(type.deductAnnual ? [{ label: t('Phép năm còn lại sau khi nghỉ'), value: t('{n} ngày', { n: preview.afterLeave }) }] : []),
+            { label: t('Lý do'), value: input.reason },
+            { label: t('Người duyệt'), value: preview.approvers.join(' → ') },
           ],
         };
       },
