@@ -11,7 +11,7 @@
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
-    "paths": { "@/*": ["./src/*"], "@form": ["../back-end/src/shared/form/index.ts"], "@request-bases": ["../back-end/src/shared/request-bases.ts"] },
+    "paths": { "@/*": ["./src/*"], "@form": ["../back-end/src/shared/form/index.ts"], "@i18n": ["../back-end/src/shared/i18n/index.ts"], "@i18n/en": ["../back-end/src/shared/i18n/en/index.ts"], "@request-bases": ["../back-end/src/shared/request-bases.ts"] },
     "types": ["vite/client"]
   },
   "include": ["src", "vite.config.ts"]

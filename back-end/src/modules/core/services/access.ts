@@ -37,6 +37,7 @@ export async function loadActor(user: User, ip: string | null = null): Promise<A
     departmentId: employee?.departmentId ?? null,
     name: employee?.fullName ?? user.email,
     mustChangePassword: user.mustChangePassword,
+    language: user.language,
     roles: await accounts.roleCodesOfUser(user.id),
     perms: await loadPermissions(user.id),
     ip,

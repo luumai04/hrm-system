@@ -1,6 +1,7 @@
 import { Bell, ChevronDown, ChevronsUpDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { language, t } from '@i18n';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -12,6 +13,7 @@ import { fmtDateTime, initials } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 import { isRequestItem } from '@/modules/home/inbox';
+import { AccountLanguage, loginLanguage } from './language';
 import { MOBILE_NAV, NAV, type NavItem } from './nav';
 import { settingsItemOf } from './settings-nav';
 
@@ -36,7 +38,7 @@ function useVisibleNav() {
 const EXACT = ['/', '/don-tu', '/onsite', '/cham-cong'];
 const matches = (path: string, to: string) => (EXACT.includes(to) ? path === to : path === to || path.startsWith(`${to}/`));
 const isActive = (item: Visible, path: string): boolean =>
-  item.children ? item.children.some((c) => isActive(c, path)) : (item.tabs ?? [item]).some((t) => matches(path, t.to)) || Boolean(item.prefix && path.startsWith(item.prefix));
+  item.children ? item.children.some((c) => isActive(c, path)) : (item.tabs ?? [item]).some((item) => matches(path, item.to)) || Boolean(item.prefix && path.startsWith(item.prefix));
 
 // Đường dẫn Mục cha / Mục / Tab của trang đang xem, hiện trên top bar.
 function useTrail(tree: Visible[]) {
@@ -47,7 +49,7 @@ function useTrail(tree: Visible[]) {
     if (hit.children) return [hit.label, ...walk(hit.children)];
     const setting = hit.to === '/cau-hinh' ? settingsItemOf(pathname) : undefined;
     if (setting) return [hit.label, setting.label];
-    const tab = hit.tabs?.find((t) => matches(pathname, t.to));
+    const tab = hit.tabs?.find((item) => matches(pathname, item.to));
     return tab && hit.tabs!.length > 1 && tab.label !== hit.label ? [hit.label, tab.label] : [hit.label];
   };
   // Mục con trùng tên mục cha (Đơn từ / Đơn từ) chỉ hiện một lần.
@@ -57,19 +59,19 @@ function useTrail(tree: Visible[]) {
 // Các trang đã gộp vào một mục menu hiện chung thanh tab; chỉ ở trang danh sách, không ở trang chi tiết.
 function SectionTabs({ tree }: { tree: Visible[] }) {
   const { pathname } = useLocation();
-  const find = (items: Visible[]): Visible | undefined => items.flatMap((i) => (i.children ? [find(i.children)] : [i])).find((i) => i?.tabs?.some((t) => t.to === pathname));
+  const find = (items: Visible[]): Visible | undefined => items.flatMap((i) => (i.children ? [find(i.children)] : [i])).find((i) => i?.tabs?.some((item) => item.to === pathname));
   const section = find(tree);
   if (!section?.tabs || section.tabs.length < 2) return null;
   return (
     <nav aria-label={section.label} className="mb-5 flex print:hidden gap-1 overflow-x-auto overflow-y-hidden border-b">
-      {section.tabs.map((t) => (
+      {section.tabs.map((item) => (
         <NavLink
-          key={t.to}
-          to={t.to}
+          key={item.to}
+          to={item.to}
           end
           className={({ isActive: on }) => cn('-mb-px flex-none border-b-2 px-3 pb-2.5 font-medium whitespace-nowrap transition-colors duration-150', on ? 'border-primary text-primary' : 'text-muted-foreground hover:text-foreground border-transparent')}
         >
-          {t.label}
+          {item.label}
         </NavLink>
       ))}
     </nav>
@@ -141,7 +143,7 @@ function CollapsedItem({ item, inboxCount }: { item: Visible; inboxCount: number
         <TooltipTrigger asChild onFocus={(e) => !e.currentTarget.matches(':focus-visible') && e.preventDefault()}>
           {item.children ? (
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={count ? `${item.label}, ${count} đơn chờ duyệt` : item.label} className={className}>
+              <button type="button" aria-label={count ? t('{label}, {count} đơn chờ duyệt', { label: item.label, count }) : item.label} className={className}>
                 {icon}
                 {count ? (
                   <span className="absolute -top-1 left-7 flex">
@@ -243,7 +245,7 @@ function NavList({ joined, collapsed, onPick }: { joined?: boolean; collapsed?: 
 
   if (collapsed) {
     return (
-      <nav className="rail-scroll min-h-0 flex-1 overflow-y-auto pt-4 pb-6 pl-3" aria-label="Điều hướng chính">
+      <nav className="rail-scroll min-h-0 flex-1 overflow-y-auto pt-4 pb-6 pl-3" aria-label={t('Điều hướng chính')}>
         <TooltipProvider delayDuration={200}>
           {groups.map(({ label, items }, index) => (
             <div key={label ?? ''}>
@@ -263,7 +265,7 @@ function NavList({ joined, collapsed, onPick }: { joined?: boolean; collapsed?: 
   }
 
   return (
-    <nav className="rail-scroll min-h-0 flex-1 overflow-y-auto pt-4 pb-6 pl-4" aria-label="Điều hướng chính">
+    <nav className="rail-scroll min-h-0 flex-1 overflow-y-auto pt-4 pb-6 pl-4" aria-label={t('Điều hướng chính')}>
       {groups.map(({ label, items }) => (
         <div key={label ?? ''} className="mb-4">
           {label ? <p className="text-rail-muted mb-1.5 px-3 text-xs font-medium">{label}</p> : null}
@@ -284,22 +286,22 @@ function Notifications() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Thông báo, ${data?.unread ?? 0} chưa đọc`} className="relative">
+        <Button variant="ghost" size="icon" aria-label={t('Thông báo, {unread} chưa đọc', { unread: data?.unread ?? 0 })} className="relative">
           <Bell className="size-[18px]" />
           {data?.unread ? <span className="num bg-destructive absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-semibold text-white">{data.unread > 9 ? '9+' : data.unread}</span> : null}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-80 overflow-hidden rounded-xl p-0">
         <div className="flex items-center justify-between border-b px-4 py-2.5">
-          <span className="font-semibold">Thông báo</span>
+          <span className="font-semibold">{t('Thông báo')}</span>
           {data?.unread ? (
             <Button variant="ghost" size="sm" onClick={() => readAll.mutate()}>
-              Đánh dấu đã đọc
+              {t('Đánh dấu đã đọc')}
             </Button>
           ) : null}
         </div>
         <ul className="divide-rule max-h-96 divide-y overflow-y-auto">
-          {data?.rows.length ? null : <li className="text-muted-foreground p-4 text-center">Chưa có thông báo.</li>}
+          {data?.rows.length ? null : <li className="text-muted-foreground p-4 text-center">{t('Chưa có thông báo.')}</li>}
           {data?.rows.map((row) => (
             <li key={row.id}>
               <button
@@ -335,6 +337,7 @@ function UserMenu({ collapsed, onPick }: { collapsed?: boolean; onPick?: () => v
   };
   const logout = useAction(() => api.post('/auth/logout'), {
     onDone: async () => {
+      if (loginLanguage() !== language()) return window.location.replace('/dang-nhap');
       await refresh();
       navigate('/dang-nhap');
     },
@@ -343,7 +346,7 @@ function UserMenu({ collapsed, onPick }: { collapsed?: boolean; onPick?: () => v
     <div className={cn('flex-none pt-2 pb-4', collapsed ? 'px-3' : 'px-4')}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" aria-label={`Tài khoản ${me?.name ?? ''}`} className={cn('bg-rail-raised hover:bg-rail-on flex items-center rounded-full text-left transition-colors duration-150', collapsed ? 'size-12 justify-center' : 'h-13 w-full gap-2.5 pr-4 pl-2')}>
+          <button type="button" aria-label={t('Tài khoản {name}', { name: me?.name ?? '' })} className={cn('bg-rail-raised hover:bg-rail-on flex items-center rounded-full text-left transition-colors duration-150', collapsed ? 'size-12 justify-center' : 'h-13 w-full gap-2.5 pr-4 pl-2')}>
             <span className="text-rail flex size-9 flex-none items-center justify-center rounded-full bg-white text-xs font-semibold">{initials(me?.name)}</span>
             {collapsed ? null : (
               <>
@@ -362,11 +365,14 @@ function UserMenu({ collapsed, onPick }: { collapsed?: boolean; onPick?: () => v
             <span className="text-muted-foreground block truncate text-xs">{me?.email}</span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {me?.employeeId ? <DropdownMenuItem onSelect={() => go('/ho-so')}>Hồ sơ của tôi</DropdownMenuItem> : null}
-          <DropdownMenuItem onSelect={() => go('/doi-mat-khau')}>Đổi mật khẩu</DropdownMenuItem>
+          {me?.employeeId ? <DropdownMenuItem onSelect={() => go('/ho-so')}>{t('Hồ sơ của tôi')}</DropdownMenuItem> : null}
+          <DropdownMenuItem onSelect={() => go('/doi-mat-khau')}>{t('Đổi mật khẩu')}</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <AccountLanguage />
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => logout.mutate()}>
             <LogOut className="size-4" />
-            Đăng xuất
+            {t('Đăng xuất')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -378,7 +384,7 @@ function MobileBar() {
   const { mobile } = useVisibleNav();
   if (mobile.length < 2) return null;
   return (
-    <nav className="bg-card fixed inset-x-0 bottom-0 z-30 flex border-t print:hidden pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Lối tắt">
+    <nav className="bg-card fixed inset-x-0 bottom-0 z-30 flex border-t print:hidden pb-[env(safe-area-inset-bottom)] md:hidden" aria-label={t('Lối tắt')}>
       {mobile.map((item) => (
         <NavLink
           key={item.to}
@@ -410,19 +416,19 @@ export function AppShell() {
         <header className="flex h-14 flex-none items-center gap-2 border-b px-2 md:pr-6 md:pl-4 print:hidden">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Mở menu" className="md:hidden">
+              <Button variant="ghost" size="icon" aria-label={t('Mở menu')} className="md:hidden">
                 <Menu className="size-5" />
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="bg-rail flex w-72 flex-col gap-0 border-r-0 p-0 [--ring:#fff] [&>button]:bg-transparent! [&>button]:text-white">
               <SheetTitle className="sr-only">Menu</SheetTitle>
-              <SheetDescription className="sr-only">Điều hướng chính</SheetDescription>
+              <SheetDescription className="sr-only">{t('Điều hướng chính')}</SheetDescription>
               <Brand />
               <NavList onPick={() => setOpen(false)} />
               <UserMenu onPick={() => setOpen(false)} />
             </SheetContent>
           </Sheet>
-          <Button variant="ghost" size="icon" aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} onClick={toggle} className="hidden md:inline-flex">
+          <Button variant="ghost" size="icon" aria-label={collapsed ? t('Mở rộng menu') : t('Thu gọn menu')} onClick={toggle} className="hidden md:inline-flex">
             {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
           </Button>
           <div className="min-w-0 flex-1 truncate text-sm">

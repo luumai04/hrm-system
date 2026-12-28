@@ -44,6 +44,7 @@ export function createAuthRoutes(auth: AuthController) {
   router.post('/logout', auth.logout);
   router.get('/me', auth.me);
   router.post('/change-password', auth.changePassword);
+  router.put('/language', auth.setLanguage);
   router.post('/forgot-password', auth.forgotPassword);
   router.post('/reset-password', auth.resetPassword);
   return router;

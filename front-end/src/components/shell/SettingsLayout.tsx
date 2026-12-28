@@ -1,4 +1,5 @@
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { t } from '@i18n';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
@@ -21,7 +22,7 @@ export function SettingsLayout() {
   return (
     <div className="flex flex-col gap-5 md:flex-row md:gap-8">
       <Select value={current.to} onValueChange={(to) => navigate(to)}>
-        <SelectTrigger aria-label="Mục cấu hình" className="w-full md:hidden">
+        <SelectTrigger aria-label={t('Mục cấu hình')} className="w-full md:hidden">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -35,7 +36,7 @@ export function SettingsLayout() {
           ))}
         </SelectContent>
       </Select>
-      <nav aria-label="Cấu hình" className="hidden w-52 flex-none md:block">
+      <nav aria-label={t('Cấu hình')} className="hidden w-52 flex-none md:block">
         <div className="sticky top-0 space-y-5">
           {groups.map((group) => (
             <div key={group.label}>

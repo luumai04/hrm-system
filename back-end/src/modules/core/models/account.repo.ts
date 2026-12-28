@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, notInArray, or, 
 import type { Permission } from '../../../shared/actor.ts';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
+import type { Language } from '../../../shared/i18n/index.ts';
 import type { Directory, Recipient } from '../../../shared/notifier.ts';
 import { auditLogs, notifications } from '../../../shared/schema.ts';
 import { employees, passwordHistory, passwordResets, rolePermissions, roles, sessions, userRoles, users, type AccountStatus } from './schema.ts';
@@ -33,6 +34,8 @@ export const tempLockUser = (id: number, failedAttempts: number, lockedUntil: st
 export const markLogin = (id: number) => db().update(users).set({ failedAttempts: 0, lastLoginAt: nowStr() }).where(eq(users.id, id));
 export const setPassword = (id: number, passwordHash: string, mustChangePassword: boolean) =>
   db().update(users).set({ passwordHash, mustChangePassword, status: 'ACTIVE', failedAttempts: 0, lockedUntil: null }).where(eq(users.id, id));
+
+export const setLanguage = (id: number, language: Language) => db().update(users).set({ language }).where(eq(users.id, id));
 
 export const addPasswordHistory = (userId: number, passwordHash: string) => db().insert(passwordHistory).values({ userId, passwordHash, at: nowStr() });
 export const recentPasswords = async (userId: number, limit: number) =>
@@ -177,7 +180,7 @@ export const markAllNotificationsRead = (userId: number) =>
 export const markNotificationRead = (id: number, userId: number) =>
   db().update(notifications).set({ readAt: nowStr() }).where(and(eq(notifications.id, id), eq(notifications.userId, userId)));
 
-const recipient = { id: users.id, email: users.email };
+const recipient = { id: users.id, email: users.email, language: users.language };
 const clean = (ids: (number | null | undefined)[]) => [...new Set(ids.filter((v): v is number => Boolean(v)))];
 
 export const directory: Directory = {

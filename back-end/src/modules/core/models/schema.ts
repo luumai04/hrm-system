@@ -1,5 +1,6 @@
 import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, unique, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Scope } from '../../../shared/actor.ts';
+import type { Language } from '../../../shared/i18n/index.ts';
 import { at, day } from '../../../shared/schema.ts';
 
 import type { ApprovalType, RequestGroup } from '../../../shared/request-bases.ts';
@@ -222,6 +223,7 @@ export const users = pgTable('users', {
   failedAttempts: integer('failed_attempts').notNull().default(0),
   lockedUntil: at('locked_until'),
   lastLoginAt: at('last_login_at'),
+  language: text('language').$type<Language>().notNull().default('vi'),
   createdAt: at('created_at').notNull(),
 });
 

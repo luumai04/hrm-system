@@ -1,19 +1,21 @@
 import { CalendarDays, Fingerprint, Users } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { language, t } from '@i18n';
+import { LoginLanguage } from '@/components/shell/language';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/api';
-import { useAuth } from '@/lib/auth';
+import { useAuth, type Me } from '@/lib/auth';
 import { useAction } from '@/lib/hooks';
 
-const PASSWORD_HELP = 'Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và số.';
+const PASSWORD_HELP = t('Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường và số.');
 
 const HIGHLIGHTS = [
-  { icon: Fingerprint, text: 'Chấm công GPS, xem dải công cả tháng ngay trên điện thoại' },
-  { icon: CalendarDays, text: 'Nghỉ phép, làm thêm giờ, công tác gửi và duyệt trong một chạm' },
-  { icon: Users, text: 'Hồ sơ nhân viên, sơ đồ tổ chức và tuyển dụng ở một nơi' },
+  { icon: Fingerprint, text: t('Chấm công GPS, xem dải công cả tháng ngay trên điện thoại') },
+  { icon: CalendarDays, text: t('Nghỉ phép, làm thêm giờ, công tác gửi và duyệt trong một chạm') },
+  { icon: Users, text: t('Hồ sơ nhân viên, sơ đồ tổ chức và tuyển dụng ở một nơi') },
 ];
 
 // Màn rộng: cột trái giới thiệu, cột phải form; điện thoại chỉ còn form.
@@ -26,7 +28,7 @@ function AuthCard({ title, note, children }: { title: string; note?: string; chi
           <span className="text-lg font-semibold">Onroll</span>
         </div>
         <div className="max-w-md">
-          <p className="text-3xl leading-tight font-bold">Quản lý nhân sự gọn nhẹ cho doanh nghiệp Việt.</p>
+          <p className="text-3xl leading-tight font-bold">{t('Quản lý nhân sự gọn nhẹ cho doanh nghiệp Việt.')}</p>
           <ul className="mt-8 space-y-4">
             {HIGHLIGHTS.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-start gap-3">
@@ -38,7 +40,7 @@ function AuthCard({ title, note, children }: { title: string; note?: string; chi
             ))}
           </ul>
         </div>
-        <p className="text-sm text-white/70">Chấm công, nghỉ phép, công tác, tuyển dụng.</p>
+        <p className="text-sm text-white/70">{t('Chấm công, nghỉ phép, công tác, tuyển dụng.')}</p>
       </aside>
       <div className="flex items-center justify-center p-4 sm:p-8">
         <div className="bg-card w-full max-w-sm rounded-2xl border p-6 shadow-sm sm:p-8">
@@ -49,6 +51,7 @@ function AuthCard({ title, note, children }: { title: string; note?: string; chi
           <h1>{title}</h1>
           {note ? <p className="text-muted-foreground mt-1">{note}</p> : null}
           <div className="mt-6">{children}</div>
+          <LoginLanguage />
         </div>
       </div>
     </main>
@@ -73,9 +76,12 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const login = useAction(() => api.post('/auth/login', { email, password }), {
-    onDone: async () => {
+    onDone: async (user: Me) => {
+      const target = (location.state as { from?: string } | null)?.from ?? '/';
+      // Tài khoản dùng ngôn ngữ khác trang đăng nhập thì tải lại trang theo tài khoản.
+      if (user.language !== language()) return window.location.replace(target);
       await refresh();
-      navigate((location.state as { from?: string } | null)?.from ?? '/', { replace: true });
+      navigate(target, { replace: true });
     },
   });
   if (me) return <Navigate to="/" replace />;
@@ -84,15 +90,15 @@ export function LoginPage() {
     login.mutate();
   };
   return (
-    <AuthCard title="Đăng nhập">
+    <AuthCard title={t('Đăng nhập')}>
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Email công ty" type="email" value={email} onChange={setEmail} autoComplete="username" />
-        <Field label="Mật khẩu" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
+        <Field label={t('Email công ty')} type="email" value={email} onChange={setEmail} autoComplete="username" />
+        <Field label={t('Mật khẩu')} type="password" value={password} onChange={setPassword} autoComplete="current-password" />
         <Button type="submit" className="h-10 w-full" disabled={login.isPending}>
-          Đăng nhập
+          {t('Đăng nhập')}
         </Button>
         <Link to="/quen-mat-khau" className="text-primary block text-center text-sm font-medium underline-offset-2 hover:underline">
-          Quên mật khẩu
+          {t('Quên mật khẩu')}
         </Link>
       </form>
     </AuthCard>
@@ -104,9 +110,9 @@ export function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const send = useAction(() => api.post('/auth/forgot-password', { email }), { onDone: () => setSent(true) });
   return (
-    <AuthCard title="Quên mật khẩu">
+    <AuthCard title={t('Quên mật khẩu')}>
       {sent ? (
-        <p>Nếu email có trong hệ thống, đường dẫn đặt lại mật khẩu sẽ được gửi tới hộp thư của bạn.</p>
+        <p>{t('Nếu email có trong hệ thống, đường dẫn đặt lại mật khẩu sẽ được gửi tới hộp thư của bạn.')}</p>
       ) : (
         <form
           className="space-y-3"
@@ -115,14 +121,14 @@ export function ForgotPasswordPage() {
             send.mutate();
           }}
         >
-          <Field label="Email công ty" type="email" value={email} onChange={setEmail} />
+          <Field label={t('Email công ty')} type="email" value={email} onChange={setEmail} />
           <Button type="submit" className="w-full" disabled={send.isPending}>
-            Gửi đường dẫn đặt lại
+            {t('Gửi đường dẫn đặt lại')}
           </Button>
         </form>
       )}
       <Link to="/dang-nhap" className="text-muted-foreground mt-3 block text-center hover:underline">
-        Quay lại đăng nhập
+        {t('Quay lại đăng nhập')}
       </Link>
     </AuthCard>
   );
@@ -133,11 +139,11 @@ export function ResetPasswordPage() {
   const navigate = useNavigate();
   const [password, setPassword] = useState('');
   const reset = useAction(() => api.post('/auth/reset-password', { token: params.get('token'), newPassword: password }), {
-    success: 'Đã đặt lại mật khẩu.',
+    success: t('Đã đặt lại mật khẩu.'),
     onDone: () => navigate('/dang-nhap'),
   });
   return (
-    <AuthCard title="Đặt lại mật khẩu">
+    <AuthCard title={t('Đặt lại mật khẩu')}>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -145,9 +151,9 @@ export function ResetPasswordPage() {
           reset.mutate();
         }}
       >
-        <Field label="Mật khẩu mới" type="password" value={password} onChange={setPassword} help={PASSWORD_HELP} autoComplete="new-password" />
+        <Field label={t('Mật khẩu mới')} type="password" value={password} onChange={setPassword} help={PASSWORD_HELP} autoComplete="new-password" />
         <Button type="submit" className="w-full" disabled={reset.isPending}>
-          Lưu mật khẩu
+          {t('Lưu mật khẩu')}
         </Button>
       </form>
     </AuthCard>
@@ -160,14 +166,14 @@ export function ChangePasswordPage() {
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const change = useAction(() => api.post('/auth/change-password', { oldPassword, newPassword }), {
-    success: 'Đã đổi mật khẩu.',
+    success: t('Đã đổi mật khẩu.'),
     onDone: async () => {
       await refresh();
       navigate('/', { replace: true });
     },
   });
   return (
-    <AuthCard title="Đổi mật khẩu" note={me?.mustChangePassword ? 'Bạn cần đổi mật khẩu tạm trước khi dùng hệ thống.' : undefined}>
+    <AuthCard title={t('Đổi mật khẩu')} note={me?.mustChangePassword ? t('Bạn cần đổi mật khẩu tạm trước khi dùng hệ thống.') : undefined}>
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -175,10 +181,10 @@ export function ChangePasswordPage() {
           change.mutate();
         }}
       >
-        <Field label="Mật khẩu hiện tại" type="password" value={oldPassword} onChange={setOldPassword} autoComplete="current-password" />
-        <Field label="Mật khẩu mới" type="password" value={newPassword} onChange={setNewPassword} help={PASSWORD_HELP} autoComplete="new-password" />
+        <Field label={t('Mật khẩu hiện tại')} type="password" value={oldPassword} onChange={setOldPassword} autoComplete="current-password" />
+        <Field label={t('Mật khẩu mới')} type="password" value={newPassword} onChange={setNewPassword} help={PASSWORD_HELP} autoComplete="new-password" />
         <Button type="submit" className="w-full" disabled={change.isPending}>
-          Lưu mật khẩu
+          {t('Lưu mật khẩu')}
         </Button>
       </form>
     </AuthCard>

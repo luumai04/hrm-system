@@ -1,3 +1,4 @@
+import { t } from '@i18n';
 import type { NavAction } from './nav';
 
 export interface SettingsLink {
@@ -11,61 +12,61 @@ export interface SettingsLink {
 // Danh mục và tham số của cùng một mảng nằm cạnh nhau, mỗi mục là một trang riêng.
 export const SETTINGS_NAV: { label: string; items: SettingsLink[] }[] = [
   {
-    label: 'Tổ chức',
+    label: t('Tổ chức'),
     items: [
-      { label: 'Công ty', to: '/cau-hinh/cong-ty', access: [['core.org', 'update']] },
-      { label: 'Phòng ban', to: '/cau-hinh/phong-ban', access: [['core.department', 'update']] },
-      { label: 'Chức danh', to: '/cau-hinh/chuc-danh', access: [['core.position', 'update']] },
-      { label: 'Hợp đồng', to: '/cau-hinh/hop-dong', access: [['contract.settings', 'update']] },
-      { label: 'Loại văn bản', to: '/cau-hinh/tai-lieu', access: [['document.settings', 'update']] },
+      { label: t('Công ty'), to: '/cau-hinh/cong-ty', access: [['core.org', 'update']] },
+      { label: t('Phòng ban'), to: '/cau-hinh/phong-ban', access: [['core.department', 'update']] },
+      { label: t('Chức danh'), to: '/cau-hinh/chuc-danh', access: [['core.position', 'update']] },
+      { label: t('Hợp đồng'), to: '/cau-hinh/hop-dong', access: [['contract.settings', 'update']] },
+      { label: t('Loại văn bản'), to: '/cau-hinh/tai-lieu', access: [['document.settings', 'update']] },
     ],
   },
   {
-    label: 'Chấm công',
+    label: t('Chấm công'),
     items: [
-      { label: 'Ca làm việc', to: '/cau-hinh/ca', access: [['att.setup', 'create']] },
-      { label: 'Mẫu ca trong ngày', to: '/cau-hinh/khung-gio', access: [['att.setup', 'create']] },
-      { label: 'Mẫu lịch làm việc', to: '/cau-hinh/lich-mau', access: [['att.setup', 'create']] },
-      { label: 'Cách xếp lịch', to: '/cau-hinh/cach-xep-lich', access: [['att.setup', 'update']] },
-      { label: 'Lịch làm việc', to: '/cau-hinh/lich-lam-viec', access: [['att.calendar', 'update']] },
-      { label: 'Thiết bị chấm công', to: '/cau-hinh/thiet-bi', access: [['att.device']] },
-      { label: 'Tham số chấm công', to: '/cau-hinh/cham-cong', access: [['att.settings', 'update'], ['core.settings', 'update']] },
-      { label: 'Cảnh báo quá tải', to: '/cau-hinh/canh-bao', access: [['alerts.settings', 'update']] },
+      { label: t('Ca làm việc'), to: '/cau-hinh/ca', access: [['att.setup', 'create']] },
+      { label: t('Mẫu ca trong ngày'), to: '/cau-hinh/khung-gio', access: [['att.setup', 'create']] },
+      { label: t('Mẫu lịch làm việc'), to: '/cau-hinh/lich-mau', access: [['att.setup', 'create']] },
+      { label: t('Cách xếp lịch'), to: '/cau-hinh/cach-xep-lich', access: [['att.setup', 'update']] },
+      { label: t('Lịch làm việc'), to: '/cau-hinh/lich-lam-viec', access: [['att.calendar', 'update']] },
+      { label: t('Thiết bị chấm công'), to: '/cau-hinh/thiet-bi', access: [['att.device']] },
+      { label: t('Tham số chấm công'), to: '/cau-hinh/cham-cong', access: [['att.settings', 'update'], ['core.settings', 'update']] },
+      { label: t('Cảnh báo quá tải'), to: '/cau-hinh/canh-bao', access: [['alerts.settings', 'update']] },
     ],
   },
   {
-    label: 'Đơn từ',
+    label: t('Đơn từ'),
     items: [
-      { label: 'Loại đơn', to: '/cau-hinh/loai-don', access: [['core.approval', 'update']] },
-      { label: 'Địa điểm làm việc', to: '/cau-hinh/dia-diem', access: [['lvo.location', 'create']] },
-      { label: 'Ngưỡng nhân sự', to: '/cau-hinh/nguong-nhan-su', access: [['lvo.staffing', 'create']] },
-      { label: 'Tham số nghỉ phép, công tác', to: '/cau-hinh/nghi-phep', access: [['lvo.settings', 'update']] },
+      { label: t('Loại đơn'), to: '/cau-hinh/loai-don', access: [['core.approval', 'update']] },
+      { label: t('Địa điểm làm việc'), to: '/cau-hinh/dia-diem', access: [['lvo.location', 'create']] },
+      { label: t('Ngưỡng nhân sự'), to: '/cau-hinh/nguong-nhan-su', access: [['lvo.staffing', 'create']] },
+      { label: t('Tham số nghỉ phép, công tác'), to: '/cau-hinh/nghi-phep', access: [['lvo.settings', 'update']] },
     ],
   },
   {
-    label: 'Tuyển dụng',
+    label: t('Tuyển dụng'),
     items: [
-      { label: 'Tham số tuyển dụng', to: '/cau-hinh/tuyen-dung', access: [['rec.settings', 'update'], ['core.approval', 'update']] },
-      { label: 'Đánh giá AI', to: '/cau-hinh/danh-gia-ai', access: [['aie.settings', 'update']] },
+      { label: t('Tham số tuyển dụng'), to: '/cau-hinh/tuyen-dung', access: [['rec.settings', 'update'], ['core.approval', 'update']] },
+      { label: t('Đánh giá AI'), to: '/cau-hinh/danh-gia-ai', access: [['aie.settings', 'update']] },
     ],
   },
   {
     label: 'AI',
     items: [
-      { label: 'Mô hình AI', to: '/cau-hinh/mo-hinh-ai', access: [['aie.model']] },
-      { label: 'Giới hạn xử lý AI', to: '/cau-hinh/xu-ly-ai', access: [['aieops.settings', 'update']] },
-      { label: 'Trợ lý AI', to: '/cau-hinh/tro-ly-ai', access: [['agt.settings', 'update']] },
+      { label: t('Mô hình AI'), to: '/cau-hinh/mo-hinh-ai', access: [['aie.model']] },
+      { label: t('Giới hạn xử lý AI'), to: '/cau-hinh/xu-ly-ai', access: [['aieops.settings', 'update']] },
+      { label: t('Trợ lý AI'), to: '/cau-hinh/tro-ly-ai', access: [['agt.settings', 'update']] },
     ],
   },
   {
-    label: 'Hệ thống',
+    label: t('Hệ thống'),
     items: [
-      { label: 'Tài khoản', to: '/cau-hinh/tai-khoan', access: [['core.account']] },
-      { label: 'Vai trò, phân quyền', to: '/cau-hinh/vai-tro', access: [['core.role']] },
-      { label: 'Tham số hệ thống', to: '/cau-hinh/he-thong', access: [['core.settings', 'update']] },
-      { label: 'Nhật ký thao tác', to: '/cau-hinh/nhat-ky', access: [['core.audit']] },
+      { label: t('Tài khoản'), to: '/cau-hinh/tai-khoan', access: [['core.account']] },
+      { label: t('Vai trò, phân quyền'), to: '/cau-hinh/vai-tro', access: [['core.role']] },
+      { label: t('Tham số hệ thống'), to: '/cau-hinh/he-thong', access: [['core.settings', 'update']] },
+      { label: t('Nhật ký thao tác'), to: '/cau-hinh/nhat-ky', access: [['core.audit']] },
       // AGT-02: Admin xem nhật ký trợ lý, không kèm nội dung hội thoại.
-      { label: 'Nhật ký trợ lý AI', to: '/cau-hinh/nhat-ky-tro-ly', access: [['agt.log']] },
+      { label: t('Nhật ký trợ lý AI'), to: '/cau-hinh/nhat-ky-tro-ly', access: [['agt.log']] },
     ],
   },
 ];

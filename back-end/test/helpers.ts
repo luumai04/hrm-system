@@ -58,6 +58,7 @@ export const SYSTEM_HR: Actor = {
   employeeId: null,
   departmentId: null,
   mustChangePassword: false,
+  language: 'vi',
   roles: ['HR'],
   perms: {},
 };

@@ -1,3 +1,5 @@
+import { language, t } from '@i18n';
+
 export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
@@ -24,17 +26,20 @@ export function withQuery(path: string, params?: Params) {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const isForm = body instanceof FormData;
+  // Trang chưa đăng nhập: máy chủ báo lỗi theo ngôn ngữ của trang; đã đăng nhập thì theo tài khoản.
+  const headers: Record<string, string> = { 'X-Language': language() };
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   const response = await fetch(`/api${path}`, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined || isForm ? undefined : { 'Content-Type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
   if (response.status === 401 && !path.startsWith('/auth')) window.dispatchEvent(new Event('hrm:session-expired'));
   const data = response.headers.get('content-type')?.includes('json') ? await response.json() : null;
   if (!response.ok) {
     const error = data?.error ?? {};
-    throw new ApiError(error.code ?? 'SERVER', error.message ?? 'Không kết nối được máy chủ, vui lòng thử lại.', response.status, error.details);
+    throw new ApiError(error.code ?? 'SERVER', error.message ?? t('Không kết nối được máy chủ, vui lòng thử lại.'), response.status, error.details);
   }
   return data as T;
 }
@@ -44,7 +49,7 @@ async function download(path: string, body: unknown, fileName: string) {
   const response = await fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!response.ok) {
     const error = (await response.json().catch(() => null))?.error ?? {};
-    throw new ApiError(error.code ?? 'SERVER', error.message ?? 'Không xuất được tệp, vui lòng thử lại.', response.status);
+    throw new ApiError(error.code ?? 'SERVER', error.message ?? t('Không xuất được tệp, vui lòng thử lại.'), response.status);
   }
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a');

@@ -2,11 +2,14 @@ import { and, asc, eq, gt } from 'drizzle-orm';
 import type { Attachment, Mailer } from './adapters/mailer.ts';
 import { nowStr } from './clock.ts';
 import { afterCommit, db } from './db.ts';
+import { t, type Language } from './i18n/index.ts';
+import { runInLanguage } from './language.ts';
 import { emailOutbox, notifications } from './schema.ts';
 
 export interface Recipient {
   id: number;
   email: string;
+  language: Language;
 }
 
 // CORE cài đặt port này, để phần dùng chung không phụ thuộc bảng tài khoản.
@@ -23,6 +26,9 @@ export interface Notice {
   link?: string | null;
   email?: boolean;
 }
+
+// Dạng hàm: câu chữ có t() được dựng riêng theo ngôn ngữ của từng người nhận.
+export type NoticeOf = Notice | (() => Notice);
 
 const MAX_TRIES = 5;
 const RETRY_BATCH = 50;
@@ -63,8 +69,12 @@ export function createNotifier({ mailer, directory }: { mailer: Mailer; director
     afterCommit(() => void send(row));
   }
 
-  async function deliver(users: Recipient[], { code, title, body = null, link = null, email: withEmail = false }: Notice) {
+  async function deliver(users: Recipient[], notice: NoticeOf) {
     for (const user of users) {
+      const { code, title, body, link = null, email: withEmail } = runInLanguage(user.language, () => {
+        const built = typeof notice === 'function' ? notice() : notice;
+        return { ...built, title: t(built.title), body: built.body ? t(built.body) : null };
+      });
       await db().insert(notifications).values({ userId: user.id, code, title, body, link, createdAt: nowStr() });
       if (withEmail) await email(user.email, title, body ?? title);
     }
@@ -74,8 +84,8 @@ export function createNotifier({ mailer, directory }: { mailer: Mailer; director
     mailLive: () => mailer.live,
     email,
     retryEmails,
-    toUsers: async (userIds: (number | null | undefined)[], notice: Notice) => deliver(await directory.byUserIds(userIds), notice),
-    toEmployees: async (employeeIds: (number | null | undefined)[], notice: Notice) => deliver(await directory.byEmployeeIds(employeeIds), notice),
-    toRole: async (roleCode: string, notice: Notice) => deliver(await directory.byRole(roleCode), notice),
+    toUsers: async (userIds: (number | null | undefined)[], notice: NoticeOf) => deliver(await directory.byUserIds(userIds), notice),
+    toEmployees: async (employeeIds: (number | null | undefined)[], notice: NoticeOf) => deliver(await directory.byEmployeeIds(employeeIds), notice),
+    toRole: async (roleCode: string, notice: NoticeOf) => deliver(await directory.byRole(roleCode), notice),
   };
 }

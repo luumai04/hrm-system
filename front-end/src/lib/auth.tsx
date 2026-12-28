@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import type { Language } from '@i18n';
 import { api } from './api';
 
 type Action = 'view' | 'create' | 'update' | 'delete' | 'approve';
@@ -11,6 +12,7 @@ export interface Me {
   employeeId: number | null;
   roles: string[];
   mustChangePassword: boolean;
+  language: Language;
   perms: Record<string, Record<Action, boolean> & { scope: string | null }>;
   company: { name: string; logoFileId: number | null };
   // Admin chọn ở Cấu hình / Hệ thống: SYSTEM có trang Chấm công; DEVICE nhận dữ liệu từ máy (File Import, API thiết bị).

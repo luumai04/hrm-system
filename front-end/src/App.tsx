@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { t } from '@i18n';
 import { LoadingRows } from '@/components/data/page';
 import { AppShell } from '@/components/shell/AppShell';
 import { useAuth } from '@/lib/auth';
@@ -126,29 +127,29 @@ export function App() {
           <Route path="cong-ty" element={<CompanyPage />} />
           <Route path="phong-ban" element={<DepartmentsPage />} />
           <Route path="chuc-danh" element={<PositionsPage />} />
-          <Route path="hop-dong" element={<SettingsPage title="Hợp đồng" parts={[{ module: 'contract' }]} />} />
-          <Route path="tai-lieu" element={<SettingsPage title="Loại văn bản" parts={[{ module: 'document' }]} />} />
+          <Route path="hop-dong" element={<SettingsPage title={t('Hợp đồng')} parts={[{ module: 'contract' }]} />} />
+          <Route path="tai-lieu" element={<SettingsPage title={t('Loại văn bản')} parts={[{ module: 'document' }]} />} />
           <Route path="ca" element={<ShiftsPage />} />
           <Route path="khung-gio" element={<DayTemplatesPage />} />
           <Route path="lich-mau" element={<ScheduleTemplatesPage />} />
           <Route path="cach-xep-lich" element={<WorkModePage />} />
           <Route path="lich-lam-viec" element={<CalendarPage />} />
           <Route path="thiet-bi" element={<DevicesPage />} />
-          <Route path="cham-cong" element={<SettingsPage title="Tham số chấm công" parts={[{ module: 'core', only: ATT_SOURCE }, { module: 'att' }]} />} />
-          <Route path="canh-bao" element={<SettingsPage title="Cảnh báo quá tải" parts={[{ module: 'alerts' }]} />} />
+          <Route path="cham-cong" element={<SettingsPage title={t('Tham số chấm công')} parts={[{ module: 'core', only: ATT_SOURCE }, { module: 'att' }]} />} />
+          <Route path="canh-bao" element={<SettingsPage title={t('Cảnh báo quá tải')} parts={[{ module: 'alerts' }]} />} />
           <Route path="loai-don" element={<RequestTypesPage />} />
           <Route path="loai-don/:kind/:id" element={<RequestTypeDetailPage />} />
           <Route path="dia-diem" element={<Suspense fallback={<LoadingRows />}><LocationsPage /></Suspense>} />
           <Route path="nguong-nhan-su" element={<StaffingRulesPage />} />
-          <Route path="nghi-phep" element={<SettingsPage title="Tham số nghỉ phép, công tác" parts={[{ module: 'lvo' }]} />} />
-          <Route path="tuyen-dung" element={<SettingsPage title="Tham số tuyển dụng" parts={[{ module: 'rec' }]} recWorkflows />} />
-          <Route path="danh-gia-ai" element={<SettingsPage title="Đánh giá AI" parts={[{ module: 'aie' }]} />} />
+          <Route path="nghi-phep" element={<SettingsPage title={t('Tham số nghỉ phép, công tác')} parts={[{ module: 'lvo' }]} />} />
+          <Route path="tuyen-dung" element={<SettingsPage title={t('Tham số tuyển dụng')} parts={[{ module: 'rec' }]} recWorkflows />} />
+          <Route path="danh-gia-ai" element={<SettingsPage title={t('Đánh giá AI')} parts={[{ module: 'aie' }]} />} />
           <Route path="mo-hinh-ai" element={<AiModelsPage />} />
-          <Route path="xu-ly-ai" element={<SettingsPage title="Giới hạn xử lý AI" parts={[{ module: 'aieops' }]} />} />
-          <Route path="tro-ly-ai" element={<SettingsPage title="Trợ lý AI" parts={[{ module: 'agt' }]} />} />
+          <Route path="xu-ly-ai" element={<SettingsPage title={t('Giới hạn xử lý AI')} parts={[{ module: 'aieops' }]} />} />
+          <Route path="tro-ly-ai" element={<SettingsPage title={t('Trợ lý AI')} parts={[{ module: 'agt' }]} />} />
           <Route path="tai-khoan" element={<AccountsPage />} />
           <Route path="vai-tro" element={<RolesPage />} />
-          <Route path="he-thong" element={<SettingsPage title="Tham số hệ thống" parts={[{ module: 'core', only: (row) => !ATT_SOURCE(row) }]} />} />
+          <Route path="he-thong" element={<SettingsPage title={t('Tham số hệ thống')} parts={[{ module: 'core', only: (row) => !ATT_SOURCE(row) }]} />} />
           <Route path="nhat-ky" element={<AuditPage />} />
           <Route path="nhat-ky-tro-ly" element={<AssistantLogPage />} />
         </Route>

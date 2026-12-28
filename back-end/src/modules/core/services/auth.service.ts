@@ -6,12 +6,16 @@ import { addMinutes, nowStr } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
+import { t, type Language } from '../../../shared/i18n/index.ts';
+import { runInLanguage } from '../../../shared/language.ts';
 import { setting } from '../../../shared/settings.ts';
 import { hashToken, loadActor } from './access.ts';
 import * as repo from '../models/account.repo.ts';
 import type { User } from '../models/schema.ts';
 
 const WRONG_LOGIN = 'Email hoặc mật khẩu không đúng.';
+
+const lockedMessage = (until: string) => t('Tài khoản bị khóa đến {time} do nhập sai mật khẩu nhiều lần.', { time: until.slice(11, 16) });
 
 export const hashPassword = (password: string) => bcrypt.hashSync(password, Number(process.env.BCRYPT_COST) || 10);
 
@@ -43,16 +47,15 @@ export function createAuthService({ notifier }: { notifier: Notifier }) {
     }
     const until = addMinutes(nowStr(), setting('core.lock_minutes'));
     await repo.tempLockUser(user.id, attempts, until);
-    const message = `Tài khoản bị khóa đến ${until.slice(11, 16)} do nhập sai mật khẩu nhiều lần.`;
-    await notifier.email(user.email, 'Tài khoản bị khóa tạm', message);
-    fail('MSG-CORE-07', message, 401);
+    await runInLanguage(user.language, () => notifier.email(user.email, t('Tài khoản bị khóa tạm'), lockedMessage(until)));
+    fail('MSG-CORE-07', lockedMessage(until), 401);
   }
 
   async function login(email: string, password: string, ip: string | null) {
     const found = (await repo.findUserByEmail(email)) ?? fail('MSG-CORE-06', WRONG_LOGIN, 401);
     const user = await releaseTempLock(found);
     if (user.status === 'TEMP_LOCKED') {
-      fail('MSG-CORE-07', `Tài khoản bị khóa đến ${user.lockedUntil?.slice(11, 16)} do nhập sai mật khẩu nhiều lần.`, 401);
+      fail('MSG-CORE-07', lockedMessage(user.lockedUntil!), 401);
     }
     // Không tiết lộ tài khoản đang bị khóa (CORE mục 6.4, nhánh 2b).
     if (user.status === 'LOCKED') fail('MSG-CORE-06', WRONG_LOGIN, 401);
@@ -65,7 +68,7 @@ export function createAuthService({ notifier }: { notifier: Notifier }) {
   async function assertPasswordRules(userId: number, password: string) {
     const min = setting('core.password_min');
     if (password.length < min || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password)) {
-      fail('VALIDATION', `Mật khẩu phải có ít nhất ${min} ký tự, gồm chữ hoa, chữ thường và số.`);
+      fail('VALIDATION', t('Mật khẩu phải có ít nhất {n} ký tự, gồm chữ hoa, chữ thường và số.', { n: min }));
     }
     if ((await repo.recentPasswords(userId, 3)).some((hash) => bcrypt.compareSync(password, hash))) {
       fail('VALIDATION', 'Mật khẩu mới không được trùng 3 mật khẩu gần nhất.');
@@ -96,7 +99,8 @@ export function createAuthService({ notifier }: { notifier: Notifier }) {
     const expires = addMinutes(nowStr(), setting('core.reset_minutes'));
     await repo.insertReset(hashToken(token), userId, expires);
     const link = `${process.env.APP_URL || ''}/dat-lai-mat-khau?token=${token}`;
-    await notifier.email(user.email, 'Đặt lại mật khẩu Onroll', `Mở đường dẫn sau để đặt lại mật khẩu (hết hạn lúc ${expires.slice(11, 16)}): ${link}`);
+    await runInLanguage(user.language, () =>
+      notifier.email(user.email, t('Đặt lại mật khẩu Onroll'), t('Mở đường dẫn sau để đặt lại mật khẩu (hết hạn lúc {time}): {link}', { time: expires.slice(11, 16), link })));
     return notifier.mailLive() ? null : link;
   }
 
@@ -117,5 +121,7 @@ export function createAuthService({ notifier }: { notifier: Notifier }) {
     });
   }
 
-  return { login, logout: repo.deleteSession, changePassword, forgotPassword, resetPassword, issueReset };
+  const setLanguage = (actor: Actor, language: Language) => repo.setLanguage(actor.id!, language);
+
+  return { login, logout: repo.deleteSession, setLanguage, changePassword, forgotPassword, resetPassword, issueReset };
 }

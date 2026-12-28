@@ -1,6 +1,8 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { AppError, fail } from './errors.ts';
+import { t, type Language } from './i18n/index.ts';
+import { runInLanguage } from './language.ts';
 
 export function parse<T extends z.ZodType>(schema: T, data: unknown): z.output<T> {
   const result = schema.safeParse(data);
@@ -54,7 +56,11 @@ export const idParam = (req: Request) => parse(id, req.params.id);
 
 // MVC: controller là nhóm hàm xử lý request của một chủ đề; routes.ts nối URL và quyền vào từng hàm.
 export type Handler = (req: Request, res: Response) => Promise<void> | void;
-export const controller = <T extends Record<string, Handler>>(handlers: T) => handlers;
+// Chữ trả về theo ngôn ngữ tài khoản; chưa đăng nhập thì theo ngôn ngữ của trang đang mở.
+// Đặt ở controller vì nơi đây chạy sau multer, vốn làm mất ngữ cảnh bất đồng bộ của middleware trước nó.
+export const languageOf = (req: Request): Language => req.user?.language ?? (req.get('X-Language') === 'en' ? 'en' : 'vi');
+export const controller = <T extends Record<string, Handler>>(handlers: T) =>
+  Object.fromEntries(Object.entries(handlers).map(([name, run]) => [name, (req: Request, res: Response) => runInLanguage(languageOf(req), () => run(req, res))])) as T;
 
 export function sendExcel(res: Response, fileName: string, file: Buffer) {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -66,21 +72,24 @@ export function notFoundApi(_req: Request, res: Response) {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy API.' } });
 }
 
-export function errorHandler(error: Error, _req: Request, res: Response, _next: NextFunction) {
+// Câu lỗi cố định dịch ở đây; câu có tham số thì nơi báo lỗi đã gọi t().
+export const errorHandler = (error: Error, req: Request, res: Response, _next: NextFunction) => runInLanguage(languageOf(req), () => sendError(error, res));
+
+function sendError(error: Error, res: Response) {
   if (error instanceof AppError) {
-    res.status(error.status).json({ error: { code: error.code, message: error.message, details: error.details } });
+    res.status(error.status).json({ error: { code: error.code, message: t(error.message), details: error.details } });
     return;
   }
   if (error.name === 'MulterError') {
     // Gửi nhiều file hơn giới hạn của route thì multer báo LIMIT_UNEXPECTED_FILE, không phải lỗi dung lượng.
     const code = (error as Error & { code?: string }).code;
     if (code === 'LIMIT_UNEXPECTED_FILE' || code === 'LIMIT_FILE_COUNT') {
-      res.status(422).json({ error: { code: 'FILE', message: 'Số tệp vượt quá giới hạn mỗi lần tải, vui lòng chọn bớt.' } });
+      res.status(422).json({ error: { code: 'FILE', message: t('Số tệp vượt quá giới hạn mỗi lần tải, vui lòng chọn bớt.') } });
       return;
     }
-    res.status(422).json({ error: { code: 'FILE', message: 'Tệp vượt quá dung lượng cho phép.' } });
+    res.status(422).json({ error: { code: 'FILE', message: t('Tệp vượt quá dung lượng cho phép.') } });
     return;
   }
   console.error(error);
-  res.status(500).json({ error: { code: 'SERVER', message: 'Hệ thống gặp lỗi, vui lòng thử lại.' } });
+  res.status(500).json({ error: { code: 'SERVER', message: t('Hệ thống gặp lỗi, vui lòng thử lại.') } });
 }
