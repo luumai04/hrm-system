@@ -37,7 +37,7 @@ const scheduleTemplateSchema = z.object({
 const workModeSchema = z.object({ companyMode: z.enum(['FIXED', 'SHIFT', 'MIXED']), defaultScheduleId: optionalId });
 const employeeModeSchema = z.object({ mode: z.enum(['FIXED', 'SHIFT']) });
 
-// Thiết lập chấm công: ca, mẫu khung giờ, lịch mẫu, chế độ làm việc.
+// Thiết lập chấm công: ca, mẫu khung giờ, lịch mẫu, cách xếp lịch.
 export function createShiftController({ shiftService, scheduleService }: { shiftService: ShiftService; scheduleService: ScheduleService }) {
   return controller({
     async listShifts(_req, res) {

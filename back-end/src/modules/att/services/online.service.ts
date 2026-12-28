@@ -1,6 +1,7 @@
-import { today } from '../../../shared/clock.ts';
+import { nowStr, today, toMin } from '../../../shared/clock.ts';
 import { setting } from '../../../shared/settings.ts';
 import type { CoreApi } from '../../core/index.ts';
+import { remoteAt } from '../models/policy.ts';
 import * as schedule from '../models/schedule.repo.ts';
 import type { AbsencePort } from '../ports.ts';
 
@@ -14,9 +15,12 @@ export function createOnlineService({ core, absence }: { core: CoreApi; absence:
     return mode === 'REMOTE' || (mode === 'HYBRID' && setting<string>('att.hybrid_mode') === 'FREE');
   }
 
-  // Người khác chấm Online được vào ngày HR đánh dấu "Hình thức chấm: Online" hoặc có đơn làm từ xa đã duyệt.
-  const onlineToday = async (employeeId: number) =>
-    (await alwaysOnline(employeeId)) || (await schedule.isOnlineDay(employeeId, today())) || (await absence.absencesOn(employeeId, today())).some((a) => a.remote && a.requirePunch);
+  // Người khác chấm Online được vào ngày HR đánh dấu "Hình thức chấm: Online", hoặc trong buổi có đơn làm từ xa đã duyệt.
+  async function onlineToday(employeeId: number) {
+    if ((await alwaysOnline(employeeId)) || (await schedule.isOnlineDay(employeeId, today()))) return true;
+    const absences = await absence.absencesOn(employeeId, today());
+    return remoteAt(absences, await schedule.effectiveShifts(employeeId, today()), toMin(nowStr().slice(11, 16)));
+  }
 
   return { alwaysOnline, onlineToday };
 }

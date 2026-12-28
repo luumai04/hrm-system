@@ -96,7 +96,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 **Lịch làm việc**
 - Working Calendar: ngày nghỉ hàng tuần, khởi tạo ngày lễ theo năm, kỳ nghỉ lễ, nghỉ đặc biệt, làm bù.
 - **[Thay đổi]** Ngày lễ ở chế độ Cố định vẫn sinh ca, công bằng định mức, không cần chấm công (nhân viên bán thời gian không được phủ công lễ). Nghỉ đặc biệt vẫn không sinh ca.
-- Chế độ làm việc của công ty: Cố định, Theo ca hoặc Kết hợp (gán chế độ cho từng nhân viên).
+- Cách xếp lịch của công ty (Cấu hình / Cách xếp lịch): Cố định, Theo ca hoặc Kết hợp (gán cách xếp lịch cho từng nhân viên). Khác với Chế độ làm việc trên hồ sơ (Tại văn phòng, Từ xa, Hybrid).
 - Ca mẫu, mẫu khung giờ, lịch mẫu (theo tuần hoặc chu kỳ N ngày).
 - **[Bổ sung]** Số ca mỗi ngày đặt ở mẫu khung giờ; số lần check-in và check-out (0 đến 4, ít nhất 1 lần) đặt trên từng ca. Cách chấm công cấu hình được: ví dụ 2 ca chấm 4 lần, 2 ca chấm 2 lần (vẫn nghỉ nửa ngày được), 1 ca chấm 2 hoặc 4 lần (không nghỉ nửa ngày được).
 - **[Thay đổi]** Ca Hành chính mặc định có cửa sổ chấm công 60/30 (ca sáng) và 30/60 (ca chiều) để hai ca không chồng nhau.

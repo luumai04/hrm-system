@@ -107,6 +107,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
       const trips = await onsiteRepo.relatedOnDate(employeeId, date);
       return [...leave.map((l) => ({ type: l.typeName, code: l.code, status: l.status })), ...trips.map((t) => ({ type: 'Onsite', ...t }))];
     },
+    remoteRequestDays: async (employeeId, from, to) => (await leaveRepo.activeDaysInRange(employeeId, from, to)).filter((d) => d.remote).map((d) => ({ date: d.date, code: d.code })),
     typeNames: async () => (await leaveRepo.listTypes()).map((t) => ({ code: t.code, name: t.name })),
     async countPendingInRange(from, to) {
       return (await leaveRepo.pendingInRange(from, to)).length + (await onsiteRepo.pendingInRange(from, to)).length;

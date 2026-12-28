@@ -17,7 +17,9 @@ export function periodEnd(period: QuotaPeriod, date: string) {
 const daysIn = (days: { date: string; value: number }[], period: QuotaPeriod, start: string) =>
   days.filter((d) => periodStart(period, d.date) === start).reduce((total, d) => total + d.value, 0);
 
-export const usedInPeriod = (existing: { date: string; value: number }[], period: QuotaPeriod, date: string) => daysIn(existing, period, periodStart(period, date));
+// Số ngày đã đăng ký của từng kỳ mà đơn mới chạm tới, để form xem trước hiện đủ các tuần / tháng.
+export const usedByPeriod = (existing: { date: string; value: number }[], next: { date: string }[], period: QuotaPeriod) =>
+  [...new Set(next.map((d) => periodStart(period, d.date)))].map((start) => ({ start, used: daysIn(existing, period, start) }));
 
 // Kỳ đầu tiên mà số ngày đã đăng ký cộng đơn mới vượt mức tối đa.
 export function overQuota(existing: { date: string; value: number }[], next: { date: string; value: number }[], max: number, period: QuotaPeriod) {

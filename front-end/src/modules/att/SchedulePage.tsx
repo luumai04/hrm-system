@@ -63,10 +63,18 @@ interface Target {
   date: string;
   draft: boolean;
 }
-type DayInput = { dayTemplateId?: number; shiftIds?: number[] };
+// online: chỉ gửi kèm khi sửa ngày đã xuất bản, để đổi ca và hình thức chấm thành một thông báo.
+type DayInput = { dayTemplateId?: number; shiftIds?: number[]; online?: boolean };
+type Warned = { warnings?: string[] };
+
+// Đặt Online cho ngày đã có đơn làm việc từ xa: đơn vẫn giữ, chỉ nhắc HR.
+function warnRemote(result?: Warned) {
+  const warnings = result?.warnings ?? [];
+  if (warnings.length) toast.warning(`${warnings.length} ngày đã có đơn làm việc từ xa`, { description: warnings.join(' ') });
+}
 
 const AUTO_REASON = 'Sửa trên ma trận phân ca';
-const PUNCH_MODES = [{ value: 'DEFAULT', label: 'Theo chế độ làm việc' }, { value: 'ONLINE', label: 'Online' }];
+const PUNCH_MODES = [{ value: 'DEFAULT', label: 'Theo chế độ làm việc trên hồ sơ' }, { value: 'ONLINE', label: 'Online' }];
 
 interface BulkSummary {
   created: number;
@@ -203,14 +211,27 @@ export function SchedulePage() {
   const save = useAction(
     ({ employeeId, date, draft, ...input }: Target & DayInput) =>
       draft ? api.put('/att/schedule/cell', { employeeId, date, ...input }) : api.put('/att/schedule/day', { employeeId, date, ...input, reason: AUTO_REASON }),
-    { refresh, onDone: () => setPicking(null) },
+    {
+      refresh,
+      onDone: (r: Warned) => {
+        warnRemote(r);
+        setPicking(null);
+      },
+    },
   );
-  const punchMode = useAction((input: { employeeId: number; date: string; online: boolean }) => api.put('/att/schedule/punch-mode', input), { refresh, onDone: () => setPicking(null) });
-  const bulkPunchMode = useAction((input: FormValues) => api.post<{ count: number }>('/att/schedule/punch-mode/bulk', input), {
+  const punchMode = useAction((input: { employeeId: number; date: string; online: boolean }) => api.put<Warned>('/att/schedule/punch-mode', input), {
     refresh,
-    onDone: (r: { count: number }) => {
+    onDone: (r: Warned) => {
+      warnRemote(r);
+      setPicking(null);
+    },
+  });
+  const bulkPunchMode = useAction((input: FormValues) => api.post<{ count: number } & Warned>('/att/schedule/punch-mode/bulk', input), {
+    refresh,
+    onDone: (r: { count: number } & Warned) => {
       setPunchModeOpen(false);
       toast.success(`Đã đặt hình thức chấm cho ${r.count} ngày.`);
+      warnRemote(r);
     },
   });
   const publish = useAction(() => api.post<{ count: number }>('/att/schedule/publish', { from, to, departmentId: departmentId || null }), {
@@ -361,9 +382,11 @@ export function SchedulePage() {
           // Ô nhiều ca không khớp mẫu nào thì hộp thoại không hiện được ca hiện tại: bỏ trống là giữ nguyên (xóa bằng cách kéo vào thùng rác).
           const unknown = picking.shiftIds.length > 1 && !templateOf(picking.shiftIds) && !v.dayTemplateId && !v.shiftId;
           const sameShifts = unknown || idsKey(chosen) === idsKey(picking.shiftIds);
-          if (canEditDay && online !== picking.online) await punchMode.mutateAsync({ employeeId, date, online });
-          if (sameShifts) return setPicking(null);
-          save.mutate({ employeeId, date, draft, ...(v.dayTemplateId ? { dayTemplateId: Number(v.dayTemplateId) } : { shiftIds }) });
+          const modeChanged = canEditDay && online !== picking.online;
+          if (sameShifts) return modeChanged ? punchMode.mutate({ employeeId, date, online }) : setPicking(null);
+          // Ô nháp chưa báo nhân viên nên đặt hình thức chấm riêng; ngày đã xuất bản gửi kèm để chỉ có một thông báo.
+          if (modeChanged && draft) await punchMode.mutateAsync({ employeeId, date, online });
+          save.mutate({ employeeId, date, draft, ...(modeChanged && !draft ? { online } : {}), ...(v.dayTemplateId ? { dayTemplateId: Number(v.dayTemplateId) } : { shiftIds }) });
         }}
       />
       <FormDialog

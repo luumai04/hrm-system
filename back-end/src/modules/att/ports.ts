@@ -6,6 +6,8 @@ export interface AbsencePort {
   hasOnsite(employeeId: number, date: string): Promise<boolean>;
   relatedRequests(employeeId: number, date: string): Promise<{ type: string; code: string; status: string }[]>;
   countPendingInRange(from: string, to: string): Promise<number>;
+  // Ngày có đơn làm việc từ xa chờ duyệt hoặc đã duyệt, để báo HR khi đặt hình thức chấm Online.
+  remoteRequestDays(employeeId: number, from: string, to: string): Promise<{ date: string; code: string }[]>;
   // Báo cáo chấm công: tên loại đơn để đặt tên cột công theo loại đơn.
   typeNames(): Promise<{ code: string; name: string }[]>;
 }

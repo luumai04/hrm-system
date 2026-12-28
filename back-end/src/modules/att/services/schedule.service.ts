@@ -7,6 +7,7 @@ import type { EventBus } from '../../../shared/events.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { setting } from '../../../shared/settings.ts';
 import { assertInScope, departmentTree, scopeIds, type CoreApi } from '../../core/index.ts';
+import type { AbsencePort } from '../ports.ts';
 import type { CalendarService } from './calendar.service.ts';
 import type { PeriodService } from './period.service.ts';
 import { findOverlap, type DayType, type WorkMode } from '../models/policy.ts';
@@ -42,6 +43,7 @@ export interface BulkInput {
 
 interface Deps {
   core: CoreApi;
+  absence: AbsencePort;
   calendar: CalendarService;
   periods: PeriodService;
   processing: ProcessingService;
@@ -52,7 +54,7 @@ interface Deps {
 
 export type ScheduleService = ReturnType<typeof createScheduleService>;
 
-export function createScheduleService({ core, calendar, periods, processing, shiftService, events, notifier }: Deps) {
+export function createScheduleService({ core, absence, calendar, periods, processing, shiftService, events, notifier }: Deps) {
   function templateDayIndex(template: ScheduleTemplate, date: string, anchor = template.anchorDate) {
     if (template.kind === 'WEEK') return weekday(date);
     return (((diffDays(anchor, date) % template.cycleDays) + template.cycleDays) % template.cycleDays) + 1;
@@ -119,7 +121,7 @@ export function createScheduleService({ core, calendar, periods, processing, shi
     });
   }
 
-  // Đổi chế độ làm việc luôn kéo theo sinh lại lịch, nên hai bước nằm chung một thao tác.
+  // Đổi cách xếp lịch luôn kéo theo sinh lại lịch, nên hai bước nằm chung một thao tác.
   function changeCompanyMode(actor: Actor, input: { companyMode: CompanyMode; defaultScheduleId: number | null }) {
     return tx(async () => {
       await shiftService.setCompanyMode(actor, input);
@@ -260,7 +262,8 @@ export function createScheduleService({ core, calendar, periods, processing, shi
   }
 
   // F05.5: sửa ca một ngày đã xuất bản; không chọn ca nghĩa là đặt Nghỉ.
-  function editDay(actor: Actor, input: { employeeId: number; date: string; dayTemplateId?: number | null; shiftIds?: number[]; reason: string }) {
+  // online: đổi luôn hình thức chấm của ô trong cùng thao tác, để nhân viên nhận một thông báo.
+  function editDay(actor: Actor, input: { employeeId: number; date: string; dayTemplateId?: number | null; shiftIds?: number[]; reason: string; online?: boolean }) {
     return tx(async () => {
       await assertInScope(actor, 'att.assign', input.employeeId);
       const next = await shiftsFromInput(input);
@@ -270,9 +273,26 @@ export function createScheduleService({ core, calendar, periods, processing, shi
       await repo.insertEntries(next.map((s) => ({ employeeId: input.employeeId, date: input.date, shiftId: s.id, status: 'PUBLISHED', origin: 'MANUAL' })));
       await processing.processDays(input.employeeId, [input.date]);
       await events.emit('schedule.changed', { employeeId: input.employeeId, dates: [input.date] });
+      const modeChanged = input.online !== undefined && input.online !== (await repo.isOnlineDay(input.employeeId, input.date));
+      const warnings = modeChanged ? await applyPunchMode(input.employeeId, [input.date], input.online!) : [];
       await audit(actor, 'Sửa ca một ngày', 'att.assign', input.employeeId, null, input);
-      await notifier.toEmployees([input.employeeId], { code: 'NTF-ATT-05', title: `Ca ngày ${dm(input.date)} đã thay đổi`, body: input.reason, link: '/cham-cong/cua-toi' });
+      const mode = modeChanged ? `, hình thức chấm: ${punchModeLabel(input.online!)}` : '';
+      await notifier.toEmployees([input.employeeId], { code: 'NTF-ATT-05', title: `Ca ngày ${dm(input.date)} đã thay đổi${mode}`, body: input.reason, link: '/cham-cong/cua-toi' });
+      return { warnings };
     });
+  }
+
+  const punchModeLabel = (online: boolean) => (online ? 'Online' : 'Theo chế độ làm việc trên hồ sơ');
+
+  // Ghi hình thức chấm cho các ngày; đặt Online mà ngày đó đã có đơn làm từ xa thì trả lời nhắc, đơn vẫn giữ nguyên.
+  async function applyPunchMode(employeeId: number, dates: string[], online: boolean, name?: string) {
+    if (!online) {
+      await repo.deleteOnlineDays(employeeId, dates);
+      return [];
+    }
+    await repo.insertOnlineDays(dates.map((date) => ({ employeeId, date })));
+    const requests = (await absence.remoteRequestDays(employeeId, dates[0], dates.at(-1)!)).filter((r) => dates.includes(r.date));
+    return requests.map((r) => `${name ? `${name}: ` : ''}Ngày ${dm(r.date)} đã có đơn làm việc từ xa ${r.code}, đơn vẫn giữ nguyên.`);
   }
 
   // Lịch Hybrid (chốt 25/12/2026): "Hình thức chấm" của một ô, đánh dấu trên ô chứ không thay ca. Có hiệu lực ngay như sửa ca một ngày.
@@ -280,11 +300,11 @@ export function createScheduleService({ core, calendar, periods, processing, shi
     await assertInScope(actor, 'att.assign', input.employeeId);
     const violation = await dayViolation(input.employeeId, input.date);
     if (violation) fail('MSG-ATT-06', violation);
-    await tx(async () => {
-      if (input.online) await repo.insertOnlineDays([{ employeeId: input.employeeId, date: input.date }]);
-      else await repo.deleteOnlineDays(input.employeeId, [input.date]);
+    return tx(async () => {
+      const warnings = await applyPunchMode(input.employeeId, [input.date], input.online);
       await audit(actor, 'Đặt hình thức chấm', 'att.assign', input.employeeId, null, input);
-      await notifier.toEmployees([input.employeeId], { code: 'NTF-ATT-05', title: `Hình thức chấm ngày ${dm(input.date)}: ${input.online ? 'Online' : 'Theo chế độ làm việc'}`, link: '/cham-cong' });
+      await notifier.toEmployees([input.employeeId], { code: 'NTF-ATT-05', title: `Hình thức chấm ngày ${dm(input.date)}: ${punchModeLabel(input.online)}`, link: '/cham-cong' });
+      return { warnings };
     });
   }
 
@@ -300,20 +320,20 @@ export function createScheduleService({ core, calendar, periods, processing, shi
     const dates = eachDay(input.from, input.to).filter((d) => !input.weekdays.length || input.weekdays.includes(weekday(d)));
     let count = 0;
     const affected: number[] = [];
+    const warnings: string[] = [];
     await tx(async () => {
       for (const employeeId of ids) {
         const valid: string[] = [];
         for (const date of dates) if (!(await dayViolation(employeeId, date))) valid.push(date);
         if (!valid.length) continue;
-        if (input.online) await repo.insertOnlineDays(valid.map((date) => ({ employeeId, date })));
-        else await repo.deleteOnlineDays(employeeId, valid);
+        warnings.push(...(await applyPunchMode(employeeId, valid, input.online, (await core.employee(employeeId))?.fullName)));
         count += valid.length;
         affected.push(employeeId);
       }
       await audit(actor, 'Đặt hình thức chấm hàng loạt', 'att.assign', null, null, { ...input, count });
       await notifier.toEmployees(affected, { code: 'NTF-ATT-05', title: `Hình thức chấm từ ${dm(input.from)} đến ${dm(input.to)} đã thay đổi`, link: '/cham-cong' });
     });
-    return { count };
+    return { count, warnings };
   }
 
   // F05.4: ma trận lịch. Nhân viên thường không thấy bản Nháp.

@@ -131,7 +131,7 @@ export function App() {
           <Route path="ca" element={<ShiftsPage />} />
           <Route path="khung-gio" element={<DayTemplatesPage />} />
           <Route path="lich-mau" element={<ScheduleTemplatesPage />} />
-          <Route path="che-do" element={<WorkModePage />} />
+          <Route path="cach-xep-lich" element={<WorkModePage />} />
           <Route path="lich-lam-viec" element={<CalendarPage />} />
           <Route path="thiet-bi" element={<DevicesPage />} />
           <Route path="cham-cong" element={<SettingsPage title="Tham số chấm công" parts={[{ module: 'core', only: ATT_SOURCE }, { module: 'att' }]} />} />

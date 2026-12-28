@@ -122,7 +122,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
   const periods = createPeriodService({ absence, notifier, activeEmployeeIds });
   const processing = createProcessingService({ core, absence, calendar, notifier });
   const shiftService = createShiftService();
-  const scheduleService = createScheduleService({ core, calendar, periods, processing, shiftService, events, notifier });
+  const scheduleService = createScheduleService({ core, absence, calendar, periods, processing, shiftService, events, notifier });
   const deps = { core, absence, calendar, periods, processing, scheduleService, notifier };
   const shiftChanges = createShiftChangeService(deps);
   const adjustments = createAdjustmentService(deps);

@@ -225,10 +225,10 @@ export function ScheduleTemplatesPage() {
 
 function EmployeeModes({ modes }: { modes: Record<string, string> }) {
   const people = useFetch<{ id: number; code: string; fullName: string; departmentName: string }[]>('/employees/pick');
-  const change = useAction(({ id, mode }: { id: number; mode: string }) => api.put(`/att/work-mode/${id}`, { mode }), { refresh: '/att', success: 'Đã gán chế độ làm việc.' });
+  const change = useAction(({ id, mode }: { id: number; mode: string }) => api.put(`/att/work-mode/${id}`, { mode }), { refresh: '/att', success: 'Đã gán cách xếp lịch.' });
   return (
     <div className="mt-4">
-      <h3 className="mb-1 font-medium">Chế độ của từng nhân viên</h3>
+      <h3 className="mb-1 font-medium">Cách xếp lịch của từng nhân viên</h3>
       <DataBlock query={people}>
         {(rows) => (
           <DataTable
@@ -238,10 +238,10 @@ function EmployeeModes({ modes }: { modes: Record<string, string> }) {
               { header: 'Nhân viên', cell: (r) => r.fullName, primary: true },
               { header: 'Phòng ban', cell: (r) => r.departmentName },
               {
-                header: 'Chế độ',
+                header: 'Cách xếp lịch',
                 cell: (r) => (
                   <Select value={modes[r.id] ?? 'FIXED'} onValueChange={(mode) => change.mutate({ id: r.id, mode })}>
-                    <SelectTrigger className="h-8 w-32" aria-label={`Chế độ của ${r.fullName}`}><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="h-8 w-32" aria-label={`Cách xếp lịch của ${r.fullName}`}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="FIXED">Cố định</SelectItem>
                       <SelectItem value="SHIFT">Theo ca</SelectItem>
@@ -268,14 +268,14 @@ export function WorkModePage() {
       setScheduleId(String(query.data.defaultScheduleId ?? ''));
     }
   }, [query.data]);
-  const save = useAction(() => api.put('/att/work-mode', { companyMode: mode, defaultScheduleId: scheduleId || null }), { refresh: '/att', success: 'Đã lưu chế độ làm việc. Lịch tự động sinh lại từ ngày mai.' });
+  const save = useAction(() => api.put('/att/work-mode', { companyMode: mode, defaultScheduleId: scheduleId || null }), { refresh: '/att', success: 'Đã lưu cách xếp lịch. Lịch tự động sinh lại từ ngày mai.' });
   return (
     <>
-    <PageHeader title="Chế độ làm việc" />
+    <PageHeader title="Cách xếp lịch" />
     <Panel>
       <div className="grid max-w-xl gap-3 sm:grid-cols-2">
         <label className="space-y-1.5">
-          <span className="font-medium">Chế độ của công ty</span>
+          <span className="font-medium">Cách xếp lịch của công ty</span>
           <Select value={mode} onValueChange={setMode}>
             <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>{toOptions(WORK_MODES).map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
@@ -289,7 +289,7 @@ export function WorkModePage() {
           </Select>
         </label>
       </div>
-      <p className="text-muted-foreground mt-2">Nhân viên chế độ Cố định được sinh lịch tự động theo lịch mẫu mặc định. {query.data ? null : <Dash />}</p>
+      <p className="text-muted-foreground mt-2">Nhân viên xếp lịch Cố định được sinh lịch tự động theo lịch mẫu mặc định. {query.data ? null : <Dash />}</p>
       <Button className="mt-3" disabled={save.isPending} onClick={() => save.mutate()}>Lưu</Button>
       {query.data?.companyMode === 'MIXED' ? <EmployeeModes modes={query.data.employeeModes} /> : null}
     </Panel>

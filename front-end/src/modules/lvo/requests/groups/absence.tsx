@@ -31,12 +31,16 @@ interface LeaveType {
   binding: Binding | null;
 }
 
+// Một kỳ thì giữ "trong tuần / trong tháng"; nhiều kỳ thì ghi rõ tuần từ ngày nào, tháng nào.
+const quotaPeriodLabel = (period: 'WEEK' | 'MONTH', start: string, several: boolean) =>
+  !several ? (period === 'WEEK' ? 'trong tuần' : 'trong tháng') : period === 'WEEK' ? `tuần từ ${start.slice(8, 10)}/${start.slice(5, 7)}` : `tháng ${start.slice(5, 7)}/${start.slice(0, 4)}`;
+
 interface Preview {
   total: number;
   available: number;
   afterLeave: number;
-  // Quỹ làm từ xa của tuần hoặc tháng chứa ngày đầu đơn; null khi không giới hạn.
-  remoteQuota: { period: 'WEEK' | 'MONTH'; used: number; max: number } | null;
+  // Quỹ làm từ xa của từng tuần hoặc tháng mà đơn chạm tới; null khi không giới hạn.
+  remoteQuota: { period: 'WEEK' | 'MONTH'; max: number; periods: { start: string; used: number }[] } | null;
   approvers: string[];
 }
 
@@ -137,11 +141,13 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
           {computed ? (
             <p className="bg-muted rounded-lg px-3 py-2 text-sm">
               Số ngày nghỉ: <b className="num">{fmtNumber(computed.total, 1)}</b>. Số dư phép sau khi nghỉ: <b className="num">{fmtNumber(computed.afterLeave, 1)}</b> ngày.
-              {computed.remoteQuota ? (
-                <span className="block">
-                  Làm từ xa {computed.remoteQuota.period === 'WEEK' ? 'trong tuần' : 'trong tháng'}: đã đăng ký <b className="num">{fmtNumber(computed.remoteQuota.used, 1)}</b>/<span className="num">{computed.remoteQuota.max}</span> ngày.
-                </span>
-              ) : null}
+              {computed.remoteQuota
+                ? computed.remoteQuota.periods.map((q) => (
+                    <span key={q.start} className="block">
+                      Làm từ xa {quotaPeriodLabel(computed.remoteQuota!.period, q.start, computed.remoteQuota!.periods.length > 1)}: đã đăng ký <b className="num">{fmtNumber(q.used, 1)}</b>/<span className="num">{computed.remoteQuota!.max}</span> ngày.
+                    </span>
+                  ))
+                : null}
               {autoApprove ? null : <span className="text-muted-foreground block">Người duyệt: {computed.approvers.join(', sau đó ')}</span>}
             </p>
           ) : null}

@@ -15,7 +15,7 @@ import type { BalanceService } from './balance.service.ts';
 import * as forms from '../models/leave-form.repo.ts';
 import * as repo from '../models/leave.repo.ts';
 import * as onsite from '../models/onsite.repo.ts';
-import { overQuota, periodEnd, periodStart, sessionsClash, usedInPeriod, type DaySession, type QuotaPeriod } from '../models/policy.ts';
+import { overQuota, periodEnd, periodStart, sessionsClash, usedByPeriod, type DaySession, type QuotaPeriod } from '../models/policy.ts';
 import type { LeaveRequest, LeaveType } from '../models/schema.ts';
 
 export interface LeaveInput {
@@ -135,17 +135,6 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       }
       return null;
     },
-    // Quỹ làm từ xa (chốt 25/12/2026); HR tạo hộ không áp.
-    async (c) => {
-      const quota = c.onBehalf ? null : await remoteQuotaOf(c.employeeId, c.type);
-      if (!quota) return null;
-      const over = overQuota(await remoteDays(c.employeeId, quota.period, c.fromDate, c.toDate), c.days, quota.max, quota.period);
-      if (!over) return null;
-      const used = String(over.used).replace('.', ',');
-      return violation('VALIDATION', quota.period === 'WEEK'
-        ? `Mỗi tuần được làm từ xa tối đa ${quota.max} ngày, tuần từ ${dm(over.start)} đã đăng ký ${used} ngày.`
-        : `Tháng ${over.start.slice(5, 7)}/${over.start.slice(0, 4)} được làm từ xa tối đa ${quota.max} ngày, đã đăng ký ${used} ngày.`);
-    },
     async (c) => {
       for (const d of c.days) if (await att.isDateClosed(d.date)) return violation('MSG-ATT-01', `Kỳ công chứa ngày ${dm(d.date)} đã chốt, không thể thay đổi.`);
       return null;
@@ -158,6 +147,17 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       }
       const trip = await onsite.activeForMember(c.employeeId, c.fromDate, c.toDate);
       return trip ? violation('MSG-LVO-03', `Ngày ${dm(c.fromDate > trip.fromDate ? c.fromDate : trip.fromDate)} đã có Onsite ${trip.code} đang chờ duyệt hoặc đã duyệt.`) : null;
+    },
+    // Quỹ làm từ xa (chốt 25/12/2026); HR tạo hộ không áp. Đặt sau kiểm tra trùng để đơn trùng ngày báo đúng MSG-LVO-03.
+    async (c) => {
+      const quota = c.onBehalf ? null : await remoteQuotaOf(c.employeeId, c.type);
+      if (!quota) return null;
+      const over = overQuota(await remoteDays(c.employeeId, quota.period, c.fromDate, c.toDate), c.days, quota.max, quota.period);
+      if (!over) return null;
+      const used = String(over.used).replace('.', ',');
+      return violation('VALIDATION', quota.period === 'WEEK'
+        ? `Mỗi tuần được làm từ xa tối đa ${quota.max} ngày, tuần từ ${dm(over.start)} đã đăng ký ${used} ngày.`
+        : `Tháng ${over.start.slice(5, 7)}/${over.start.slice(0, 4)} được làm từ xa tối đa ${quota.max} ngày, đã đăng ký ${used} ngày.`);
     },
     async (c) => {
       if (!c.type.deductAnnual) return null;
@@ -192,7 +192,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     const free = await balance.available(await balance.ensureBalance(employeeId, year));
     const workflowId = context.type.workflowId ?? (await defaultWorkflowId('leave'));
     const quota = await remoteQuotaOf(employeeId, context.type);
-    const remoteQuota = quota ? { ...quota, used: usedInPeriod(await remoteDays(employeeId, quota.period, input.fromDate, input.fromDate), quota.period, input.fromDate) } : null;
+    const remoteQuota = quota ? { ...quota, periods: usedByPeriod(await remoteDays(employeeId, quota.period, input.fromDate, input.toDate), context.days, quota.period) } : null;
     return { days: context.days, total: context.total, available: free, afterLeave: context.type.deductAnnual ? free - context.total : free, remoteQuota, approvers: await core.approverNames(workflowId, employeeId, undefined, { days: context.total }) };
   }
 

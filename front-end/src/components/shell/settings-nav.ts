@@ -26,7 +26,7 @@ export const SETTINGS_NAV: { label: string; items: SettingsLink[] }[] = [
       { label: 'Ca làm việc', to: '/cau-hinh/ca', access: [['att.setup', 'create']] },
       { label: 'Mẫu khung giờ', to: '/cau-hinh/khung-gio', access: [['att.setup', 'create']] },
       { label: 'Lịch mẫu', to: '/cau-hinh/lich-mau', access: [['att.setup', 'create']] },
-      { label: 'Chế độ làm việc', to: '/cau-hinh/che-do', access: [['att.setup', 'update']] },
+      { label: 'Cách xếp lịch', to: '/cau-hinh/cach-xep-lich', access: [['att.setup', 'update']] },
       { label: 'Lịch làm việc', to: '/cau-hinh/lich-lam-viec', access: [['att.calendar', 'update']] },
       { label: 'Thiết bị chấm công', to: '/cau-hinh/thiet-bi', access: [['att.device']] },
       { label: 'Tham số chấm công', to: '/cau-hinh/cham-cong', access: [['att.settings', 'update'], ['core.settings', 'update']] },

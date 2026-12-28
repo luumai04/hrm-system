@@ -58,6 +58,13 @@ export const windowOf = (s: ShiftTimes) => ({ from: toMin(s.startTime) - s.early
 export const sessionOf = (s: ShiftTimes) => (s.startTime < '12:00' ? 'AM' : 'PM');
 export const covers = (absence: Absence, s: ShiftTimes) => absence.session === 'ALL' || absence.session === sessionOf(s);
 
+// Đơn làm từ xa phải chấm công: chấm Online được khi lượt chấm rơi vào ca của buổi làm từ xa (lượt thuộc ca theo cửa sổ, BR-ATT-11).
+export function remoteAt(absences: Absence[], shifts: ShiftTimes[], minute: number) {
+  const remote = absences.filter((a) => a.remote && a.requirePunch);
+  if (remote.some((a) => a.session === 'ALL')) return true;
+  return shifts.some((s) => remote.some((a) => covers(a, s)) && minute >= windowOf(s).from && minute <= windowOf(s).to);
+}
+
 // BR-ATT-03: ca trong ngày không chồng giờ, tính cả cửa sổ chấm công. Trả về cặp ca vi phạm.
 export function findOverlap(shifts: ShiftTimes[]): [ShiftTimes, ShiftTimes] | null {
   const sorted = [...shifts].sort((a, b) => windowOf(a).from - windowOf(b).from);

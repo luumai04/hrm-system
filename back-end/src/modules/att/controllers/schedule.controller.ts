@@ -45,8 +45,7 @@ export function createScheduleController({ scheduleService }: { scheduleService:
       res.json(await scheduleService.bulkAssign(req.user, input, commit));
     },
     async setPunchMode(req, res) {
-      await scheduleService.setPunchMode(req.user, parse(punchModeSchema, req.body));
-      res.json({ ok: true });
+      res.json(await scheduleService.setPunchMode(req.user, parse(punchModeSchema, req.body)));
     },
     async bulkPunchMode(req, res) {
       res.json(await scheduleService.bulkPunchMode(req.user, parse(punchModeBulkSchema, req.body)));
@@ -55,8 +54,7 @@ export function createScheduleController({ scheduleService }: { scheduleService:
       res.json(await scheduleService.publish(req.user, parse(publishSchema, req.body)));
     },
     async editDay(req, res) {
-      await scheduleService.editDay(req.user, parse(cellSchema.extend({ reason }), req.body));
-      res.json({ ok: true });
+      res.json(await scheduleService.editDay(req.user, parse(cellSchema.extend({ reason, online: z.boolean().optional() }), req.body)));
     },
   });
 }

@@ -3,6 +3,10 @@ import { after, before, test } from 'node:test';
 import { findTypeByCode, findType, updateType } from '../src/modules/lvo/models/leave.repo.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { saveSetting } from '../src/shared/settings.ts';
+import { eq } from 'drizzle-orm';
+import { findUserByEmail } from '../src/modules/core/index.ts';
+import { db } from '../src/shared/db.ts';
+import { notifications } from '../src/shared/schema.ts';
 import { actorOf, boot, closeDb, expectCode, orgFixture, SYSTEM_HR } from './helpers.ts';
 
 // Chế độ làm việc Tại văn phòng / Từ xa / Hybrid (chủ dự án chốt 17/12/2026).
@@ -16,6 +20,7 @@ let wfh: number;
 let unpaid: number;
 
 const att = () => c.modules.att.services;
+const titlesOf = async (email: string) => (await db().select().from(notifications).where(eq(notifications.userId, (await findUserByEmail(email))!.id))).map((n) => n.title);
 const lvo = () => c.modules.lvo.services;
 
 const OFFICE = { lat: 21.0285, lng: 105.8542, accuracy: 20 };
@@ -233,7 +238,7 @@ test('quỹ làm từ xa của người Tại văn phòng tính theo tháng dư�
   await lvo().leaves.createDefault(actor, half('2026-12-02'));
   await expectCode('VALIDATION', () => lvo().leaves.createDefault(actor, wfhInput('2026-12-03')));
   await lvo().leaves.createDefault(actor, half('2026-12-03'));
-  assert.deepEqual((await lvo().leaves.preview(actor, half('2026-12-30'))).remoteQuota, { period: 'MONTH', used: 2, max: 2 });
+  assert.deepEqual((await lvo().leaves.preview(actor, half('2026-12-30'))).remoteQuota, { period: 'MONTH', max: 2, periods: [{ start: '2026-12-01', used: 2 }] });
   await expectCode('VALIDATION', () => lvo().leaves.createDefault(actor, half('2026-12-30')));
   assert.equal((await lvo().leaves.createDefault(actor, wfhInput('2027-01-04'))).status, 'PENDING');
   assert.equal((await lvo().leaves.createDefault(await hr(), wfhInput('2026-12-30'), { employeeId: office.id })).status, 'PENDING');
@@ -241,4 +246,51 @@ test('quỹ làm từ xa của người Tại văn phòng tính theo tháng dư�
   await lvo().leaves.createDefault(hybridActor, wfhInput('2026-12-07'));
   assert.equal((await lvo().leaves.createDefault(hybridActor, wfhInput('2026-12-08'))).status, 'PENDING');
   await saveSetting('att.office_max_days_month', 0);
+});
+
+test('gửi trùng ngày đơn WFH khi quỹ tuần đã đủ thì báo trùng đơn (MSG-LVO-03), không báo vượt quỹ', async () => {
+  await saveSetting('att.hybrid_max_days', 1);
+  setClock('2027-01-05 09:00:00');
+  const actor = await actorOf('hybrid@test.vn');
+  await lvo().leaves.createDefault(actor, wfhInput('2027-01-11'));
+  await expectCode('MSG-LVO-03', () => lvo().leaves.createDefault(actor, wfhInput('2027-01-11')));
+  await saveSetting('att.hybrid_max_days', 0);
+});
+
+test('đơn WFH nửa ngày: chỉ chấm Online trong cửa sổ ca của buổi đó, buổi còn lại phải ở công ty', async () => {
+  setClock('2027-01-05 09:00:00');
+  const row = await lvo().leaves.createDefault(await staff(), { ...wfhInput('2027-01-13'), firstSession: 'AM', lastSession: 'AM' });
+  await lvo().leaves.approve(await manager(), row.id);
+  setClock('2027-01-13 08:00:00');
+  assert.equal((await punch('staff@test.vn')).place, 'Online');
+  setClock('2027-01-13 13:00:00');
+  await expectCode('MSG-LVO-05', () => punch('staff@test.vn'));
+});
+
+test('đặt Online cho ngày đã có đơn WFH thì báo lại mã đơn (từng ô và hàng loạt)', async () => {
+  setClock('2027-01-05 09:00:00');
+  const row = await lvo().leaves.createDefault(await actorOf('office@test.vn'), wfhInput('2027-01-14'));
+  const single = await markOnline(office.id, '2027-01-14');
+  assert.equal(single.warnings.length, 1);
+  assert.match(single.warnings[0], new RegExp(row.code));
+  const bulk = await att().scheduleService.bulkPunchMode(await hr(), { from: '2027-01-14', to: '2027-01-15', weekdays: [], employeeIds: [office.id], departmentIds: [], online: true });
+  assert.equal(bulk.warnings.length, 1);
+  assert.equal((await markOnline(office.id, '2027-01-15', false)).warnings.length, 0);
+});
+
+test('xem trước đơn WFH qua hai tuần hiện quỹ của từng tuần', async () => {
+  await saveSetting('att.hybrid_max_days', 2);
+  setClock('2027-01-05 09:00:00');
+  const preview = await lvo().leaves.preview(await actorOf('hybrid@test.vn'), { ...wfhInput('2027-01-15'), toDate: '2027-01-19' });
+  assert.deepEqual(preview.remoteQuota, { period: 'WEEK', max: 2, periods: [{ start: '2027-01-11', used: 1 }, { start: '2027-01-18', used: 0 }] });
+  await saveSetting('att.hybrid_max_days', 0);
+});
+
+test('sửa ca ngày đã xuất bản kèm đổi hình thức chấm: lưu cả hai, nhân viên nhận một thông báo', async () => {
+  setClock('2027-01-05 09:00:00');
+  const [morning] = await att().scheduleService.effectiveShifts(hybrid.id, '2027-01-20');
+  const before = (await titlesOf('hybrid@test.vn')).length;
+  await att().scheduleService.editDay(await hr(), { employeeId: hybrid.id, date: '2027-01-20', shiftIds: [morning.id], reason: 'Họp khách hàng', online: true });
+  assert.equal((await titlesOf('hybrid@test.vn')).length, before + 1);
+  assert.ok((await att().scheduleService.matrix(await hr(), { from: '2027-01-20', to: '2027-01-20' })).online.includes(`${hybrid.id}:2027-01-20`));
 });

@@ -54,7 +54,7 @@ export const FUNCTIONS: FunctionDef[] = [
   F('alerts.settings', 'Ngưỡng cảnh báo quá tải', 'vu', { HR: 'ALL:vu' }),
 
   F('att.calendar', 'Working Calendar', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'ALL:v', EMP: 'ALL:v' }),
-  F('att.setup', 'Chế độ làm việc, ca mẫu, lịch mẫu', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'ALL:v' }),
+  F('att.setup', 'Cách xếp lịch, ca mẫu, lịch mẫu', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'ALL:v' }),
   F('att.assign', 'Phân ca, xuất bản lịch', 'vcu', { HR: 'ALL:vcu', MANAGER: 'TEAM:vcu' }),
   F('att.schedule', 'Xem lịch làm việc', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v', EMP: 'SELF:v' }),
   F('att.shift_change', 'Yêu cầu đổi ca', 'vca', { BOARD: 'ALL:va', HR: 'ALL:v', MANAGER: 'TEAM:vca', EMP: 'SELF:vc' }),

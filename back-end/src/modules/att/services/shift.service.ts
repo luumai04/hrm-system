@@ -111,12 +111,12 @@ export function createShiftService() {
     const before = await workModeView();
     await saveSetting('att.work_mode', input.companyMode);
     await saveSetting('att.default_schedule', input.defaultScheduleId);
-    await audit(actor, 'Đổi chế độ làm việc', 'att.setup', null, before, input);
+    await audit(actor, 'Đổi cách xếp lịch', 'att.setup', null, before, input);
   }
 
   async function setEmployeeMode(actor: Actor, employeeId: number, mode: WorkMode) {
     await repo.setEmployeeMode(employeeId, mode);
-    await audit(actor, 'Gán chế độ làm việc', 'att.setup', employeeId, null, mode);
+    await audit(actor, 'Gán cách xếp lịch', 'att.setup', employeeId, null, mode);
   }
 
   return {
