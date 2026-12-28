@@ -53,7 +53,8 @@ export const approvedOtMinutes = (employeeIds: number[], from: string, to: strin
 
 const employeeColumns = { employeeCode: employees.code, employeeName: employees.fullName };
 
-export const listOt = (scope: SQL | undefined, from: string, to: string, status?: RequestStatus) =>
+// Bỏ trống to thì lấy cả đơn đặt trước cho các ngày sau này.
+export const listOt = (scope: SQL | undefined, from: string, to?: string, status?: RequestStatus) =>
   db()
     .select({
       request: attOtRequests,
@@ -62,7 +63,7 @@ export const listOt = (scope: SQL | undefined, from: string, to: string, status?
     })
     .from(attOtRequests)
     .innerJoin(employees, eq(employees.id, attOtRequests.employeeId))
-    .where(and(scope, between(attOtRequests.date, from, to), status ? eq(attOtRequests.status, status) : undefined))
+    .where(and(scope, gte(attOtRequests.date, from), to ? lte(attOtRequests.date, to) : undefined, status ? eq(attOtRequests.status, status) : undefined))
     .orderBy(desc(attOtRequests.date), desc(attOtRequests.id));
 
 export const pendingOtFor = (employeeIds: number[] | null) =>
@@ -117,13 +118,13 @@ export const adjustmentsOfDay = (employeeId: number, date: string) =>
     .innerJoin(attShifts, eq(attShifts.id, attAdjustments.shiftId))
     .where(and(eq(attAdjustments.employeeId, employeeId), eq(attAdjustments.date, date)))
     .orderBy(desc(attAdjustments.id));
-export const listAdjustments = (scope: SQL | undefined, from: string, to: string, status?: RequestStatus) =>
+export const listAdjustments = (scope: SQL | undefined, from: string, to?: string, status?: RequestStatus) =>
   db()
     .select({ request: attAdjustments, ...employeeColumns, shiftCode: attShifts.code })
     .from(attAdjustments)
     .innerJoin(employees, eq(employees.id, attAdjustments.employeeId))
     .innerJoin(attShifts, eq(attShifts.id, attAdjustments.shiftId))
-    .where(and(scope, between(attAdjustments.date, from, to), status ? eq(attAdjustments.status, status) : undefined))
+    .where(and(scope, gte(attAdjustments.date, from), to ? lte(attAdjustments.date, to) : undefined, status ? eq(attAdjustments.status, status) : undefined))
     .orderBy(desc(attAdjustments.date), desc(attAdjustments.id));
 export const pendingAdjustmentsFor = (employeeIds: number[] | null) =>
   db()

@@ -4,7 +4,7 @@ import { personalSchema } from '../src/modules/core/models/employee.validation.t
 import { findTypeByCode } from '../src/modules/lvo/models/leave.repo.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { parse } from '../src/shared/http.ts';
-import { actorOf, boot, closeDb, orgFixture, sendResignation, sendOt, sendOnsite } from './helpers.ts';
+import { actorOf, boot, closeDb, orgFixture, sendAdjustment, sendLateEarly, sendResignation, sendOt, sendOnsite } from './helpers.ts';
 
 // Màn Đơn từ đọc một danh sách từ LVO, gom theo 3 nhóm đơn (chốt 17/12/2026).
 let c: Awaited<ReturnType<typeof boot>>;
@@ -70,5 +70,21 @@ test('khoảng ngày: đơn nghỉ quá 365 ngày và OT quá 120 ngày không c
   assert.equal(kinds.includes('leave'), false);
   assert.equal(kinds.includes('ot'), false);
   assert.equal(kinds.includes('resignation'), true);
+  setClock('2026-12-14 09:00:00');
+});
+
+test('sang năm mới: đơn sửa công cuối năm cũ còn chờ duyệt và đơn đặt trước cho năm sau đều còn trong danh sách', async () => {
+  setClock('2026-12-30 09:00:00');
+  const [shift] = await c.modules.att.api.effectiveShifts(f.staff.id, '2026-12-29');
+  await sendAdjustment(c, await staff(), { date: '2026-12-29', shiftId: shift.id, kind: 'IN', checkIn: '08:00', reason: 'Quên chấm' });
+  await sendLateEarly(c, await staff(), { date: '2026-12-31', shiftId: shift.id, kind: 'EARLY', minutes: 20, reason: 'Về quê' });
+  await sendLateEarly(c, await staff(), { date: '2027-01-04', shiftId: shift.id, kind: 'LATE', minutes: 20, reason: 'Kẹt xe' });
+  const expected = ['2026-12-29', '2026-12-31', '2027-01-04'];
+  const dates = async (email: string) => (await listOf(email)).filter((i) => i.kind === 'adjustment' || i.kind === 'late-early').flatMap((i) => i.dates).sort();
+  for (const now of ['2026-12-30 10:00:00', '2027-01-02 09:00:00']) {
+    setClock(now);
+    assert.deepEqual(await dates('staff@test.vn'), expected, now);
+    assert.deepEqual(await dates('manager@test.vn'), expected, now);
+  }
   setClock('2026-12-14 09:00:00');
 });

@@ -247,3 +247,27 @@ test('Đơn OT, điều chỉnh công: HR thêm trường vào form loại đơn
     assert.equal((await call(path, { cookie: staffCookie, body: { requestTypeId, ...answers } })).status, 422, root);
   }
 });
+
+test('Ngày không có thật hoặc ký tự lạ trên đường dẫn: báo 422 có lời nhắn, không phải lỗi hệ thống', async () => {
+  const cookie = await loginAs('hr@test.vn', 'Test@123');
+  for (const range of ['from=2026-13-45&to=2026-99-99', 'from=2026-02-31&to=2026-03-01', 'from=abc&to=2026-03-01']) {
+    for (const path of ['/att/schedule', '/att/punches', '/att/adjustments', '/att/timesheet/matrix', '/att/report/period', '/reports/workforce', '/lvo/leave', '/lvo/absence-calendar', '/rec/candidates', '/rec/interviews']) {
+      const response = await call(`${path}?${range}`, { cookie });
+      assert.deepEqual([response.status, response.body?.error.message], [422, 'Ngày không hợp lệ.'], `${path}?${range}`);
+    }
+  }
+  for (const path of ['/employees', '/employees/pick', '/lvo/locations', '/rec/candidates']) assert.equal((await call(`${path}?q=%00`, { cookie })).status, 422, path);
+  assert.equal((await call('/att/schedule?from=2028-02-29&to=2028-02-29', { cookie })).status, 200);
+});
+
+test('Tải ảnh, logo, file chấm công mà không kèm file: báo 422 nhắc chọn file', async () => {
+  const cookie = await loginAs('hr@test.vn', 'Test@123');
+  const staff = await actorOf('staff@test.vn');
+  // Chỉ nhập được file khi công ty dùng máy chấm công.
+  await saveSetting('core.attendance_mode', 'DEVICE');
+  for (const path of ['/org/company/logo', `/employees/${staff.employeeId}/avatar`, '/att/imports']) {
+    const response = await call(path, { method: 'POST', cookie });
+    assert.deepEqual([response.status, response.body?.error.message], [422, 'Vui lòng chọn file.'], path);
+  }
+  await saveSetting('core.attendance_mode', 'SYSTEM');
+});

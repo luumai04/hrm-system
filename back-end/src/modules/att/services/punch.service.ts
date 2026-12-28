@@ -134,8 +134,9 @@ export function createPunchService({ core, absence, location, periods, processin
     if (!deviceSourcesOn(setting('core.attendance_mode'))) fail('VALIDATION', 'Công ty đang chấm công trên hệ thống nên không nhập file chấm công.');
   };
 
-  async function previewImport(actor: Actor, file: UploadedFile) {
+  async function previewImport(actor: Actor, file: UploadedFile | undefined) {
     assertFileImport();
+    if (!file) return fail('FILE', 'Vui lòng chọn file.');
     if (!/\.(xlsx|csv)$/i.test(file.originalname) || file.size > MAX_MB * 1024 * 1024) fail('FILE', `File phải là .xlsx hoặc .csv, tối đa ${MAX_MB} MB.`);
     const rows = await parseRows({ buffer: file.buffer, name: file.originalname });
     const errors = rows.filter((r) => r.error);

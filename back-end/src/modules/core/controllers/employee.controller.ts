@@ -94,12 +94,12 @@ export function createEmployeeController({ employees, imports }: { employees: Em
       res.json(await employees.changeStatus(req.user, idParam(req), parse(statusChangeSchema, req.body)));
     },
     async updateAvatar(req, res) {
-      checkFiles([req.file!], { types: ['image/jpeg', 'image/png'], maxMb: 2 });
+      checkFiles([req.file], { types: ['image/jpeg', 'image/png'], maxMb: 2 });
       res.json(await employees.updateAvatar(req.user, idParam(req), req.file!));
     },
     async updateMyAvatar(req, res) {
       if (!req.file) fail('FILE', 'Hãy chọn một ảnh JPG hoặc PNG.');
-      checkFiles([req.file!], { types: ['image/jpeg', 'image/png'], maxMb: 2 });
+      checkFiles([req.file], { types: ['image/jpeg', 'image/png'], maxMb: 2 });
       res.json(await employees.updateMyAvatar(req.user, req.file!));
     },
     async history(req, res) {

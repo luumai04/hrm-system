@@ -36,7 +36,7 @@ export function createOrgController({ org }: { org: ReturnType<typeof createOrgS
       res.json(await org.updateCompany(req.user, parse(companySchema, req.body)));
     },
     async updateLogo(req, res) {
-      checkFiles([req.file!], { types: ['image/jpeg', 'image/png', 'image/svg+xml'], maxMb: 1 });
+      checkFiles([req.file], { types: ['image/jpeg', 'image/png', 'image/svg+xml'], maxMb: 1 });
       res.json(await org.updateLogo(req.user, req.file!));
     },
 

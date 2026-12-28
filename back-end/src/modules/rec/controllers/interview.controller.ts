@@ -60,7 +60,7 @@ export function createInterviewController({ interviews, scorecards }: { intervie
     },
     async list(req, res) {
       const q = queryOf(req);
-      res.json(await interviews.list(req.user, q.from ?? today(), q.to ?? addDays(today(), 14)));
+      res.json(await interviews.list(req.user, q.from || today(), q.to || addDays(today(), 14)));
     },
     async update(req, res) {
       res.json(await interviews.update(req.user, idParam(req), parse(interviewSchema, req.body)));

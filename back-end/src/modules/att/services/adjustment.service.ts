@@ -153,7 +153,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     });
   }
 
-  const list = async (actor: Actor, from: string, to: string, status?: RequestStatus) =>
+  const list = async (actor: Actor, from: string, to?: string, status?: RequestStatus) =>
     repo.listAdjustments(await scopeWhere(actor, 'att.adjustment', attAdjustments.employeeId), from, to, status);
 
   async function history(actor: Actor, employeeId: number, date: string) {

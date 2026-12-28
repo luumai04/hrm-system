@@ -8,12 +8,12 @@ export function createAttendanceRequests(lists: AttApi['requestLists']): Request
   return {
     group: 'ATTENDANCE',
     async list(actor) {
-      const year = today().slice(0, 4);
-      const [from, to] = [`${year}-01-01`, `${year}-12-31`];
-      const adjustments = has(actor, 'att.adjustment') ? await lists.adjustments(actor, from, to) : [];
+      // Như đơn nghỉ: 365 ngày gần nhất và mọi đơn đặt trước, để đơn cuối năm không mất khi sang năm mới.
+      const from = addDays(today(), -365);
+      const adjustments = has(actor, 'att.adjustment') ? await lists.adjustments(actor, from) : [];
       const changes = has(actor, 'att.shift_change') ? await lists.shiftChanges(actor) : [];
-      const ot = has(actor, 'att.ot') ? await lists.ot(actor, addDays(today(), -120), addDays(today(), 90)) : [];
-      const lateEarly = has(actor, 'att.late_early') ? await lists.lateEarly(actor, from, to) : [];
+      const ot = has(actor, 'att.ot') ? await lists.ot(actor, addDays(today(), -120)) : [];
+      const lateEarly = has(actor, 'att.late_early') ? await lists.lateEarly(actor, from) : [];
       return [
         ...adjustments.map(({ request: r, employeeName, shiftCode }) =>
           requestRow('adjustment', r, {

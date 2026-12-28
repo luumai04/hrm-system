@@ -1,4 +1,4 @@
-import { and, asc, between, count, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, asc, between, count, desc, eq, gte, inArray, lte, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import { employees, type Decision, type RequestStatus } from '../../core/models/schema.ts';
@@ -21,9 +21,10 @@ export async function insert(values: Omit<typeof attLateEarly.$inferInsert, 'id'
   return row;
 }
 
-export const list = (scope: SQL | undefined, from: string, to: string, status?: RequestStatus) =>
+// Bỏ trống to thì lấy cả đơn đặt trước cho các ngày sau này.
+export const list = (scope: SQL | undefined, from: string, to?: string, status?: RequestStatus) =>
   view()
-    .where(and(scope, between(attLateEarly.date, from, to), status ? eq(attLateEarly.status, status) : undefined))
+    .where(and(scope, gte(attLateEarly.date, from), to ? lte(attLateEarly.date, to) : undefined, status ? eq(attLateEarly.status, status) : undefined))
     .orderBy(desc(attLateEarly.date), desc(attLateEarly.id));
 export const pendingFor = (employeeIds: number[] | null) =>
   view()

@@ -10,5 +10,5 @@ export const workTypeOf = (query: Query): WorkType | undefined => (query.workTyp
 // Không gửi from, to thì lấy kỳ công hiện tại.
 export function rangeFrom(query: Query) {
   const { start, end } = periodRange(today(), setting('att.period_start'));
-  return { from: query.from ?? start, to: query.to ?? end };
+  return { from: query.from || start, to: query.to || end };
 }

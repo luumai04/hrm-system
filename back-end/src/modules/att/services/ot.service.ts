@@ -167,7 +167,7 @@ export function createOtService({ core, calendar, periods, processing, notifier 
     return create(actor, { requestTypeId, answers: await answersFromParams(requestTypeId, input) });
   }
 
-  const list = async (actor: Actor, from: string, to: string, status?: RequestStatus) =>
+  const list = async (actor: Actor, from: string, to?: string, status?: RequestStatus) =>
     repo.listOt(await scopeWhere(actor, 'att.ot', attOtRequests.employeeId), from, to, status);
 
   async function cancelAfterResignation(employeeId: number, resignDate: string) {

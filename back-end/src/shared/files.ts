@@ -35,9 +35,10 @@ export const upload = multer({ storage: multer.memoryStorage(), limits: { fileSi
 
 export const ATTACHMENT: FileRule = { types: ['image/jpeg', 'image/png', 'application/pdf'], maxMb: 5, maxFiles: 3 };
 
-export function checkFiles(list: UploadedFile[], rule: FileRule, message?: string) {
+export function checkFiles(list: (UploadedFile | undefined)[], rule: FileRule, message?: string) {
   if (rule.maxFiles && list.length > rule.maxFiles) fail('FILE', `Tối đa ${rule.maxFiles} file.`);
   for (const file of list) {
+    if (!file) return fail('FILE', 'Vui lòng chọn file.');
     if (!rule.types.includes(file.mimetype) || file.size > rule.maxMb * 1024 * 1024) {
       fail('FILE', message ?? `File phải đúng định dạng cho phép và không quá ${rule.maxMb} MB.`);
     }

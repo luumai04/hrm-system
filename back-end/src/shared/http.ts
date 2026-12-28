@@ -10,7 +10,13 @@ export function parse<T extends z.ZodType>(schema: T, data: unknown): z.output<T
 }
 
 export type Query = Record<string, string | undefined>;
-export const queryOf = (req: Request) => req.query as Query;
+// Kiểm chung mọi tham số trên đường dẫn: ký tự NUL và ngày không có thật làm PostgreSQL báo lỗi hệ thống.
+export function queryOf(req: Request) {
+  const query = req.query as Query;
+  for (const value of Object.values(query)) if (typeof value === 'string' && value.includes('\0')) fail('VALIDATION', 'Từ khóa có ký tự không hợp lệ.');
+  for (const key of ['from', 'to']) if (query[key]) parse(dateStr, query[key]);
+  return query;
+}
 
 export function pageOf(query: Query, defaultSize = 20) {
   const page = Math.max(1, Number(query.page) || 1);
@@ -19,7 +25,11 @@ export function pageOf(query: Query, defaultSize = 20) {
 }
 
 export const id = z.coerce.number().int().positive();
-export const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày không hợp lệ.');
+const isRealDate = (value: string) => {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+};
+export const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày không hợp lệ.').refine(isRealDate, 'Ngày không hợp lệ.');
 export const timeStr = z.string().regex(/^\d{2}:\d{2}$/, 'Giờ không hợp lệ.');
 // Nội dung trao đổi khi duyệt đơn: yêu cầu bổ sung, bổ sung thông tin.
 export const noteSchema = z.object({ note: z.string().trim().min(1, 'Vui lòng nhập nội dung.').max(1000, 'Nội dung tối đa 1000 ký tự.') });

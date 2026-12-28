@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { FormDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
-import { DataBlock, Dash, KeyValues, PageHeader, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
+import { DataBlock, Dash, EmptyBlock, KeyValues, PageHeader, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -361,5 +361,11 @@ export function EmployeeDetailPage() {
 
 export function MyProfilePage() {
   const { me } = useAuth();
-  return me?.employeeId ? <EmployeeView id={me.employeeId} own /> : null;
+  if (me?.employeeId) return <EmployeeView id={me.employeeId} own />;
+  return (
+    <>
+      <PageHeader title="Hồ sơ của tôi" />
+      <EmptyBlock>Tài khoản này không gắn với nhân viên nên không có hồ sơ cá nhân.</EmptyBlock>
+    </>
+  );
 }

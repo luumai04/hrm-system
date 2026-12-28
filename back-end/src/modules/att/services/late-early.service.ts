@@ -108,7 +108,7 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
     });
   }
 
-  const list = async (actor: Actor, from: string, to: string, status?: RequestStatus) => repo.list(await scopeWhere(actor, 'att.late_early', attLateEarly.employeeId), from, to, status);
+  const list = async (actor: Actor, from: string, to?: string, status?: RequestStatus) => repo.list(await scopeWhere(actor, 'att.late_early', attLateEarly.employeeId), from, to, status);
 
   async function cancelAfterResignation(employeeId: number, resignDate: string) {
     for (const r of await repo.openOf(employeeId)) if (r.status === 'PENDING' || r.date > resignDate) await flow.cancelForResignation(r);

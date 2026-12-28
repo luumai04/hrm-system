@@ -32,7 +32,7 @@ export function createPunchController({ punchService, timesheet }: { punchServic
       res.json(await punchService.listImports());
     },
     async previewImport(req, res) {
-      res.status(201).json(await punchService.previewImport(req.user, req.file!));
+      res.status(201).json(await punchService.previewImport(req.user, req.file));
     },
     async confirmImport(req, res) {
       res.json(await punchService.confirmImport(req.user, idParam(req)));
