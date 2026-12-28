@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '@i18n';
 import { LoadingRows } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,15 +22,15 @@ export function RescoreDialog({ jobId, open, onClose }: { jobId: number; open: b
   const [skipped, setSkipped] = useState<number[]>([]);
   const rows = data?.rows.filter((r) => r.stale && r.score !== null);
   const picked = (rows ?? []).filter((r) => !skipped.includes(r.applicationId)).map((r) => r.applicationId);
-  const run = useAction(() => api.post(`/aie/jobs/${jobId}/run`, { applicationIds: picked }), { refresh: ['/aie', '/rec'], success: 'Đã đưa hồ sơ vào hàng đợi phân tích.', onDone: onClose });
+  const run = useAction(() => api.post(`/aie/jobs/${jobId}/run`, { applicationIds: picked }), { refresh: ['/aie', '/rec'], success: t('Đã đưa hồ sơ vào hàng đợi phân tích.'), onDone: onClose });
   // Chưa có hồ sơ nào được chấm bằng bộ cũ thì không có gì để hỏi.
   if (rows && !rows.length) return null;
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Chấm lại theo bộ tiêu chí mới</DialogTitle>
-          <DialogDescription>Các hồ sơ này đang có điểm theo bộ tiêu chí cũ. Chấm lại thì kết quả cũ, kể cả phần HR đã điều chỉnh, chuyển thành lịch sử.</DialogDescription>
+          <DialogTitle>{t('Chấm lại theo bộ tiêu chí mới')}</DialogTitle>
+          <DialogDescription>{t('Các hồ sơ này đang có điểm theo bộ tiêu chí cũ. Chấm lại thì kết quả cũ, kể cả phần HR đã điều chỉnh, chuyển thành lịch sử.')}</DialogDescription>
         </DialogHeader>
         {!rows ? (
           <LoadingRows rows={3} />
@@ -51,8 +52,8 @@ export function RescoreDialog({ jobId, open, onClose }: { jobId: number; open: b
           </ul>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Để sau</Button>
-          <Button disabled={!picked.length || run.isPending} onClick={() => run.mutate()}>Chấm lại {picked.length} hồ sơ</Button>
+          <Button variant="outline" onClick={onClose}>{t('Để sau')}</Button>
+          <Button disabled={!picked.length || run.isPending} onClick={() => run.mutate()}>{t('Chấm lại {n} hồ sơ', { n: picked.length })}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

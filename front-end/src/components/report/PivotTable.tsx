@@ -1,3 +1,4 @@
+import { t } from '@i18n';
 import { fmtNumber } from '@/lib/format';
 import type { Dimension, Measure, PivotResult } from './pivot';
 
@@ -32,7 +33,7 @@ export function PivotTable<F>({ result, rowDim, colDim, measure }: Props<F>) {
               </th>
             ))}
             <th scope="col" className={head}>
-              {colDim ? 'Tổng' : measure.label}
+              {colDim ? t('Tổng') : measure.label}
             </th>
           </tr>
         </thead>
@@ -54,7 +55,7 @@ export function PivotTable<F>({ result, rowDim, colDim, measure }: Props<F>) {
         <tfoot className="bg-card sticky bottom-0 z-20">
           <tr className="font-semibold">
             <th scope="row" className="bg-card sticky left-0 z-10 p-2 text-left">
-              Tổng
+              {t('Tổng')}
             </th>
             {colKeys.map((c) => (
               <td key={c} className="num p-2 text-right whitespace-nowrap">
@@ -73,7 +74,7 @@ export function PivotTable<F>({ result, rowDim, colDim, measure }: Props<F>) {
 export function pivotRows<F>({ result, rowDim, colDim, measure }: Props<F>) {
   const { rowKeys, colKeys, value } = result;
   const label = `${measure.label}${measure.unit ? ` (${measure.unit})` : ''}`;
-  const header = [colDim ? `${rowDim.label} \\ ${colDim.label}` : rowDim.label, ...colKeys.map((c) => nameOf(colDim!, c)), colDim ? 'Tổng' : label];
-  const rows = [...rowKeys.map((r) => [nameOf(rowDim, r), ...colKeys.map((c) => value([r], [c])), value([r], null)]), ['Tổng', ...colKeys.map((c) => value(null, [c])), value(null, null)]];
+  const header = [colDim ? `${rowDim.label} \\ ${colDim.label}` : rowDim.label, ...colKeys.map((c) => nameOf(colDim!, c)), colDim ? t('Tổng') : label];
+  const rows = [...rowKeys.map((r) => [nameOf(rowDim, r), ...colKeys.map((c) => value([r], [c])), value([r], null)]), [t('Tổng'), ...colKeys.map((c) => value(null, [c])), value(null, null)]];
   return { header, rows };
 }

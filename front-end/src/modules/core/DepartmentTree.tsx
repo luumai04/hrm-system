@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { t } from '@i18n';
 import { cn } from '@/lib/utils';
 import { pathTo } from './OrgChart';
 import type { DepartmentNode } from './OrgPage';
@@ -11,7 +12,7 @@ function Row({ node, depth, value, expanded, onToggle, onChange }: { node: Depar
     <li>
       <div className={cn('flex min-h-8 items-center rounded-md pr-2 transition-colors duration-150', active ? 'bg-primary-soft text-primary font-medium' : 'hover:bg-muted')} style={{ paddingLeft: depth * 14 }}>
         {node.children.length ? (
-          <button type="button" aria-label={`${open ? 'Thu gọn' : 'Mở'} ${node.name}`} aria-expanded={open} onClick={() => onToggle(node.id)} className="text-muted-foreground hover:text-foreground flex size-7 flex-none items-center justify-center">
+          <button type="button" aria-label={`${open ? t('Thu gọn') : t('Mở')} ${node.name}`} aria-expanded={open} onClick={() => onToggle(node.id)} className="text-muted-foreground hover:text-foreground flex size-7 flex-none items-center justify-center">
             <ChevronRight aria-hidden className={cn('size-4 transition-transform duration-200', open && 'rotate-90')} />
           </button>
         ) : (
@@ -49,9 +50,9 @@ export function DepartmentTree({ tree, value, onChange }: { tree: DepartmentNode
       return next;
     });
   return (
-    <nav aria-label="Lọc theo phòng ban">
+    <nav aria-label={t('Lọc theo phòng ban')}>
       <button type="button" aria-pressed={!value} onClick={() => onChange('')} className={cn('flex min-h-8 w-full items-center rounded-md px-2 text-left transition-colors duration-150', !value ? 'bg-primary-soft text-primary font-medium' : 'hover:bg-muted')}>
-        Tất cả phòng ban
+        {t('Tất cả phòng ban')}
       </button>
       <ul className="mt-1">
         {tree.map((node) => (

@@ -1,6 +1,7 @@
 import { Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { t } from '@i18n';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { useRemoveDialog } from '@/components/data/form';
 import { DataTable, RowActions } from '@/components/data/table';
@@ -52,32 +53,32 @@ function LocationDialog({ draft, onClose }: { draft: Draft; onClose: () => void 
     onDone: (rows: typeof results) => {
       setResults(rows);
       if (rows[0]) place(rows[0].lat, rows[0].lng);
-      else toast.info('Không tìm thấy địa chỉ. Hãy bấm trên bản đồ để đặt ghim.');
+      else toast.info(t('Không tìm thấy địa chỉ. Hãy bấm trên bản đồ để đặt ghim.'));
     },
   });
-  const save = useAction(() => (value.id ? api.put(`/lvo/locations/${value.id}`, value) : api.post('/lvo/locations', value)), { refresh: '/lvo/locations', success: 'Đã lưu địa điểm.', onDone: onClose });
+  const save = useAction(() => (value.id ? api.put(`/lvo/locations/${value.id}`, value) : api.post('/lvo/locations', value)), { refresh: '/lvo/locations', success: t('Đã lưu địa điểm.'), onDone: onClose });
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{value.id ? 'Sửa địa điểm' : 'Thêm địa điểm'}</DialogTitle>
-          <DialogDescription className="sr-only">Nhập địa chỉ rồi tìm, kéo ghim hoặc bấm bản đồ để chỉnh, sau đó xác nhận vị trí.</DialogDescription>
+          <DialogTitle>{value.id ? t('Sửa địa điểm') : t('Thêm địa điểm')}</DialogTitle>
+          <DialogDescription className="sr-only">{t('Nhập địa chỉ rồi tìm, kéo ghim hoặc bấm bản đồ để chỉnh, sau đó xác nhận vị trí.')}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
           <div className="space-y-1.5">
-            <Label htmlFor="loc-name">Tên địa điểm</Label>
+            <Label htmlFor="loc-name">{t('Tên địa điểm')}</Label>
             <Input id="loc-name" value={value.name} onChange={(e) => set({ name: e.target.value })} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="loc-radius">Bán kính (m)</Label>
+            <Label htmlFor="loc-radius">{t('Bán kính (m)')}</Label>
             <Input id="loc-radius" type="number" value={value.radius} onChange={(e) => { set({ radius: Number(e.target.value) }); setConfirmed(false); }} />
           </div>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="loc-address">Địa chỉ</Label>
+          <Label htmlFor="loc-address">{t('Địa chỉ')}</Label>
           <div className="flex gap-2">
             <Input id="loc-address" value={value.address} onChange={(e) => set({ address: e.target.value })} />
-            <Button type="button" variant="outline" disabled={!value.address || search.isPending} onClick={() => search.mutate()}><Search />Tìm</Button>
+            <Button type="button" variant="outline" disabled={!value.address || search.isPending} onClick={() => search.mutate()}><Search />{t('Tìm')}</Button>
           </div>
         </div>
         {results.length > 1 ? (
@@ -90,20 +91,20 @@ function LocationDialog({ draft, onClose }: { draft: Draft; onClose: () => void 
           </ul>
         ) : null}
         <LocationMap lat={value.lat} lng={value.lng} radius={value.radius} onPlace={place} />
-        <p className="num text-muted-foreground text-xs">Tọa độ: {value.lat.toFixed(6)}, {value.lng.toFixed(6)}</p>
+        <p className="num text-muted-foreground text-xs">{t('Tọa độ: {lat}, {lng}', { lat: value.lat.toFixed(6), lng: value.lng.toFixed(6) })}</p>
         {actsAsHr ? (
           <label className="flex items-center gap-2">
             <Checkbox checked={value.forAttendance} onCheckedChange={(on) => set({ forAttendance: Boolean(on) })} />
-            Dùng để chấm công hằng ngày (văn phòng, công trường)
+            {t('Dùng để chấm công hằng ngày (văn phòng, công trường)')}
           </label>
         ) : null}
         <label className="flex items-center gap-2">
           <Checkbox checked={confirmed} onCheckedChange={(on) => setConfirmed(Boolean(on))} />
-          Xác nhận vị trí trên bản đồ là đúng
+          {t('Xác nhận vị trí trên bản đồ là đúng')}
         </label>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Hủy</Button>
-          <Button disabled={!confirmed || save.isPending} onClick={() => save.mutate()}>Lưu địa điểm</Button>
+          <Button variant="outline" onClick={onClose}>{t('Hủy')}</Button>
+          <Button disabled={!confirmed || save.isPending} onClick={() => save.mutate()}>{t('Lưu địa điểm')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -114,31 +115,31 @@ export default function LocationsPage() {
   const [editing, setEditing] = useState<Draft | null>(null);
   const query = useFetch<LocationRow[]>('/lvo/locations');
   const toggle = useAction((r: LocationRow) => api.post(`/lvo/locations/${r.id}/status`, { status: r.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }), { refresh: '/lvo/locations' });
-  const removing = useRemoveDialog<LocationRow>({ noun: 'địa điểm', name: (r) => r.name, path: (r) => `/lvo/locations/${r.id}`, refresh: '/lvo/locations' });
+  const removing = useRemoveDialog<LocationRow>({ noun: t('địa điểm'), name: (r) => r.name, path: (r) => `/lvo/locations/${r.id}`, refresh: '/lvo/locations' });
   return (
     <>
-      <PageHeader title="Địa điểm làm việc" actions={<Button onClick={() => setEditing({ name: '', address: '', radius: 200, forAttendance: false, ...HANOI })}><Plus />Thêm địa điểm</Button>} />
+      <PageHeader title={t('Địa điểm làm việc')} actions={<Button onClick={() => setEditing({ name: '', address: '', radius: 200, forAttendance: false, ...HANOI })}><Plus />{t('Thêm địa điểm')}</Button>} />
       <Panel>
         <DataBlock query={query}>
           {(rows) => (
             <DataTable
               rows={rows}
               rowKey={(r) => r.id}
-              empty="Chưa có địa điểm nào."
+              empty={t('Chưa có địa điểm nào.')}
               columns={[
-                { header: 'Tên', cell: (r) => r.name, primary: true },
-                { header: 'Địa chỉ', wrap: true, cell: (r) => r.address },
-                { header: 'Bán kính', cell: (r) => `${r.radius} m`, align: 'right' },
-                { header: 'Chấm công hằng ngày', cell: (r) => (r.forAttendance ? 'Có' : <Dash />) },
-                { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} label={r.status === 'ACTIVE' ? 'Hoạt động' : undefined} /> },
+                { header: t('Tên'), cell: (r) => r.name, primary: true },
+                { header: t('Địa chỉ'), wrap: true, cell: (r) => r.address },
+                { header: t('Bán kính'), cell: (r) => `${r.radius} m`, align: 'right' },
+                { header: t('Chấm công hằng ngày'), cell: (r) => (r.forAttendance ? t('Có') : <Dash />) },
+                { header: t('Trạng thái'), cell: (r) => <StatusBadge code={r.status} label={r.status === 'ACTIVE' ? t('Hoạt động') : undefined} /> },
               ]}
               actions={(r) => (
                 <RowActions
                   label={r.name}
                   items={[
-                    { label: 'Sửa', onSelect: () => setEditing(r) },
-                    { label: r.status === 'ACTIVE' ? 'Ngừng sử dụng' : 'Dùng lại', onSelect: () => toggle.mutate(r) },
-                    { label: 'Xóa', danger: true, onSelect: () => removing.ask(r) },
+                    { label: t('Sửa'), onSelect: () => setEditing(r) },
+                    { label: r.status === 'ACTIVE' ? t('Ngừng sử dụng') : t('Dùng lại'), onSelect: () => toggle.mutate(r) },
+                    { label: t('Xóa'), danger: true, onSelect: () => removing.ask(r) },
                   ]}
                 />
               )}

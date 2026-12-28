@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '@i18n';
 import { DataBlock, Dash, PageHeader, Panel } from '@/components/data/page';
 import { DataTable, Pager } from '@/components/data/table';
 import { Input } from '@/components/ui/input';
@@ -21,8 +22,8 @@ export function AuditPage() {
   const query = useFetch<{ rows: AuditRow[]; total: number }>('/audit', { q, page });
   return (
     <>
-      <PageHeader title="Nhật ký thao tác" />
-      <Input className="mb-3 h-8 sm:w-72" placeholder="Tìm theo thao tác, người thực hiện" aria-label="Tìm nhật ký" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+      <PageHeader title={t('Nhật ký thao tác')} />
+      <Input className="mb-3 h-8 sm:w-72" placeholder={t('Tìm theo thao tác, người thực hiện')} aria-label={t('Tìm nhật ký')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
       <Panel>
         <DataBlock query={query}>
           {(data) => (
@@ -31,10 +32,10 @@ export function AuditPage() {
                 rows={data.rows}
                 rowKey={(r) => r.id}
                 columns={[
-                  { header: 'Thời điểm', cell: (r) => <span className="num">{fmtDateTime(r.at)}</span>, width: '150px' },
-                  { header: 'Thao tác', cell: (r) => r.action, primary: true },
-                  { header: 'Người thực hiện', cell: (r) => r.actorName },
-                  { header: 'Đối tượng', cell: (r) => `${r.objectType}${r.objectId ? ` #${r.objectId}` : ''}` },
+                  { header: t('Thời điểm'), cell: (r) => <span className="num">{fmtDateTime(r.at)}</span>, width: '150px' },
+                  { header: t('Thao tác'), cell: (r) => r.action, primary: true },
+                  { header: t('Người thực hiện'), cell: (r) => r.actorName },
+                  { header: t('Đối tượng'), cell: (r) => `${r.objectType}${r.objectId ? ` #${r.objectId}` : ''}` },
                   { header: 'IP', cell: (r) => r.ip ?? <Dash /> },
                 ]}
               />

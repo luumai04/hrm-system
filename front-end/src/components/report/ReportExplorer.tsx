@@ -1,5 +1,6 @@
 import { ArrowLeftRight, BarChart3, Grid3x3, LineChart, Table2 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
+import { t } from '@i18n';
 import { EmptyBlock, ViewSwitch } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -30,7 +31,7 @@ interface Props<F> {
   colorOf?: (dimension: string, value: string) => string | null;
 }
 
-const MODE_OPTIONS = { table: { label: 'Bảng', icon: Table2 }, chart: { label: 'Biểu đồ', icon: BarChart3 }, pivot: { label: 'Pivot', icon: Grid3x3 } };
+const MODE_OPTIONS = { table: { label: t('Bảng'), icon: Table2 }, chart: { label: t('Biểu đồ'), icon: BarChart3 }, pivot: { label: t('Pivot'), icon: Grid3x3 } };
 const NONE = '__none';
 
 function load<T>(key: string, fallback: T): T {
@@ -110,23 +111,23 @@ export function ReportExplorer<F>({ id, title, facts, dimensions, measures, defa
         <ViewSwitch value={config.mode} onChange={(mode) => update({ mode: mode as ReportMode })} options={modes.map((m) => ({ value: m, ...MODE_OPTIONS[m] }))} />
         {config.mode !== 'table' ? (
           <>
-            <Pick label={isChart ? 'Trục' : 'Dòng'} value={config.rows} onChange={(rows) => update({ rows })} options={dimensionOptions} />
+            <Pick label={isChart ? t('Trục') : t('Dòng')} value={config.rows} onChange={(rows) => update({ rows })} options={dimensionOptions} />
             {dimensions.length > 1 ? (
               <Pick
-                label={isChart ? 'Chia theo' : 'Cột'}
+                label={isChart ? t('Chia theo') : t('Cột')}
                 value={config.cols ?? NONE}
                 onChange={(cols) => update({ cols: cols === NONE ? null : cols })}
-                options={[{ value: NONE, label: 'Không chia' }, ...dimensionOptions.filter((d) => d.value !== config.rows)]}
+                options={[{ value: NONE, label: t('Không chia') }, ...dimensionOptions.filter((d) => d.value !== config.rows)]}
               />
             ) : null}
-            <Pick label="Chỉ số" value={config.measure} onChange={(m) => update({ measure: m })} options={measures.map((m) => ({ value: m.key, label: m.unit ? `${m.label} (${m.unit})` : m.label }))} className="w-56" />
+            <Pick label={t('Chỉ số')} value={config.measure} onChange={(m) => update({ measure: m })} options={measures.map((m) => ({ value: m.key, label: m.unit ? `${m.label} (${m.unit})` : m.label }))} className="w-56" />
             {measure.avgLabel ? (
               <Pick
-                label="Cách tính"
+                label={t('Cách tính')}
                 value={agg}
                 onChange={(a) => update({ agg: a as Agg })}
                 options={[
-                  { value: 'sum', label: 'Tổng' },
+                  { value: 'sum', label: t('Tổng') },
                   { value: 'avg', label: measure.avgLabel },
                 ]}
                 className="w-52"
@@ -137,20 +138,20 @@ export function ReportExplorer<F>({ id, title, facts, dimensions, measures, defa
                 value={kind}
                 onChange={(k) => update({ kind: k as ChartKind })}
                 options={[
-                  { value: 'bar', label: 'Cột', icon: BarChart3 },
-                  { value: 'line', label: 'Đường', icon: LineChart },
+                  { value: 'bar', label: t('Cột'), icon: BarChart3 },
+                  { value: 'line', label: t('Đường'), icon: LineChart },
                 ]}
               />
             ) : null}
             {config.cols && dimensions.length > 1 ? (
               <Button variant="ghost" size="sm" onClick={() => update({ rows: config.cols!, cols: config.rows })}>
                 <ArrowLeftRight aria-hidden className="size-4" />
-                Đổi chiều
+                {t('Đổi chiều')}
               </Button>
             ) : null}
             {config.mode === 'pivot' ? (
               <Button variant="outline" size="sm" className="ml-auto" disabled={exporter.isPending || !result.rowKeys.length} onClick={() => exporter.mutate()}>
-                Xuất bảng pivot
+                {t('Xuất bảng pivot')}
               </Button>
             ) : null}
           </>
@@ -159,7 +160,7 @@ export function ReportExplorer<F>({ id, title, facts, dimensions, measures, defa
       {config.mode === 'table' ? (
         table
       ) : !facts.length ? (
-        <EmptyBlock>Không có dữ liệu trong khoảng đã chọn.</EmptyBlock>
+        <EmptyBlock>{t('Không có dữ liệu trong khoảng đã chọn.')}</EmptyBlock>
       ) : (
         <div className="bg-card rounded-xl border p-4 shadow-xs">
           {config.mode === 'chart' ? (

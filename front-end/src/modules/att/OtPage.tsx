@@ -1,5 +1,6 @@
 import { Plus } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
+import { t } from '@i18n';
 import { FilterSelect } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -31,15 +32,15 @@ export function OtPage() {
   const [status, setStatus] = useState('');
   const query = useFetch<OtRow[]>('/att/ot', RANGE);
   const refresh = ['/att', '/home'];
-  const cancel = useAction((id: number) => api.post(`/att/ot/${id}/cancel`), { refresh, success: 'Đã hủy yêu cầu.' });
+  const cancel = useAction((id: number) => api.post(`/att/ot/${id}/cancel`), { refresh, success: t('Đã hủy yêu cầu.') });
   const visible = (rows: OtRow[]) =>
     rows.filter((r) => (owner === 'mine' ? r.request.employeeId === me?.employeeId : owner === 'team' ? r.request.employeeId !== me?.employeeId : true) && (!status || r.request.status === status));
   return (
     <>
-      <PageHeader title="Làm thêm giờ" note="Làm thêm giờ 90 ngày gần đây và 60 ngày tới." actions={me?.employeeId || canTeam ? <Button onClick={() => setCreating(true)}><Plus />Tạo đơn làm thêm giờ</Button> : null} />
+      <PageHeader title={t('Làm thêm giờ')} note={t('Làm thêm giờ 90 ngày gần đây và 60 ngày tới.')} actions={me?.employeeId || canTeam ? <Button onClick={() => setCreating(true)}><Plus />{t('Tạo đơn làm thêm giờ')}</Button> : null} />
       <div className="mb-3 flex flex-wrap gap-2">
-        {canTeam ? <FilterSelect value={owner} onChange={setOwner} options={[{ value: 'mine', label: 'Của tôi' }, { value: 'team', label: 'Của nhân viên' }]} placeholder="Tất cả" /> : null}
-        <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder="Mọi trạng thái" />
+        {canTeam ? <FilterSelect value={owner} onChange={setOwner} options={[{ value: 'mine', label: t('Của tôi@@lọc') }, { value: 'team', label: t('Của nhân viên') }]} placeholder={t('Tất cả')} /> : null}
+        <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder={t('Mọi trạng thái')} />
       </div>
       <Panel>
         <DataBlock query={query}>
@@ -47,24 +48,24 @@ export function OtPage() {
             <DataTable
               rows={visible(rows)}
               rowKey={(r) => r.request.id}
-              empty="Chưa có đơn làm thêm giờ phù hợp."
+              empty={t('Chưa có đơn làm thêm giờ phù hợp.')}
               columns={[
-                { header: 'Ngày', cell: (r) => <span className="num">{fmtDate(r.request.date)}</span> },
-                { header: 'Nhân viên', cell: (r) => r.employeeName, primary: true },
-                { header: 'Giờ đăng ký', cell: (r) => <span className="num">{r.request.startTime}–{r.request.endTime}</span> },
-                { header: 'Thực tế', cell: (r) => (r.actualMinutes === null ? <Dash /> : `${r.actualMinutes} phút`), align: 'right' },
-                { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.request.status} /> },
-                { header: 'Ghi chú', wrap: true, cell: (r) => r.request.decisionReason ?? r.request.reason },
+                { header: t('Ngày'), cell: (r) => <span className="num">{fmtDate(r.request.date)}</span> },
+                { header: t('Nhân viên'), cell: (r) => r.employeeName, primary: true },
+                { header: t('Giờ đăng ký'), cell: (r) => <span className="num">{r.request.startTime}–{r.request.endTime}</span> },
+                { header: t('Thực tế'), cell: (r) => (r.actualMinutes === null ? <Dash /> : t('{actualMinutes} phút', { actualMinutes: r.actualMinutes })), align: 'right' },
+                { header: t('Trạng thái'), cell: (r) => <StatusBadge code={r.request.status} /> },
+                { header: t('Ghi chú'), wrap: true, cell: (r) => r.request.decisionReason ?? r.request.reason },
               ]}
               // Người tạo yêu cầu mới hủy được (quản lý tạo cho nhân viên thì quản lý hủy).
-              actions={(r) => (r.request.createdById === me?.employeeId && ['PENDING', 'APPROVED'].includes(r.request.status) ? <Button size="sm" variant="ghost" onClick={() => cancel.mutate(r.request.id)}>Hủy</Button> : null)}
+              actions={(r) => (r.request.createdById === me?.employeeId && ['PENDING', 'APPROVED'].includes(r.request.status) ? <Button size="sm" variant="ghost" onClick={() => cancel.mutate(r.request.id)}>{t('Hủy')}</Button> : null)}
             />
           )}
         </DataBlock>
       </Panel>
       {creating ? (
         <Suspense fallback={null}>
-          <CreateRequest open title="Tạo đơn làm thêm giờ" preset={OT_PRESET} onOpenChange={setCreating} />
+          <CreateRequest open title={t('Tạo đơn làm thêm giờ')} preset={OT_PRESET} onOpenChange={setCreating} />
         </Suspense>
       ) : null}
     </>

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { t } from '@i18n';
 import { EmptyBlock } from '@/components/data/page';
 import { fmtDate, fmtNumber, todayText, weekdayOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -36,7 +37,7 @@ function CellContent({ cell, mode }: { cell: MatrixCell; mode: MatrixMode }) {
   if (mode === 'SHIFT') {
     return cell.shifts.map((s) => <span key={s.code} className="block">{s.startTime}–{s.endTime}</span>);
   }
-  if (mode === 'WORK') return cell.workValue ? <span className="font-medium">{fmtNumber(cell.workValue)}{cell.unit === 'SHIFT' ? ' ca' : ''}{cell.edited ? '*' : ''}</span> : null;
+  if (mode === 'WORK') return cell.workValue ? <span className="font-medium">{fmtNumber(cell.workValue)}{cell.unit === 'SHIFT' ? ` ${t('ca')}` : ''}{cell.edited ? '*' : ''}</span> : null;
   if (!cell.first) return cell.leaveCode;
   return (
     <>
@@ -59,7 +60,7 @@ export function TimesheetMatrix({ data, mode, onPick }: { data: MatrixData; mode
     if (column) frame.current!.scrollLeft = column.offsetLeft - frame.current!.clientWidth / 2;
   }, [firstDay, mode, hasRows]);
 
-  if (!hasRows) return <EmptyBlock>Không có nhân viên phù hợp với bộ lọc.</EmptyBlock>;
+  if (!hasRows) return <EmptyBlock>{t('Không có nhân viên phù hợp với bộ lọc.')}</EmptyBlock>;
   const today = todayText();
   const colored = mode !== 'SHIFT';
   return (
@@ -68,7 +69,7 @@ export function TimesheetMatrix({ data, mode, onPick }: { data: MatrixData; mode
         <table className="border-separate border-spacing-0 text-sm">
           <thead>
             <tr>
-              <th className="bg-muted sticky top-0 left-0 z-30 border-r border-b px-3 py-2 text-left text-xs font-semibold">Nhân viên</th>
+              <th className="bg-muted sticky top-0 left-0 z-30 border-r border-b px-3 py-2 text-left text-xs font-semibold">{t('Nhân viên')}</th>
               {data.days.map((d) => (
                 <th key={d.date} data-today={d.date === today || undefined} className={cn('sticky top-0 z-20 border-b px-1 py-1.5 text-center text-xs font-medium', mode === 'SHIFT' ? 'min-w-[88px]' : 'min-w-[54px]', d.date === today ? 'bg-primary-soft text-primary' : d.type === 'WORK' ? 'bg-muted' : 'bg-muted text-destructive/80')}>
                   <div className="num text-sm font-semibold">{Number(d.date.slice(8, 10))}</div>
@@ -82,7 +83,7 @@ export function TimesheetMatrix({ data, mode, onPick }: { data: MatrixData; mode
               <tr key={row.employeeId}>
                 <th scope="row" className="bg-card sticky left-0 z-10 max-w-36 min-w-36 border-r border-b px-3 py-1.5 text-left font-normal md:max-w-56 md:min-w-56">
                   <span className="block truncate font-medium">{row.fullName}</span>
-                  <span className="text-muted-foreground block truncate text-xs"><span className="code">{row.code}</span>, {row.workType === 'PART_TIME' ? 'Bán thời gian, ' : ''}{row.departmentName}</span>
+                  <span className="text-muted-foreground block truncate text-xs"><span className="code">{row.code}</span>, {row.workType === 'PART_TIME' ? t('Bán thời gian, ') : ''}{row.departmentName}</span>
                 </th>
                 {data.days.map(({ date }) => {
                   const cell = row.cells[date];

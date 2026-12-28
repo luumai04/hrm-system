@@ -1,6 +1,7 @@
 import { AlertCircle, ArrowLeft, Inbox, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { t } from '@i18n';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fileUrl } from '@/lib/api';
@@ -12,7 +13,7 @@ import { cn } from '@/lib/utils';
 export function BackButton({ to, className }: { to: string; className?: string }) {
   const navigate = useNavigate();
   return (
-    <Button variant="ghost" size="icon" aria-label="Quay lại" title="Quay lại" className={cn('size-8 flex-none print:hidden', className)} onClick={() => (window.history.state?.idx ? navigate(-1) : navigate(to))}>
+    <Button variant="ghost" size="icon" aria-label={t('Quay lại')} title={t('Quay lại')} className={cn('size-8 flex-none print:hidden', className)} onClick={() => (window.history.state?.idx ? navigate(-1) : navigate(to))}>
       <ArrowLeft className="size-5" />
     </Button>
   );
@@ -56,7 +57,7 @@ export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: ()
       <span className="flex-1">{message}</span>
       {onRetry ? (
         <Button variant="outline" size="sm" onClick={onRetry}>
-          Thử lại
+          {t('Thử lại')}
         </Button>
       ) : null}
     </div>
@@ -76,7 +77,7 @@ export function EmptyBlock({ children, icon: Icon = Inbox }: { children: ReactNo
 
 export function LoadingRows({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="space-y-2" aria-busy="true" aria-label="Đang tải">
+    <div className="space-y-2" aria-busy="true" aria-label={t('Đang tải')}>
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-10 w-full rounded-lg" />
       ))}
@@ -155,7 +156,7 @@ export function KeyValues({ items }: { items: { label: string; value: ReactNode 
 // Chuyển kiểu hiển thị (Kanban, danh sách, lịch...). Dưới 640px chỉ còn icon.
 export function ViewSwitch({ value, onChange, options }: { value: string; onChange: (value: string) => void; options: { value: string; label: string; icon: LucideIcon }[] }) {
   return (
-    <div className="bg-muted inline-flex h-9 flex-none rounded-lg p-1" role="group" aria-label="Kiểu hiển thị">
+    <div className="bg-muted inline-flex h-9 flex-none rounded-lg p-1" role="group" aria-label={t('Kiểu hiển thị')}>
       {options.map(({ value: option, label, icon: Icon }) => (
         <button
           key={option}

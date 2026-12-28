@@ -1,3 +1,4 @@
+import { t } from '@i18n';
 import type { Option } from '@/components/data/form';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -15,9 +16,9 @@ const ADJUST = 'adjustment';
 const CHANGE = 'shift-change';
 const LATE_EARLY = 'late-early';
 const NOTES: Record<string, string> = {
-  [ADJUST]: 'Bổ sung giờ vào / ra khi quên chấm công hoặc máy chấm lỗi. Được duyệt thì công ngày đó tính lại.',
-  [CHANGE]: 'Đổi sang mẫu ca trong ngày khác cho các ngày đã có lịch. Được duyệt thì lịch mới thay lịch cũ.',
-  [LATE_EARLY]: 'Báo trước hoặc sau khi đi muộn, về sớm. Được duyệt thì số phút đăng ký không bị tính muộn / sớm, không trừ công; muộn hơn số phút đăng ký thì phần dư vẫn tính.',
+  [ADJUST]: t('Bổ sung giờ vào / ra khi quên chấm công hoặc máy chấm lỗi. Được duyệt thì công ngày đó tính lại.'),
+  [CHANGE]: t('Đổi sang mẫu ca trong ngày khác cho các ngày đã có lịch. Được duyệt thì lịch mới thay lịch cũ.'),
+  [LATE_EARLY]: t('Báo trước hoặc sau khi đi muộn, về sớm. Được duyệt thì số phút đăng ký không bị tính muộn / sớm, không trừ công; muộn hơn số phút đăng ký thì phần dư vẫn tính.'),
 };
 
 function Detail({ item, showImpact, children }: DetailProps) {
@@ -26,7 +27,7 @@ function Detail({ item, showImpact, children }: DetailProps) {
     cancelNeedsReason: item.kind === ADJUST && item.status === 'APPROVED',
     after:
       showImpact && item.kind === CHANGE ? (
-        <Section title="Người còn làm nếu duyệt">
+        <Section title={t('Người còn làm nếu duyệt')}>
           <StaffingImpact kind={CHANGE} id={item.id} />
         </Section>
       ) : null,
@@ -66,15 +67,15 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
       note: designed.description ?? NOTES[base],
       // Ngày mặc định hôm nay, các ngày đổi bắt đầu rỗng.
       defaults: byBinding(designed.binding, { date: todayText(), dates: [] }),
-      lookups: byDay ? { shifts, shiftHint: !pickedDate ? 'Chọn ngày trước' : day.data && !shifts.length ? 'Ngày này không có ca' : undefined } : teamKey ? { peopleOf: { [teamKey]: team } } : undefined,
+      lookups: byDay ? { shifts, shiftHint: !pickedDate ? t('Chọn ngày trước') : day.data && !shifts.length ? t('Ngày này không có ca') : undefined } : teamKey ? { peopleOf: { [teamKey]: team } } : undefined,
       submit: (answers: Record<string, unknown>) => api.post(ENDPOINT[base]!, { requestTypeId: designed.id, answers }),
     };
 
   return {
-    options: types.filter((t) => creatable[t.base]).map(typeOption),
+    options: types.filter((item) => creatable[item.base]).map(typeOption),
     fields: [],
     selected,
   };
 }
 
-export const attendanceGroup: RequestGroup = { label: 'Đơn chấm công', kinds: ['ot', 'adjustment', 'shift-change', 'late-early'], Detail, useCreate };
+export const attendanceGroup: RequestGroup = { label: t('Đơn chấm công'), kinds: ['ot', 'adjustment', 'shift-change', 'late-early'], Detail, useCreate };

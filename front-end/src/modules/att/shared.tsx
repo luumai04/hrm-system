@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { t } from '@i18n';
 import { FormDialog, type Field, type FormValues } from '@/components/data/form';
 import { Dash, StatusBadge } from '@/components/data/page';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -25,19 +26,19 @@ export interface CalendarDay {
 
 // 5 trạng thái ngày công theo F17.2; 'info' chỉ dùng cho giao diện, không phải trạng thái công.
 export type DayTone = Exclude<Tone, 'info'>;
-export const toneLabels: Record<DayTone, string> = { good: 'Đủ công', warn: 'Đi muộn, về sớm', bad: 'Thiếu chấm công, vắng', off: 'Nghỉ phép, lễ', none: 'Không có ca' };
+export const toneLabels: Record<DayTone, string> = { good: t('Đủ công'), warn: t('Đi muộn, về sớm'), bad: t('Thiếu chấm công, vắng'), off: t('Nghỉ phép, lễ'), none: t('Không có ca') };
 
 // Dải công: yếu tố riêng của sản phẩm, nhìn một giây biết tháng này ổn hay không (DESIGN.md). Khung hẹp thì xếp hai, ba hàng để luôn thấy đủ tháng.
 export function AttendanceStrip({ days, onPick }: { days: CalendarDay[]; onPick?: (date: string) => void }) {
   return (
     <div className="@container">
-      <div className="grid grid-cols-11 gap-0.5 pb-1 @2xs:grid-cols-16 @xl:flex" role="list" aria-label="Dải công trong kỳ">
+      <div className="grid grid-cols-11 gap-0.5 pb-1 @2xs:grid-cols-16 @xl:flex" role="list" aria-label={t('Dải công trong kỳ')}>
         {days.map((day) => (
           <button
             key={day.date}
             type="button"
             role="listitem"
-            title={`${weekdayOf(day.date)} ${fmtDate(day.date)}: ${day.future ? 'Chưa tới' : toneLabels[day.tone]}`}
+            title={`${weekdayOf(day.date)} ${fmtDate(day.date)}: ${day.future ? t('Chưa tới') : toneLabels[day.tone]}`}
             onClick={() => onPick?.(day.date)}
             className={cn('flex h-9 min-w-0 flex-1 flex-col items-center justify-center rounded-md text-[11px] leading-none', `tone-${day.tone}`, day.future && 'opacity-50')}
           >
@@ -79,16 +80,16 @@ export function PunchPhoto({ fileId, label }: { fileId: number; label: string })
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" aria-label={`Xem ảnh chấm công ${label}`} onClick={() => setOpen(true)} className="flex-none cursor-pointer overflow-hidden rounded-md transition-opacity duration-150 hover:opacity-80">
+      <button type="button" aria-label={t('Xem ảnh chấm công {label}', { label })} onClick={() => setOpen(true)} className="flex-none cursor-pointer overflow-hidden rounded-md transition-opacity duration-150 hover:opacity-80">
         <img src={fileUrl(fileId)} alt="" loading="lazy" className="size-10 object-cover" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Ảnh chấm công</DialogTitle>
+            <DialogTitle>{t('Ảnh chấm công')}</DialogTitle>
             <DialogDescription>{label}</DialogDescription>
           </DialogHeader>
-          <img src={fileUrl(fileId)} alt={`Ảnh chấm công ${label}`} className="w-full rounded-lg" />
+          <img src={fileUrl(fileId)} alt={t('Ảnh chấm công {label}', { label })} className="w-full rounded-lg" />
         </DialogContent>
       </Dialog>
     </>
@@ -110,7 +111,7 @@ export function DayDetailDialog({ employeeId, date, onClose, actions }: { employ
         {data ? (
           <div className="space-y-4">
             <section>
-              <h3 className="mb-1 font-medium">Ca làm việc</h3>
+              <h3 className="mb-1 font-medium">{t('Ca làm việc@@menu')}</h3>
               {data.shifts.length ? (
                 <ul className="divide-rule divide-y">
                   {data.shifts.map((s) => (
@@ -119,24 +120,24 @@ export function DayDetailDialog({ employeeId, date, onClose, actions }: { employ
                         <span>
                           {s.shiftName} <span className="text-muted-foreground">{s.startTime}–{s.endTime}</span>
                         </span>
-                        <StatusBadge code={s.status} label={s.final || s.status === 'HOLIDAY' ? undefined : `Tạm tính: ${statusLabel(s.status)}`} />
+                        <StatusBadge code={s.status} label={s.final || s.status === 'HOLIDAY' ? undefined : t('Tạm tính: {status}', { status: statusLabel(s.status) })} />
                       </div>
                       <div className="text-muted-foreground num mt-0.5 text-xs">
-                        Vào {s.checkIn ?? '–'}, ra {s.checkOut ?? '–'}, công {s.workValue}
-                        {s.lateMinutes ? `, muộn ${s.lateMinutes} phút` : ''}
-                        {s.earlyMinutes ? `, sớm ${s.earlyMinutes} phút` : ''}
-                        {s.onsite ? ', công tác' : ''}
-                        {s.adjusted ? ', đã điều chỉnh' : ''}
+                        {t('Vào')} {s.checkIn ?? '–'}{t(', ra')} {s.checkOut ?? '–'}{t(', công {workValue}', { workValue: s.workValue })}
+                        {s.lateMinutes ? t(', muộn {lateMinutes} phút', { lateMinutes: s.lateMinutes }) : ''}
+                        {s.earlyMinutes ? t(', sớm {earlyMinutes} phút', { earlyMinutes: s.earlyMinutes }) : ''}
+                        {s.onsite ? t(', công tác') : ''}
+                        {s.adjusted ? t(', đã điều chỉnh') : ''}
                       </div>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-muted-foreground">Không có ca.</p>
+                <p className="text-muted-foreground">{t('Không có ca.')}</p>
               )}
             </section>
             <section>
-              <h3 className="mb-1 font-medium">Lượt chấm ({data.punches.length})</h3>
+              <h3 className="mb-1 font-medium">{t('Lượt chấm ({n})', { n: data.punches.length })}</h3>
               {data.punches.length ? (
                 <ul className="num flex flex-wrap gap-x-4 gap-y-1">
                   {data.punches.map((p) => (
@@ -149,12 +150,12 @@ export function DayDetailDialog({ employeeId, date, onClose, actions }: { employ
                   ))}
                 </ul>
               ) : (
-                <p className="text-muted-foreground">Chưa có lượt chấm.</p>
+                <p className="text-muted-foreground">{t('Chưa có lượt chấm.')}</p>
               )}
             </section>
             {data.requests.length ? (
               <section>
-                <h3 className="mb-1 font-medium">Yêu cầu liên quan</h3>
+                <h3 className="mb-1 font-medium">{t('Yêu cầu liên quan')}</h3>
                 <ul>
                   {data.requests.map((r) => (
                     <li key={r.code} className="flex items-center gap-2">
@@ -166,7 +167,7 @@ export function DayDetailDialog({ employeeId, date, onClose, actions }: { employ
             ) : null}
             {data.adjustments.length ? (
               <section>
-                <h3 className="mb-1 font-medium">Lịch sử điều chỉnh</h3>
+                <h3 className="mb-1 font-medium">{t('Lịch sử điều chỉnh')}</h3>
                 <ul className="space-y-1">
                   {data.adjustments.map(({ request: r, shiftCode }) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-2">
@@ -181,11 +182,11 @@ export function DayDetailDialog({ employeeId, date, onClose, actions }: { employ
             ) : null}
             {data.edits.length ? (
               <section>
-                <h3 className="mb-1 font-medium">HR đã sửa</h3>
+                <h3 className="mb-1 font-medium">{t('HR đã sửa')}</h3>
                 {data.edits.map((e) => (
                   <p key={e.field} className="text-muted-foreground">
-                    {e.field === 'WORK' ? 'Công ngày' : 'Làm thêm giờ'}: {e.systemValue} thành {e.value}, {e.actorName}. {e.reason}
-                    {e.needsReview ? ' Cần xem lại vì dữ liệu gốc đã đổi.' : ''}
+                    {e.field === 'WORK' ? t('Công ngày') : t('Làm thêm giờ')}{t(': {systemValue} thành {value}, {actorName}. {reason}', { systemValue: e.systemValue, value: e.value, actorName: e.actorName, reason: e.reason })}
+                    {e.needsReview ? t(' Cần xem lại vì dữ liệu gốc đã đổi.') : ''}
                   </p>
                 ))}
               </section>
@@ -219,11 +220,11 @@ export function adjustmentParams(detail: DayDetail) {
 export function AdjustmentDialog({ detail, title, description, submitLabel, busy, onClose, onSubmit }: { detail: DayDetail | null; title: string; description?: string; submitLabel?: string; busy?: boolean; onClose: () => void; onSubmit: (values: FormValues) => void }) {
   const shift = detail?.shifts.find((s) => NEEDS_ADJUSTING.includes(s.status)) ?? detail?.shifts[0];
   const system: Field[] = [
-    { name: 'shiftId', label: 'Ca', type: 'select', required: true, options: detail?.shifts.map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` })) },
-    { name: 'kind', label: 'Loại', type: 'select', required: true, options: [{ value: 'IN', label: 'Giờ vào' }, { value: 'OUT', label: 'Giờ ra' }, { value: 'BOTH', label: 'Cả hai' }] },
-    { name: 'checkIn', label: 'Giờ vào', type: 'time', when: (v) => v.kind !== 'OUT' },
-    { name: 'checkOut', label: 'Giờ ra', type: 'time', when: (v) => v.kind !== 'IN' },
-    { name: 'reason', label: 'Lý do', type: 'textarea', required: true },
+    { name: 'shiftId', label: t('Ca'), type: 'select', required: true, options: detail?.shifts.map((s) => ({ value: String(s.shiftId), label: `${s.shiftName} ${s.startTime}–${s.endTime}` })) },
+    { name: 'kind', label: t('Loại'), type: 'select', required: true, options: [{ value: 'IN', label: t('Giờ vào') }, { value: 'OUT', label: t('Giờ ra') }, { value: 'BOTH', label: t('Cả hai') }] },
+    { name: 'checkIn', label: t('Giờ vào'), type: 'time', when: (v) => v.kind !== 'OUT' },
+    { name: 'checkOut', label: t('Giờ ra'), type: 'time', when: (v) => v.kind !== 'IN' },
+    { name: 'reason', label: t('Lý do'), type: 'textarea', required: true },
   ];
   return (
     <FormDialog

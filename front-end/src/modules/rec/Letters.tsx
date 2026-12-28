@@ -1,6 +1,7 @@
 import { Copy, Download, Send } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { t } from '@i18n';
 import { FormDialog, ReasonDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Panel, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
@@ -18,20 +19,20 @@ interface Letter {
   body: string;
 }
 
-function LetterDialog({ open, title, letter, busy, onClose, onSend, submitLabel = 'Gửi thư', note = 'Sửa trực tiếp nội dung nếu cần.' }: { open: boolean; title: string; letter: Letter | undefined; busy: boolean; onClose: () => void; onSend: (v: FormValues) => void; submitLabel?: string; note?: string }) {
+function LetterDialog({ open, title, letter, busy, onClose, onSend, submitLabel = t('Gửi thư'), note = t('Sửa trực tiếp nội dung nếu cần.') }: { open: boolean; title: string; letter: Letter | undefined; busy: boolean; onClose: () => void; onSend: (v: FormValues) => void; submitLabel?: string; note?: string }) {
   return (
     <FormDialog
       open={open && Boolean(letter)}
       onOpenChange={(next) => !next && onClose()}
       title={title}
-      description={letter ? `Gửi tới ${letter.to}. ${note}` : undefined}
+      description={letter ? t('Gửi tới {to}. {note}', { to: letter.to, note }) : undefined}
       wide
       submitLabel={submitLabel}
       busy={busy}
       initial={letter ? { subject: letter.subject, body: letter.body } : undefined}
       fields={[
-        { name: 'subject', label: 'Tiêu đề', required: true, full: true },
-        { name: 'body', label: 'Nội dung', type: 'textarea', required: true, full: true, rows: 14 },
+        { name: 'subject', label: t('Tiêu đề'), required: true, full: true },
+        { name: 'body', label: t('Nội dung'), type: 'textarea', required: true, full: true, rows: 14 },
       ]}
       onSubmit={onSend}
     />
@@ -44,22 +45,22 @@ function ManualSend({ open, onClose, link, ics }: { open: boolean; onClose: () =
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Chưa cấu hình email gửi đi</DialogTitle>
-          <DialogDescription>Thư đã được lưu nhưng chưa gửi tới ứng viên. Hãy gửi tay nội dung thư{link ? ' kèm đường dẫn dưới đây' : ' và tệp lịch hẹn'}.</DialogDescription>
+          <DialogTitle>{t('Chưa cấu hình email gửi đi')}</DialogTitle>
+          <DialogDescription>{t('Thư đã được lưu nhưng chưa gửi tới ứng viên. Hãy gửi tay nội dung thư')}{link ? t(' kèm đường dẫn dưới đây') : t(' và tệp lịch hẹn')}.</DialogDescription>
         </DialogHeader>
         {link ? (
           <div className="flex gap-2">
-            <Input readOnly value={link} aria-label="Đường dẫn phản hồi" className="code text-xs" />
-            <Button variant="outline" size="icon" aria-label="Sao chép đường dẫn" onClick={() => navigator.clipboard.writeText(link).then(() => toast.success('Đã sao chép đường dẫn.'))}><Copy /></Button>
+            <Input readOnly value={link} aria-label={t('Đường dẫn phản hồi')} className="code text-xs" />
+            <Button variant="outline" size="icon" aria-label={t('Sao chép đường dẫn')} onClick={() => navigator.clipboard.writeText(link).then(() => toast.success(t('Đã sao chép đường dẫn.')))}><Copy /></Button>
           </div>
         ) : null}
         {ics ? (
           <Button variant="outline" asChild>
-            <a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`} download="lich-phong-van.ics"><Download />Tải lịch hẹn .ics</a>
+            <a href={`data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}`} download="lich-phong-van.ics"><Download />{t('Tải lịch hẹn .ics')}</a>
           </Button>
         ) : null}
         <DialogFooter>
-          <Button onClick={onClose}>Đã ghi lại</Button>
+          <Button onClick={onClose}>{t('Đã ghi lại')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -73,7 +74,7 @@ export function InviteDialog({ interviewId, onClose }: { interviewId: number; on
   const preview = useFetch<Letter>(open ? `/rec/interviews/${interviewId}/invite/preview` : null);
   const send = useAction((v: FormValues) => api.post<{ mailLive: boolean; ics?: string }>(`/rec/interviews/${interviewId}/invite`, v), {
     refresh: '/rec',
-    success: 'Đã gửi thư mời phỏng vấn.',
+    success: t('Đã gửi thư mời phỏng vấn.'),
     onDone: (r: { mailLive: boolean; ics?: string }) => {
       setOpen(false);
       if (r.mailLive) onClose();
@@ -88,7 +89,7 @@ export function InviteDialog({ interviewId, onClose }: { interviewId: number; on
   }, [preview.error]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <LetterDialog open={open} title="Thư mời phỏng vấn" letter={preview.data} busy={send.isPending} onClose={onClose} onSend={(v) => send.mutate(v)} />
+      <LetterDialog open={open} title={t('Thư mời phỏng vấn')} letter={preview.data} busy={send.isPending} onClose={onClose} onSend={(v) => send.mutate(v)} />
       <ManualSend open={Boolean(manual)} ics={manual?.ics} onClose={onClose} />
     </>
   );
@@ -100,7 +101,7 @@ export function RejectionDialog({ applicationId, onClose }: { applicationId: num
   const [manual, setManual] = useState(false);
   const send = useAction((v: FormValues) => api.post<{ mailLive: boolean }>(`/rec/applications/${applicationId}/rejection`, v), {
     refresh: '/rec',
-    success: 'Đã ghi nhận email từ chối.',
+    success: t('Đã ghi nhận email từ chối.'),
     onDone: (r: { mailLive: boolean }) => (r.mailLive ? onClose() : setManual(true)),
   });
   useEffect(() => {
@@ -110,7 +111,7 @@ export function RejectionDialog({ applicationId, onClose }: { applicationId: num
   }, [preview.error]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <LetterDialog open={!manual} title="Email từ chối" letter={preview.data} busy={send.isPending} onClose={onClose} onSend={(v) => send.mutate(v)} />
+      <LetterDialog open={!manual} title={t('Email từ chối')} letter={preview.data} busy={send.isPending} onClose={onClose} onSend={(v) => send.mutate(v)} />
       <ManualSend open={manual} onClose={onClose} />
     </>
   );
@@ -137,18 +138,18 @@ interface Offer {
 }
 
 const OFFER_STATUS: Record<Offer['status'], { label: string; tone: Tone }> = {
-  PENDING: { label: 'Chờ duyệt', tone: 'warn' },
-  APPROVED: { label: 'Đã duyệt, chờ gửi', tone: 'info' },
-  REJECTED: { label: 'Bị trả lại', tone: 'bad' },
-  SENT: { label: 'Chờ ứng viên phản hồi', tone: 'warn' },
-  ACCEPTED: { label: 'Đã nhận việc', tone: 'good' },
-  DECLINED: { label: 'Đã từ chối', tone: 'bad' },
-  EXPIRED: { label: 'Hết hạn', tone: 'none' },
-  CANCELLED: { label: 'Đã hủy', tone: 'none' },
+  PENDING: { label: t('Chờ duyệt'), tone: 'warn' },
+  APPROVED: { label: t('Đã duyệt, chờ gửi'), tone: 'info' },
+  REJECTED: { label: t('Bị trả lại'), tone: 'bad' },
+  SENT: { label: t('Chờ ứng viên phản hồi'), tone: 'warn' },
+  ACCEPTED: { label: t('Đã nhận việc'), tone: 'good' },
+  DECLINED: { label: t('Đã từ chối'), tone: 'bad' },
+  EXPIRED: { label: t('Hết hạn'), tone: 'none' },
+  CANCELLED: { label: t('Đã hủy'), tone: 'none' },
 };
 const ACTIVE: Offer['status'][] = ['PENDING', 'APPROVED', 'SENT'];
 
-const money = (value: number) => `${fmtNumber(value, 0)} đ/tháng`;
+const money = (value: number) => t('{value} đ/tháng', { value: fmtNumber(value, 0) });
 
 // Thư mời nhận việc của một hồ sơ: soạn khi ở Đề nghị, người duyệt duyệt ngay tại đây, HR gửi thư đã duyệt.
 export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: { applicationId: number; stage: string; canEdit: boolean; defaultWorkplace: string | null }) {
@@ -167,23 +168,23 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
   });
   const submit = useAction((v: FormValues) => api.post(`/rec/applications/${applicationId}/offers`, { ...input, ...v }), {
     refresh,
-    success: 'Đã gửi duyệt thư mời.',
+    success: t('Đã gửi duyệt thư mời.'),
     onDone: () => setStep(null),
   });
-  const approve = useAction((id: number) => api.post(`/rec/offers/${id}/approve`), { refresh, success: 'Đã duyệt thư mời.' });
-  const reject = useAction(({ id, reason }: { id: number; reason: string }) => api.post(`/rec/offers/${id}/reject`, { reason }), { refresh, success: 'Đã trả lại thư mời.', onDone: () => setReturning(null) });
+  const approve = useAction((id: number) => api.post(`/rec/offers/${id}/approve`), { refresh, success: t('Đã duyệt thư mời.') });
+  const reject = useAction(({ id, reason }: { id: number; reason: string }) => api.post(`/rec/offers/${id}/reject`, { reason }), { refresh, success: t('Đã trả lại thư mời.'), onDone: () => setReturning(null) });
   const send = useAction((id: number) => api.post<{ link?: string }>(`/rec/offers/${id}/send`), {
     refresh,
-    success: 'Đã gửi thư mời nhận việc.',
+    success: t('Đã gửi thư mời nhận việc.'),
     onDone: (r: { link?: string }) => setLink(r.link),
   });
-  const cancel = useAction((id: number) => api.post(`/rec/offers/${id}/cancel`), { refresh, success: 'Đã hủy thư mời.' });
+  const cancel = useAction((id: number) => api.post(`/rec/offers/${id}/cancel`), { refresh, success: t('Đã hủy thư mời.') });
   const offers = query.data ?? [];
   if (stage !== 'OFFER' && !offers.length) return null;
   const active = offers.some((o) => ACTIVE.includes(o.status));
 
   return (
-    <Panel title="Thư mời nhận việc" actions={canEdit && stage === 'OFFER' && !active ? <Button size="sm" onClick={() => setStep('form')}><Send />Soạn thư mời nhận việc</Button> : null}>
+    <Panel title={t('Thư mời nhận việc')} actions={canEdit && stage === 'OFFER' && !active ? <Button size="sm" onClick={() => setStep('form')}><Send />{t('Soạn thư mời nhận việc')}</Button> : null}>
       <DataBlock query={query} rows={2}>
         {(rows) =>
           rows.length ? (
@@ -192,54 +193,54 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
                 <li key={o.id} className="space-y-1 py-2 first:pt-0">
                   <StatusBadge label={OFFER_STATUS[o.status].label} tone={OFFER_STATUS[o.status].tone} />
                   <p>
-                    Nhận việc <span className="num font-medium">{fmtDate(o.startDate)}</span>, {CONTRACT_TYPES[o.contractType]}
+                    {t('Nhận việc')} <span className="num font-medium">{fmtDate(o.startDate)}</span>, {CONTRACT_TYPES[o.contractType]}
                   </p>
                   {o.salary ? (
                     <p>
-                      Lương <span className="num font-medium">{money(o.salary)}</span>
-                      {o.probationSalary ? <>, thử việc <span className="num">{money(o.probationSalary)}</span></> : null}
+                      {t('Lương')} <span className="num font-medium">{money(o.salary)}</span>
+                      {o.probationSalary ? <>{t(', thử việc')} <span className="num">{money(o.probationSalary)}</span></> : null}
                     </p>
                   ) : null}
                   <p className="text-muted-foreground text-xs">
-                    {o.sentAt ? `Gửi ${fmtDateTime(o.sentAt)} bởi ${o.sentBy}` : `Soạn ${fmtDateTime(o.createdAt)}${o.draftedBy ? ` bởi ${o.draftedBy}` : ''}`}. Hạn phản hồi {fmtDate(o.deadline)}.
+                    {o.sentAt ? t('Gửi {sentAt} bởi {sentBy}', { sentAt: fmtDateTime(o.sentAt), sentBy: o.sentBy }) : t('Soạn {createdAt}{x}', { createdAt: fmtDateTime(o.createdAt), x: o.draftedBy ? t(' bởi {draftedBy}', { draftedBy: o.draftedBy }) : '' })}{t('. Hạn phản hồi {deadline}.', { deadline: fmtDate(o.deadline) })}
                   </p>
-                  {o.status === 'PENDING' && o.approvers.length ? <p className="text-muted-foreground text-xs">Người duyệt: {o.approvers.join(', rồi ')}</p> : null}
-                  {o.status === 'REJECTED' && o.decisionReason ? <p className="text-xs">Lý do trả lại: {o.decisionReason}</p> : null}
-                  {o.respondedAt ? <p className="text-xs">Ứng viên phản hồi {fmtDateTime(o.respondedAt)}{o.responseNote ? `: ${o.responseNote}` : ''}</p> : null}
+                  {o.status === 'PENDING' && o.approvers.length ? <p className="text-muted-foreground text-xs">{t('Người duyệt: {approvers}', { approvers: o.approvers.join(t(', rồi ')) })}</p> : null}
+                  {o.status === 'REJECTED' && o.decisionReason ? <p className="text-xs">{t('Lý do trả lại: {decisionReason}', { decisionReason: o.decisionReason })}</p> : null}
+                  {o.respondedAt ? <p className="text-xs">{t('Ứng viên phản hồi {respondedAt}', { respondedAt: fmtDateTime(o.respondedAt) })}{o.responseNote ? `: ${o.responseNote}` : ''}</p> : null}
                   <div className="flex flex-wrap items-center gap-2 empty:hidden">
                     {o.canDecide ? (
                       <>
-                        <Button size="sm" disabled={approve.isPending} onClick={() => approve.mutate(o.id)}>Duyệt</Button>
-                        <Button size="sm" variant="outline" onClick={() => setReturning(o.id)}>Trả lại</Button>
+                        <Button size="sm" disabled={approve.isPending} onClick={() => approve.mutate(o.id)}>{t('Duyệt')}</Button>
+                        <Button size="sm" variant="outline" onClick={() => setReturning(o.id)}>{t('Trả lại')}</Button>
                       </>
                     ) : null}
-                    {canEdit && stage === 'OFFER' && o.status === 'APPROVED' ? <Button size="sm" disabled={send.isPending} onClick={() => send.mutate(o.id)}><Send />Gửi cho ứng viên</Button> : null}
-                    {canEdit && ACTIVE.includes(o.status) ? <Button size="sm" variant="ghost" onClick={() => cancel.mutate(o.id)}>Hủy thư mời</Button> : null}
+                    {canEdit && stage === 'OFFER' && o.status === 'APPROVED' ? <Button size="sm" disabled={send.isPending} onClick={() => send.mutate(o.id)}><Send />{t('Gửi cho ứng viên')}</Button> : null}
+                    {canEdit && ACTIVE.includes(o.status) ? <Button size="sm" variant="ghost" onClick={() => cancel.mutate(o.id)}>{t('Hủy thư mời')}</Button> : null}
                   </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">Chưa có thư mời. Thư được duyệt rồi mới gửi; ứng viên nhận đường dẫn để bấm Nhận việc hoặc Từ chối.</p>
+            <p className="text-muted-foreground text-sm">{t('Chưa có thư mời. Thư được duyệt rồi mới gửi; ứng viên nhận đường dẫn để bấm Nhận việc hoặc Từ chối.')}</p>
           )
         }
       </DataBlock>
       <FormDialog
         open={step === 'form'}
         onOpenChange={(next) => !next && setStep(null)}
-        title="Thư mời nhận việc"
-        description="Lương là số gộp (gross) theo tháng, được ghi trong thư."
-        submitLabel="Xem thư"
+        title={t('Thư mời nhận việc')}
+        description={t('Lương là số gộp (gross) theo tháng, được ghi trong thư.')}
+        submitLabel={t('Xem thư')}
         busy={preview.isPending}
         initial={{ contractType: 'PROBATION', workplace: defaultWorkplace, deadline: shiftDate(todayText(), 3), startDate: shiftDate(todayText(), 10) }}
         fields={[
-          { name: 'startDate', label: 'Ngày vào làm', type: 'date', required: true },
-          { name: 'contractType', label: 'Hợp đồng đầu tiên', type: 'select', required: true, options: toOptions(CONTRACT_TYPES) },
-          { name: 'salary', label: 'Lương chính thức (đồng/tháng)', type: 'number', required: true },
-          { name: 'probationSalary', label: 'Lương thử việc (đồng/tháng)', type: 'number', required: true, when: (v) => v.contractType === 'PROBATION' },
-          { name: 'workplace', label: 'Nơi làm việc' },
-          { name: 'deadline', label: 'Hạn phản hồi', type: 'date', required: true, help: 'Quá hạn chưa phản hồi thì thư tự hết hạn' },
-          { name: 'note', label: 'Ghi chú thêm trong thư', type: 'textarea', placeholder: 'Ví dụ: mang theo CCCD và sổ BHXH ngày đầu đi làm' },
+          { name: 'startDate', label: t('Ngày vào làm'), type: 'date', required: true },
+          { name: 'contractType', label: t('Hợp đồng đầu tiên'), type: 'select', required: true, options: toOptions(CONTRACT_TYPES) },
+          { name: 'salary', label: t('Lương chính thức (đồng/tháng)'), type: 'number', required: true },
+          { name: 'probationSalary', label: t('Lương thử việc (đồng/tháng)'), type: 'number', required: true, when: (v) => v.contractType === 'PROBATION' },
+          { name: 'workplace', label: t('Nơi làm việc') },
+          { name: 'deadline', label: t('Hạn phản hồi'), type: 'date', required: true, help: t('Quá hạn chưa phản hồi thì thư tự hết hạn') },
+          { name: 'note', label: t('Ghi chú thêm trong thư'), type: 'textarea', placeholder: t('Ví dụ: mang theo CCCD và sổ BHXH ngày đầu đi làm') },
         ]}
         onSubmit={(v) => {
           // Đổi loại hợp đồng thì bỏ lương thử việc đã nhập ở ô đang ẩn.
@@ -248,8 +249,8 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
           preview.mutate(next);
         }}
       />
-      <LetterDialog open={step === 'letter'} title="Xem thư và gửi duyệt" note="Thư chỉ gửi đi sau khi được duyệt." submitLabel="Gửi duyệt" letter={letter} busy={submit.isPending} onClose={() => setStep(null)} onSend={(v) => submit.mutate(v)} />
-      <ReasonDialog open={returning !== null} onOpenChange={(next) => !next && setReturning(null)} title="Trả lại thư mời" submitLabel="Trả lại" busy={reject.isPending} onSubmit={(reason) => returning !== null && reject.mutate({ id: returning, reason })} />
+      <LetterDialog open={step === 'letter'} title={t('Xem thư và gửi duyệt')} note={t('Thư chỉ gửi đi sau khi được duyệt.')} submitLabel={t('Gửi duyệt')} letter={letter} busy={submit.isPending} onClose={() => setStep(null)} onSend={(v) => submit.mutate(v)} />
+      <ReasonDialog open={returning !== null} onOpenChange={(next) => !next && setReturning(null)} title={t('Trả lại thư mời')} submitLabel={t('Trả lại')} busy={reject.isPending} onSubmit={(reason) => returning !== null && reject.mutate({ id: returning, reason })} />
       <ManualSend open={Boolean(link)} link={link} onClose={() => setLink(undefined)} />
     </Panel>
   );

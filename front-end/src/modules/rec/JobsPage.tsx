@@ -1,6 +1,7 @@
 import { LayoutGrid, List, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { t } from '@i18n';
 import { FilterSelect, FormDialog, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, EmptyBlock, PageHeader, Panel, StatusBadge, ViewSwitch } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -40,8 +41,8 @@ export interface JobRow {
 
 const ACTIVE_STAGES = ['NEW', 'SCREENING', 'INTERVIEW', 'OFFER'];
 const VIEWS = [
-  { value: 'cards', label: 'Thẻ', icon: LayoutGrid },
-  { value: 'list', label: 'Danh sách', icon: List },
+  { value: 'cards', label: t('Thẻ'), icon: LayoutGrid },
+  { value: 'list', label: t('Danh sách'), icon: List },
 ];
 
 const totalOf = (job: JobRow) => Object.values(job.stageCounts).reduce((sum, n) => sum + n, 0);
@@ -51,26 +52,26 @@ export function useJobFields(): Field[] {
   const positions = useOptions('/positions', { status: 'ACTIVE' });
   const owners = useEmployeeOptions();
   const { data: requests } = useFetch<RequestRow[]>('/rec/requests');
-  const general = 'Thông tin chung';
-  const condition = 'Điều kiện làm việc';
-  const jd = 'Mô tả công việc (JD)';
+  const general = t('Thông tin chung');
+  const condition = t('Điều kiện làm việc');
+  const jd = t('Mô tả công việc (JD)');
   return [
-    { name: 'title', label: 'Tiêu đề', required: true, full: true, section: general },
-    { name: 'requestId', label: 'Từ yêu cầu tuyển dụng', type: 'select', options: (requests ?? []).filter(waitingForJob).map((r) => ({ value: String(r.id), label: `${r.code}: ${r.positionName}, ${r.departmentName}` })), section: general },
-    { name: 'quantity', label: 'Số lượng', type: 'number', required: true, section: general },
-    { name: 'departmentId', label: 'Phòng ban', type: 'select', required: true, options: departments, section: general },
-    { name: 'positionId', label: 'Chức danh', type: 'select', required: true, options: positions, section: general },
-    { name: 'ownerId', label: 'Người phụ trách', type: 'select', options: owners, section: general },
-    { name: 'deadline', label: 'Hạn nhận hồ sơ', type: 'date', section: general },
-    { name: 'workType', label: 'Loại hình', type: 'select', required: true, options: toOptions(WORK_TYPES), section: condition },
-    { name: 'workplace', label: 'Nơi làm việc', placeholder: 'VD: Tầng 5, 12 Duy Tân, Hà Nội', section: condition },
-    { name: 'salaryMin', label: 'Mức lương từ (đồng)', type: 'number', help: 'Bỏ trống cả hai ô là "Thỏa thuận"', section: condition },
-    { name: 'salaryMax', label: 'Mức lương đến (đồng)', type: 'number', section: condition },
-    { name: 'experience', label: 'Kinh nghiệm yêu cầu', placeholder: 'VD: Tối thiểu 2 năm', section: condition },
-    { name: 'educationLevel', label: 'Trình độ tối thiểu', type: 'select', options: toOptions(EDUCATION_LEVELS), section: condition },
-    { name: 'description', label: 'Mô tả công việc', type: 'textarea', full: true, section: jd },
-    { name: 'requirements', label: 'Yêu cầu ứng viên', type: 'textarea', full: true, section: jd },
-    { name: 'benefits', label: 'Quyền lợi', type: 'textarea', full: true, section: jd },
+    { name: 'title', label: t('Tiêu đề'), required: true, full: true, section: general },
+    { name: 'requestId', label: t('Từ yêu cầu tuyển dụng'), type: 'select', options: (requests ?? []).filter(waitingForJob).map((r) => ({ value: String(r.id), label: `${r.code}: ${r.positionName}, ${r.departmentName}` })), section: general },
+    { name: 'quantity', label: t('Số lượng'), type: 'number', required: true, section: general },
+    { name: 'departmentId', label: t('Phòng ban'), type: 'select', required: true, options: departments, section: general },
+    { name: 'positionId', label: t('Chức danh'), type: 'select', required: true, options: positions, section: general },
+    { name: 'ownerId', label: t('Người phụ trách'), type: 'select', options: owners, section: general },
+    { name: 'deadline', label: t('Hạn nhận hồ sơ'), type: 'date', section: general },
+    { name: 'workType', label: t('Loại hình'), type: 'select', required: true, options: toOptions(WORK_TYPES), section: condition },
+    { name: 'workplace', label: t('Nơi làm việc'), placeholder: t('VD: Tầng 5, 12 Duy Tân, Hà Nội'), section: condition },
+    { name: 'salaryMin', label: t('Mức lương từ (đồng)'), type: 'number', help: t('Bỏ trống cả hai ô là "Thỏa thuận"'), section: condition },
+    { name: 'salaryMax', label: t('Mức lương đến (đồng)'), type: 'number', section: condition },
+    { name: 'experience', label: t('Kinh nghiệm yêu cầu'), placeholder: t('VD: Tối thiểu 2 năm'), section: condition },
+    { name: 'educationLevel', label: t('Trình độ tối thiểu'), type: 'select', options: toOptions(EDUCATION_LEVELS), section: condition },
+    { name: 'description', label: t('Mô tả công việc'), type: 'textarea', full: true, section: jd },
+    { name: 'requirements', label: t('Yêu cầu ứng viên'), type: 'textarea', full: true, section: jd },
+    { name: 'benefits', label: t('Quyền lợi'), type: 'textarea', full: true, section: jd },
   ];
 }
 
@@ -80,7 +81,7 @@ export function Deadline({ date, open }: { date: string | null; open: boolean })
   return (
     <span className={open && left < 0 ? 'text-destructive' : undefined}>
       <span className="num">{fmtDate(date)}</span>
-      {open ? <span className="text-muted-foreground">, {left < 0 ? 'quá hạn' : left === 0 ? 'hết hạn hôm nay' : `còn ${left} ngày`}</span> : null}
+      {open ? <span className="text-muted-foreground">, {left < 0 ? t('quá hạn') : left === 0 ? t('hết hạn hôm nay') : t('còn {left} ngày', { left })}</span> : null}
     </span>
   );
 }
@@ -101,15 +102,15 @@ function JobCard({ job, onOpen }: { job: JobRow; onOpen: () => void }) {
       </div>
       <div className="text-muted-foreground w-full space-y-0.5 text-xs">
         <div className="truncate">{WORK_TYPES[job.workType]}, {fmtSalaryRange(job.salaryMin, job.salaryMax)}</div>
-        <div className="truncate">Phụ trách: {job.ownerName ?? 'chưa có'}</div>
-        <div className="truncate">Hạn: <Deadline date={job.deadline} open={job.status === 'OPEN'} /></div>
+        <div className="truncate">{t('Phụ trách:')} {job.ownerName ?? t('chưa có')}</div>
+        <div className="truncate">{t('Hạn:')} <Deadline date={job.deadline} open={job.status === 'OPEN'} /></div>
       </div>
       <div className="w-full">
         <div className="mb-1 flex justify-between text-xs">
-          <span>Đã tuyển</span>
+          <span>{t('Đã tuyển')}</span>
           <span className="num">{hired}/{job.quantity}</span>
         </div>
-        <div className="bg-muted h-1.5 w-full overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={job.quantity} aria-valuenow={hired} aria-label="Tiến độ tuyển">
+        <div className="bg-muted h-1.5 w-full overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={job.quantity} aria-valuenow={hired} aria-label={t('Tiến độ tuyển')}>
           <div className="h-full bg-[var(--accent-data)]" style={{ width: `${Math.min(100, (hired / job.quantity) * 100)}%` }} />
         </div>
       </div>
@@ -151,7 +152,7 @@ export function JobsPage() {
   const query = useFetch<JobRow[]>('/rec/jobs');
   const prefill = useRequestPrefill();
   const fields = useJobFields();
-  const create = useAction((v: FormValues) => api.post<JobRow>('/rec/jobs', v), { refresh: '/rec/jobs', success: 'Đã mở vị trí ở trạng thái Nháp.', onDone: (row: JobRow) => navigate(`/tuyen-dung/vi-tri/${row.id}`) });
+  const create = useAction((v: FormValues) => api.post<JobRow>('/rec/jobs', v), { refresh: '/rec/jobs', success: t('Đã mở vị trí ở trạng thái Nháp.'), onDone: (row: JobRow) => navigate(`/tuyen-dung/vi-tri/${row.id}`) });
   const view = params.get('view') === 'list' ? 'list' : 'cards';
   const status = params.get('status') ?? '';
   const set = (key: string, value: string) =>
@@ -167,10 +168,10 @@ export function JobsPage() {
 
   return (
     <>
-      <PageHeader title="Vị trí tuyển dụng" note={query.data ? `${visible(query.data).length} vị trí` : undefined} actions={can('rec.job', 'create') ? <Button onClick={() => setCreating(NEW_JOB)}><Plus />Mở vị trí</Button> : null} />
+      <PageHeader title={t('Vị trí tuyển dụng')} note={query.data ? t('{n} vị trí', { n: visible(query.data).length }) : undefined} actions={can('rec.job', 'create') ? <Button onClick={() => setCreating(NEW_JOB)}><Plus />{t('Mở vị trí')}</Button> : null} />
       {can('rec.request') ? <RequestsPanel onOpenJob={(r) => setCreating(fromRequest(r))} /> : null}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <FilterSelect value={status} onChange={(value) => set('status', value)} options={toOptions(JOB_STATUSES)} placeholder="Chưa đóng" />
+        <FilterSelect value={status} onChange={(value) => set('status', value)} options={toOptions(JOB_STATUSES)} placeholder={t('Chưa đóng')} />
         <div className="ml-auto">
           <ViewSwitch value={view} onChange={(value) => set('view', value === 'cards' ? '' : value)} options={VIEWS} />
         </div>
@@ -184,7 +185,7 @@ export function JobsPage() {
                 {rows.map((job) => <li key={job.id}><JobCard job={job} onOpen={() => open(job)} /></li>)}
               </ul>
             ) : (
-              <EmptyBlock>Chưa có vị trí phù hợp.</EmptyBlock>
+              <EmptyBlock>{t('Chưa có vị trí phù hợp.')}</EmptyBlock>
             );
           }
           return (
@@ -193,22 +194,22 @@ export function JobsPage() {
                 rows={rows}
                 rowKey={(r) => r.id}
                 onRowClick={open}
-                empty="Chưa có vị trí phù hợp."
+                empty={t('Chưa có vị trí phù hợp.')}
                 columns={[
-                  { header: 'Vị trí', cell: (r) => r.title, primary: true },
-                  { header: 'Phòng ban', cell: (r) => r.departmentName },
-                  { header: 'Người phụ trách', cell: (r) => r.ownerName ?? <Dash />, hideOnMobile: true },
-                  { header: 'Hồ sơ', cell: (r) => totalOf(r), align: 'right' },
-                  { header: 'Đã tuyển', cell: (r) => `${r.stageCounts.HIRED ?? 0}/${r.quantity}`, align: 'right' },
-                  { header: 'Hạn', cell: (r) => <Deadline date={r.deadline} open={r.status === 'OPEN'} /> },
-                  { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.status} label={jobStatusLabel(r.status)} /> },
+                  { header: t('Vị trí'), cell: (r) => r.title, primary: true },
+                  { header: t('Phòng ban'), cell: (r) => r.departmentName },
+                  { header: t('Người phụ trách'), cell: (r) => r.ownerName ?? <Dash />, hideOnMobile: true },
+                  { header: t('Hồ sơ@@menu'), cell: (r) => totalOf(r), align: 'right' },
+                  { header: t('Đã tuyển'), cell: (r) => `${r.stageCounts.HIRED ?? 0}/${r.quantity}`, align: 'right' },
+                  { header: t('Hạn'), cell: (r) => <Deadline date={r.deadline} open={r.status === 'OPEN'} /> },
+                  { header: t('Trạng thái'), cell: (r) => <StatusBadge code={r.status} label={jobStatusLabel(r.status)} /> },
                 ]}
               />
             </Panel>
           );
         }}
       </DataBlock>
-      <FormDialog open={Boolean(creating)} onOpenChange={(o) => !o && setCreating(null)} title="Mở vị trí tuyển dụng" wide busy={create.isPending} initial={creating ?? undefined} fields={fields} onChange={prefill.onChange} patch={prefill.patch} onSubmit={(v) => create.mutate(v)} />
+      <FormDialog open={Boolean(creating)} onOpenChange={(o) => !o && setCreating(null)} title={t('Mở vị trí tuyển dụng')} wide busy={create.isPending} initial={creating ?? undefined} fields={fields} onChange={prefill.onChange} patch={prefill.patch} onSubmit={(v) => create.mutate(v)} />
     </>
   );
 }

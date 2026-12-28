@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { t } from '@i18n';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -51,7 +52,7 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
     return (
       <div className="flex items-center gap-2">
         <Switch id={id} checked={Boolean(value)} onCheckedChange={onChange} />
-        <span className="text-muted-foreground text-sm">{value ? 'Có' : 'Không'}</span>
+        <span className="text-muted-foreground text-sm">{value ? t('Có') : t('Không')}</span>
       </div>
     );
   }
@@ -60,10 +61,10 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
     return (
       <Select value={value === null || value === undefined || value === '' ? (field.required ? '' : NONE) : String(value)} onValueChange={(v) => onChange(v === NONE ? null : v)}>
         <SelectTrigger id={id} aria-describedby={describedBy} className="w-full">
-          <SelectValue placeholder={field.placeholder ?? 'Chọn'} />
+          <SelectValue placeholder={field.placeholder ?? t('Chọn')} />
         </SelectTrigger>
         <SelectContent>
-          {!field.required ? <SelectItem value={NONE}>{field.noneLabel ?? 'Không chọn'}</SelectItem> : null}
+          {!field.required ? <SelectItem value={NONE}>{field.noneLabel ?? t('Không chọn')}</SelectItem> : null}
           {[...new Set(field.options?.map((o) => o.group))].map((group) => (
             <SelectGroup key={group ?? ''}>
               {group ? <SelectLabel className="text-muted-foreground text-xs">{group}</SelectLabel> : null}
@@ -122,8 +123,8 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
         <Input id={id} aria-describedby={describedBy} type="date" value="" onChange={(e) => e.target.value && !dates.includes(e.target.value) && onChange([...dates, e.target.value].sort())} />
         <div className="flex flex-wrap gap-1">
           {dates.map((date) => (
-            <button key={date} type="button" aria-label={`Bỏ ngày ${fmtDate(date)}`} className="num rounded bg-[var(--muted)] px-1.5 py-0.5 text-xs" onClick={() => onChange(dates.filter((d) => d !== date))}>
-              {fmtDate(date)} ×
+            <button key={date} type="button" aria-label={t('Bỏ ngày {date}', { date: fmtDate(date) })} className="num rounded bg-[var(--muted)] px-1.5 py-0.5 text-xs" onClick={() => onChange(dates.filter((d) => d !== date))}>
+              {t('{date} ×', { date: fmtDate(date) })}
             </button>
           ))}
         </div>
@@ -135,11 +136,11 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
     return (
       <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby={`${id}-label`}>
         <label className="text-muted-foreground space-y-1 text-xs">
-          Từ ngày
+          {t('Từ ngày')}
           <Input id={id} aria-describedby={describedBy} type="date" value={range.from ?? ''} max={range.to || undefined} onChange={(e) => onChange({ ...range, from: e.target.value })} />
         </label>
         <label className="text-muted-foreground space-y-1 text-xs">
-          Đến ngày
+          {t('Đến ngày')}
           <Input type="date" value={range.to ?? ''} min={range.from || undefined} onChange={(e) => onChange({ ...range, to: e.target.value })} />
         </label>
       </div>
@@ -197,7 +198,7 @@ interface FormDialogProps {
 }
 
 // Form chung của toàn hệ thống: khai báo mảng fields, thêm kiểu trường mới ở FieldControl.
-export function FormDialog({ open, onOpenChange, title, description, fields, initial, submitLabel = 'Lưu', busy, onSubmit, onChange, wide, children, patch }: FormDialogProps) {
+export function FormDialog({ open, onOpenChange, title, description, fields, initial, submitLabel = t('Lưu'), busy, onSubmit, onChange, wide, children, patch }: FormDialogProps) {
   const [values, setValues] = useState<FormValues>({});
 
   // Chỉ nạp giá trị đầu khi vừa mở, để không đè dữ liệu người dùng đang nhập.
@@ -237,7 +238,7 @@ export function FormDialog({ open, onOpenChange, title, description, fields, ini
           {children}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Hủy
+              {t('Hủy')}
             </Button>
             <Button type="submit" disabled={busy}>
               {submitLabel}
@@ -250,13 +251,13 @@ export function FormDialog({ open, onOpenChange, title, description, fields, ini
 }
 
 // Hộp nhập lý do dùng cho từ chối, hủy, mở chốt.
-export function ReasonDialog({ open, onOpenChange, title, label = 'Lý do', submitLabel = 'Xác nhận', busy, onSubmit }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; label?: string; submitLabel?: string; busy?: boolean; onSubmit: (reason: string) => void }) {
+export function ReasonDialog({ open, onOpenChange, title, label = t('Lý do'), submitLabel = t('Xác nhận'), busy, onSubmit }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; label?: string; submitLabel?: string; busy?: boolean; onSubmit: (reason: string) => void }) {
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} title={title} submitLabel={submitLabel} busy={busy} fields={[{ name: 'reason', label, type: 'textarea', required: true }]} onSubmit={(v) => onSubmit(String(v.reason ?? ''))} />
   );
 }
 
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = 'Xác nhận', danger, busy, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: ReactNode; confirmLabel?: string; danger?: boolean; busy?: boolean; onConfirm: () => void }) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = t('Xác nhận'), danger, busy, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: ReactNode; confirmLabel?: string; danger?: boolean; busy?: boolean; onConfirm: () => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -268,7 +269,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Hủy
+            {t('Hủy')}
           </Button>
           <Button variant={danger ? 'destructive' : 'default'} disabled={busy} onClick={onConfirm}>
             {confirmLabel}
@@ -312,14 +313,14 @@ export const toFormData = (values: FormValues) => {
 export function useRemoveDialog<T>({ noun, name, path, refresh }: { noun: string; name: (row: T) => string; path: (row: T) => string; refresh: string | string[] }) {
   const [target, setTarget] = useState<T | null>(null);
   const close = () => setTarget(null);
-  const remove = useAction((row: T) => api.delete(path(row)), { refresh, success: `Đã xóa ${noun}.`, onDone: close, onError: () => (close(), false) });
+  const remove = useAction((row: T) => api.delete(path(row)), { refresh, success: t('Đã xóa {noun}.', { noun }), onDone: close, onError: () => (close(), false) });
   const dialog = (
     <ConfirmDialog
       open={Boolean(target)}
       onOpenChange={(open) => !open && close()}
-      title={`Xóa ${noun}`}
-      description={target ? <>Xóa {noun} <b className="text-foreground font-medium">{name(target)}</b>? Không khôi phục được.</> : null}
-      confirmLabel="Xóa"
+      title={t('Xóa {noun}', { noun })}
+      description={target ? <>{t('Xóa {noun}', { noun })} <b className="text-foreground font-medium">{name(target)}</b>{t('? Không khôi phục được.')}</> : null}
+      confirmLabel={t('Xóa')}
       danger
       busy={remove.isPending}
       onConfirm={() => target && remove.mutate(target)}

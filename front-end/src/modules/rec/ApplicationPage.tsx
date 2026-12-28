@@ -1,5 +1,6 @@
 import { MoreHorizontal } from 'lucide-react';
 import { useParams } from 'react-router-dom';
+import { t } from '@i18n';
 import { DataBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -44,12 +45,12 @@ export function ApplicationPage() {
               actions={
                 isHr ? (
                   <>
-                    {canEnd(app) ? <Button variant="outline" size="sm" onClick={() => open({ kind: 'reject' })}>Không trúng tuyển</Button> : null}
+                    {canEnd(app) ? <Button variant="outline" size="sm" onClick={() => open({ kind: 'reject' })}>{t('Không trúng tuyển')}</Button> : null}
                     {primary ? <Button size="sm" disabled={move.isPending} onClick={primary.run}>{primary.label}</Button> : null}
                     {more.length ? (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="outline" size="icon" className="size-8" aria-label="Thao tác khác với hồ sơ"><MoreHorizontal /></Button>
+                          <Button variant="outline" size="icon" className="size-8" aria-label={t('Thao tác khác với hồ sơ')}><MoreHorizontal /></Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           {more.map((item) => <DropdownMenuItem key={item.label} onSelect={item.run}>{item.label}</DropdownMenuItem>)}
@@ -71,24 +72,24 @@ export function ApplicationPage() {
                   <ul className="space-y-1">
                     {app.cvs.map((cv, index) => (
                       <li key={cv.id}>
-                        <a className="text-primary font-medium hover:underline" href={fileUrl(cv.fileId)} target="_blank" rel="noreferrer">Phiên bản {cv.version}</a>
-                        {index === 0 ? <span className="text-muted-foreground"> hiện hành</span> : null}
+                        <a className="text-primary font-medium hover:underline" href={fileUrl(cv.fileId)} target="_blank" rel="noreferrer">{t('Phiên bản {version}', { version: cv.version })}</a>
+                        {index === 0 ? <span className="text-muted-foreground"> {t('hiện hành')}</span> : null}
                       </li>
                     ))}
                   </ul>
                   {can('rec.candidate', 'update') ? (
                     <label className="text-primary relative mt-2 block cursor-pointer text-xs font-medium hover:underline">
-                      Thay CV mới
+                      {t('Thay CV mới')}
                       <input type="file" accept=".pdf,.docx" className="sr-only" onChange={(e) => e.target.files?.[0] && uploadCv.mutate(e.target.files[0])} />
                     </label>
                   ) : null}
                 </Panel>
-                <Panel title="Lịch sử giai đoạn">
+                <Panel title={t('Lịch sử giai đoạn')}>
                   <ul className="space-y-2 text-xs">
                     {app.history.map((h) => (
                       <li key={h.id}>
                         <span className="font-medium">{statusLabel(h.toStage)}</span>
-                        <span className="text-muted-foreground block">{fmtDateTime(h.at)}, {h.actorName}{h.reason ? `. ${h.reason}` : ''}</span>
+                        <span className="text-muted-foreground block">{fmtDateTime(h.at)}, {h.actorName}{h.reason ? `. ${t(h.reason)}` : ''}</span>
                       </li>
                     ))}
                   </ul>

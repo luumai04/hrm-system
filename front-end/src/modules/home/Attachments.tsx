@@ -1,5 +1,6 @@
 import { FileSpreadsheet, FileText } from 'lucide-react';
 import { Fragment, useState } from 'react';
+import { t } from '@i18n';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { fileUrl } from '@/lib/api';
 
@@ -46,7 +47,7 @@ export function Attachments({ files, limitImages }: { files: AttachedFile[]; lim
         <ul className="flex flex-wrap gap-2">
           {shown.map((f) => (
             <li key={f.id}>
-              <button type="button" className="focus-visible:ring-ring block cursor-zoom-in overflow-hidden rounded-lg border focus-visible:ring-2 focus-visible:outline-none" onClick={() => setViewing(f)} aria-label={`Xem ảnh ${f.name}`}>
+              <button type="button" className="focus-visible:ring-ring block cursor-zoom-in overflow-hidden rounded-lg border focus-visible:ring-2 focus-visible:outline-none" onClick={() => setViewing(f)} aria-label={t('Xem ảnh {name}', { name: f.name })}>
                 <img src={fileUrl(f.id)} alt={f.name} loading="lazy" className="size-20 object-cover sm:size-24" />
               </button>
             </li>

@@ -62,7 +62,7 @@ function Moved({ to, from }: { to: string; from?: string }) {
 }
 
 // Cách thu thập chấm công là tham số của CORE nhưng đặt ở trang Tham số chấm công, cạnh các tham số ATT.
-const ATT_SOURCE = (row: { group?: string }) => row.group === 'Chấm công';
+const ATT_SOURCE = (row: { group?: string }) => row.group === t('Chấm công');
 
 function Protected({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
@@ -127,8 +127,8 @@ export function App() {
           <Route path="cong-ty" element={<CompanyPage />} />
           <Route path="phong-ban" element={<DepartmentsPage />} />
           <Route path="chuc-danh" element={<PositionsPage />} />
-          <Route path="hop-dong" element={<SettingsPage title={t('Hợp đồng')} parts={[{ module: 'contract' }]} />} />
-          <Route path="tai-lieu" element={<SettingsPage title={t('Loại văn bản')} parts={[{ module: 'document' }]} />} />
+          <Route path="hop-dong" element={<SettingsPage title={t('Hợp đồng@@menu')} parts={[{ module: 'contract' }]} />} />
+          <Route path="tai-lieu" element={<SettingsPage title={t('Loại văn bản@@menu')} parts={[{ module: 'document' }]} />} />
           <Route path="ca" element={<ShiftsPage />} />
           <Route path="khung-gio" element={<DayTemplatesPage />} />
           <Route path="lich-mau" element={<ScheduleTemplatesPage />} />

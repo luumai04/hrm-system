@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@i18n';
 import { FilterSelect } from '@/components/data/form';
 import { DataBlock, EmptyBlock, PageHeader, Panel } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
@@ -15,7 +16,7 @@ interface AbsenceData {
 }
 type Item = AbsenceData['items'][number] & { name: string };
 
-const WEEK_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEK_HEADERS = [t('T2'), t('T3'), t('T4'), t('T5'), t('T6'), t('T7'), t('CN')];
 const MAX_DAYS = 62;
 
 const daysOf = (from: string, to: string) => Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => shiftDate(from, i));
@@ -30,7 +31,7 @@ function Chip({ item, compact }: { item: Item; compact?: boolean }) {
   const pending = item.status === 'PENDING';
   return (
     <span
-      title={`${item.name}: ${item.label}${pending ? ' (chờ duyệt)' : ''}`}
+      title={`${item.name}: ${item.label}${pending ? t(' (chờ duyệt)') : ''}`}
       className={cn('block truncate rounded px-1.5 py-0.5 text-xs', item.kind === 'LEAVE' ? 'tone-off' : 'tone-info', pending && 'border border-dashed border-current bg-transparent')}
     >
       <span className="font-medium">{compact ? item.name.split(' ').at(-1) : item.name}</span> · {item.label}
@@ -41,9 +42,9 @@ function Chip({ item, compact }: { item: Item; compact?: boolean }) {
 function Legend() {
   return (
     <div className="text-muted-foreground flex flex-wrap gap-3 text-xs">
-      <span className="flex items-center gap-1.5"><span className="tone-off size-3 rounded" /> Nghỉ</span>
-      <span className="flex items-center gap-1.5"><span className="tone-info size-3 rounded" /> Công tác, làm việc ngoài văn phòng</span>
-      <span className="flex items-center gap-1.5"><span className="size-3 rounded border border-dashed border-current" /> Đơn đang chờ duyệt</span>
+      <span className="flex items-center gap-1.5"><span className="tone-off size-3 rounded" /> {t('Nghỉ')}</span>
+      <span className="flex items-center gap-1.5"><span className="tone-info size-3 rounded" /> {t('Công tác, làm việc ngoài văn phòng')}</span>
+      <span className="flex items-center gap-1.5"><span className="size-3 rounded border border-dashed border-current" /> {t('Đơn đang chờ duyệt')}</span>
     </div>
   );
 }
@@ -65,10 +66,10 @@ function MonthGrid({ from, to, data }: { from: string; to: string; data: Absence
             <div key={date} className={cn('min-h-24 space-y-1 rounded border p-1.5', isWeekend(date) && 'bg-muted/50', date === todayText() && 'border-primary')}>
               <div className="num flex justify-between text-xs font-medium">
                 {Number(date.slice(8, 10))}
-                {items.length ? <span className="text-muted-foreground">{items.length} vắng</span> : null}
+                {items.length ? <span className="text-muted-foreground">{t('{n} vắng', { n: items.length })}</span> : null}
               </div>
               {items.slice(0, 4).map((i) => <Chip key={`${i.employeeId}-${i.label}`} item={i} compact />)}
-              {items.length > 4 ? <span className="text-muted-foreground block text-xs">và {items.length - 4} người khác</span> : null}
+              {items.length > 4 ? <span className="text-muted-foreground block text-xs">{t('và {n} người khác', { n: items.length - 4 })}</span> : null}
             </div>
           );
         })}
@@ -84,7 +85,7 @@ function MonthGrid({ from, to, data }: { from: string; to: string; data: Absence
             </li>
           ))}
       </ul>
-      {!data.items.length ? <EmptyBlock>Không ai vắng trong tháng này.</EmptyBlock> : null}
+      {!data.items.length ? <EmptyBlock>{t('Không ai vắng trong tháng này.')}</EmptyBlock> : null}
     </>
   );
 }
@@ -100,13 +101,13 @@ export function AbsenceCalendarPage() {
   return (
     <>
       <PageHeader
-        title="Lịch vắng mặt"
+        title={t('Lịch vắng mặt')}
         actions={
           <>
-            {companyWide ? <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" /> : null}
-            <Button variant="outline" size="icon" aria-label="Tháng trước" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
+            {companyWide ? <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} /> : null}
+            <Button variant="outline" size="icon" aria-label={t('Tháng trước')} onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
             <span className="num w-28 text-center font-medium">{fmtMonth(month)}</span>
-            <Button variant="outline" size="icon" aria-label="Tháng sau" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
+            <Button variant="outline" size="icon" aria-label={t('Tháng sau')} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
           </>
         }
       />
@@ -130,17 +131,17 @@ export function TeamAbsenceHint({ from, to, excludeId }: { from: string; to: str
     <div className="bg-muted rounded-lg px-3 py-2 text-sm">
       {items.length ? (
         <>
-          <p className="mb-1">Những ngày này đã có người vắng:</p>
+          <p className="mb-1">{t('Những ngày này đã có người vắng:')}</p>
           <ul className="space-y-0.5 text-xs">
             {items.map(([date, list]) => (
               <li key={date}>
-                <span className="num font-medium">{fmtDay(date)}</span>: {list.map((i) => `${i.name} (${i.label}${i.status === 'PENDING' ? ', chờ duyệt' : ''})`).join(', ')}
+                <span className="num font-medium">{fmtDay(date)}</span>: {list.map((i) => `${i.name} (${i.label}${i.status === 'PENDING' ? t(', chờ duyệt') : ''})`).join(', ')}
               </li>
             ))}
           </ul>
         </>
       ) : (
-        <p className="text-muted-foreground">Trong những ngày này phòng bạn chưa ai vắng.</p>
+        <p className="text-muted-foreground">{t('Trong những ngày này phòng bạn chưa ai vắng.')}</p>
       )}
     </div>
   );

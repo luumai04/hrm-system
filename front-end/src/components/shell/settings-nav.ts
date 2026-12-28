@@ -15,16 +15,16 @@ export const SETTINGS_NAV: { label: string; items: SettingsLink[] }[] = [
     label: t('Tổ chức'),
     items: [
       { label: t('Công ty'), to: '/cau-hinh/cong-ty', access: [['core.org', 'update']] },
-      { label: t('Phòng ban'), to: '/cau-hinh/phong-ban', access: [['core.department', 'update']] },
-      { label: t('Chức danh'), to: '/cau-hinh/chuc-danh', access: [['core.position', 'update']] },
-      { label: t('Hợp đồng'), to: '/cau-hinh/hop-dong', access: [['contract.settings', 'update']] },
-      { label: t('Loại văn bản'), to: '/cau-hinh/tai-lieu', access: [['document.settings', 'update']] },
+      { label: t('Phòng ban@@menu'), to: '/cau-hinh/phong-ban', access: [['core.department', 'update']] },
+      { label: t('Chức danh@@menu'), to: '/cau-hinh/chuc-danh', access: [['core.position', 'update']] },
+      { label: t('Hợp đồng@@menu'), to: '/cau-hinh/hop-dong', access: [['contract.settings', 'update']] },
+      { label: t('Loại văn bản@@menu'), to: '/cau-hinh/tai-lieu', access: [['document.settings', 'update']] },
     ],
   },
   {
     label: t('Chấm công'),
     items: [
-      { label: t('Ca làm việc'), to: '/cau-hinh/ca', access: [['att.setup', 'create']] },
+      { label: t('Ca làm việc@@menu'), to: '/cau-hinh/ca', access: [['att.setup', 'create']] },
       { label: t('Mẫu ca trong ngày'), to: '/cau-hinh/khung-gio', access: [['att.setup', 'create']] },
       { label: t('Mẫu lịch làm việc'), to: '/cau-hinh/lich-mau', access: [['att.setup', 'create']] },
       { label: t('Cách xếp lịch'), to: '/cau-hinh/cach-xep-lich', access: [['att.setup', 'update']] },
@@ -37,7 +37,7 @@ export const SETTINGS_NAV: { label: string; items: SettingsLink[] }[] = [
   {
     label: t('Đơn từ'),
     items: [
-      { label: t('Loại đơn'), to: '/cau-hinh/loai-don', access: [['core.approval', 'update']] },
+      { label: t('Loại đơn@@menu'), to: '/cau-hinh/loai-don', access: [['core.approval', 'update']] },
       { label: t('Địa điểm làm việc'), to: '/cau-hinh/dia-diem', access: [['lvo.location', 'create']] },
       { label: t('Ngưỡng nhân sự'), to: '/cau-hinh/nguong-nhan-su', access: [['lvo.staffing', 'create']] },
       { label: t('Tham số nghỉ phép, công tác'), to: '/cau-hinh/nghi-phep', access: [['lvo.settings', 'update']] },
@@ -61,7 +61,7 @@ export const SETTINGS_NAV: { label: string; items: SettingsLink[] }[] = [
   {
     label: t('Hệ thống'),
     items: [
-      { label: t('Tài khoản'), to: '/cau-hinh/tai-khoan', access: [['core.account']] },
+      { label: t('Tài khoản@@menu'), to: '/cau-hinh/tai-khoan', access: [['core.account']] },
       { label: t('Vai trò, phân quyền'), to: '/cau-hinh/vai-tro', access: [['core.role']] },
       { label: t('Tham số hệ thống'), to: '/cau-hinh/he-thong', access: [['core.settings', 'update']] },
       { label: t('Nhật ký thao tác'), to: '/cau-hinh/nhat-ky', access: [['core.audit']] },

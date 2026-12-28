@@ -1,4 +1,5 @@
 import { isChoice, isNumeric, type Condition, type Field, type FieldType, type FormSchema, type Issue } from '@form';
+import { t } from '@i18n';
 
 // Các thao tác của trình dựng form là hàm thuần: nhận form, trả form mới, không sửa form cũ.
 const randomId = (prefix: string) => `${prefix}_${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`;
@@ -129,9 +130,9 @@ export function conditionIssues(form: FormSchema): Issue[] {
     return (draft?.rules ?? []).flatMap((rule) => {
       const source = form.fields.slice(0, index).find((f) => f.key === rule.field);
       if (!source) return []; // thiếu hoặc đứng sau: parseForm đã báo
-      const prefix = `Điều kiện hiện của "${field.label}" dùng trường "${source.label}"`;
-      if (!operatorsFor(source.type).includes(rule.op)) return [{ field: field.key, message: `${prefix} nhưng kiểu trường đó đã đổi, hãy chọn lại điều kiện.` }];
-      if (isChoice(source.type) && !source.options?.some((o) => o.value === rule.value)) return [{ field: field.key, message: `${prefix} nhưng lựa chọn được so sánh đã bị bỏ, hãy chọn lại.` }];
+      const prefix = t('Điều kiện hiện của "{label}" dùng trường "{label2}"', { label: field.label, label2: source.label });
+      if (!operatorsFor(source.type).includes(rule.op)) return [{ field: field.key, message: t('{prefix} nhưng kiểu trường đó đã đổi, hãy chọn lại điều kiện.', { prefix }) }];
+      if (isChoice(source.type) && !source.options?.some((o) => o.value === rule.value)) return [{ field: field.key, message: t('{prefix} nhưng lựa chọn được so sánh đã bị bỏ, hãy chọn lại.', { prefix }) }];
       return [];
     });
   });

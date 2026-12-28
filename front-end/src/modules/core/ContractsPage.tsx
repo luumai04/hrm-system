@@ -1,6 +1,7 @@
 import { AlertTriangle, CalendarClock, CircleCheck, MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { t } from '@i18n';
 import { ConfirmDialog, FilterSelect, FormDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable, type Column } from '@/components/data/table';
@@ -36,14 +37,14 @@ interface ContractRow {
 const RANK: Record<string, number> = { EXPIRED: 0, EXPIRING: 1, UPCOMING: 2, ACTIVE: 3, ENDED: 4, TERMINATED: 5 };
 const byUrgency = (a: ContractRow, b: ContractRow) => RANK[a.status] - RANK[b.status] || (a.endDate ?? '9999').localeCompare(b.endDate ?? '9999');
 
-const periodOf = (r: ContractRow) => `${fmtDate(r.startDate)} đến ${r.endDate ? fmtDate(r.endDate) : 'không thời hạn'}`;
+const periodOf = (r: ContractRow) => t('{startDate} đến {endDate}', { startDate: fmtDate(r.startDate), endDate: r.endDate ? fmtDate(r.endDate) : t('không thời hạn') });
 
 function remaining(r: ContractRow) {
   if (r.daysLeft === null || r.status === 'TERMINATED' || r.status === 'ENDED' || r.status === 'UPCOMING') return <Dash />;
-  return r.daysLeft < 0 ? `Quá hạn ${-r.daysLeft} ngày` : `Còn ${r.daysLeft} ngày`;
+  return r.daysLeft < 0 ? t('Quá hạn {x} ngày', { x: -r.daysLeft }) : t('Còn {daysLeft} ngày', { daysLeft: r.daysLeft });
 }
 
-const noteOf = (r: ContractRow) => (r.terminatedDate ? `Chấm dứt ${fmtDate(r.terminatedDate)}: ${r.terminationReason}` : r.note);
+const noteOf = (r: ContractRow) => (r.terminatedDate ? t('Chấm dứt {terminatedDate}: {terminationReason}', { terminatedDate: fmtDate(r.terminatedDate), terminationReason: r.terminationReason }) : r.note);
 
 // Bảng và các hộp thoại dùng chung cho trang Hợp đồng và tab Hợp đồng trong hồ sơ.
 // Chỉ HR có nút thao tác; nhân viên xem của mình thì bảng chỉ đọc.
@@ -68,24 +69,24 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
       const form = toFormData({ employeeId: v.employeeId, number: v.number, type: v.type, signedDate: v.signedDate, startDate: v.startDate, endDate: v.type === 'INDEFINITE' ? '' : v.endDate, note: v.note, file: v.file });
       return editingId ? api.put(`/contracts/${editingId}`, form) : api.post('/contracts', form);
     },
-    { refresh, success: 'Đã lưu hợp đồng.', onDone: close },
+    { refresh, success: t('Đã lưu hợp đồng.'), onDone: close },
   );
-  const terminate = useAction((v: FormValues) => api.post(`/contracts/${ending?.id}/terminate`, v), { refresh, success: 'Đã chấm dứt hợp đồng.', onDone: () => setEnding(null) });
-  const remove = useAction(() => api.delete(`/contracts/${removing?.id}`), { refresh, success: 'Đã xóa hợp đồng.', onDone: () => setRemoving(null) });
+  const terminate = useAction((v: FormValues) => api.post(`/contracts/${ending?.id}/terminate`, v), { refresh, success: t('Đã chấm dứt hợp đồng.'), onDone: () => setEnding(null) });
+  const remove = useAction(() => api.delete(`/contracts/${removing?.id}`), { refresh, success: t('Đã xóa hợp đồng.'), onDone: () => setRemoving(null) });
 
   // Ký tiếp nối liền hợp đồng cũ; hợp đồng sau thử việc mặc định là xác định thời hạn.
   const renew = (r: ContractRow) =>
     setEditing({ employeeId: r.employeeId, fullName: r.fullName, type: r.type === 'PROBATION' ? 'FIXED_TERM' : r.type, signedDate: todayText(), startDate: r.endDate ? shiftDate(r.endDate, 1) : todayText() });
 
   const fields: Field[] = [
-    { name: 'employeeId', label: 'Nhân viên', type: 'select', required: true, options: people, placeholder: 'Chọn nhân viên', when: () => !editingId && !editing?.employeeId && !fixedEmployeeId },
-    { name: 'number', label: 'Số hợp đồng', required: true },
-    { name: 'type', label: 'Loại hợp đồng', type: 'select', required: true, options: toOptions(CONTRACT_TYPES) },
-    { name: 'signedDate', label: 'Ngày ký', type: 'date', required: true },
-    { name: 'startDate', label: 'Ngày hiệu lực', type: 'date', required: true },
-    { name: 'endDate', label: 'Ngày hết hạn', type: 'date', required: true, when: (v) => v.type !== 'INDEFINITE' },
-    { name: 'note', label: 'Ghi chú', type: 'textarea', full: true, help: 'Nội bộ HR, nhân viên không thấy' },
-    { name: 'file', label: 'Bản scan hợp đồng', type: 'file', accept: 'image/jpeg,image/png,application/pdf', full: true, help: editing?.fileId ? 'Chọn tệp mới sẽ thay tệp đang có. JPG, PNG, PDF, tối đa 10 MB.' : 'JPG, PNG, PDF, tối đa 10 MB.' },
+    { name: 'employeeId', label: t('Nhân viên'), type: 'select', required: true, options: people, placeholder: t('Chọn nhân viên'), when: () => !editingId && !editing?.employeeId && !fixedEmployeeId },
+    { name: 'number', label: t('Số hợp đồng'), required: true },
+    { name: 'type', label: t('Loại hợp đồng'), type: 'select', required: true, options: toOptions(CONTRACT_TYPES) },
+    { name: 'signedDate', label: t('Ngày ký'), type: 'date', required: true },
+    { name: 'startDate', label: t('Ngày hiệu lực'), type: 'date', required: true },
+    { name: 'endDate', label: t('Ngày hết hạn'), type: 'date', required: true, when: (v) => v.type !== 'INDEFINITE' },
+    { name: 'note', label: t('Ghi chú'), type: 'textarea', full: true, help: t('Nội bộ HR, nhân viên không thấy') },
+    { name: 'file', label: t('Bản scan hợp đồng'), type: 'file', accept: 'image/jpeg,image/png,application/pdf', full: true, help: editing?.fileId ? t('Chọn tệp mới sẽ thay tệp đang có. JPG, PNG, PDF, tối đa 10 MB.') : t('JPG, PNG, PDF, tối đa 10 MB.') },
   ];
 
   // Trang danh sách phải vừa màn hình để thấy ngay nút Ký tiếp, nên ghi chú chỉ hiện ở hồ sơ từng người.
@@ -93,7 +94,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
     ...(showEmployee
       ? [
           {
-            header: 'Nhân viên',
+            header: t('Nhân viên'),
             primary: true,
             cell: (r: ContractRow) => (
               <Link className="hover:text-primary" to={`/nhan-vien/${r.employeeId}`}>
@@ -105,7 +106,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
         ]
       : []),
     {
-      header: 'Hợp đồng',
+      header: t('Hợp đồng'),
       primary: !showEmployee,
       cell: (r) => (
         <>
@@ -114,11 +115,11 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
         </>
       ),
     },
-    { header: 'Thời hạn', cell: (r) => <span className="num">{periodOf(r)}</span> },
-    { header: 'Còn lại', cell: (r) => <span className="num">{remaining(r)}</span> },
-    { header: 'Trạng thái', cell: (r) => <StatusBadge {...CONTRACT_STATUSES[r.status]} /> },
-    { header: 'Tệp', cell: (r) => (r.fileId ? <a className="text-primary font-medium hover:underline" href={fileUrl(r.fileId)} target="_blank" rel="noreferrer">Xem</a> : <Dash />) },
-    ...(showEmployee ? [] : [{ header: 'Ghi chú', wrap: true, hideOnMobile: true, cell: (r: ContractRow) => noteOf(r) ?? <Dash /> }]),
+    { header: t('Thời hạn'), cell: (r) => <span className="num">{periodOf(r)}</span> },
+    { header: t('Còn lại'), cell: (r) => <span className="num">{remaining(r)}</span> },
+    { header: t('Trạng thái'), cell: (r) => <StatusBadge {...CONTRACT_STATUSES[r.status]} /> },
+    { header: t('Tệp'), cell: (r) => (r.fileId ? <a className="text-primary font-medium hover:underline" href={fileUrl(r.fileId)} target="_blank" rel="noreferrer">{t('Xem')}</a> : <Dash />) },
+    ...(showEmployee ? [] : [{ header: t('Ghi chú'), wrap: true, hideOnMobile: true, cell: (r: ContractRow) => noteOf(r) ?? <Dash /> }]),
   ];
 
   const canEnd = (r: ContractRow) => !r.terminatedDate && (r.status === 'ACTIVE' || r.status === 'EXPIRING');
@@ -129,20 +130,20 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
         rows={rows}
         rowKey={(r) => r.id}
         columns={columns}
-        empty={manage ? 'Chưa có hợp đồng phù hợp.' : 'Chưa có hợp đồng nào.'}
+        empty={manage ? t('Chưa có hợp đồng phù hợp.') : t('Chưa có hợp đồng nào.')}
         actions={
           manage
             ? (r) => (
                 <>
-                  {r.status === 'EXPIRING' || r.status === 'EXPIRED' ? <Button size="sm" variant="ghost" onClick={() => renew(r)}>Ký tiếp</Button> : null}
+                  {r.status === 'EXPIRING' || r.status === 'EXPIRED' ? <Button size="sm" variant="ghost" onClick={() => renew(r)}>{t('Ký tiếp')}</Button> : null}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button size="icon" variant="ghost" className="size-8" aria-label={`Thao tác với hợp đồng ${r.number}`}><MoreHorizontal /></Button>
+                      <Button size="icon" variant="ghost" className="size-8" aria-label={t('Thao tác với hợp đồng {number}', { number: r.number })}><MoreHorizontal /></Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => setEditing(r)}>Sửa</DropdownMenuItem>
-                      {canEnd(r) ? <DropdownMenuItem onSelect={() => setEnding(r)}>Chấm dứt trước hạn</DropdownMenuItem> : null}
-                      <DropdownMenuItem onSelect={() => setRemoving(r)}>Xóa</DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => setEditing(r)}>{t('Sửa')}</DropdownMenuItem>
+                      {canEnd(r) ? <DropdownMenuItem onSelect={() => setEnding(r)}>{t('Chấm dứt trước hạn')}</DropdownMenuItem> : null}
+                      <DropdownMenuItem onSelect={() => setRemoving(r)}>{t('Xóa')}</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </>
@@ -153,7 +154,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
       <FormDialog
         open={open}
         onOpenChange={close}
-        title={editingId ? 'Sửa hợp đồng' : editing ? `Ký tiếp hợp đồng: ${editing.fullName}` : 'Thêm hợp đồng'}
+        title={editingId ? t('Sửa hợp đồng') : editing ? t('Ký tiếp hợp đồng: {fullName}', { fullName: editing.fullName }) : t('Thêm hợp đồng')}
         wide
         busy={save.isPending}
         initial={initial as FormValues}
@@ -163,17 +164,17 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
       <FormDialog
         open={Boolean(ending)}
         onOpenChange={() => setEnding(null)}
-        title={`Chấm dứt hợp đồng ${ending?.number ?? ''}`}
-        submitLabel="Chấm dứt"
+        title={t('Chấm dứt hợp đồng {number}', { number: ending?.number ?? '' })}
+        submitLabel={t('Chấm dứt')}
         busy={terminate.isPending}
         initial={{ date: todayText() }}
         fields={[
-          { name: 'date', label: 'Ngày chấm dứt', type: 'date', required: true },
-          { name: 'reason', label: 'Lý do', type: 'textarea', required: true },
+          { name: 'date', label: t('Ngày chấm dứt'), type: 'date', required: true },
+          { name: 'reason', label: t('Lý do'), type: 'textarea', required: true },
         ]}
         onSubmit={(v) => terminate.mutate(v)}
       />
-      <ConfirmDialog open={Boolean(removing)} onOpenChange={() => setRemoving(null)} title="Xóa hợp đồng" description={`Xóa hợp đồng ${removing?.number ?? ''} và tệp đính kèm. Chỉ dùng khi nhập nhầm, hợp đồng kết thúc sớm thì chọn Chấm dứt trước hạn.`} confirmLabel="Xóa" busy={remove.isPending} onConfirm={() => remove.mutate()} />
+      <ConfirmDialog open={Boolean(removing)} onOpenChange={() => setRemoving(null)} title={t('Xóa hợp đồng')} description={t('Xóa hợp đồng {number} và tệp đính kèm. Chỉ dùng khi nhập nhầm, hợp đồng kết thúc sớm thì chọn Chấm dứt trước hạn.', { number: removing?.number ?? '' })} confirmLabel={t('Xóa')} busy={remove.isPending} onConfirm={() => remove.mutate()} />
     </>
   );
 }
@@ -188,7 +189,7 @@ export function ContractsPage() {
   const statusOptions = Object.entries(CONTRACT_STATUSES).map(([value, s]) => ({ value, label: s.label }));
   return (
     <>
-      <PageHeader title="Hợp đồng" actions={can('core.contract', 'create') ? <Button onClick={() => setAdding(true)}><Plus />Thêm hợp đồng</Button> : null} />
+      <PageHeader title={t('Hợp đồng@@menu')} actions={can('core.contract', 'create') ? <Button onClick={() => setAdding(true)}><Plus />{t('Thêm hợp đồng')}</Button> : null} />
       <DataBlock query={query} rows={8}>
         {(all) => {
           const count = (...codes: string[]) => all.filter((r) => codes.includes(r.status)).length;
@@ -198,17 +199,17 @@ export function ContractsPage() {
             <div className="space-y-4">
               <KpiStrip
                 items={[
-                  { label: 'Đang hiệu lực', value: count('ACTIVE', 'EXPIRING'), icon: CircleCheck, tone: 'good' },
-                  { label: 'Sắp hết hạn', value: count('EXPIRING'), icon: CalendarClock, tone: 'warn' },
-                  { label: 'Đã hết hạn', note: 'chưa ký mới', value: count('EXPIRED'), icon: AlertTriangle, tone: 'bad' },
+                  { label: t('Đang hiệu lực'), value: count('ACTIVE', 'EXPIRING'), icon: CircleCheck, tone: 'good' },
+                  { label: t('Sắp hết hạn'), value: count('EXPIRING'), icon: CalendarClock, tone: 'warn' },
+                  { label: t('Đã hết hạn'), note: t('chưa ký mới'), value: count('EXPIRED'), icon: AlertTriangle, tone: 'bad' },
                 ]}
               />
               <Panel
-                title="Danh sách hợp đồng"
+                title={t('Danh sách hợp đồng')}
                 actions={
                   <span className="flex flex-wrap justify-end gap-2">
-                    <FilterSelect value={status} onChange={setStatus} options={statusOptions} placeholder="Mọi trạng thái" />
-                    <Input className="h-8 w-full sm:w-72" placeholder="Tìm theo tên, mã, số hợp đồng" aria-label="Tìm hợp đồng" value={q} onChange={(e) => setQ(e.target.value)} />
+                    <FilterSelect value={status} onChange={setStatus} options={statusOptions} placeholder={t('Mọi trạng thái')} />
+                    <Input className="h-8 w-full sm:w-72" placeholder={t('Tìm theo tên, mã, số hợp đồng')} aria-label={t('Tìm hợp đồng')} value={q} onChange={(e) => setQ(e.target.value)} />
                   </span>
                 }
               >
@@ -228,7 +229,7 @@ export function EmployeeContracts({ employeeId }: { employeeId: number }) {
   const [adding, setAdding] = useState(false);
   const query = useFetch<ContractRow[]>(`/employees/${employeeId}/contracts`);
   return (
-    <Panel title="Hợp đồng lao động" actions={can('core.contract', 'create') ? <Button size="sm" onClick={() => setAdding(true)}><Plus />Thêm hợp đồng</Button> : null}>
+    <Panel title={t('Hợp đồng lao động')} actions={can('core.contract', 'create') ? <Button size="sm" onClick={() => setAdding(true)}><Plus />{t('Thêm hợp đồng')}</Button> : null}>
       <DataBlock query={query}>
         {(rows) => <ContractTable rows={[...rows].sort(byUrgency)} showEmployee={false} fixedEmployeeId={employeeId} addSignal={{ adding, stop: () => setAdding(false) }} />}
       </DataBlock>

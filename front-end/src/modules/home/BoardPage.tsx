@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, CalendarClock, Minus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { t } from '@i18n';
 import { DataBlock, Panel } from '@/components/data/page';
 import type { Dimension, Measure } from '@/components/report/pivot';
 import { ReportExplorer } from '@/components/report/ReportExplorer';
@@ -39,7 +40,7 @@ const hours = (value: number | null) => (value === null ? '–' : fmtNumber(valu
 type Better = 'up' | 'down' | 'none';
 
 function Delta({ value, before, better, unit }: { value: number | null; before: number | null; better: Better; unit: string }) {
-  if (value === null || before === null) return <span>chưa có số kỳ trước</span>;
+  if (value === null || before === null) return <span>{t('chưa có số kỳ trước')}</span>;
   const change = Math.round((value - before) * 100) / 100;
   const Icon = change > 0 ? ArrowUp : change < 0 ? ArrowDown : Minus;
   const good = better === 'none' || change === 0 ? null : change > 0 === (better === 'up');
@@ -47,9 +48,9 @@ function Delta({ value, before, better, unit }: { value: number | null; before: 
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
       <span className={cn('num inline-flex h-5 items-center gap-0.5 rounded-full px-1.5 font-medium', good === null ? 'tone-none' : good ? 'tone-good' : 'tone-bad')}>
         <Icon aria-hidden className="size-3" />
-        {change === 0 ? 'Không đổi' : `${change > 0 ? '+' : '−'}${fmtNumber(Math.abs(change), 1)}${unit}`}
+        {change === 0 ? t('Không đổi') : `${change > 0 ? '+' : '−'}${fmtNumber(Math.abs(change), 1)}${unit}`}
       </span>
-      <span>kỳ trước {unit === '%' ? pct(before) : fmtNumber(before, 1)}</span>
+      <span>{t('kỳ trước')} {unit === '%' ? pct(before) : fmtNumber(before, 1)}</span>
     </span>
   );
 }
@@ -59,14 +60,14 @@ function Indicators({ data }: { data: BoardData }) {
   const { company: c } = data;
   const b = c.before;
   const items: { label: string; value: string | number; note: ReactNode }[] = [
-    { label: 'Tổng nhân sự', value: c.headcount, note: <Delta value={c.headcount} before={b.headcount} better="none" unit="" /> },
-    { label: 'Tỷ lệ nghỉ việc', value: pct(c.turnoverRate), note: <Delta value={c.turnoverRate} before={b.turnoverRate} better="down" unit="%" /> },
-    { label: 'Công / định mức', value: pct(c.workRate), note: <Delta value={c.workRate} before={b.workRate} better="up" unit="%" /> },
-    { label: 'Tỷ lệ vắng', value: pct(c.absenceRate), note: <Delta value={c.absenceRate} before={b.absenceRate} better="down" unit="%" /> },
-    { label: 'Làm thêm bình quân (giờ/người)', value: hours(c.otPerPerson), note: <Delta value={c.otPerPerson} before={b.otPerPerson} better="none" unit="" /> },
-    { label: 'Vị trí đang mở', value: c.openJobs, note: 'hiện tại' },
-    { label: 'Hợp đồng hết hạn trong 90 ngày', value: c.contractsExpiring, note: data.expiredContracts ? `và ${data.expiredContracts} đã hết hạn chưa ký mới` : 'hiện tại' },
-    { label: 'Đơn chờ duyệt quá hạn', value: c.overdue, note: `quá 2 ngày làm việc, ${data.pending} đơn đang chờ` },
+    { label: t('Tổng nhân sự'), value: c.headcount, note: <Delta value={c.headcount} before={b.headcount} better="none" unit="" /> },
+    { label: t('Tỷ lệ nghỉ việc'), value: pct(c.turnoverRate), note: <Delta value={c.turnoverRate} before={b.turnoverRate} better="down" unit="%" /> },
+    { label: t('Công / định mức'), value: pct(c.workRate), note: <Delta value={c.workRate} before={b.workRate} better="up" unit="%" /> },
+    { label: t('Tỷ lệ vắng'), value: pct(c.absenceRate), note: <Delta value={c.absenceRate} before={b.absenceRate} better="down" unit="%" /> },
+    { label: t('Làm thêm bình quân (giờ/người)'), value: hours(c.otPerPerson), note: <Delta value={c.otPerPerson} before={b.otPerPerson} better="none" unit="" /> },
+    { label: t('Vị trí đang mở'), value: c.openJobs, note: t('hiện tại') },
+    { label: t('Hợp đồng hết hạn trong 90 ngày'), value: c.contractsExpiring, note: data.expiredContracts ? t('và {expiredContracts} đã hết hạn chưa ký mới', { expiredContracts: data.expiredContracts }) : t('hiện tại') },
+    { label: t('Đơn chờ duyệt quá hạn'), value: c.overdue, note: t('quá 2 ngày làm việc, {pending} đơn đang chờ', { pending: data.pending }) },
   ];
   return (
     <div className="@container -m-4">
@@ -85,30 +86,30 @@ function Indicators({ data }: { data: BoardData }) {
 
 // Bảng thật, cột phòng ban ghim bên trái, vì lãnh đạo xem trên điện thoại vẫn cần biết từng số là chỉ số nào.
 const COLUMNS: { header: string; cell: (d: Figures) => string | number }[] = [
-  { header: 'Nhân sự', cell: (d) => d.headcount },
-  { header: 'Tỷ lệ nghỉ việc', cell: (d) => pct(d.turnoverRate) },
-  { header: 'Công / định mức', cell: (d) => pct(d.workRate) },
-  { header: 'Làm thêm bình quân (giờ)', cell: (d) => hours(d.otPerPerson) },
-  { header: 'Tỷ lệ vắng', cell: (d) => pct(d.absenceRate) },
-  { header: 'Vị trí mở', cell: (d) => d.openJobs },
-  { header: 'HĐ hết hạn ≤ 90 ngày', cell: (d) => d.contractsExpiring },
-  { header: 'Đơn quá hạn', cell: (d) => d.overdue },
+  { header: t('Nhân sự@@số người'), cell: (d) => d.headcount },
+  { header: t('Tỷ lệ nghỉ việc'), cell: (d) => pct(d.turnoverRate) },
+  { header: t('Công / định mức'), cell: (d) => pct(d.workRate) },
+  { header: t('Làm thêm bình quân (giờ)'), cell: (d) => hours(d.otPerPerson) },
+  { header: t('Tỷ lệ vắng'), cell: (d) => pct(d.absenceRate) },
+  { header: t('Vị trí mở'), cell: (d) => d.openJobs },
+  { header: t('HĐ hết hạn ≤ 90 ngày'), cell: (d) => d.contractsExpiring },
+  { header: t('Đơn quá hạn'), cell: (d) => d.overdue },
 ];
 
 type DepartmentRow = Figures & { name: string };
 
 // Chế độ Biểu đồ: một thanh mỗi phòng ban cho chỉ số đã chọn. Mỗi phòng có đúng một dòng nên chỉ số lấy thẳng từ dòng đó.
-const DEPARTMENT: Dimension<DepartmentRow>[] = [{ key: 'department', label: 'Phòng ban', value: (d) => d.name }];
+const DEPARTMENT: Dimension<DepartmentRow>[] = [{ key: 'department', label: t('Phòng ban'), value: (d) => d.name }];
 const pick = (field: keyof Figures) => (rows: DepartmentRow[]) => (rows.length === 1 ? rows[0][field] : rows.reduce((sum, r) => sum + (r[field] ?? 0), 0));
 const FIGURES: Measure<DepartmentRow>[] = [
-  { key: 'headcount', label: 'Nhân sự', unit: 'người', digits: 0, value: pick('headcount') },
-  { key: 'turnoverRate', label: 'Tỷ lệ nghỉ việc', unit: '%', digits: 1, value: pick('turnoverRate') },
-  { key: 'workRate', label: 'Công / định mức', unit: '%', digits: 1, value: pick('workRate') },
-  { key: 'otPerPerson', label: 'Làm thêm bình quân', unit: 'giờ/người', digits: 1, value: pick('otPerPerson') },
-  { key: 'absenceRate', label: 'Tỷ lệ vắng', unit: '%', digits: 1, value: pick('absenceRate') },
-  { key: 'openJobs', label: 'Vị trí đang mở', digits: 0, value: pick('openJobs') },
-  { key: 'contractsExpiring', label: 'Hợp đồng hết hạn ≤ 90 ngày', digits: 0, value: pick('contractsExpiring') },
-  { key: 'overdue', label: 'Đơn chờ duyệt quá hạn', digits: 0, value: pick('overdue') },
+  { key: 'headcount', label: t('Nhân sự@@số người'), unit: t('người'), digits: 0, value: pick('headcount') },
+  { key: 'turnoverRate', label: t('Tỷ lệ nghỉ việc'), unit: '%', digits: 1, value: pick('turnoverRate') },
+  { key: 'workRate', label: t('Công / định mức'), unit: '%', digits: 1, value: pick('workRate') },
+  { key: 'otPerPerson', label: t('Làm thêm bình quân'), unit: t('giờ/người'), digits: 1, value: pick('otPerPerson') },
+  { key: 'absenceRate', label: t('Tỷ lệ vắng'), unit: '%', digits: 1, value: pick('absenceRate') },
+  { key: 'openJobs', label: t('Vị trí đang mở'), digits: 0, value: pick('openJobs') },
+  { key: 'contractsExpiring', label: t('Hợp đồng hết hạn ≤ 90 ngày'), digits: 0, value: pick('contractsExpiring') },
+  { key: 'overdue', label: t('Đơn chờ duyệt quá hạn'), digits: 0, value: pick('overdue') },
 ];
 
 function DepartmentTable({ data }: { data: BoardData }) {
@@ -118,7 +119,7 @@ function DepartmentTable({ data }: { data: BoardData }) {
         <thead>
           <tr className="text-muted-foreground text-xs">
             <th scope="col" className="bg-card sticky left-0 z-10 border-b p-2 text-left font-medium">
-              Phòng ban
+              {t('Phòng ban')}
             </th>
             {COLUMNS.map((c) => (
               <th key={c.header} scope="col" className="border-b p-2 text-right font-medium">
@@ -144,7 +145,7 @@ function DepartmentTable({ data }: { data: BoardData }) {
         <tfoot>
           <tr>
             <th scope="row" className="bg-card sticky left-0 z-10 p-2 text-left font-semibold">
-              Toàn công ty
+              {t('Toàn công ty')}
             </th>
             {COLUMNS.map((c) => (
               <td key={c.header} className="num p-2 text-right font-semibold">
@@ -166,8 +167,8 @@ export function BoardFigures({ children }: { children: (figures: ReactNode) => R
       <Panel
         title={
           <>
-            Số liệu công ty
-            <span className="text-muted-foreground ml-2 text-xs font-normal">{`${fmtDate(range.from)} đến ${fmtDate(range.to)}`}</span>
+            {t('Số liệu công ty')}
+            <span className="text-muted-foreground ml-2 text-xs font-normal">{t('{from} đến {to}', { from: fmtDate(range.from), to: fmtDate(range.to) })}</span>
           </>
         }
         actions={select}
@@ -188,7 +189,7 @@ function BoardDetails({ data }: { data: BoardData }) {
     <div className="space-y-4">
       <ReportExplorer
         id="tong-quan-dieu-hanh"
-        title="Tổng quan điều hành"
+        title={t('Tổng quan điều hành')}
         facts={data.departments}
         dimensions={DEPARTMENT}
         measures={FIGURES}
@@ -196,10 +197,10 @@ function BoardDetails({ data }: { data: BoardData }) {
         defaults={{ rows: 'department', cols: null, measure: 'headcount', agg: 'sum', kind: 'bar' }}
         table={
           <Panel
-            title="Theo phòng ban"
+            title={t('Theo phòng ban')}
             actions={
               <Link className="text-primary text-sm font-medium hover:underline" to="/bao-cao/nhan-su">
-                Báo cáo nhân sự
+                {t('Báo cáo nhân sự')}
               </Link>
             }
           >
@@ -212,10 +213,9 @@ function BoardDetails({ data }: { data: BoardData }) {
         <span>
           {data.running
             ? data.through
-              ? `Kỳ đang chạy: công và làm thêm giờ tính từ đầu kỳ đến hết ${fmtDate(data.through)}, so với cùng số ngày đầu kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`
-              : 'Kỳ vừa bắt đầu, chưa có số công. Công và làm thêm giờ sẽ có từ ngày mai.'
-            : `So với kỳ trước (${fmtDate(data.previous.from)} – ${fmtDate(data.previous.to)}).`}{' '}
-          Vắng gồm vắng không phép, nghỉ không lương và nghỉ phép có lương; loại đơn tính là đi làm (làm việc từ xa, đào tạo, hội nghị) không tính là vắng. Vị trí đang mở, hợp đồng và đơn quá hạn là tình trạng hiện tại nên không có số kỳ trước.
+              ? t('Kỳ đang chạy: công và làm thêm giờ tính từ đầu kỳ đến hết {through}, so với cùng số ngày đầu kỳ trước ({from} – {to}).', { through: fmtDate(data.through), from: fmtDate(data.previous.from), to: fmtDate(data.previous.to) })
+              : t('Kỳ vừa bắt đầu, chưa có số công. Công và làm thêm giờ sẽ có từ ngày mai.')
+            : t('So với kỳ trước ({from} – {to}).', { from: fmtDate(data.previous.from), to: fmtDate(data.previous.to) })}{t('Vắng gồm vắng không phép, nghỉ không lương và nghỉ phép có lương; loại đơn tính là đi làm (làm việc từ xa, đào tạo, hội nghị) không tính là vắng. Vị trí đang mở, hợp đồng và đơn quá hạn là tình trạng hiện tại nên không có số kỳ trước.')}
         </span>
       </p>
     </div>

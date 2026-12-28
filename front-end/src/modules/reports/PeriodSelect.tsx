@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { t } from '@i18n';
 import { FilterSelect } from '@/components/data/form';
 import { fmtDate, monthRange, todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
@@ -32,9 +33,9 @@ export function usePeriodRange(): { range: { from: string; to: string }; running
     running: range.to >= today,
     select: (
       <>
-        <FilterSelect value={fromId} onChange={setFromId} options={options} placeholder="Từ kỳ hiện tại" className="w-full sm:w-56" />
-        <span className="text-muted-foreground hidden text-sm sm:inline">đến</span>
-        <FilterSelect value={toId} onChange={setToId} options={options} placeholder="Đến kỳ hiện tại" className="w-full sm:w-56" />
+        <FilterSelect value={fromId} onChange={setFromId} options={options} placeholder={t('Từ kỳ hiện tại')} className="w-full sm:w-56" />
+        <span className="text-muted-foreground hidden text-sm sm:inline">{t('đến')}</span>
+        <FilterSelect value={toId} onChange={setToId} options={options} placeholder={t('Đến kỳ hiện tại')} className="w-full sm:w-56" />
       </>
     ),
   };
@@ -51,6 +52,6 @@ export function usePeriod(): { range: { from: string; to: string }; running: boo
   return {
     range,
     running: range.to >= today,
-    select: <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder="Kỳ hiện tại" className="w-60" />,
+    select: <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder={t('Kỳ hiện tại')} className="w-60" />,
   };
 }

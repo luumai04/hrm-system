@@ -48,7 +48,7 @@ export const NAV: NavItem[] = [
     group: t('Cá nhân'),
     icon: UserRound,
     children: [
-      { label: t('Chấm công'), to: '/cham-cong', access: [['att.punch', 'create']], needsEmployee: true, needsAppPunch: true },
+      { label: t('Chấm công@@nút'), to: '/cham-cong', access: [['att.punch', 'create']], needsEmployee: true, needsAppPunch: true },
       { label: t('Công của tôi'), to: '/cham-cong/cua-toi', access: [['att.punch', 'create']], needsEmployee: true },
       { label: t('Quỹ phép của tôi'), to: '/phep-cua-toi', access: [['lvo.balance']], needsEmployee: true },
       { label: t('Hồ sơ của tôi'), to: '/ho-so', needsEmployee: true },
@@ -77,8 +77,8 @@ export const NAV: NavItem[] = [
     icon: Users,
     children: [
       // Gồm danh sách, thẻ và sơ đồ tổ chức. HR thấy cả công ty, Manager thấy team.
-      { label: t('Nhân viên'), to: '/nhan-vien', prefix: '/nhan-vien', access: [['core.assignment'], ['att.ot', 'approve']] },
-      { label: t('Hợp đồng'), to: '/hop-dong', access: [['core.contract', 'create'], ['home.board']] },
+      { label: t('Nhân viên@@menu'), to: '/nhan-vien', prefix: '/nhan-vien', access: [['core.assignment'], ['att.ot', 'approve']] },
+      { label: t('Hợp đồng@@menu'), to: '/hop-dong', access: [['core.contract', 'create'], ['home.board']] },
       // HOME-01: HR quản lý tin; mọi người đọc ở Tổng quan và trang Bảng tin.
       { label: t('Bảng tin'), to: '/bang-tin', access: [['core.announcement', 'create']] },
     ],
@@ -107,9 +107,9 @@ export const NAV: NavItem[] = [
     prefix: '/tuyen-dung',
     tabs: [
       // Nhu cầu tuyển dụng nằm ở đầu trang Vị trí (chốt 15/12/2026); ai có rec.request đều có rec.job.
-      { label: t('Vị trí'), to: '/tuyen-dung/vi-tri', access: [['rec.job']] },
-      { label: t('Ứng viên'), to: '/tuyen-dung/ung-vien', access: [['rec.candidate']] },
-      { label: t('Phỏng vấn'), to: '/tuyen-dung/phong-van', access: [['rec.interview']] },
+      { label: t('Vị trí@@menu'), to: '/tuyen-dung/vi-tri', access: [['rec.job']] },
+      { label: t('Ứng viên@@menu'), to: '/tuyen-dung/ung-vien', access: [['rec.candidate']] },
+      { label: t('Phỏng vấn@@menu'), to: '/tuyen-dung/phong-van', access: [['rec.interview']] },
     ],
   },
   {
@@ -134,7 +134,7 @@ export const NAV: NavItem[] = [
 // Thanh đáy trên điện thoại: 4 việc thường làm nhất của nhân viên.
 export const MOBILE_NAV: NavItem[] = [
   { label: t('Tổng quan'), to: '/', icon: Home },
-  { label: t('Chấm công'), to: '/cham-cong', icon: Fingerprint, access: [['att.punch', 'create']], needsEmployee: true, needsAppPunch: true },
+  { label: t('Chấm công@@nút'), to: '/cham-cong', icon: Fingerprint, access: [['att.punch', 'create']], needsEmployee: true, needsAppPunch: true },
   { label: t('Công@@menu'), to: '/cham-cong/cua-toi', icon: CalendarCheck, access: [['att.punch', 'create']], needsEmployee: true },
   { label: t('Đơn từ'), to: '/don-tu', icon: FileText, access: [['lvo.leave', 'create']], needsEmployee: true },
 ];

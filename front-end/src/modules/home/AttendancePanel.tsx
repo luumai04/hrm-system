@@ -1,3 +1,4 @@
+import { t } from '@i18n';
 import { DataBlock, Panel } from '@/components/data/page';
 import { useAuth } from '@/lib/auth';
 import { useFetch } from '@/lib/hooks';
@@ -10,11 +11,11 @@ type PresenceDay = { date: string } & Record<Presence, number>;
 
 // Màu dùng chung cho biểu đồ của quản lý và của nhân viên. Thứ tự xếp từ gốc cột lên, theo đúng thứ tự ô màu trong index.css.
 const GROUPS: { key: Presence; label: string; color: string }[] = [
-  { key: 'onTime', label: 'Đúng giờ', color: 'var(--series-1)' },
-  { key: 'outside', label: 'Ngoài văn phòng', color: 'var(--series-2)' },
-  { key: 'late', label: 'Đi muộn', color: 'var(--series-3)' },
-  { key: 'leave', label: 'Nghỉ', color: 'var(--series-4)' },
-  { key: 'notIn', label: 'Chưa chấm', color: 'var(--series-8)' },
+  { key: 'onTime', label: t('Đúng giờ'), color: 'var(--series-1)' },
+  { key: 'outside', label: t('Ngoài văn phòng'), color: 'var(--series-2)' },
+  { key: 'late', label: t('Đi muộn'), color: 'var(--series-3)' },
+  { key: 'leave', label: t('Nghỉ'), color: 'var(--series-4)' },
+  { key: 'notIn', label: t('Chưa chấm'), color: 'var(--series-8)' },
 ];
 const totalOf = (day: PresenceDay) => GROUPS.reduce((sum, g) => sum + day[g.key], 0);
 
@@ -29,7 +30,7 @@ function dayColumn(day: PresenceDay): DayColumn {
   return {
     date: day.date,
     parts: shown.map((g) => ({ key: g.key, color: g.color, value: day[g.key] })),
-    summary: shown.length ? shown.map((g) => `${g.label} ${day[g.key]}`).join(', ') : 'không có ca',
+    summary: shown.length ? shown.map((g) => `${g.label} ${day[g.key]}`).join(', ') : t('không có ca'),
     tip: (
       <ul className="space-y-0.5">
         {[...GROUPS].reverse().map((g) => (
@@ -66,13 +67,13 @@ export function AttendancePanel() {
   const query = useFetch<PresenceDay[]>('/home/attendance-trend');
   const today = query.data?.at(-1);
   return (
-    <Panel className="flex flex-col lg:max-h-[46rem] lg:flex-1" title="Tình hình chấm công" actions={can('att.report') ? <MoreLink to="/bao-cao/cham-cong" label="Báo cáo" /> : undefined}>
+    <Panel className="flex flex-col lg:max-h-[46rem] lg:flex-1" title={t('Tình hình chấm công')} actions={can('att.report') ? <MoreLink to="/bao-cao/cham-cong" label={t('Báo cáo')} /> : undefined}>
       <DataBlock query={query} rows={6}>
         {(days) => (
           <>
-            <p className="mb-3 text-sm">{today && totalOf(today) ? `Hôm nay ${totalOf(today)} người có lịch` : 'Hôm nay không có ca làm việc'}</p>
+            <p className="mb-3 text-sm">{today && totalOf(today) ? t('Hôm nay {today} người có lịch', { today: totalOf(today) }) : t('Hôm nay không có ca làm việc')}</p>
             <TodayFigures day={days.at(-1)!} />
-            <p className="text-muted-foreground mb-3 text-xs">Số người theo ngày, 14 ngày gần nhất</p>
+            <p className="text-muted-foreground mb-3 text-xs">{t('Số người theo ngày, 14 ngày gần nhất')}</p>
             <DayColumns days={days.map(dayColumn)} top={axisTop(Math.max(...days.map(totalOf)))} />
           </>
         )}

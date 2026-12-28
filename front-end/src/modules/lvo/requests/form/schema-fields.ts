@@ -1,4 +1,5 @@
 import { checkAnswers, visibleKeys, type Field as SchemaField, type FieldType, type FormSchema, type Issue } from '@form';
+import { t } from '@i18n';
 import type { Field, FormValues, Option } from '@/components/data/form';
 
 // Danh sách tra cứu cho các trường chọn nhân viên, ca, địa điểm.
@@ -20,25 +21,28 @@ export function lookupsNeeded(form: FormSchema) {
   return { people: used('employee', 'employees'), shifts: used('shift'), locations: used('location'), dayTemplates: used('dayTemplate') };
 }
 
-const FILE_HELP = 'JPG, PNG, PDF. Tối đa 3 tệp, mỗi tệp 5 MB.';
+const FILE_HELP = t('JPG, PNG, PDF. Tối đa 3 tệp, mỗi tệp 5 MB.');
+
+// Biểu mẫu có sẵn của hệ thống có bản tiếng Anh; chữ HR tự đặt không có trong từ điển nên giữ nguyên.
+const said = (options: Option[] | undefined) => options?.map((o) => ({ ...o, label: t(o.label) }));
 
 // Mỗi kiểu trường cho biết ô nhập tương ứng của form chung (Strategy theo kiểu trường).
 const CONTROLS: Record<FieldType, (f: SchemaField, lookups: Lookups) => Partial<Field>> = {
   text: () => ({ type: 'text' }),
   textarea: () => ({ type: 'textarea', full: true }),
   number: () => ({ type: 'number' }),
-  money: (f) => ({ type: 'number', label: `${f.label} (đ)` }),
+  money: (f) => ({ type: 'number', label: t('{label} (đ)', { label: t(f.label) }) }),
   date: () => ({ type: 'date' }),
   daterange: () => ({ type: 'daterange', full: true }),
   dates: () => ({ type: 'dates', full: true }),
   time: () => ({ type: 'time' }),
-  select: (f) => ({ type: 'select', options: f.options }),
-  multiselect: (f) => ({ type: 'multi', options: f.options, full: true }),
-  employee: (f, l) => ({ type: 'select', options: l.peopleOf?.[f.key] ?? l.people, placeholder: 'Chọn nhân viên' }),
+  select: (f) => ({ type: 'select', options: said(f.options) }),
+  multiselect: (f) => ({ type: 'multi', options: said(f.options), full: true }),
+  employee: (f, l) => ({ type: 'select', options: l.peopleOf?.[f.key] ?? l.people, placeholder: t('Chọn nhân viên') }),
   employees: (f, l) => ({ type: 'multi', options: l.peopleOf?.[f.key] ?? l.people, full: true }),
-  shift: (_f, l) => ({ type: 'select', options: l.shifts, placeholder: l.shiftHint ?? 'Chọn ca' }),
-  dayTemplate: (_f, l) => ({ type: 'select', options: l.dayTemplates, placeholder: 'Chọn mẫu ca trong ngày' }),
-  location: (_f, l) => ({ type: 'select', options: l.locations, placeholder: 'Chọn địa điểm' }),
+  shift: (_f, l) => ({ type: 'select', options: l.shifts, placeholder: l.shiftHint ?? t('Chọn ca') }),
+  dayTemplate: (_f, l) => ({ type: 'select', options: l.dayTemplates, placeholder: t('Chọn mẫu ca trong ngày') }),
+  location: (_f, l) => ({ type: 'select', options: l.locations, placeholder: t('Chọn địa điểm') }),
   boolean: () => ({ type: 'bool' }),
   file: () => ({ type: 'files', accept: 'image/jpeg,image/png,application/pdf', help: FILE_HELP, full: true }),
 };
@@ -46,11 +50,11 @@ const CONTROLS: Record<FieldType, (f: SchemaField, lookups: Lookups) => Partial<
 export function toFields(form: FormSchema, lookups: Lookups = NO_LOOKUPS): Field[] {
   return form.fields.map((f) => ({
     name: f.key,
-    label: f.label,
+    label: t(f.label),
     required: f.required,
     ...CONTROLS[f.type](f, lookups),
     // Hướng dẫn HR viết thay cho hướng dẫn mặc định của ô.
-    ...(f.help ? { help: f.help } : {}),
+    ...(f.help ? { help: t(f.help) } : {}),
   }));
 }
 

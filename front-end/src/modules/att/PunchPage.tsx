@@ -1,6 +1,7 @@
 import { Camera, CameraOff, Fingerprint, MapPin } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { t } from '@i18n';
 import { DataBlock, EmptyBlock, LoadingRows, PageHeader, Panel } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -20,12 +21,12 @@ function Viewfinder({ camera }: { camera: ReturnType<typeof useCamera> }) {
   return (
     <div className="bg-muted relative aspect-[4/3] overflow-hidden rounded-lg">
       {/* Khung ngắm soi gương cho dễ căn mặt; ảnh lưu lại không bị lật. */}
-      <video ref={camera.videoRef} autoPlay muted playsInline aria-label="Hình từ camera" className="size-full -scale-x-100 object-cover" />
+      <video ref={camera.videoRef} autoPlay muted playsInline aria-label={t('Hình từ camera')} className="size-full -scale-x-100 object-cover" />
       {camera.ready ? null : (
         <div className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
           <Icon aria-hidden className="size-6" />
-          <p>{camera.error ?? 'Đang mở camera.'}</p>
-          {camera.error ? <Button variant="outline" size="sm" onClick={camera.retry}>Thử lại</Button> : null}
+          <p>{camera.error ?? t('Đang mở camera.')}</p>
+          {camera.error ? <Button variant="outline" size="sm" onClick={camera.retry}>{t('Thử lại')}</Button> : null}
         </div>
       )}
     </div>
@@ -42,11 +43,11 @@ function PunchCard({ data }: { data: TodayPunch }) {
         <div><TodaySummary data={data} /></div>
         <Button size="lg" className="h-12 w-full" disabled={punch.isPending || (data.camera && !camera.ready)} onClick={() => punch.mutate()}>
           <Fingerprint />
-          {punch.isPending ? 'Đang lấy vị trí' : 'Chấm công'}
+          {punch.isPending ? t('Đang lấy vị trí') : t('Chấm công@@nút')}
         </Button>
         <p className="text-muted-foreground text-xs">
-          {data.online ? 'Chấm Online: không cần đứng tại công ty. ' : ''}
-          {data.camera ? 'Ảnh và vị trí lúc bấm nút chỉ dùng để đối chiếu chấm công.' : 'Vị trí lúc bấm nút chỉ dùng để đối chiếu chấm công.'}
+          {data.online ? t('Chấm Online: không cần đứng tại công ty. ') : ''}
+          {data.camera ? t('Ảnh và vị trí lúc bấm nút chỉ dùng để đối chiếu chấm công.') : t('Vị trí lúc bấm nút chỉ dùng để đối chiếu chấm công.')}
         </p>
       </div>
     </Panel>
@@ -55,7 +56,7 @@ function PunchCard({ data }: { data: TodayPunch }) {
 
 function TodayPunches({ punches }: { punches: TodayPunch['punches'] }) {
   return (
-    <Panel title={`Lượt chấm hôm nay (${punches.length})`}>
+    <Panel title={t('Lượt chấm hôm nay ({n})', { n: punches.length })}>
       {punches.length ? (
         <ul className="divide-rule divide-y">
           {punches.map((p) => (
@@ -69,7 +70,7 @@ function TodayPunches({ punches }: { punches: TodayPunch['punches'] }) {
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground">Chưa có lượt chấm nào.</p>
+        <p className="text-muted-foreground">{t('Chưa có lượt chấm nào.')}</p>
       )}
     </Panel>
   );
@@ -79,12 +80,12 @@ function Regular({ data, onOnsite }: { data: TodayPunch; onOnsite: () => void })
   if (data.onsite) {
     return (
       <EmptyBlock icon={MapPin}>
-        <p>Hôm nay bạn có lịch công tác, hãy chấm công ở chế độ Công tác.</p>
-        <Button className="mt-3" onClick={onOnsite}>Chuyển sang Công tác</Button>
+        <p>{t('Hôm nay bạn có lịch công tác, hãy chấm công ở chế độ Công tác.')}</p>
+        <Button className="mt-3" onClick={onOnsite}>{t('Chuyển sang Công tác')}</Button>
       </EmptyBlock>
     );
   }
-  if (!data.webPunch) return <EmptyBlock icon={Fingerprint}>Công ty chấm công bằng máy hoặc thiết bị nên không chấm trên hệ thống.</EmptyBlock>;
+  if (!data.webPunch) return <EmptyBlock icon={Fingerprint}>{t('Công ty chấm công bằng máy hoặc thiết bị nên không chấm trên hệ thống.')}</EmptyBlock>;
   return (
     <div className="grid max-w-4xl grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
       <PunchCard data={data} />
@@ -100,7 +101,7 @@ export function PunchPage() {
   const query = useFetch<TodayPunch>('/att/today');
   return (
     <>
-      <PageHeader title="Chấm công" note={fmtLongDate(todayText())} />
+      <PageHeader title={t('Chấm công@@nút')} note={fmtLongDate(todayText())} />
       <DataBlock query={query} rows={4}>
         {(data) => {
           // Mặc định chế độ thường; ngày có Onsite được duyệt thì mở sẵn Onsite.
@@ -109,8 +110,8 @@ export function PunchPage() {
           return (
             <Tabs value={mode} onValueChange={choose}>
               <TabsList>
-                <TabsTrigger value="thuong">{data.online ? 'Online' : 'Văn phòng'}</TabsTrigger>
-                {can('lvo.gps', 'create') ? <TabsTrigger value="onsite">Công tác</TabsTrigger> : null}
+                <TabsTrigger value="thuong">{data.online ? 'Online' : t('Văn phòng')}</TabsTrigger>
+                {can('lvo.gps', 'create') ? <TabsTrigger value="onsite">{t('Công tác')}</TabsTrigger> : null}
               </TabsList>
               <TabsContent value="thuong" className="mt-4">
                 <Regular data={data} onOnsite={() => choose('onsite')} />

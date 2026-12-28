@@ -1,4 +1,5 @@
 import { Building2, ChevronRight, List, Network, Users } from 'lucide-react';
+import { t } from '@i18n';
 import { EmptyBlock, PersonAvatar } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
@@ -25,16 +26,16 @@ function DepartmentCard({ node, onOpen }: { node: DepartmentNode; onOpen: () => 
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{node.name}</span>
-        <span className="text-muted-foreground block truncate text-xs">{node.headName ? `Trưởng phòng: ${node.headName}` : 'Chưa có Trưởng phòng'}</span>
+        <span className="text-muted-foreground block truncate text-xs">{node.headName ? t('Trưởng phòng: {headName}', { headName: node.headName }) : t('Chưa có Trưởng phòng')}</span>
         <span className="text-muted-foreground mt-2 flex flex-wrap gap-x-3 text-xs">
           <span className="inline-flex items-center gap-1">
             <Users aria-hidden className="size-3.5" />
-            <span className="num">{total(node)}</span> người
+            <span className="num">{total(node)}</span> {t('người')}
           </span>
           {node.children.length ? (
             <span className="inline-flex items-center gap-1">
               <Network aria-hidden className="size-3.5" />
-              <span className="num">{node.children.length}</span> phòng con
+              <span className="num">{node.children.length}</span> {t('phòng con')}
             </span>
           ) : null}
         </span>
@@ -48,7 +49,7 @@ function DepartmentCard({ node, onOpen }: { node: DepartmentNode; onOpen: () => 
 // Phòng đang xem dùng chung bộ lọc phòng ban với danh sách, nên chuyển sang Danh sách vẫn đúng phòng.
 export function OrgChart({ tree, value, onChange, people, onShowList }: { tree: DepartmentNode[]; value: string; onChange: (id: string) => void; people?: EmployeeRow[]; onShowList: () => void }) {
   const { me } = useAuth();
-  if (!tree.length) return <EmptyBlock>Chưa có phòng ban. Tạo phòng ban ở mục Cấu hình, Tổ chức.</EmptyBlock>;
+  if (!tree.length) return <EmptyBlock>{t('Chưa có phòng ban. Tạo phòng ban ở mục Cấu hình, Tổ chức.')}</EmptyBlock>;
   const path = value ? pathTo(tree, Number(value)) : [];
   const current = path.at(-1);
   const children = current ? current.children : tree;
@@ -56,9 +57,9 @@ export function OrgChart({ tree, value, onChange, people, onShowList }: { tree: 
   const members = current ? (people ?? []).filter((p) => p.departmentId === current.id).sort((a, b) => Number(b.id === current.headEmployeeId) - Number(a.id === current.headEmployeeId)) : [];
   return (
     <div className="space-y-4">
-      <nav aria-label="Vị trí trong sơ đồ" className="flex flex-wrap items-center gap-1 text-sm">
+      <nav aria-label={t('Vị trí trong sơ đồ')} className="flex flex-wrap items-center gap-1 text-sm">
         <button type="button" onClick={() => onChange('')} className={current ? 'text-primary hover:underline' : 'font-semibold'}>
-          {me?.company.name ?? 'Toàn công ty'}
+          {me?.company.name ?? t('Toàn công ty')}
         </button>
         {path.map((node, index) => (
           <span key={node.id} className="inline-flex items-center gap-1">
@@ -82,13 +83,13 @@ export function OrgChart({ tree, value, onChange, people, onShowList }: { tree: 
                 {current.name} <span className="code text-muted-foreground text-xs font-normal">{current.code}</span>
               </h2>
               <p className="text-muted-foreground text-sm">
-                {current.headName ? `Trưởng phòng: ${current.headName}` : 'Chưa có Trưởng phòng'}. {current.employeeCount} người trực thuộc, {total(current)} người tính cả phòng con.
+                {current.headName ? t('Trưởng phòng: {headName}', { headName: current.headName }) : t('Chưa có Trưởng phòng')}{t('. {employeeCount} người trực thuộc, {current} người tính cả phòng con.', { employeeCount: current.employeeCount, current: total(current) })}
               </p>
               {current.description ? <p className="mt-1 text-sm">{current.description}</p> : null}
             </div>
             <Button variant="outline" size="sm" onClick={onShowList}>
               <List />
-              Xem dạng danh sách
+              {t('Xem dạng danh sách')}
             </Button>
           </div>
           {members.length ? (
@@ -98,7 +99,7 @@ export function OrgChart({ tree, value, onChange, people, onShowList }: { tree: 
                   <PersonAvatar name={p.fullName} fileId={p.avatarFileId} className="size-8 text-xs" />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{p.fullName}</span>
-                    <span className="text-muted-foreground block truncate text-xs">{p.id === current.headEmployeeId ? 'Trưởng phòng' : p.positionName}</span>
+                    <span className="text-muted-foreground block truncate text-xs">{p.id === current.headEmployeeId ? t('Trưởng phòng') : p.positionName}</span>
                   </span>
                 </li>
               ))}
@@ -108,7 +109,7 @@ export function OrgChart({ tree, value, onChange, people, onShowList }: { tree: 
       ) : null}
 
       <div>
-        <h3 className="text-muted-foreground mb-2 text-xs font-semibold">{current ? 'Phòng ban con' : 'Các phòng ban cấp 1'}</h3>
+        <h3 className="text-muted-foreground mb-2 text-xs font-semibold">{current ? t('Phòng ban con') : t('Các phòng ban cấp 1')}</h3>
         {children.length ? (
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {children.map((node) => (
@@ -118,7 +119,7 @@ export function OrgChart({ tree, value, onChange, people, onShowList }: { tree: 
             ))}
           </ul>
         ) : (
-          <EmptyBlock icon={Network}>{current?.name} không có phòng ban con.</EmptyBlock>
+          <EmptyBlock icon={Network}>{t('{name} không có phòng ban con.', { name: current?.name })}</EmptyBlock>
         )}
       </div>
     </div>

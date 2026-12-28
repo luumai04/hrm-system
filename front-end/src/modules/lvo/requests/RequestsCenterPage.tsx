@@ -1,6 +1,7 @@
 import { CalendarDays, ChevronLeft, ChevronRight, FileText, List, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { t } from '@i18n';
 import { FilterSelect } from '@/components/data/form';
 import { DataBlock, EmptyBlock, PageHeader, Panel, PersonAvatar, StatusBadge, ViewSwitch } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
@@ -18,8 +19,8 @@ import { keyOf, useRequests, type RequestItem, type RequestKind } from './model'
 import { RequestPane, useTrail } from './RequestDetail';
 
 const VIEWS = [
-  { value: 'list', label: 'Danh sách', icon: List },
-  { value: 'calendar', label: 'Lịch biểu', icon: CalendarDays },
+  { value: 'list', label: t('Danh sách'), icon: List },
+  { value: 'calendar', label: t('Lịch biểu'), icon: CalendarDays },
 ];
 const GROUP_FILTER = GROUPS.map((g) => ({ value: g.label, label: g.label }));
 
@@ -37,10 +38,10 @@ function QuotaLine() {
   return (
     <div className="bg-primary-soft flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm">
       <span>
-        Phép năm còn <b className="num text-primary">{fmtNumber(balance.data.available, 1)}</b> ngày
-        <span className="text-muted-foreground">, chờ duyệt {fmtNumber(balance.data.held, 1)}</span>
+        {t('Phép năm còn')} <b className="num text-primary">{fmtNumber(balance.data.available, 1)}</b> {t('ngày')}
+        <span className="text-muted-foreground">{t(', chờ duyệt {held}', { held: fmtNumber(balance.data.held, 1) })}</span>
       </span>
-      <Link className="text-primary font-medium hover:underline" to="/phep-cua-toi">Chi tiết</Link>
+      <Link className="text-primary font-medium hover:underline" to="/phep-cua-toi">{t('Chi tiết')}</Link>
     </div>
   );
 }
@@ -67,9 +68,9 @@ function ItemCard({ item, inbox, selected, mine, onPick }: { item: RequestItem; 
         <span className="text-muted-foreground block truncate text-xs">{item.employeeName}, {item.when}</span>
         <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="code text-muted-foreground">{item.code}</span>
-          {inbox ? <span className="tone-info rounded-full px-2 py-0.5 font-medium">Chờ bạn duyệt</span> : null}
-          {needsInfo ? <span className="tone-warn rounded-full px-2 py-0.5 font-medium">Chờ bổ sung</span> : null}
-          {levels && levels > 1 && item.status === 'PENDING' ? <span className="text-muted-foreground">Cấp {level}/{levels}</span> : null}
+          {inbox ? <span className="tone-info rounded-full px-2 py-0.5 font-medium">{t('Chờ bạn duyệt')}</span> : null}
+          {needsInfo ? <span className="tone-warn rounded-full px-2 py-0.5 font-medium">{t('Chờ bổ sung')}</span> : null}
+          {levels && levels > 1 && item.status === 'PENDING' ? <span className="text-muted-foreground">{t('Cấp {level}/{levels}', { level, levels })}</span> : null}
           <span className="text-muted-foreground ml-auto">{fmtDateTime(item.createdAt).slice(0, 10)}</span>
         </span>
       </span>
@@ -88,15 +89,15 @@ function RequestCalendar({ items, onOpen }: { items: RequestItem[]; onOpen: (ite
       title={fmtMonth(month)}
       actions={
         <span className="flex items-center gap-1">
-          <Button variant="outline" size="icon" className="size-8" aria-label="Tháng trước" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
-          <Button variant="outline" size="sm" onClick={() => setMonth(`${todayText().slice(0, 7)}-01`)}>Tháng này</Button>
-          <Button variant="outline" size="icon" className="size-8" aria-label="Tháng sau" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
+          <Button variant="outline" size="icon" className="size-8" aria-label={t('Tháng trước')} onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
+          <Button variant="outline" size="sm" onClick={() => setMonth(`${todayText().slice(0, 7)}-01`)}>{t('Tháng này')}</Button>
+          <Button variant="outline" size="icon" className="size-8" aria-label={t('Tháng sau')} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
         </span>
       }
     >
       <div className="overflow-x-auto">
         <div className="grid min-w-[700px] grid-cols-7 gap-px overflow-hidden rounded-lg border bg-[var(--border)]">
-          {['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'].map((d) => (
+          {[t('Thứ 2'), t('Thứ 3'), t('Thứ 4'), t('Thứ 5'), t('Thứ 6'), t('Thứ 7'), t('CN')].map((d) => (
             <div key={d} className="bg-muted py-1.5 text-center text-xs font-semibold">{d}</div>
           ))}
           {days.map((date) => {
@@ -112,7 +113,7 @@ function RequestCalendar({ items, onOpen }: { items: RequestItem[]; onOpen: (ite
                       </button>
                     </li>
                   ))}
-                  {list.length > 3 ? <li className="text-muted-foreground px-1 text-[11px]">+{list.length - 3} đơn khác</li> : null}
+                  {list.length > 3 ? <li className="text-muted-foreground px-1 text-[11px]">{t('+{n} đơn khác', { n: list.length - 3 })}</li> : null}
                 </ul>
               </div>
             );
@@ -139,11 +140,11 @@ export function RequestsCenterPage() {
   const seesOthers = ['lvo.leave', 'att.adjustment', 'att.ot', 'lvo.onsite', 'core.resignation'].some((fn) => me?.perms[fn]?.scope && me.perms[fn].scope !== 'SELF');
   const todoCount = inbox.data?.filter(isRequestItem).length ?? 0;
   const tabs = [
-    { value: 'can-duyet', label: 'Cần duyệt', count: todoCount },
-    { value: 'cua-toi', label: 'Của tôi', count: 0 },
-    ...(seesOthers ? [{ value: 'tat-ca', label: 'Tất cả', count: 0 }] : []),
+    { value: 'can-duyet', label: t('Cần duyệt'), count: todoCount },
+    { value: 'cua-toi', label: t('Của tôi@@lọc'), count: 0 },
+    ...(seesOthers ? [{ value: 'tat-ca', label: t('Tất cả'), count: 0 }] : []),
   ];
-  const tab = tabs.some((t) => t.value === params.get('xem')) ? params.get('xem')! : todoCount ? 'can-duyet' : 'cua-toi';
+  const tab = tabs.some((item) => item.value === params.get('xem')) ? params.get('xem')! : todoCount ? 'can-duyet' : 'cua-toi';
   const selectedKey = params.get('don');
   const canCreate = can('lvo.leave', 'update') || (Boolean(me?.employeeId) && ['lvo.leave', 'lvo.onsite', 'att.adjustment', 'att.shift_change', 'att.ot', 'att.late_early', 'core.resignation'].some((fn) => can(fn, 'create')));
   const setParam = (patch: Record<string, string | null>) =>
@@ -173,12 +174,12 @@ export function RequestsCenterPage() {
   return (
     <>
       <PageHeader
-        title="Đơn từ"
+        title={t('Đơn từ')}
         actions={
           <>
             <ViewSwitch value={view} onChange={setView} options={VIEWS} />
-            {can('lvo.leave_type', 'update') || can('core.approval', 'update') ? <Button variant="outline" asChild><Link to="/cau-hinh/loai-don"><SlidersHorizontal />Loại đơn</Link></Button> : null}
-            {canCreate ? <Button onClick={() => openCreate(true)}><Plus />Tạo đơn từ</Button> : null}
+            {can('lvo.leave_type', 'update') || can('core.approval', 'update') ? <Button variant="outline" asChild><Link to="/cau-hinh/loai-don"><SlidersHorizontal />{t('Loại đơn@@menu')}</Link></Button> : null}
+            {canCreate ? <Button onClick={() => openCreate(true)}><Plus />{t('Tạo đơn từ')}</Button> : null}
           </>
         }
       />
@@ -208,38 +209,38 @@ export function RequestsCenterPage() {
           }
           return (
             <div className="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
-              <section className={cn('bg-card flex flex-col overflow-hidden rounded-xl border shadow-xs lg:sticky lg:top-0 lg:max-h-[calc(100dvh-11rem)]', selected && 'hidden lg:flex')} aria-label="Danh sách đơn">
+              <section className={cn('bg-card flex flex-col overflow-hidden rounded-xl border shadow-xs lg:sticky lg:top-0 lg:max-h-[calc(100dvh-11rem)]', selected && 'hidden lg:flex')} aria-label={t('Danh sách đơn')}>
                 <div className="space-y-2 border-b p-3">
                   {me?.employeeId && can('lvo.balance') ? <QuotaLine /> : null}
-                  <div className="bg-muted flex rounded-lg p-1" role="tablist" aria-label="Lọc theo vai trò">
-                    {tabs.map((t) => (
+                  <div className="bg-muted flex rounded-lg p-1" role="tablist" aria-label={t('Lọc theo vai trò')}>
+                    {tabs.map((item) => (
                       <button
-                        key={t.value}
+                        key={item.value}
                         type="button"
                         role="tab"
-                        aria-selected={tab === t.value}
-                        onClick={() => setParam({ xem: t.value })}
-                        className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors duration-150', tab === t.value ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+                        aria-selected={tab === item.value}
+                        onClick={() => setParam({ xem: item.value })}
+                        className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors duration-150', tab === item.value ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
                       >
-                        {t.label}
-                        {t.count ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-[11px] text-white">{t.count}</span> : null}
+                        {item.label}
+                        {item.count ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-[11px] text-white">{item.count}</span> : null}
                       </button>
                     ))}
                   </div>
                   <div className="relative">
                     <Search aria-hidden className="text-muted-foreground absolute top-2 left-2.5 size-4" />
-                    <Input className="h-8 pl-8" placeholder="Tìm theo mã, loại đơn, người gửi" aria-label="Tìm đơn" value={q} onChange={(e) => setQ(e.target.value)} />
+                    <Input className="h-8 pl-8" placeholder={t('Tìm theo mã, loại đơn, người gửi')} aria-label={t('Tìm đơn')} value={q} onChange={(e) => setQ(e.target.value)} />
                   </div>
                   <div className="flex gap-2">
-                    <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder="Mọi trạng thái" className="w-full flex-1" />
-                    <FilterSelect value={group} onChange={setGroup} options={GROUP_FILTER} placeholder="Mọi nhóm đơn" className="w-full flex-1" />
+                    <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder={t('Mọi trạng thái')} className="w-full flex-1" />
+                    <FilterSelect value={group} onChange={setGroup} options={GROUP_FILTER} placeholder={t('Mọi nhóm đơn')} className="w-full flex-1" />
                   </div>
                 </div>
                 <div className="min-h-40 flex-1 overflow-y-auto">
                   {rows.length ? (
                     rows.map((i) => <ItemCard key={keyOf(i)} item={i} inbox={findInbox(i)} mine={i.employeeId === me?.employeeId} selected={opened !== null && keyOf(i) === keyOf(opened)} onPick={() => setParam({ don: keyOf(i) })} />)
                   ) : (
-                    <p className="text-muted-foreground p-6 text-center text-sm">{tab === 'can-duyet' ? 'Không có đơn nào chờ bạn duyệt.' : 'Không có đơn phù hợp.'}</p>
+                    <p className="text-muted-foreground p-6 text-center text-sm">{tab === 'can-duyet' ? t('Không có đơn nào chờ bạn duyệt.') : t('Không có đơn phù hợp.')}</p>
                   )}
                 </div>
               </section>
@@ -247,7 +248,7 @@ export function RequestsCenterPage() {
                 {opened ? (
                   <RequestPane key={keyOf(opened)} item={opened} onBack={() => setParam({ don: null })} onDecided={openNext} />
                 ) : (
-                  <EmptyBlock icon={FileText}>Chưa chọn đơn.</EmptyBlock>
+                  <EmptyBlock icon={FileText}>{t('Chưa chọn đơn.')}</EmptyBlock>
                 )}
               </div>
             </div>

@@ -2,6 +2,7 @@ import { Download, RefreshCw, Sparkles } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { t } from '@i18n';
 import { ConfirmDialog, FilterSelect } from '@/components/data/form';
 import { DataBlock, Dash, ErrorBlock, LoadingRows, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -15,7 +16,7 @@ import { AI_STATUSES, BOARD_STAGES, EDUCATION_LEVELS, MATCH_LEVELS, stageLabel }
 import { CriteriaFromJd } from './CriteriaFromJd';
 import { RescoreDialog } from './RescoreDialog';
 
-export const AI_NOTE = 'Kết quả AI chỉ mang tính tham khảo'; // BR-AIE-12
+export const AI_NOTE = t('Kết quả AI chỉ mang tính tham khảo'); // BR-AIE-12
 
 interface RankRow {
   applicationId: number;
@@ -51,8 +52,8 @@ interface RankTable {
 }
 
 const WARNING_OPTIONS = [
-  { value: 'yes', label: 'Có cảnh báo' },
-  { value: 'no', label: 'Không cảnh báo' },
+  { value: 'yes', label: t('Có cảnh báo') },
+  { value: 'no', label: t('Không cảnh báo') },
 ];
 
 export const isBusy = (status: string | null) => status === 'QUEUED' || status === 'PROCESSING';
@@ -72,12 +73,12 @@ function LevelCell({ level, note, name }: { level: string; note?: { reason: stri
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`Lý do và dẫn chứng: ${name}`} className="cursor-pointer rounded-full focus-visible:ring-2 focus-visible:outline-none" onClick={(e) => e.stopPropagation()}>{badge}</button>
+        <button type="button" aria-label={t('Lý do và dẫn chứng: {name}', { name })} className="cursor-pointer rounded-full focus-visible:ring-2 focus-visible:outline-none" onClick={(e) => e.stopPropagation()}>{badge}</button>
       </PopoverTrigger>
       <PopoverContent className="w-80 space-y-2 text-sm" onClick={(e) => e.stopPropagation()}>
         <p className="font-medium">{name}</p>
         <p>{note.reason}</p>
-        {note.evidence.length ? note.evidence.map((text) => <p key={text} className="text-muted-foreground border-l-2 pl-2 text-xs">“{text}”</p>) : <p className="text-muted-foreground text-xs">CV không có dòng nào nhắc tới tiêu chí này.</p>}
+        {note.evidence.length ? note.evidence.map((text) => <p key={text} className="text-muted-foreground border-l-2 pl-2 text-xs">“{text}”</p>) : <p className="text-muted-foreground text-xs">{t('CV không có dòng nào nhắc tới tiêu chí này.')}</p>}
       </PopoverContent>
     </Popover>
   );
@@ -99,11 +100,11 @@ export function AiRanking({ jobId }: { jobId: number }) {
     setNeedCriteria(true);
     return true;
   };
-  const rerun = useAction(() => api.post<{ queued: number }>(`/aie/jobs/${jobId}/run`), { refresh: ['/aie', '/rec'], success: 'Đã đưa hồ sơ vào hàng đợi phân tích.', onDone: () => setRerunning(false), onError });
+  const rerun = useAction(() => api.post<{ queued: number }>(`/aie/jobs/${jobId}/run`), { refresh: ['/aie', '/rec'], success: t('Đã đưa hồ sơ vào hàng đợi phân tích.'), onDone: () => setRerunning(false), onError });
   // AC-02.20: chỉ phân tích hồ sơ chưa có kết quả.
   const runNew = useAction(() => api.post<{ queued: number }>(`/aie/jobs/${jobId}/run`, { onlyNew: true }), {
     refresh: ['/aie', '/rec'],
-    onDone: (r: { queued: number }) => toast.success(r.queued ? `Đã đưa ${r.queued} hồ sơ vào hàng đợi phân tích.` : 'Không còn hồ sơ nào chưa phân tích.'),
+    onDone: (r: { queued: number }) => toast.success(r.queued ? t('Đã đưa {queued} hồ sơ vào hàng đợi phân tích.', { queued: r.queued }) : t('Không còn hồ sơ nào chưa phân tích.')),
     onError,
   });
   const canRun = can('aie.result', 'update');
@@ -120,36 +121,36 @@ export function AiRanking({ jobId }: { jobId: number }) {
 
   return (
     <Panel
-      title={<span className="inline-flex items-center gap-1.5"><Sparkles aria-hidden className="text-primary size-4" />Bảng tổng hợp ứng viên</span>}
+      title={<span className="inline-flex items-center gap-1.5"><Sparkles aria-hidden className="text-primary size-4" />{t('Bảng tổng hợp ứng viên')}</span>}
       actions={
         canRun ? (
           <span className="flex flex-wrap justify-end gap-2">
-            {fresh ? <Button size="sm" disabled={runNew.isPending} onClick={() => runNew.mutate()}><Sparkles />Phân tích {fresh} hồ sơ mới</Button> : null}
-            {stale ? <Button size="sm" variant="outline" onClick={() => setRescoring(true)}><RefreshCw />Chấm lại {stale} hồ sơ cũ</Button> : null}
-            <Button size="sm" variant="outline" onClick={() => setRerunning(true)}><RefreshCw />Chạy lại cả vị trí</Button>
+            {fresh ? <Button size="sm" disabled={runNew.isPending} onClick={() => runNew.mutate()}><Sparkles />{t('Phân tích {fresh} hồ sơ mới', { fresh })}</Button> : null}
+            {stale ? <Button size="sm" variant="outline" onClick={() => setRescoring(true)}><RefreshCw />{t('Chấm lại {stale} hồ sơ cũ', { stale })}</Button> : null}
+            <Button size="sm" variant="outline" onClick={() => setRerunning(true)}><RefreshCw />{t('Chạy lại cả vị trí')}</Button>
           </span>
         ) : null
       }
     >
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <FilterSelect value={stage} onChange={setStage} options={BOARD_STAGES.map((value) => ({ value, label: stageLabel(value) }))} placeholder="Mọi giai đoạn" className="w-44" />
-        <FilterSelect value={warning} onChange={setWarning} options={WARNING_OPTIONS} placeholder="Mọi cảnh báo" className="w-44" />
+        <FilterSelect value={stage} onChange={setStage} options={BOARD_STAGES.map((value) => ({ value, label: stageLabel(value) }))} placeholder={t('Mọi giai đoạn')} className="w-44" />
+        <FilterSelect value={warning} onChange={setWarning} options={WARNING_OPTIONS} placeholder={t('Mọi cảnh báo')} className="w-44" />
         <Button size="sm" variant="outline" asChild>
-          <a href={exportUrl}><Download />Xuất Excel</a>
+          <a href={exportUrl}><Download />{t('Xuất Excel')}</a>
         </Button>
-        {pending ? <span className="text-muted-foreground text-xs">{pending} hồ sơ đang chờ đánh giá, bảng tự cập nhật.</span> : null}
+        {pending ? <span className="text-muted-foreground text-xs">{t('{pending} hồ sơ đang chờ đánh giá, bảng tự cập nhật.', { pending })}</span> : null}
       </div>
       <DataBlock query={query}>
         {() => (
           <DataTable
             rows={visible}
             rowKey={(r) => r.applicationId}
-            empty="Chưa có hồ sơ nào phù hợp."
+            empty={t('Chưa có hồ sơ nào phù hợp.')}
             onRowClick={(r) => navigate(`/tuyen-dung/ho-so/${r.applicationId}`)}
             columns={[
-              { header: 'Hạng', cell: (r) => (r.rank === null ? <Dash /> : <b className="num">{r.rank}</b>), width: '56px', align: 'right' },
+              { header: t('Hạng'), cell: (r) => (r.rank === null ? <Dash /> : <b className="num">{r.rank}</b>), width: '56px', align: 'right' },
               {
-                header: 'Ứng viên',
+                header: t('Ứng viên'),
                 primary: true,
                 wrap: true,
                 cell: (r) => (
@@ -159,14 +160,14 @@ export function AiRanking({ jobId }: { jobId: number }) {
                   </span>
                 ),
               },
-              { header: 'Giai đoạn', cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
-              { header: 'Điểm', cell: (r) => (r.score === null ? <Dash /> : <b className="num">{r.score}</b>), align: 'right' },
-              { header: 'Đáp ứng', cell: (r) => (r.total === null ? <Dash /> : <span className="num">{r.matched}/{r.total}</span>), align: 'right' },
+              { header: t('Giai đoạn'), cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
+              { header: t('Điểm'), cell: (r) => (r.score === null ? <Dash /> : <b className="num">{r.score}</b>), align: 'right' },
+              { header: t('Đáp ứng'), cell: (r) => (r.total === null ? <Dash /> : <span className="num">{r.matched}/{r.total}</span>), align: 'right' },
               {
-                header: 'Có dữ liệu',
-                cell: (r) => (r.total === null ? <Dash /> : <span className="inline-flex items-center gap-1.5"><span className="num">{r.known}/{r.total}</span>{r.needsCheck ? <StatusBadge tone="warn" label="Cần xác minh" /> : null}</span>),
+                header: t('Có dữ liệu'),
+                cell: (r) => (r.total === null ? <Dash /> : <span className="inline-flex items-center gap-1.5"><span className="num">{r.known}/{r.total}</span>{r.needsCheck ? <StatusBadge tone="warn" label={t('Cần xác minh')} /> : null}</span>),
               },
-              { header: 'Cảnh báo', cell: (r) => (r.warnings.length ? <StatusBadge tone="bad" label={`Chưa đạt: ${r.warnings.join(', ')}`} /> : <Dash />), wrap: true },
+              { header: t('Cảnh báo'), cell: (r) => (r.warnings.length ? <StatusBadge tone="bad" label={t('Chưa đạt: {warnings}', { warnings: r.warnings.join(', ') })} /> : <Dash />), wrap: true },
               ...criteria.map((name) => ({
                 header: <span className="block max-w-36 whitespace-normal" title={name}>{name}</span>,
                 hideOnMobile: true,
@@ -175,30 +176,30 @@ export function AiRanking({ jobId }: { jobId: number }) {
                   return level ? <LevelCell level={level} note={r.notes[name]} name={name} /> : <Dash />;
                 },
               })),
-              { header: 'Kinh nghiệm', hideOnMobile: true, align: 'right', cell: (r) => (r.yearsExperience === null ? <Dash /> : <span className="num">{fmtNumber(r.yearsExperience, 1)} năm</span>) },
-              { header: 'Học vấn', hideOnMobile: true, wrap: true, cell: (r) => joined(r.educationLevel ? EDUCATION_LEVELS[r.educationLevel] : null, r.school, r.major) },
-              { header: 'Công việc hiện tại', hideOnMobile: true, wrap: true, cell: (r) => joined(r.currentTitle, r.currentCompany) },
+              { header: t('Kinh nghiệm'), hideOnMobile: true, align: 'right', cell: (r) => (r.yearsExperience === null ? <Dash /> : <span className="num">{t('{yearsExperience} năm', { yearsExperience: fmtNumber(r.yearsExperience, 1) })}</span>) },
+              { header: t('Học vấn'), hideOnMobile: true, wrap: true, cell: (r) => joined(r.educationLevel ? EDUCATION_LEVELS[r.educationLevel] : null, r.school, r.major) },
+              { header: t('Công việc hiện tại'), hideOnMobile: true, wrap: true, cell: (r) => joined(r.currentTitle, r.currentCompany) },
               ...(seesPrivate
                 ? [
-                    { header: 'Lương mong muốn', hideOnMobile: true, align: 'right' as const, cell: (r: RankRow) => (r.expectedSalary === null ? <Dash /> : <span className="num">{fmtNumber(r.expectedSalary, 0)}</span>) },
-                    { header: 'Nguồn', hideOnMobile: true, cell: (r: RankRow) => r.source ?? <Dash /> },
+                    { header: t('Lương mong muốn'), hideOnMobile: true, align: 'right' as const, cell: (r: RankRow) => (r.expectedSalary === null ? <Dash /> : <span className="num">{fmtNumber(r.expectedSalary, 0)}</span>) },
+                    { header: t('Nguồn'), hideOnMobile: true, cell: (r: RankRow) => (r.source ? t(r.source) : <Dash />) },
                   ]
                 : []),
-              { header: 'Có thể đi làm', hideOnMobile: true, cell: (r) => (r.availableDate ? fmtDate(r.availableDate) : <Dash />) },
-              { header: 'Trạng thái', cell: (r) => <span className="inline-flex flex-wrap gap-1">{r.status ? <AiStatus status={r.status} /> : <StatusBadge tone="none" label="Chưa phân tích" />}{r.stale ? <StatusBadge tone="warn" label="Cần đánh giá lại" /> : null}</span> },
+              { header: t('Có thể đi làm'), hideOnMobile: true, cell: (r) => (r.availableDate ? fmtDate(r.availableDate) : <Dash />) },
+              { header: t('Trạng thái'), cell: (r) => <span className="inline-flex flex-wrap gap-1">{r.status ? <AiStatus status={r.status} /> : <StatusBadge tone="none" label={t('Chưa phân tích')} />}{r.stale ? <StatusBadge tone="warn" label={t('Cần đánh giá lại')} /> : null}</span> },
             ]}
           />
         )}
       </DataBlock>
-      <p className="text-muted-foreground mt-3 text-xs">{AI_NOTE}. Hồ sơ không trúng tuyển hoặc đã rút không được xếp hạng. Bảng rộng thì cuộn ngang để xem từng tiêu chí; chạm vào mức để xem lý do và câu trích. Tiêu chí "Không đủ thông tin" tính 0 điểm; "Cần xác minh" khi tiêu chí bắt buộc thiếu dữ liệu hoặc dưới 70% tiêu chí có dữ liệu.</p>
+      <p className="text-muted-foreground mt-3 text-xs">{t('{AI_NOTE}. Hồ sơ không trúng tuyển hoặc đã rút không được xếp hạng. Bảng rộng thì cuộn ngang để xem từng tiêu chí; chạm vào mức để xem lý do và câu trích. Tiêu chí "Không đủ thông tin" tính 0 điểm; "Cần xác minh" khi tiêu chí bắt buộc thiếu dữ liệu hoặc dưới 70% tiêu chí có dữ liệu.', { AI_NOTE })}</p>
       <CriteriaFromJd jobId={jobId} open={needCriteria} onClose={() => setNeedCriteria(false)} onSaved={() => runNew.mutate()} />
       <RescoreDialog jobId={jobId} open={rescoring} onClose={() => setRescoring(false)} />
       <ConfirmDialog
         open={rerunning}
         onOpenChange={setRerunning}
-        title="Chạy lại cả vị trí"
-        description="Mỗi hồ sơ đang mở có một lượt đánh giá mới. Kết quả cũ, kể cả phần HR đã điều chỉnh hoặc xác nhận, chuyển thành lịch sử."
-        confirmLabel="Chạy lại"
+        title={t('Chạy lại cả vị trí')}
+        description={t('Mỗi hồ sơ đang mở có một lượt đánh giá mới. Kết quả cũ, kể cả phần HR đã điều chỉnh hoặc xác nhận, chuyển thành lịch sử.')}
+        confirmLabel={t('Chạy lại')}
         busy={rerun.isPending}
         onConfirm={() => rerun.mutate()}
       />

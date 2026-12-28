@@ -1,23 +1,24 @@
 import type { FieldType } from '@form';
+import { t } from '@i18n';
 
 // Tên kiểu trường HR nhìn thấy; thứ tự là thứ tự trong menu Thêm trường.
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
-  text: 'Chữ ngắn',
-  textarea: 'Đoạn văn',
-  number: 'Số',
-  money: 'Số tiền',
-  date: 'Ngày',
-  daterange: 'Khoảng ngày',
-  dates: 'Nhiều ngày',
-  time: 'Giờ',
-  select: 'Chọn một',
-  multiselect: 'Chọn nhiều',
-  employee: 'Chọn một nhân viên',
-  employees: 'Chọn nhiều nhân viên',
-  shift: 'Chọn ca',
-  dayTemplate: 'Mẫu ca trong ngày',
-  location: 'Chọn địa điểm',
-  boolean: 'Có / Không',
-  file: 'Tệp đính kèm',
+  text: t('Chữ ngắn'),
+  textarea: t('Đoạn văn'),
+  number: t('Số'),
+  money: t('Số tiền'),
+  date: t('Ngày'),
+  daterange: t('Khoảng ngày'),
+  dates: t('Nhiều ngày'),
+  time: t('Giờ'),
+  select: t('Chọn một'),
+  multiselect: t('Chọn nhiều'),
+  employee: t('Chọn một nhân viên'),
+  employees: t('Chọn nhiều nhân viên'),
+  shift: t('Chọn ca'),
+  dayTemplate: t('Mẫu ca trong ngày'),
+  location: t('Chọn địa điểm'),
+  boolean: t('Có / Không'),
+  file: t('Tệp đính kèm'),
 };
 export const FIELD_TYPES = Object.keys(FIELD_TYPE_LABELS) as FieldType[];

@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { t } from '@i18n';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { shiftDate, todayText } from '@/lib/format';
@@ -12,7 +13,7 @@ function Detail({ item, showImpact, children }: DetailProps) {
   return children({
     cancelNeedsReason: true,
     after: showImpact ? (
-      <Section title="Người còn làm nếu duyệt">
+      <Section title={t('Người còn làm nếu duyệt')}>
         <StaffingImpact kind="onsite" id={item.id} />
       </Section>
     ) : null,
@@ -35,20 +36,20 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
       note: onsite.description,
       // Onsite đi từ ngày mai (phải tạo trước ít nhất một ngày), loại Onsite khách hàng.
       defaults: byBinding(onsite.binding, { period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, kind: 'CUSTOMER' }),
-      success: 'Đã gửi đơn công tác.',
+      success: t('Đã gửi đơn công tác.'),
       // Người vướng lịch bị loại riêng, đơn vẫn tạo cho người còn lại: báo rõ ai bị loại và vì sao.
       submit: async (answers: Record<string, unknown>) => {
         const result = await api.post<{ skipped: { employeeId: number; name: string; reason: string }[] }>('/lvo/onsite', { requestTypeId: onsite.id, answers });
-        for (const s of result.skipped) toast.warning(`Không thêm ${s.name}: ${s.reason}`, { duration: 10000 });
+        for (const s of result.skipped) toast.warning(t('Không thêm {name}: {reason}', { name: s.name, reason: s.reason }), { duration: 10000 });
         return result;
       },
     };
   }
   return {
-    options: types.filter((t) => t.base === 'onsite' && can('lvo.onsite', 'create')).map(typeOption),
+    options: types.filter((item) => item.base === 'onsite' && can('lvo.onsite', 'create')).map(typeOption),
     fields: [],
     selected,
   };
 }
 
-export const locationGroup: RequestGroup = { label: 'Địa điểm làm việc', kinds: ['onsite'], Detail, useCreate };
+export const locationGroup: RequestGroup = { label: t('Địa điểm làm việc'), kinds: ['onsite'], Detail, useCreate };

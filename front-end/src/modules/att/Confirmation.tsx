@@ -1,5 +1,6 @@
 import { BellRing, CalendarClock, CheckCircle2, MessageSquareWarning, UserCheck } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@i18n';
 import { FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, KpiStrip, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
@@ -33,10 +34,10 @@ interface Feedback {
 
 type Status = 'CONFIRMED' | 'FEEDBACK' | 'WAITING' | 'AUTO';
 const STATUSES: Record<Status, { label: string; tone: Tone }> = {
-  CONFIRMED: { label: 'Đã xác nhận', tone: 'good' },
-  FEEDBACK: { label: 'Báo sai, chờ HR', tone: 'bad' },
-  WAITING: { label: 'Chưa xác nhận', tone: 'warn' },
-  AUTO: { label: 'Quá hạn, coi như đồng ý', tone: 'none' },
+  CONFIRMED: { label: t('Đã xác nhận'), tone: 'good' },
+  FEEDBACK: { label: t('Báo sai, chờ HR'), tone: 'bad' },
+  WAITING: { label: t('Chưa xác nhận'), tone: 'warn' },
+  AUTO: { label: t('Quá hạn, coi như đồng ý'), tone: 'none' },
 };
 const ORDER: Status[] = ['FEEDBACK', 'WAITING', 'AUTO', 'CONFIRMED'];
 
@@ -62,7 +63,7 @@ interface Mine {
 }
 
 const REFRESH = ['/att', '/home'];
-const periodName = (p: { startDate: string }) => fmtMonth(p.startDate).replace('Tháng', 'kỳ');
+const periodName = (p: { startDate: string }) => fmtMonth(p.startDate).replace(t('Tháng'), t('kỳ'));
 
 function DateChips({ dates, onPick }: { dates: string[]; onPick?: (date: string) => void }) {
   return (
@@ -85,12 +86,12 @@ function FeedbackItem({ item, onPick, onResolve }: { item: Feedback; onPick?: (d
     <div className="space-y-1 rounded-md border px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
         <DateChips dates={item.dates} onPick={onPick} />
-        <StatusBadge label={item.status === 'OPEN' ? 'Chờ HR xử lý' : 'Đã xử lý'} tone={item.status === 'OPEN' ? 'warn' : 'good'} />
+        <StatusBadge label={item.status === 'OPEN' ? t('Chờ HR xử lý') : t('Đã xử lý')} tone={item.status === 'OPEN' ? 'warn' : 'good'} />
         <span className="num text-muted-foreground text-xs">{fmtDateTime(item.createdAt)}</span>
-        {onResolve && item.status === 'OPEN' ? <Button size="sm" className="ml-auto" onClick={onResolve}>Xử lý</Button> : null}
+        {onResolve && item.status === 'OPEN' ? <Button size="sm" className="ml-auto" onClick={onResolve}>{t('Xử lý')}</Button> : null}
       </div>
       <p>{item.content}</p>
-      {item.reply ? <p className="text-muted-foreground text-xs">HR ({item.resolvedBy}): {item.reply}</p> : null}
+      {item.reply ? <p className="text-muted-foreground text-xs">{t('HR ({resolvedBy}): {reply}', { resolvedBy: item.resolvedBy, reply: item.reply })}</p> : null}
     </div>
   );
 }
@@ -99,10 +100,10 @@ function FeedbackItem({ item, onPick, onResolve }: { item: Feedback; onPick?: (d
 export function MyConfirmation({ onPickDay, onShowPeriod }: { onPickDay: (date: string) => void; onShowPeriod: (date: string) => void }) {
   const query = useFetch<Mine[]>('/att/confirmation/mine');
   const [reporting, setReporting] = useState<Mine | null>(null);
-  const confirm = useAction((periodId: number) => api.post(`/att/periods/${periodId}/confirm`), { refresh: REFRESH, success: 'Đã xác nhận bảng công.' });
+  const confirm = useAction((periodId: number) => api.post(`/att/periods/${periodId}/confirm`), { refresh: REFRESH, success: t('Đã xác nhận bảng công.') });
   const report = useAction((values: FormValues) => api.post(`/att/periods/${reporting?.period.id}/feedback`, values), {
     refresh: REFRESH,
-    success: 'Đã gửi HR. Nếu sai do thiếu lượt chấm, bấm vào ngày để gửi đơn điều chỉnh.',
+    success: t('Đã gửi HR. Nếu sai do thiếu lượt chấm, bấm vào ngày để gửi đơn điều chỉnh.'),
     onDone: () => setReporting(null),
   });
   if (!query.data?.length) return null;
@@ -114,13 +115,13 @@ export function MyConfirmation({ onPickDay, onShowPeriod }: { onPickDay: (date: 
           <section key={item.period.id} className={cn('space-y-3 rounded-xl px-4 py-3', tone)}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 space-y-0.5">
-                <h2 className="text-foreground">Xác nhận bảng công {periodName(item.period)}</h2>
+                <h2 className="text-foreground">{t('Xác nhận bảng công {period}', { period: periodName(item.period) })}</h2>
                 <p className="text-foreground/80 text-xs">
-                  {fmtDate(item.period.startDate)} – {fmtDate(item.period.endDate)} · Hạn {fmtDate(item.deadline)}
+                  {t('{startDate} – {endDate} · Hạn {deadline}', { startDate: fmtDate(item.period.startDate), endDate: fmtDate(item.period.endDate), deadline: fmtDate(item.deadline) })}
                 </p>
                 <p className="text-foreground">
-                  Công thực tế <b className="num">{fmtNumber(item.summary.actual)}</b> / {fmtNumber(item.summary.standard)} công chuẩn · đi muộn <b className="num">{item.summary.lateCount}</b> · thiếu chấm công{' '}
-                  <b className="num">{item.summary.missing}</b> ca · vắng <b className="num">{item.summary.absent}</b> ca
+                  {t('Công thực tế')} <b className="num">{fmtNumber(item.summary.actual)}</b> {t('/ {standard} công chuẩn · đi muộn', { standard: fmtNumber(item.summary.standard) })} <b className="num">{item.summary.lateCount}</b> {t('· thiếu chấm công')}
+                  <b className="num">{item.summary.missing}</b> {t('ca · vắng')} <b className="num">{item.summary.absent}</b> {t('ca')}
                 </p>
               </div>
               <StatusBadge label={STATUSES[item.status].label} tone={STATUSES[item.status].tone} />
@@ -130,15 +131,15 @@ export function MyConfirmation({ onPickDay, onShowPeriod }: { onPickDay: (date: 
                 {item.feedback.map((f) => <FeedbackItem key={f.id} item={f} onPick={onPickDay} />)}
               </div>
             ) : null}
-            {item.status === 'CONFIRMED' ? <p className="text-foreground text-xs">Bạn đã xác nhận lúc <span className="num">{fmtDateTime(item.confirmedAt)}</span>.</p> : null}
-            {item.status === 'AUTO' ? <p className="text-foreground text-xs">Đã hết hạn xác nhận nên bảng công được coi như bạn đồng ý.</p> : null}
+            {item.status === 'CONFIRMED' ? <p className="text-foreground text-xs">{t('Bạn đã xác nhận lúc')} <span className="num">{fmtDateTime(item.confirmedAt)}</span>.</p> : null}
+            {item.status === 'AUTO' ? <p className="text-foreground text-xs">{t('Đã hết hạn xác nhận nên bảng công được coi như bạn đồng ý.')}</p> : null}
             {item.windowOpen && item.status !== 'CONFIRMED' ? (
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" className="bg-card" onClick={() => onShowPeriod(item.period.startDate)}>Xem kỳ này</Button>
-                {item.status === 'WAITING' ? <Button size="sm" variant="outline" className="bg-card" onClick={() => setReporting(item)}>Báo ngày sai</Button> : null}
-                <Button size="sm" disabled={item.status === 'FEEDBACK' || confirm.isPending} title={item.status === 'FEEDBACK' ? 'Chờ HR xử lý phản hồi rồi xác nhận' : undefined} onClick={() => confirm.mutate(item.period.id)}>
+                <Button size="sm" variant="outline" className="bg-card" onClick={() => onShowPeriod(item.period.startDate)}>{t('Xem kỳ này')}</Button>
+                {item.status === 'WAITING' ? <Button size="sm" variant="outline" className="bg-card" onClick={() => setReporting(item)}>{t('Báo ngày sai')}</Button> : null}
+                <Button size="sm" disabled={item.status === 'FEEDBACK' || confirm.isPending} title={item.status === 'FEEDBACK' ? t('Chờ HR xử lý phản hồi rồi xác nhận') : undefined} onClick={() => confirm.mutate(item.period.id)}>
                   <CheckCircle2 />
-                  Xác nhận đúng
+                  {t('Xác nhận đúng')}
                 </Button>
               </div>
             ) : null}
@@ -148,14 +149,14 @@ export function MyConfirmation({ onPickDay, onShowPeriod }: { onPickDay: (date: 
       <FormDialog
         open={Boolean(reporting)}
         onOpenChange={(open) => !open && setReporting(null)}
-        title={`Báo sai bảng công ${reporting ? periodName(reporting.period) : ''}`}
-        description="Ngày thiếu lượt chấm thì bạn gửi thêm đơn điều chỉnh."
+        title={t('Báo sai bảng công {period}', { period: reporting ? periodName(reporting.period) : '' })}
+        description={t('Ngày thiếu lượt chấm thì bạn gửi thêm đơn điều chỉnh.')}
         fields={[
-          { name: 'dates', label: 'Ngày bị sai', type: 'dates', required: true },
-          { name: 'content', label: 'Nội dung', type: 'textarea', required: true, placeholder: 'Ví dụ: ngày 05/11 em có chấm ra lúc 12:00 nhưng không thấy' },
+          { name: 'dates', label: t('Ngày bị sai'), type: 'dates', required: true },
+          { name: 'content', label: t('Nội dung'), type: 'textarea', required: true, placeholder: t('Ví dụ: ngày 05/11 em có chấm ra lúc 12:00 nhưng không thấy') },
         ]}
         initial={{ dates: [] }}
-        submitLabel="Gửi HR"
+        submitLabel={t('Gửi HR')}
         busy={report.isPending}
         onSubmit={(values) => report.mutate(values)}
       />
@@ -168,9 +169,9 @@ export function ConfirmationReview({ period, open, onOpenChange, onPickDay }: { 
   const [opening, setOpening] = useState(false);
   const [resolving, setResolving] = useState<Feedback | null>(null);
   const query = useFetch<Progress>(open ? `/att/periods/${period.id}/confirmation` : null);
-  const start = useAction((values: FormValues) => api.post(`/att/periods/${period.id}/confirmation`, values), { refresh: REFRESH, success: 'Đã mở xác nhận và báo cho nhân viên.', onDone: () => setOpening(false) });
-  const remind = useAction(() => api.post<{ count: number }>(`/att/periods/${period.id}/confirmation/remind`), { refresh: REFRESH, success: 'Đã gửi nhắc.' });
-  const resolve = useAction((values: FormValues) => api.post(`/att/feedback/${resolving?.id}/resolve`, values), { refresh: REFRESH, success: 'Đã trả lời nhân viên.', onDone: () => setResolving(null) });
+  const start = useAction((values: FormValues) => api.post(`/att/periods/${period.id}/confirmation`, values), { refresh: REFRESH, success: t('Đã mở xác nhận và báo cho nhân viên.'), onDone: () => setOpening(false) });
+  const remind = useAction(() => api.post<{ count: number }>(`/att/periods/${period.id}/confirmation/remind`), { refresh: REFRESH, success: t('Đã gửi nhắc.') });
+  const resolve = useAction((values: FormValues) => api.post(`/att/feedback/${resolving?.id}/resolve`, values), { refresh: REFRESH, success: t('Đã trả lời nhân viên.'), onDone: () => setResolving(null) });
   const ended = period.endDate < todayText();
 
   return (
@@ -178,35 +179,35 @@ export function ConfirmationReview({ period, open, onOpenChange, onPickDay }: { 
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Xác nhận bảng công {periodName(period)}</DialogTitle>
+            <DialogTitle>{t('Xác nhận bảng công {period}', { period: periodName(period) })}</DialogTitle>
             <DialogDescription>
               {fmtDate(period.startDate)} – {fmtDate(period.endDate)}.
-              {period.confirmDeadline ? ` Hạn xác nhận ${fmtDate(period.confirmDeadline)}; quá hạn mà chưa xác nhận thì coi như đồng ý.` : ' Mở xác nhận để nhân viên tự kiểm tra công trước khi chốt kỳ.'}
+              {period.confirmDeadline ? t(' Hạn xác nhận {confirmDeadline}; quá hạn mà chưa xác nhận thì coi như đồng ý.', { confirmDeadline: fmtDate(period.confirmDeadline) }) : t(' Mở xác nhận để nhân viên tự kiểm tra công trước khi chốt kỳ.')}
             </DialogDescription>
           </DialogHeader>
           <DataBlock query={query} rows={4}>
             {(data) =>
               !data.opened ? (
                 <div className="space-y-3">
-                  <p>{ended ? `${data.total} người có lịch làm việc trong kỳ sẽ nhận thông báo.` : 'Kỳ công chưa kết thúc, chỉ mở xác nhận được từ ngày sau ngày cuối kỳ.'}</p>
-                  <Button disabled={!ended || period.status !== 'OPEN'} onClick={() => setOpening(true)}>Mở xác nhận</Button>
+                  <p>{ended ? t('{total} người có lịch làm việc trong kỳ sẽ nhận thông báo.', { total: data.total }) : t('Kỳ công chưa kết thúc, chỉ mở xác nhận được từ ngày sau ngày cuối kỳ.')}</p>
+                  <Button disabled={!ended || period.status !== 'OPEN'} onClick={() => setOpening(true)}>{t('Mở xác nhận')}</Button>
                 </div>
               ) : (
                 <div className="space-y-4">
                   <KpiStrip
                     items={[
-                      { label: 'Đã xác nhận', value: `${data.counts.CONFIRMED}/${data.total}`, icon: UserCheck, tone: 'good' },
-                      { label: 'Báo sai, chờ xử lý', value: data.counts.FEEDBACK, icon: MessageSquareWarning, tone: 'bad' },
-                      { label: data.windowOpen ? 'Chưa xác nhận' : 'Coi như đồng ý', value: data.windowOpen ? data.counts.WAITING : data.counts.AUTO, icon: CalendarClock, tone: 'warn' },
+                      { label: t('Đã xác nhận'), value: `${data.counts.CONFIRMED}/${data.total}`, icon: UserCheck, tone: 'good' },
+                      { label: t('Báo sai, chờ xử lý'), value: data.counts.FEEDBACK, icon: MessageSquareWarning, tone: 'bad' },
+                      { label: data.windowOpen ? t('Chưa xác nhận') : t('Coi như đồng ý'), value: data.windowOpen ? data.counts.WAITING : data.counts.AUTO, icon: CalendarClock, tone: 'warn' },
                     ]}
                   />
                   {period.status === 'OPEN' ? (
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" variant="outline" onClick={() => setOpening(true)}>Đổi hạn</Button>
+                      <Button size="sm" variant="outline" onClick={() => setOpening(true)}>{t('Đổi hạn')}</Button>
                       {data.windowOpen && data.counts.WAITING ? (
                         <Button size="sm" variant="outline" disabled={remind.isPending} onClick={() => remind.mutate()}>
                           <BellRing />
-                          {remind.data ? `Đã nhắc ${remind.data.count} người` : `Nhắc ${data.counts.WAITING} người chưa xác nhận`}
+                          {remind.data ? t('Đã nhắc {count} người', { count: remind.data.count }) : t('Nhắc {WAITING} người chưa xác nhận', { WAITING: data.counts.WAITING })}
                         </Button>
                       ) : null}
                     </div>
@@ -220,7 +221,7 @@ export function ConfirmationReview({ period, open, onOpenChange, onPickDay }: { 
                             <span className="font-medium">{r.fullName}</span>
                             <span className="code text-muted-foreground text-xs">{r.code}</span>
                             <span className="text-muted-foreground text-xs">{r.departmentName}</span>
-                            <span className="num text-muted-foreground text-xs">{fmtNumber(r.actual)}/{fmtNumber(r.standard)} công</span>
+                            <span className="num text-muted-foreground text-xs">{t('{actual}/{standard} công', { actual: fmtNumber(r.actual), standard: fmtNumber(r.standard) })}</span>
                             <span className="ml-auto"><StatusBadge label={STATUSES[r.status].label} tone={STATUSES[r.status].tone} /></span>
                           </div>
                           {r.feedback.map((f) => <FeedbackItem key={f.id} item={f} onPick={(date) => onPickDay(r.employeeId, date)} onResolve={() => setResolving(f)} />)}
@@ -236,20 +237,20 @@ export function ConfirmationReview({ period, open, onOpenChange, onPickDay }: { 
       <FormDialog
         open={opening}
         onOpenChange={setOpening}
-        title={period.confirmOpenedAt ? 'Đổi hạn xác nhận' : 'Mở xác nhận bảng công'}
-        description={period.confirmOpenedAt ? 'Người chưa xác nhận sẽ nhận thông báo hạn mới.' : 'Mỗi người có lịch trong kỳ nhận thông báo và tự kiểm tra công của mình.'}
-        fields={[{ name: 'deadline', label: 'Hạn xác nhận', type: 'date', required: true }]}
+        title={period.confirmOpenedAt ? t('Đổi hạn xác nhận') : t('Mở xác nhận bảng công')}
+        description={period.confirmOpenedAt ? t('Người chưa xác nhận sẽ nhận thông báo hạn mới.') : t('Mỗi người có lịch trong kỳ nhận thông báo và tự kiểm tra công của mình.')}
+        fields={[{ name: 'deadline', label: t('Hạn xác nhận'), type: 'date', required: true }]}
         initial={{ deadline: period.confirmDeadline ?? shiftDate(todayText(), 3) }}
-        submitLabel={period.confirmOpenedAt ? 'Lưu hạn mới' : 'Mở và báo nhân viên'}
+        submitLabel={period.confirmOpenedAt ? t('Lưu hạn mới') : t('Mở và báo nhân viên')}
         busy={start.isPending}
         onSubmit={(values) => start.mutate(values)}
       />
       <FormDialog
         open={Boolean(resolving)}
         onOpenChange={(next) => !next && setResolving(null)}
-        title="Xử lý phản hồi bảng công"
-        fields={[{ name: 'reply', label: 'Trả lời nhân viên', type: 'textarea', required: true, placeholder: 'Ví dụ: đã điều chỉnh lượt ra ca sáng 05/11' }]}
-        submitLabel="Đánh dấu đã xử lý"
+        title={t('Xử lý phản hồi bảng công')}
+        fields={[{ name: 'reply', label: t('Trả lời nhân viên'), type: 'textarea', required: true, placeholder: t('Ví dụ: đã điều chỉnh lượt ra ca sáng 05/11') }]}
+        submitLabel={t('Đánh dấu đã xử lý')}
         busy={resolve.isPending}
         onSubmit={(values) => resolve.mutate(values)}
       />

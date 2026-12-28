@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '@i18n';
 import { LoadingRows, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,7 +26,7 @@ export function CriteriaFromJd({ jobId, open, onClose, onSaved }: { jobId: numbe
   const total = picked.reduce((sum, r) => sum + r.weight, 0);
   const save = useAction(() => api.put(`/rec/jobs/${jobId}/criteria`, picked.map(({ use: _use, proposed: _proposed, ...r }) => r)), {
     refresh: ['/rec', '/aie'],
-    success: 'Đã lưu bộ tiêu chí.',
+    success: t('Đã lưu bộ tiêu chí.'),
     onDone: () => {
       onClose();
       onSaved();
@@ -45,19 +46,19 @@ export function CriteriaFromJd({ jobId, open, onClose, onSaved }: { jobId: numbe
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Tạo bộ tiêu chí từ JD</DialogTitle>
-          <DialogDescription>Vị trí chưa có bộ tiêu chí hợp lệ. Tổng trọng số phải đủ 100%.</DialogDescription>
+          <DialogTitle>{t('Tạo bộ tiêu chí từ JD')}</DialogTitle>
+          <DialogDescription>{t('Vị trí chưa có bộ tiêu chí hợp lệ. Tổng trọng số phải đủ 100%.')}</DialogDescription>
         </DialogHeader>
         {!rows ? (
           <div className="space-y-2">
-            <p className="text-muted-foreground text-sm">Đang phân tích JD...</p>
+            <p className="text-muted-foreground text-sm">{t('Đang phân tích JD...')}</p>
             <LoadingRows rows={4} />
           </div>
         ) : (
           <ul className="max-h-[60vh] space-y-1 overflow-auto">
             {rows.map((row) => (
               <li key={row.name} className="hover:bg-muted flex items-start gap-3 rounded-lg p-2">
-                <Checkbox className="mt-1" aria-label={`Dùng tiêu chí ${row.name}`} checked={row.use} onCheckedChange={(v) => patch(row.name, { use: Boolean(v) })} />
+                <Checkbox className="mt-1" aria-label={t('Dùng tiêu chí {name}', { name: row.name })} checked={row.use} onCheckedChange={(v) => patch(row.name, { use: Boolean(v) })} />
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{row.name}</span>
                   <SuggestedLevel row={row} />
@@ -68,7 +69,7 @@ export function CriteriaFromJd({ jobId, open, onClose, onSaved }: { jobId: numbe
                     type="number"
                     min={1}
                     max={100}
-                    aria-label={`Trọng số ${row.name}`}
+                    aria-label={t('Trọng số {name}', { name: row.name })}
                     className="num h-8 w-16 text-right"
                     disabled={!row.use}
                     value={row.weight}
@@ -82,11 +83,11 @@ export function CriteriaFromJd({ jobId, open, onClose, onSaved }: { jobId: numbe
         )}
         <DialogFooter className="items-center gap-2 sm:justify-between">
           <span className={total === 100 ? 'text-muted-foreground text-sm' : 'text-destructive text-sm'} role="status">
-            Tổng trọng số <b className="num">{total}%</b>{total === 100 ? '' : ', cần đúng 100%'}
+            {t('Tổng trọng số')} <b className="num">{total}%</b>{total === 100 ? '' : t(', cần đúng 100%')}
           </span>
           <span className="flex gap-2">
-            <Button variant="outline" onClick={onClose}>Đóng</Button>
-            <Button disabled={!picked.length || total !== 100 || save.isPending} onClick={() => save.mutate()}>Lưu và phân tích</Button>
+            <Button variant="outline" onClick={onClose}>{t('Đóng')}</Button>
+            <Button disabled={!picked.length || total !== 100 || save.isPending} onClick={() => save.mutate()}>{t('Lưu và phân tích')}</Button>
           </span>
         </DialogFooter>
       </DialogContent>

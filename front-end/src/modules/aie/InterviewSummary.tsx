@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@i18n';
 import { FilterSelect } from '@/components/data/form';
 import { DataBlock, Dash, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -31,18 +32,18 @@ export function InterviewSummary({ applicationId, interviews }: { applicationId:
   const [scope, setScope] = useState('');
   const path = `/aie/applications/${applicationId}/interview-summary`;
   const query = useFetch<SummaryData>(path, { interviewId: scope });
-  const generate = useAction(() => api.post(path, { interviewId: scope ? Number(scope) : null }), { refresh: path, success: 'Đã tổng hợp phiếu đánh giá phỏng vấn.' });
+  const generate = useAction(() => api.post(path, { interviewId: scope ? Number(scope) : null }), { refresh: path, success: t('Đã tổng hợp phiếu đánh giá phỏng vấn.') });
   const data = query.data;
 
   return (
     <Panel
-      title={<span className="inline-flex items-center gap-1.5"><Sparkles aria-hidden className="text-primary size-4" />Tổng hợp phỏng vấn</span>}
+      title={<span className="inline-flex items-center gap-1.5"><Sparkles aria-hidden className="text-primary size-4" />{t('Tổng hợp phỏng vấn')}</span>}
       actions={
         <span className="flex flex-wrap justify-end gap-2">
-          <FilterSelect value={scope} onChange={setScope} options={interviews.map((i) => ({ value: String(i.id), label: `Vòng ${i.round}: ${i.name}` }))} placeholder="Mọi vòng" className="w-48" />
+          <FilterSelect value={scope} onChange={setScope} options={interviews.map((i) => ({ value: String(i.id), label: t('Vòng {round}: {name}', { round: i.round, name: i.name }) }))} placeholder={t('Mọi vòng')} className="w-48" />
           {can('aie.result', 'update') ? (
             <Button size="sm" disabled={!data?.available || generate.isPending} onClick={() => generate.mutate()}>
-              {generate.isPending ? 'Đang tổng hợp...' : data?.summary ? 'Tổng hợp lại' : 'Tổng hợp'}
+              {generate.isPending ? t('Đang tổng hợp...') : data?.summary ? t('Tổng hợp lại') : t('Tổng hợp')}
             </Button>
           ) : null}
         </span>
@@ -52,28 +53,28 @@ export function InterviewSummary({ applicationId, interviews }: { applicationId:
         {(d) => (
           <div className="space-y-4">
             {!d.summary ? (
-              <p className="text-muted-foreground">{d.blind ? 'Bạn còn phiếu đánh giá phỏng vấn chưa nộp ở hồ sơ này. Tổng hợp hiện sau khi bạn nộp phiếu.' : d.available ? `Có ${d.available} phiếu đã nộp.` : 'Chưa có phiếu đánh giá phỏng vấn nào đã nộp.'}</p>
+              <p className="text-muted-foreground">{d.blind ? t('Bạn còn phiếu đánh giá phỏng vấn chưa nộp ở hồ sơ này. Tổng hợp hiện sau khi bạn nộp phiếu.') : d.available ? t('Có {available} phiếu đã nộp.', { available: d.available }) : t('Chưa có phiếu đánh giá phỏng vấn nào đã nộp.')}</p>
             ) : (
               <>
-                {d.summary.stale ? <p role="status" className="tone-warn rounded-lg px-3 py-2 text-xs">Có phiếu mới nộp hoặc được mở lại sau lần tổng hợp này.</p> : null}
+                {d.summary.stale ? <p role="status" className="tone-warn rounded-lg px-3 py-2 text-xs">{t('Có phiếu mới nộp hoặc được mở lại sau lần tổng hợp này.')}</p> : null}
                 <p>{d.summary.summary}</p>
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="text-muted-foreground">{d.summary.scorecardCount} phiếu:</span>
+                  <span className="text-muted-foreground">{t('{scorecardCount} phiếu:', { scorecardCount: d.summary.scorecardCount })}</span>
                   {Object.entries(d.summary.recommendations).filter(([, n]) => n).map(([code, n]) => (
                     <StatusBadge key={code} tone={code === 'PASS' ? 'good' : code === 'FAIL' ? 'bad' : 'warn'} label={`${RECOMMENDATIONS[code]} ${n}`} />
                   ))}
                 </div>
                 <div>
-                  <h3 className="mb-1 text-xs font-semibold">Tiêu chí chấm lệch (chênh từ 2 điểm)</h3>
+                  <h3 className="mb-1 text-xs font-semibold">{t('Tiêu chí chấm lệch (chênh từ 2 điểm)')}</h3>
                   <DataTable
                     rows={d.summary.divergences}
                     rowKey={(r) => r.criterionName}
-                    empty="Các người phỏng vấn chấm khá đồng đều."
+                    empty={t('Các người phỏng vấn chấm khá đồng đều.')}
                     columns={[
-                      { header: 'Tiêu chí', cell: (r) => r.criterionName, primary: true, wrap: true },
-                      { header: 'Chênh', cell: (r) => <b className="num">{r.spread}</b>, align: 'right' },
+                      { header: t('Tiêu chí'), cell: (r) => r.criterionName, primary: true, wrap: true },
+                      { header: t('Chênh'), cell: (r) => <b className="num">{r.spread}</b>, align: 'right' },
                       {
-                        header: 'Điểm từng người',
+                        header: t('Điểm từng người'),
                         wrap: true,
                         cell: (r) => (
                           <ul className="space-y-0.5">
@@ -84,24 +85,24 @@ export function InterviewSummary({ applicationId, interviews }: { applicationId:
                     ]}
                   />
                 </div>
-                <p className="text-muted-foreground text-xs">Tổng hợp lúc {fmtDateTime(d.summary.createdAt)}.</p>
+                <p className="text-muted-foreground text-xs">{t('Tổng hợp lúc {createdAt}.', { createdAt: fmtDateTime(d.summary.createdAt) })}</p>
               </>
             )}
             {d.comparison ? (
               <div>
-                <h3 className="mb-1 text-xs font-semibold">Kết quả AI chấm CV so với phỏng vấn</h3>
+                <h3 className="mb-1 text-xs font-semibold">{t('Kết quả AI chấm CV so với phỏng vấn')}</h3>
                 <DataTable
                   rows={d.comparison}
                   rowKey={(r) => r.criterionName}
                   columns={[
-                    { header: 'Tiêu chí', cell: (r) => <span>{r.criterionName}<span className="text-muted-foreground font-normal"> {r.weight}%</span></span>, primary: true, wrap: true },
-                    { header: 'AI chấm CV', cell: (r) => (r.ai ? <StatusBadge tone={MATCH_LEVELS[r.ai.level].tone} label={`${r.ai.score} · ${MATCH_LEVELS[r.ai.level].label}`} /> : <Dash />) },
-                    { header: 'Phỏng vấn', align: 'right', cell: (r) => (r.interview ? <span className="num">{fmtNumber(r.interview.average, 1)}/5 <span className="text-muted-foreground text-xs">({r.interview.count} phiếu)</span></span> : <Dash />) },
+                    { header: t('Tiêu chí'), cell: (r) => <span>{r.criterionName}<span className="text-muted-foreground font-normal"> {r.weight}%</span></span>, primary: true, wrap: true },
+                    { header: t('AI chấm CV'), cell: (r) => (r.ai ? <StatusBadge tone={MATCH_LEVELS[r.ai.level].tone} label={`${r.ai.score} · ${MATCH_LEVELS[r.ai.level].label}`} /> : <Dash />) },
+                    { header: t('Phỏng vấn'), align: 'right', cell: (r) => (r.interview ? <span className="num">{fmtNumber(r.interview.average, 1)}/5 <span className="text-muted-foreground text-xs">{t('({count} phiếu)', { count: r.interview.count })}</span></span> : <Dash />) },
                   ]}
                 />
               </div>
             ) : null}
-            <p className="text-muted-foreground text-xs">{d.note}. Hệ thống không kết luận tuyển hay loại.</p>
+            <p className="text-muted-foreground text-xs">{t('{note}. Hệ thống không kết luận tuyển hay loại.', { note: d.note })}</p>
           </div>
         )}
       </DataBlock>

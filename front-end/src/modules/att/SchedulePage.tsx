@@ -1,13 +1,14 @@
 import { ChevronLeft, ChevronRight, Clock3, GripVertical, House, Search, Trash2 } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
+import { t } from '@i18n';
 import { FilterSelect, FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, PageHeader, PersonAvatar, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDay, fmtMonth, fmtNumber, monthRange, shiftMonth, todayText, weekdayOf } from '@/lib/format';
+import { fmtDay, fmtMonth, fmtNumber, LONG_WEEKDAYS, monthRange, shiftMonth, todayText, weekdayOf } from '@/lib/format';
 import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 
@@ -70,11 +71,11 @@ type Warned = { warnings?: string[] };
 // Đặt Online cho ngày đã có đơn làm việc từ xa: đơn vẫn giữ, chỉ nhắc HR.
 function warnRemote(result?: Warned) {
   const warnings = result?.warnings ?? [];
-  if (warnings.length) toast.warning(`${warnings.length} ngày đã có đơn làm việc từ xa`, { description: warnings.join(' ') });
+  if (warnings.length) toast.warning(t('{n} ngày đã có đơn làm việc từ xa', { n: warnings.length }), { description: warnings.join(' ') });
 }
 
-const AUTO_REASON = 'Sửa trên ma trận phân ca';
-const PUNCH_MODES = [{ value: 'DEFAULT', label: 'Theo hình thức làm việc trên hồ sơ' }, { value: 'ONLINE', label: 'Online' }];
+const AUTO_REASON = t('Sửa trên ma trận phân ca');
+const PUNCH_MODES = [{ value: 'DEFAULT', label: t('Theo hình thức làm việc trên hồ sơ') }, { value: 'ONLINE', label: 'Online' }];
 
 interface BulkSummary {
   created: number;
@@ -83,14 +84,14 @@ interface BulkSummary {
   warning: boolean;
 }
 
-const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value: String(value), label: value === 7 ? 'Chủ nhật' : `Thứ ${value + 1}` }));
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value: String(value), label: LONG_WEEKDAYS[value % 7] }));
 const firstOfMonth = (date: string) => `${date.slice(0, 7)}-01`;
 const timeOf = (s: { startTime: string; endTime: string }) => `${s.startTime}–${s.endTime}`;
 
 function ShiftChip({ cell }: { cell: Cell }) {
   return (
     <div
-      title={`${cell.name} ${timeOf(cell)}${cell.status === 'DRAFT' ? ', bản nháp' : ''}`}
+      title={`${cell.name} ${timeOf(cell)}${cell.status === 'DRAFT' ? t(', bản nháp') : ''}`}
       className={cn(
         'num truncate rounded px-1 py-0.5 text-center text-[11px] leading-tight font-medium',
         cell.status === 'DRAFT' ? 'border-primary/60 text-primary bg-card border border-dashed' : 'bg-slate-700 text-white',
@@ -107,34 +108,34 @@ function TemplatePanel({ templates, shifts, onDragStart, onTrash }: { templates:
   const [q, setQ] = useState('');
   const [overTrash, setOverTrash] = useState(false);
   const match = (text: string) => text.toLowerCase().includes(q.trim().toLowerCase());
-  const activeTemplates = templates.filter((t) => t.status === 'ACTIVE' && (match(t.name) || t.shifts.some((s) => match(timeOf(s)))));
+  const activeTemplates = templates.filter((item) => item.status === 'ACTIVE' && (match(item.name) || item.shifts.some((s) => match(timeOf(s)))));
   const activeShifts = shifts.filter((s) => s.status === 'ACTIVE' && (match(s.name) || match(s.code) || match(timeOf(s))));
   const card = 'bg-card hover:border-primary/50 group flex cursor-grab items-start gap-2 rounded-lg border p-2.5 shadow-xs transition-[border-color,box-shadow] duration-150 hover:shadow-md active:cursor-grabbing';
   return (
-    <aside className="bg-card hidden flex-col rounded-xl border shadow-xs lg:flex lg:max-h-[calc(100dvh-14.5rem)]" aria-label="Ca mẫu để kéo vào lịch">
+    <aside className="bg-card hidden flex-col rounded-xl border shadow-xs lg:flex lg:max-h-[calc(100dvh-14.5rem)]" aria-label={t('Ca mẫu để kéo vào lịch')}>
       <div className="border-b p-3">
         <div className="mb-2 flex items-baseline justify-between">
-          <h2>Ca mẫu</h2>
-          <span className="text-muted-foreground text-xs">{activeTemplates.length + activeShifts.length} mẫu</span>
+          <h2>{t('Ca mẫu')}</h2>
+          <span className="text-muted-foreground text-xs">{t('{n} mẫu', { n: activeTemplates.length + activeShifts.length })}</span>
         </div>
         <div className="relative">
           <Search aria-hidden className="text-muted-foreground absolute top-2 left-2.5 size-4" />
-          <Input className="h-8 pl-8" placeholder="Tìm theo tên, mã, giờ" aria-label="Tìm ca mẫu" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input className="h-8 pl-8" placeholder={t('Tìm theo tên, mã, giờ')} aria-label={t('Tìm ca mẫu')} value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
       </div>
       <div className="flex-1 space-y-4 overflow-y-auto p-3">
         {activeTemplates.length ? (
           <section>
-            <h3 className="text-muted-foreground mb-1.5 text-xs font-semibold">Mẫu ca trong ngày</h3>
+            <h3 className="text-muted-foreground mb-1.5 text-xs font-semibold">{t('Mẫu ca trong ngày')}</h3>
             <ul className="space-y-1.5">
-              {activeTemplates.map((t) => (
-                <li key={`t${t.id}`} draggable onDragStart={(e) => onDragStart(e, { kind: 'template', id: t.id, label: t.name })} className={card}>
+              {activeTemplates.map((item) => (
+                <li key={`t${item.id}`} draggable onDragStart={(e) => onDragStart(e, { kind: 'template', id: item.id, label: item.name })} className={card}>
                   <GripVertical aria-hidden className="text-muted-foreground group-hover:text-primary mt-0.5 size-4 flex-none" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{t.name}</span>
-                    <span className="num text-muted-foreground block text-xs">{t.shifts.map(timeOf).join(', ') || 'Không có ca'}</span>
+                    <span className="block truncate text-sm font-medium">{item.name}</span>
+                    <span className="num text-muted-foreground block text-xs">{item.shifts.map(timeOf).join(', ') || t('Không có ca')}</span>
                   </span>
-                  <span className="num text-muted-foreground text-xs">{fmtNumber(t.shifts.reduce((sum, s) => sum + s.workValue, 0), 2)} công</span>
+                  <span className="num text-muted-foreground text-xs">{t('{shifts} công', { shifts: fmtNumber(item.shifts.reduce((sum, s) => sum + s.workValue, 0), 2) })}</span>
                 </li>
               ))}
             </ul>
@@ -142,7 +143,7 @@ function TemplatePanel({ templates, shifts, onDragStart, onTrash }: { templates:
         ) : null}
         {activeShifts.length ? (
           <section>
-            <h3 className="text-muted-foreground mb-1.5 text-xs font-semibold">Ca lẻ</h3>
+            <h3 className="text-muted-foreground mb-1.5 text-xs font-semibold">{t('Ca lẻ')}</h3>
             <ul className="space-y-1.5">
               {activeShifts.map((s) => (
                 <li key={`s${s.id}`} draggable onDragStart={(e) => onDragStart(e, { kind: 'shift', id: s.id, label: `${s.name} ${timeOf(s)}` })} className={card}>
@@ -153,13 +154,13 @@ function TemplatePanel({ templates, shifts, onDragStart, onTrash }: { templates:
                       {s.name} <span className="code">{s.code}</span>
                     </span>
                   </span>
-                  <span className="num text-muted-foreground text-xs">{fmtNumber(s.workValue, 2)} công</span>
+                  <span className="num text-muted-foreground text-xs">{t('{workValue} công', { workValue: fmtNumber(s.workValue, 2) })}</span>
                 </li>
               ))}
             </ul>
           </section>
         ) : null}
-        {!activeTemplates.length && !activeShifts.length ? <p className="text-muted-foreground text-sm">Không có mẫu phù hợp. Tạo ca ở Cấu hình, Thiết lập chấm công.</p> : null}
+        {!activeTemplates.length && !activeShifts.length ? <p className="text-muted-foreground text-sm">{t('Không có mẫu phù hợp. Tạo ca ở Cấu hình, Thiết lập chấm công.')}</p> : null}
       </div>
       <div
         onDragOver={(e) => {
@@ -175,7 +176,7 @@ function TemplatePanel({ templates, shifts, onDragStart, onTrash }: { templates:
         className={cn('m-3 flex items-center justify-center gap-2 rounded-lg border border-dashed p-3 text-sm transition-colors duration-150', overTrash ? 'tone-bad border-destructive' : 'text-muted-foreground')}
       >
         <Trash2 aria-hidden className="size-4" />
-        Kéo ca vào đây để xóa
+        {t('Kéo ca vào đây để xóa')}
       </div>
     </aside>
   );
@@ -199,10 +200,10 @@ export function SchedulePage() {
   const departments = useOptions('/departments', { status: 'ACTIVE' });
   const people = useEmployeeOptions();
   const { data: scheduleTemplates } = useFetch<{ id: number; name: string }[]>('/att/schedule-templates');
-  const templateOptions = (templates.data ?? []).filter((t) => t.status === 'ACTIVE').map((t) => ({ value: String(t.id), label: `${t.name} (${t.shifts.map(timeOf).join(', ')})` }));
+  const templateOptions = (templates.data ?? []).filter((item) => item.status === 'ACTIVE').map((item) => ({ value: String(item.id), label: `${item.name} (${item.shifts.map(timeOf).join(', ')})` }));
   const idsKey = (ids: number[]) => [...ids].sort((a, b) => a - b).join();
   // Ô đang có nhiều ca thì chọn sẵn mẫu khung giờ khớp, để chỉ đổi hình thức chấm không làm mất ca.
-  const templateOf = (ids: number[]) => (ids.length > 1 ? (templates.data ?? []).find((t) => idsKey(t.shifts.map((s) => s.id)) === idsKey(ids)) : undefined);
+  const templateOf = (ids: number[]) => (ids.length > 1 ? (templates.data ?? []).find((item) => idsKey(item.shifts.map((s) => s.id)) === idsKey(ids)) : undefined);
   const shiftOptions = (shifts.data ?? []).filter((s) => s.status === 'ACTIVE').map((s) => ({ value: String(s.id), label: `${s.name} ${timeOf(s)}` }));
 
   const refresh = '/att/schedule';
@@ -230,13 +231,13 @@ export function SchedulePage() {
     refresh,
     onDone: (r: { count: number } & Warned) => {
       setPunchModeOpen(false);
-      toast.success(`Đã đặt hình thức chấm cho ${r.count} ngày.`);
+      toast.success(t('Đã đặt hình thức chấm cho {count} ngày.', { count: r.count }));
       warnRemote(r);
     },
   });
   const publish = useAction(() => api.post<{ count: number }>('/att/schedule/publish', { from, to, departmentId: departmentId || null }), {
     refresh,
-    onDone: (r: { count: number }) => toast.success(`Đã công bố ${r.count} ca.`),
+    onDone: (r: { count: number }) => toast.success(t('Đã công bố {count} ca.', { count: r.count })),
   });
   const bulkPreview = useAction((input: FormValues) => api.post<BulkSummary>('/att/schedule/bulk', { ...input, commit: false }).then((summary) => ({ input, summary })), {
     onDone: (result: { input: FormValues; summary: BulkSummary }) => {
@@ -244,7 +245,7 @@ export function SchedulePage() {
       setPreview(result);
     },
   });
-  const bulkCommit = useAction(() => api.post('/att/schedule/bulk', { ...preview?.input, commit: true }), { refresh, success: 'Đã phân ca thành lịch nháp.', onDone: () => setPreview(null) });
+  const bulkCommit = useAction(() => api.post('/att/schedule/bulk', { ...preview?.input, commit: true }), { refresh, success: t('Đã phân ca thành lịch nháp.'), onDone: () => setPreview(null) });
   const dragStart = (event: DragEvent, payload: DragPayload) => {
     event.dataTransfer.setData('application/json', JSON.stringify(payload));
     event.dataTransfer.effectAllowed = 'copyMove';
@@ -260,7 +261,7 @@ export function SchedulePage() {
     const payload = JSON.parse(event.dataTransfer.getData('application/json')) as DragPayload;
     if (payload.kind === 'cell' && payload.employeeId === employee.id && payload.date === date) return;
     const target = { employeeId: employee.id, date, draft: isDraftCell(cells) };
-    if (!mayEdit(target.draft)) return toast.error('Bạn không có quyền sửa ca đã công bố.');
+    if (!mayEdit(target.draft)) return toast.error(t('Bạn không có quyền sửa ca đã công bố.'));
     if (payload.kind === 'template') save.mutate({ ...target, dayTemplateId: payload.id });
     if (payload.kind === 'shift') save.mutate({ ...target, shiftIds: [...new Set([...cells.map((c) => c.shiftId), payload.id])] });
     if (payload.kind === 'cell') {
@@ -283,30 +284,30 @@ export function SchedulePage() {
   return (
     <>
       <PageHeader
-        title="Phân ca"
+        title={t('Phân ca')}
         actions={
           canAssign ? (
             <>
-              <Button variant="outline" onClick={() => setBulkOpen(true)}>Phân ca hàng loạt</Button>
-              {canEditDay ? <Button variant="outline" onClick={() => setPunchModeOpen(true)}>Đặt hình thức chấm</Button> : null}
-              <Button disabled={publish.isPending} onClick={() => publish.mutate()}>Công bố tháng này</Button>
+              <Button variant="outline" onClick={() => setBulkOpen(true)}>{t('Phân ca hàng loạt')}</Button>
+              {canEditDay ? <Button variant="outline" onClick={() => setPunchModeOpen(true)}>{t('Đặt hình thức chấm')}</Button> : null}
+              <Button disabled={publish.isPending} onClick={() => publish.mutate()}>{t('Công bố tháng này')}</Button>
             </>
           ) : null
         }
       />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="bg-card flex h-9 items-center rounded-lg border shadow-xs">
-          <Button variant="ghost" size="icon" className="size-9" aria-label="Tháng trước" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
+          <Button variant="ghost" size="icon" className="size-9" aria-label={t('Tháng trước')} onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
           <span className="w-32 text-center font-medium">{fmtMonth(month)}</span>
-          <Button variant="ghost" size="icon" className="size-9" aria-label="Tháng sau" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
+          <Button variant="ghost" size="icon" className="size-9" aria-label={t('Tháng sau')} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
         </div>
-        <Button variant="outline" size="sm" disabled={month === firstOfMonth(todayText())} onClick={() => setMonth(firstOfMonth(todayText()))}>Tháng này</Button>
-        <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" />
+        <Button variant="outline" size="sm" disabled={month === firstOfMonth(todayText())} onClick={() => setMonth(firstOfMonth(todayText()))}>{t('Tháng này')}</Button>
+        <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} />
         <div className="text-muted-foreground ml-auto flex flex-wrap items-center gap-3 text-xs">
-          <span className="inline-flex items-center gap-1.5"><span className="border-primary/60 inline-block h-3 w-5 rounded-sm border border-dashed" />Bản nháp</span>
-          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-slate-700" />Đã công bố</span>
-          <span className="inline-flex items-center gap-1.5"><span className="tone-warn inline-block h-3 w-5 rounded-sm" />Đã sửa riêng</span>
-          <span className="inline-flex items-center gap-1.5"><House aria-hidden className="size-3.5" />Chấm Online</span>
+          <span className="inline-flex items-center gap-1.5"><span className="border-primary/60 inline-block h-3 w-5 rounded-sm border border-dashed" />{t('Bản nháp')}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-slate-700" />{t('Đã công bố')}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="tone-warn inline-block h-3 w-5 rounded-sm" />{t('Đã sửa riêng')}</span>
+          <span className="inline-flex items-center gap-1.5"><House aria-hidden className="size-3.5" />{t('Chấm Online')}</span>
         </div>
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -318,7 +319,7 @@ export function SchedulePage() {
                 <table className="w-full border-separate border-spacing-0 text-sm">
                   <thead>
                     <tr>
-                      <th className="bg-muted sticky top-0 left-0 z-30 min-w-56 border-r border-b px-3 py-2 text-left text-xs font-semibold">Nhân viên</th>
+                      <th className="bg-muted sticky top-0 left-0 z-30 min-w-56 border-r border-b px-3 py-2 text-left text-xs font-semibold">{t('Nhân viên')}</th>
                       {matrix.days.map((d) => {
                         const today = d.date === todayText();
                         return (
@@ -348,7 +349,7 @@ export function SchedulePage() {
                     ))}
                   </tbody>
                 </table>
-                {!matrix.employees.length ? <p className="text-muted-foreground p-6 text-center">Không có nhân viên trong phạm vi đang xem.</p> : null}
+                {!matrix.employees.length ? <p className="text-muted-foreground p-6 text-center">{t('Không có nhân viên trong phạm vi đang xem.')}</p> : null}
               </div>
             );
           }}
@@ -359,8 +360,8 @@ export function SchedulePage() {
       <FormDialog
         open={Boolean(picking)}
         onOpenChange={() => setPicking(null)}
-        title={`Phân ca ngày ${picking ? fmtDay(picking.date) : ''}`}
-        description={`${picking?.name ?? ''}. ${picking?.draft ? 'Bỏ trống để xóa ca nháp.' : 'Ngày đã công bố: lưu là áp dụng ngay và báo cho nhân viên. Bỏ trống để đặt ngày nghỉ.'}`}
+        title={t('Phân ca ngày {date}', { date: picking ? fmtDay(picking.date) : '' })}
+        description={`${picking?.name ?? ''}. ${picking?.draft ? t('Bỏ trống để xóa ca nháp.') : t('Ngày đã công bố: lưu là áp dụng ngay và báo cho nhân viên. Bỏ trống để đặt ngày nghỉ.')}`}
         busy={save.isPending || punchMode.isPending}
         initial={{
           ...(picking?.shiftIds.length === 1 ? { shiftId: String(picking.shiftIds[0]) } : {}),
@@ -368,9 +369,9 @@ export function SchedulePage() {
           punchMode: picking?.online ? 'ONLINE' : 'DEFAULT',
         }}
         fields={[
-          { name: 'dayTemplateId', label: 'Mẫu ca trong ngày', type: 'select', options: templateOptions },
-          { name: 'shiftId', label: 'Hoặc một ca', type: 'select', options: shiftOptions, when: (v) => !v.dayTemplateId },
-          ...(canEditDay ? [{ name: 'punchMode', label: 'Hình thức chấm', type: 'select' as const, required: true, options: PUNCH_MODES, help: 'Online: ngày này chấm Online, không cần đơn Làm việc từ xa' }] : []),
+          { name: 'dayTemplateId', label: t('Mẫu ca trong ngày'), type: 'select', options: templateOptions },
+          { name: 'shiftId', label: t('Hoặc một ca'), type: 'select', options: shiftOptions, when: (v) => !v.dayTemplateId },
+          ...(canEditDay ? [{ name: 'punchMode', label: t('Hình thức chấm'), type: 'select' as const, required: true, options: PUNCH_MODES, help: t('Online: ngày này chấm Online, không cần đơn Làm việc từ xa') }] : []),
         ]}
         onSubmit={async (v) => {
           if (!picking) return;
@@ -378,7 +379,7 @@ export function SchedulePage() {
           const online = v.punchMode === 'ONLINE';
           // Chỉ đổi hình thức chấm thì không lưu lại ca, để ngày đã xuất bản không bị tính là sửa ca.
           const shiftIds = v.shiftId ? [Number(v.shiftId)] : [];
-          const chosen = v.dayTemplateId ? (templates.data ?? []).find((t) => t.id === Number(v.dayTemplateId))?.shifts.map((s) => s.id) ?? [] : shiftIds;
+          const chosen = v.dayTemplateId ? (templates.data ?? []).find((item) => item.id === Number(v.dayTemplateId))?.shifts.map((s) => s.id) ?? [] : shiftIds;
           // Ô nhiều ca không khớp mẫu nào thì hộp thoại không hiện được ca hiện tại: bỏ trống là giữ nguyên (xóa bằng cách kéo vào thùng rác).
           const unknown = picking.shiftIds.length > 1 && !templateOf(picking.shiftIds) && !v.dayTemplateId && !v.shiftId;
           const sameShifts = unknown || idsKey(chosen) === idsKey(picking.shiftIds);
@@ -392,21 +393,21 @@ export function SchedulePage() {
       <FormDialog
         open={bulkOpen}
         onOpenChange={setBulkOpen}
-        title="Phân ca hàng loạt"
-        description="Hệ thống cho xem trước số ca trước khi lưu."
+        title={t('Phân ca hàng loạt')}
+        description={t('Hệ thống cho xem trước số ca trước khi lưu.')}
         wide
-        submitLabel="Xem trước"
+        submitLabel={t('Xem trước')}
         busy={bulkPreview.isPending}
         initial={{ from, to, onConflict: 'SKIP', weekdays: [], employeeIds: [], departmentIds: [] }}
         fields={[
-          { name: 'scheduleTemplateId', label: 'Mẫu lịch làm việc', type: 'select', options: (scheduleTemplates ?? []).map((t) => ({ value: String(t.id), label: t.name })) },
-          { name: 'dayTemplateId', label: 'Hoặc mẫu ca trong ngày', type: 'select', options: templateOptions },
-          { name: 'from', label: 'Từ ngày', type: 'date', required: true },
-          { name: 'to', label: 'Đến ngày', type: 'date', required: true },
-          { name: 'weekdays', label: 'Các thứ trong tuần', type: 'multi', options: WEEKDAYS, help: 'Bỏ trống là mọi ngày' },
-          { name: 'employeeIds', label: 'Nhân viên', type: 'multi', options: people },
-          { name: 'departmentIds', label: 'Hoặc cả phòng ban', type: 'multi', options: departments },
-          { name: 'onConflict', label: 'Ngày đã có lịch', type: 'select', required: true, options: [{ value: 'SKIP', label: 'Bỏ qua' }, { value: 'OVERWRITE', label: 'Ghi đè' }] },
+          { name: 'scheduleTemplateId', label: t('Mẫu lịch làm việc'), type: 'select', options: (scheduleTemplates ?? []).map((item) => ({ value: String(item.id), label: item.name })) },
+          { name: 'dayTemplateId', label: t('Hoặc mẫu ca trong ngày'), type: 'select', options: templateOptions },
+          { name: 'from', label: t('Từ ngày'), type: 'date', required: true },
+          { name: 'to', label: t('Đến ngày'), type: 'date', required: true },
+          { name: 'weekdays', label: t('Các thứ trong tuần'), type: 'multi', options: WEEKDAYS, help: t('Bỏ trống là mọi ngày') },
+          { name: 'employeeIds', label: t('Nhân viên@@menu'), type: 'multi', options: people },
+          { name: 'departmentIds', label: t('Hoặc cả phòng ban'), type: 'multi', options: departments },
+          { name: 'onConflict', label: t('Ngày đã có lịch'), type: 'select', required: true, options: [{ value: 'SKIP', label: t('Bỏ qua') }, { value: 'OVERWRITE', label: t('Ghi đè') }] },
         ]}
         onSubmit={(v) =>
           bulkPreview.mutate({
@@ -420,19 +421,19 @@ export function SchedulePage() {
       <FormDialog
         open={punchModeOpen}
         onOpenChange={setPunchModeOpen}
-        title="Đặt hình thức chấm"
-        description="Áp cho cả người theo lịch cố định; ca của các ngày giữ nguyên. Ngày đã chốt công hoặc ngoài thời gian làm việc được bỏ qua."
+        title={t('Đặt hình thức chấm')}
+        description={t('Áp cho cả người theo lịch cố định; ca của các ngày giữ nguyên. Ngày đã chốt công hoặc ngoài thời gian làm việc được bỏ qua.')}
         wide
-        submitLabel="Áp dụng"
+        submitLabel={t('Áp dụng')}
         busy={bulkPunchMode.isPending}
         initial={{ from, to, weekdays: [], employeeIds: [], departmentIds: [], punchMode: 'ONLINE' }}
         fields={[
-          { name: 'punchMode', label: 'Hình thức chấm', type: 'select', required: true, options: PUNCH_MODES },
-          { name: 'from', label: 'Từ ngày', type: 'date', required: true },
-          { name: 'to', label: 'Đến ngày', type: 'date', required: true },
-          { name: 'weekdays', label: 'Các thứ trong tuần', type: 'multi', options: WEEKDAYS, help: 'Bỏ trống là mọi ngày' },
-          { name: 'employeeIds', label: 'Nhân viên', type: 'multi', options: people },
-          { name: 'departmentIds', label: 'Hoặc cả phòng ban', type: 'multi', options: departments },
+          { name: 'punchMode', label: t('Hình thức chấm'), type: 'select', required: true, options: PUNCH_MODES },
+          { name: 'from', label: t('Từ ngày'), type: 'date', required: true },
+          { name: 'to', label: t('Đến ngày'), type: 'date', required: true },
+          { name: 'weekdays', label: t('Các thứ trong tuần'), type: 'multi', options: WEEKDAYS, help: t('Bỏ trống là mọi ngày') },
+          { name: 'employeeIds', label: t('Nhân viên@@menu'), type: 'multi', options: people },
+          { name: 'departmentIds', label: t('Hoặc cả phòng ban'), type: 'multi', options: departments },
         ]}
         onSubmit={(v) =>
           bulkPunchMode.mutate({
@@ -445,11 +446,11 @@ export function SchedulePage() {
           })
         }
       />
-      <FormDialog open={Boolean(preview)} onOpenChange={() => setPreview(null)} title="Xem trước phân ca" fields={[]} submitLabel="Xác nhận" busy={bulkCommit.isPending} onSubmit={() => bulkCommit.mutate()}>
+      <FormDialog open={Boolean(preview)} onOpenChange={() => setPreview(null)} title={t('Xem trước phân ca')} fields={[]} submitLabel={t('Xác nhận')} busy={bulkCommit.isPending} onSubmit={() => bulkCommit.mutate()}>
         <p>
-          Tạo mới <b className="num">{preview?.summary.created}</b> ngày, thay thế <b className="num">{preview?.summary.replaced}</b> ngày, bỏ qua <b className="num">{preview?.summary.skipped.length}</b> ngày.
+          {t('Tạo mới')} <b className="num">{preview?.summary.created}</b> {t('ngày, thay thế')} <b className="num">{preview?.summary.replaced}</b> {t('ngày, bỏ qua')} <b className="num">{preview?.summary.skipped.length}</b> {t('ngày.')}
         </p>
-        {preview?.summary.warning ? <StatusBadge tone="warn" label="Khoảng ngày dài hơn ngưỡng cảnh báo" /> : null}
+        {preview?.summary.warning ? <StatusBadge tone="warn" label={t('Khoảng ngày dài hơn ngưỡng cảnh báo')} /> : null}
         {preview?.summary.skipped.length ? (
           <ul className="text-muted-foreground max-h-40 overflow-y-auto text-xs">
             {preview.summary.skipped.slice(0, 30).map((s, i) => (
@@ -482,7 +483,7 @@ function GroupRows({ name, people, matrix, overCell, canDrop, isDraftCell, onOve
       <tr>
         <td colSpan={matrix.days.length + 1} className="bg-muted/60 border-b px-3 py-1.5 text-xs font-semibold">
           <span className="sticky left-3">
-            {name} <span className="text-muted-foreground font-normal">· {people.length} người</span>
+            {name} <span className="text-muted-foreground font-normal">{t('· {n} người', { n: people.length })}</span>
           </span>
         </td>
       </tr>
@@ -496,10 +497,10 @@ function GroupRows({ name, people, matrix, overCell, canDrop, isDraftCell, onOve
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{employee.fullName}</div>
                   <div className="text-muted-foreground truncate text-xs">
-                    <span className="code">{employee.code}</span>, {employee.mode === 'FIXED' ? 'Cố định' : 'Theo ca'}
+                    <span className="code">{employee.code}</span>, {employee.mode === 'FIXED' ? t('Cố định') : t('Theo ca')}
                   </div>
                 </div>
-                <span className="num text-muted-foreground text-xs" title="Số ngày có ca trong tháng">{shiftDays}</span>
+                <span className="num text-muted-foreground text-xs" title={t('Số ngày có ca trong tháng')}>{shiftDays}</span>
               </div>
             </td>
             {matrix.days.map((day) => {
@@ -530,7 +531,7 @@ function GroupRows({ name, people, matrix, overCell, canDrop, isDraftCell, onOve
                   )}
                 >
                   {online ? (
-                    <div className="text-primary mb-0.5 flex items-center justify-center gap-1 text-[11px] leading-none font-medium" title="Hình thức chấm: Online">
+                    <div className="text-primary mb-0.5 flex items-center justify-center gap-1 text-[11px] leading-none font-medium" title={t('Hình thức chấm: Online')}>
                       <House aria-hidden className="size-3" />Online
                     </div>
                   ) : null}

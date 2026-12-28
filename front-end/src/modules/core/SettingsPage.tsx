@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '@i18n';
 import { FieldRow, type Field } from '@/components/data/form';
 import { DataBlock, PageHeader, Panel } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
@@ -53,7 +54,7 @@ function ModuleSettings({ module, only }: { module: string; only?: (row: Setting
     // Trang Chấm công và menu vẽ theo cấu hình nên phải tải lại ngay.
     // 'me' vì cách thu thập chấm công quyết định menu Chấm công.
     refresh: [`/settings/${module}`, '/att', '/home', 'me'],
-    success: 'Đã lưu cấu hình.',
+    success: t('Đã lưu cấu hình.'),
   });
   return (
     <DataBlock query={query}>
@@ -71,7 +72,7 @@ function ModuleSettings({ module, only }: { module: string; only?: (row: Setting
                 </div>
               </Panel>
             ))}
-            <Button disabled={save.isPending} onClick={() => save.mutate()}>Lưu</Button>
+            <Button disabled={save.isPending} onClick={() => save.mutate()}>{t('Lưu')}</Button>
           </div>
         );
       }}
@@ -85,10 +86,10 @@ function RecWorkflows() {
   if (!can('core.approval')) return null;
   return (
     <div className="mt-4 grid gap-4 xl:grid-cols-2">
-      <Panel title="Quy trình duyệt yêu cầu tuyển dụng">
+      <Panel title={t('Quy trình duyệt yêu cầu tuyển dụng')}>
         <WorkflowPanel path="/approval-workflows/recruitment/hiring-request" canEdit={can('core.approval', 'update')} />
       </Panel>
-      <Panel title="Quy trình duyệt thư mời nhận việc">
+      <Panel title={t('Quy trình duyệt thư mời nhận việc')}>
         <WorkflowPanel path="/approval-workflows/recruitment/offer" canEdit={can('core.approval', 'update')} />
       </Panel>
     </div>

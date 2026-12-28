@@ -1,6 +1,7 @@
 import { CalendarCheck, CalendarDays, Clock, Hash, Table2, Timer, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { t } from '@i18n';
 import { ConfirmDialog, FilterSelect, FormDialog, ReasonDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, KpiStrip, PageHeader, Panel, StatusBadge, ViewSwitch } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
@@ -49,14 +50,14 @@ interface Preview {
   confirmation: { opened: boolean; total: number; counts: Record<'CONFIRMED' | 'FEEDBACK' | 'WAITING' | 'AUTO', number>; openFeedback: number };
 }
 
-const HEADERS = ['Chuẩn', 'Làm việc', 'Lễ', 'Nghỉ có lương', 'Không lương', 'Thực tế', 'Muộn', 'Sớm', 'Thiếu', 'Vắng', 'Làm thêm (giờ)'];
+const HEADERS = [t('Chuẩn'), t('Làm việc'), t('Lễ'), t('Nghỉ có lương'), t('Không lương'), t('Thực tế'), t('Muộn'), t('Sớm'), t('Thiếu'), t('Vắng'), t('Làm thêm (giờ)')];
 
 type View = MatrixMode | 'SUMMARY';
 const VIEWS = [
-  { value: 'TIME', label: 'Giờ chấm công', icon: Clock },
-  { value: 'SHIFT', label: 'Ca', icon: CalendarDays },
-  { value: 'WORK', label: 'Công ngày', icon: Hash },
-  { value: 'SUMMARY', label: 'Tổng hợp', icon: Table2 },
+  { value: 'TIME', label: t('Giờ chấm công'), icon: Clock },
+  { value: 'SHIFT', label: t('Ca'), icon: CalendarDays },
+  { value: 'WORK', label: t('Công ngày'), icon: Hash },
+  { value: 'SUMMARY', label: t('Tổng hợp'), icon: Table2 },
 ];
 
 // F17.3, F17.4: chi tiết một ngày kèm thao tác sửa của HR, mở từ bảng chấm công hoặc lịch của nhân viên.
@@ -66,12 +67,12 @@ function TimesheetDay({ employeeId, date, onClose }: { employeeId: number; date:
   const [adjusting, setAdjusting] = useState<DayDetail | null>(null);
   const edit = useAction((values: FormValues) => api.put('/att/timesheet/cell', { ...values, employeeId, date }), {
     refresh: '/att/timesheet',
-    success: 'Đã sửa ô bảng công.',
+    success: t('Đã sửa ô bảng công.'),
     onDone: () => setEditing(false),
   });
   const direct = useAction((values: FormValues) => api.post('/att/adjustments/direct', { ...values, employeeId, date: adjusting?.date }), {
     refresh: '/att',
-    success: 'Đã điều chỉnh chấm công.',
+    success: t('Đã điều chỉnh chấm công.'),
     onDone: () => setAdjusting(null),
   });
   return (
@@ -83,24 +84,24 @@ function TimesheetDay({ employeeId, date, onClose }: { employeeId: number; date:
         actions={(detail) =>
           can('att.timesheet', 'update') ? (
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="outline" onClick={() => setEditing(true)}>Sửa ô bảng công</Button>
-              {can('att.adjustment', 'update') && detail.shifts.length ? <Button variant="outline" onClick={() => setAdjusting(detail)}>Điều chỉnh trực tiếp</Button> : null}
+              <Button variant="outline" onClick={() => setEditing(true)}>{t('Sửa ô bảng công')}</Button>
+              {can('att.adjustment', 'update') && detail.shifts.length ? <Button variant="outline" onClick={() => setAdjusting(detail)}>{t('Điều chỉnh trực tiếp')}</Button> : null}
             </div>
           ) : null
         }
       />
-      <AdjustmentDialog detail={adjusting} title="HR điều chỉnh trực tiếp" description="Tạo lượt chấm nguồn Điều chỉnh, lượt chấm thô không bị sửa." busy={direct.isPending} onClose={() => setAdjusting(null)} onSubmit={(v) => direct.mutate(v)} />
+      <AdjustmentDialog detail={adjusting} title={t('HR điều chỉnh trực tiếp')} description={t('Tạo lượt chấm nguồn Điều chỉnh, lượt chấm thô không bị sửa.')} busy={direct.isPending} onClose={() => setAdjusting(null)} onSubmit={(v) => direct.mutate(v)} />
       <FormDialog
         open={editing}
         onOpenChange={setEditing}
-        title="Sửa ô bảng công"
-        description="Giá trị hệ thống vẫn được giữ lại để đối chiếu."
+        title={t('Sửa ô bảng công')}
+        description={t('Giá trị hệ thống vẫn được giữ lại để đối chiếu.')}
         busy={edit.isPending}
         initial={{ field: 'WORK' }}
         fields={[
-          { name: 'field', label: 'Ô', type: 'select', required: true, options: [{ value: 'WORK', label: 'Công ngày' }, { value: 'OT', label: 'Làm thêm (giờ)' }] },
-          { name: 'value', label: 'Giá trị mới', type: 'number', step: '0.01', required: true },
-          { name: 'reason', label: 'Lý do', type: 'textarea', required: true },
+          { name: 'field', label: t('Ô'), type: 'select', required: true, options: [{ value: 'WORK', label: t('Công ngày') }, { value: 'OT', label: t('Làm thêm (giờ)') }] },
+          { name: 'value', label: t('Giá trị mới'), type: 'number', step: '0.01', required: true },
+          { name: 'reason', label: t('Lý do'), type: 'textarea', required: true },
         ]}
         onSubmit={(v) => edit.mutate(v)}
       />
@@ -117,7 +118,7 @@ function EmployeeCalendar({ row, range, onClose }: { row: SheetRow; range: { fro
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>{row.fullName}</DialogTitle>
-            <DialogDescription>{fmtDate(range.from)} đến {fmtDate(range.to)}.</DialogDescription>
+            <DialogDescription>{t('{from} đến {to}.', { from: fmtDate(range.from), to: fmtDate(range.to) })}</DialogDescription>
           </DialogHeader>
           <DataBlock query={query} rows={5}>{(days) => <MonthCalendar days={days} onPick={setDay} />}</DataBlock>
           <ToneLegend />
@@ -135,7 +136,7 @@ function SummaryTable({ rows, onPick }: { rows: SheetRow[]; onPick: (row: SheetR
       <table className="w-full min-w-[1060px]">
         <thead>
           <tr className="text-muted-foreground text-xs">
-            <th className="bg-card sticky left-0 z-10 p-2 text-left font-normal">Nhân viên</th>
+            <th className="bg-card sticky left-0 z-10 p-2 text-left font-normal">{t('Nhân viên')}</th>
             {HEADERS.map((h) => (
               <th key={h} className="p-2 text-right font-normal">{h}</th>
             ))}
@@ -146,14 +147,14 @@ function SummaryTable({ rows, onPick }: { rows: SheetRow[]; onPick: (row: SheetR
             <tr key={r.employeeId} onClick={() => onPick(r)} className="border-rule hover:bg-accent cursor-pointer border-t">
               <td className="bg-card sticky left-0 z-10 p-2">
                 <span className="font-medium">{r.fullName}</span> <span className="code text-muted-foreground">{r.code}</span>
-                {r.workType === 'PART_TIME' ? <span className="ml-2"><StatusBadge tone="info" label="Bán thời gian" /></span> : null}
-                {r.needsReview ? <span className="ml-2"><StatusBadge tone="warn" label="Cần xem lại" /></span> : null}
+                {r.workType === 'PART_TIME' ? <span className="ml-2"><StatusBadge tone="info" label={t('Bán thời gian')} /></span> : null}
+                {r.needsReview ? <span className="ml-2"><StatusBadge tone="warn" label={t('Cần xem lại')} /></span> : null}
               </td>
               {r.workType === 'PART_TIME' ? (
                 <>
-                  <td className="num p-2 text-right">{r.standardShifts} ca</td>
-                  <td colSpan={4} className="text-muted-foreground p-2 text-center text-xs">Tính theo ca có chấm công</td>
-                  <td className="num p-2 text-right font-medium">{r.workedShifts} ca</td>
+                  <td className="num p-2 text-right">{t('{standardShifts} ca', { standardShifts: r.standardShifts })}</td>
+                  <td colSpan={4} className="text-muted-foreground p-2 text-center text-xs">{t('Tính theo ca có chấm công')}</td>
+                  <td className="num p-2 text-right font-medium">{t('{workedShifts} ca', { workedShifts: r.workedShifts })}</td>
                 </>
               ) : (
                 <>
@@ -197,8 +198,8 @@ export function TimesheetPage() {
   const matrix = useFetch<MatrixData>(view === 'SUMMARY' ? null : '/att/timesheet/matrix', { ...range, departmentId, workType });
   const preview = useFetch<Preview>(closing && period ? `/att/periods/${period.id}/preview` : null);
   const refresh = ['/att', '/lvo', '/home'];
-  const close = useAction(() => api.post(`/att/periods/${period?.id}/close`), { refresh, success: 'Đã chốt kỳ công.', onDone: () => setClosing(false) });
-  const reopen = useAction((reason: string) => api.post(`/att/periods/${period?.id}/reopen`, { reason }), { refresh, success: 'Đã mở lại kỳ công.', onDone: () => setReopening(false) });
+  const close = useAction(() => api.post(`/att/periods/${period?.id}/close`), { refresh, success: t('Đã chốt kỳ công.'), onDone: () => setClosing(false) });
+  const reopen = useAction((reason: string) => api.post(`/att/periods/${period?.id}/reopen`, { reason }), { refresh, success: t('Đã mở lại kỳ công.'), onDone: () => setReopening(false) });
 
   // Dữ liệu cả kỳ đã có sẵn nên lọc ngay tại chỗ: gõ tới đâu ra tới đó, bảng không nháy và không gọi API mỗi ký tự.
   const keyword = fold(q.trim());
@@ -210,38 +211,38 @@ export function TimesheetPage() {
   return (
     <>
       <PageHeader
-        title="Bảng công"
-        note={period ? <span className="flex items-center gap-2">{fmtDate(period.startDate)} đến {fmtDate(period.endDate)} <StatusBadge code={period.status} /></span> : undefined}
+        title={t('Bảng công')}
+        note={period ? <span className="flex items-center gap-2">{t('{startDate} đến {endDate}', { startDate: fmtDate(period.startDate), endDate: fmtDate(period.endDate) })} <StatusBadge code={period.status} /></span> : undefined}
         actions={
           <>
             {can('att.export') ? (
               <Button variant="outline" asChild>
-                <a href={`/api${withQuery('/att/timesheet/export', { ...range, departmentId, workType, q })}`}>Xuất Excel</a>
+                <a href={`/api${withQuery('/att/timesheet/export', { ...range, departmentId, workType, q })}`}>{t('Xuất Excel')}</a>
               </Button>
             ) : null}
             {can('att.closing', 'update') && period?.status === 'OPEN' && (period.confirmOpenedAt || period.endDate < todayText()) ? (
-              <Button variant="outline" onClick={() => setReviewing(true)}>{period.confirmOpenedAt ? 'Theo dõi xác nhận' : 'Mở xác nhận bảng công'}</Button>
+              <Button variant="outline" onClick={() => setReviewing(true)}>{period.confirmOpenedAt ? t('Theo dõi xác nhận') : t('Mở xác nhận bảng công')}</Button>
             ) : null}
-            {can('att.closing', 'update') && period?.status === 'OPEN' ? <Button onClick={() => setClosing(true)}>Chốt kỳ</Button> : null}
-            {can('att.closing', 'update') && period?.status === 'CLOSED' ? <Button variant="outline" onClick={() => setReopening(true)}>Mở lại</Button> : null}
+            {can('att.closing', 'update') && period?.status === 'OPEN' ? <Button onClick={() => setClosing(true)}>{t('Chốt kỳ')}</Button> : null}
+            {can('att.closing', 'update') && period?.status === 'CLOSED' ? <Button variant="outline" onClick={() => setReopening(true)}>{t('Mở lại')}</Button> : null}
           </>
         }
       />
       <div className="mb-3 flex flex-wrap gap-2">
-        <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder="Kỳ hiện tại" className="w-60" />
-        <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" />
-        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi loại hình" />
-        <Input className="h-8 w-full sm:w-60" placeholder="Tìm theo tên, mã" aria-label="Tìm nhân viên" value={q} onChange={(e) => setQ(e.target.value)} />
+        <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder={t('Kỳ hiện tại')} className="w-60" />
+        <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} />
+        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder={t('Mọi loại hình')} />
+        <Input className="h-8 w-full sm:w-60" placeholder={t('Tìm theo tên, mã')} aria-label={t('Tìm nhân viên')} value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="sm:ml-auto"><ViewSwitch value={view} onChange={(value) => setView(value as View)} options={VIEWS} /></div>
       </div>
       <div className="space-y-4">
         <KpiStrip
           items={[
-            { label: 'Công chuẩn', value: sum((r) => r.standard), note: 'toàn thời gian', icon: CalendarCheck, tone: 'info' },
-            { label: 'Công thực tế', value: sum((r) => r.actual), note: 'toàn thời gian', icon: UserCheck, tone: 'good' },
-            ...(rows.some((r) => r.workType === 'PART_TIME') ? [{ label: 'Ca bán thời gian', value: sum((r) => r.workedShifts), note: `/ ${sum((r) => r.standardShifts)} ca chuẩn`, icon: Hash, tone: 'off' as const }] : []),
-            { label: 'Thiếu chấm công', value: sum((r) => r.missing), note: 'ca', icon: UserX, tone: 'bad' },
-            { label: 'Làm thêm giờ', value: sum((r) => r.ot.WORKDAY + r.ot.WEEKEND + r.ot.HOLIDAY), note: 'giờ', icon: Timer, tone: 'off' },
+            { label: t('Công chuẩn'), value: sum((r) => r.standard), note: t('toàn thời gian'), icon: CalendarCheck, tone: 'info' },
+            { label: t('Công thực tế'), value: sum((r) => r.actual), note: t('toàn thời gian'), icon: UserCheck, tone: 'good' },
+            ...(rows.some((r) => r.workType === 'PART_TIME') ? [{ label: t('Ca bán thời gian'), value: sum((r) => r.workedShifts), note: t('/ {sum} ca chuẩn', { sum: sum((r) => r.standardShifts) }), icon: Hash, tone: 'off' as const }] : []),
+            { label: t('Thiếu chấm công'), value: sum((r) => r.missing), note: t('ca'), icon: UserX, tone: 'bad' },
+            { label: t('Làm thêm giờ'), value: sum((r) => r.ot.WORKDAY + r.ot.WEEKEND + r.ot.HOLIDAY), note: t('giờ'), icon: Timer, tone: 'off' },
           ]}
         />
         <Panel className="p-0">
@@ -259,27 +260,27 @@ export function TimesheetPage() {
       <ConfirmDialog
         open={closing}
         onOpenChange={setClosing}
-        title="Chốt kỳ công"
-        confirmLabel="Xác nhận chốt"
+        title={t('Chốt kỳ công')}
+        confirmLabel={t('Xác nhận chốt')}
         busy={close.isPending}
         onConfirm={() => close.mutate()}
         description={
           preview.data ? (
             <ul className="list-inside list-disc space-y-1">
-              <li>{preview.data.pending.shiftChanges + preview.data.pending.adjustments + preview.data.pending.ot + preview.data.pending.leaveOnsite} yêu cầu đang chờ duyệt sẽ chuyển sang Hết hạn.</li>
-              <li>{preview.data.missingShifts} ca còn thiếu chấm công hoặc vắng mặt.</li>
+              <li>{t('{shiftChanges} yêu cầu đang chờ duyệt sẽ chuyển sang Hết hạn.', { shiftChanges: preview.data.pending.shiftChanges + preview.data.pending.adjustments + preview.data.pending.ot + preview.data.pending.leaveOnsite })}</li>
+              <li>{t('{missingShifts} ca còn thiếu chấm công hoặc vắng mặt.', { missingShifts: preview.data.missingShifts })}</li>
               {preview.data.confirmation.opened ? (
                 <li>
-                  {preview.data.confirmation.counts.CONFIRMED}/{preview.data.confirmation.total} người đã xác nhận bảng công
-                  {preview.data.confirmation.openFeedback ? `, còn ${preview.data.confirmation.openFeedback} phản hồi báo sai chưa xử lý` : ''}. Người chưa xác nhận được coi như đồng ý.
+                  {t('{CONFIRMED}/{total} người đã xác nhận bảng công', { CONFIRMED: preview.data.confirmation.counts.CONFIRMED, total: preview.data.confirmation.total })}
+                  {preview.data.confirmation.openFeedback ? t(', còn {openFeedback} phản hồi báo sai chưa xử lý', { openFeedback: preview.data.confirmation.openFeedback }) : ''}{t('. Người chưa xác nhận được coi như đồng ý.')}
                 </li>
               ) : (
-                <li>Chưa mở xác nhận bảng công cho kỳ này.</li>
+                <li>{t('Chưa mở xác nhận bảng công cho kỳ này.')}</li>
               )}
-              <li>Sau khi chốt không thể thay đổi dữ liệu trong kỳ.</li>
+              <li>{t('Sau khi chốt không thể thay đổi dữ liệu trong kỳ.')}</li>
             </ul>
           ) : (
-            'Đang kiểm tra dữ liệu kỳ công.'
+            t('Đang kiểm tra dữ liệu kỳ công.')
           )
         }
       />
@@ -294,7 +295,7 @@ export function TimesheetPage() {
           onPickDay={(employeeId, date) => setPicked({ employeeId, date })}
         />
       ) : null}
-      <ReasonDialog open={reopening} onOpenChange={setReopening} title="Mở lại kỳ công" submitLabel="Mở lại" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
+      <ReasonDialog open={reopening} onOpenChange={setReopening} title={t('Mở lại kỳ công')} submitLabel={t('Mở lại')} busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
     </>
   );
 }

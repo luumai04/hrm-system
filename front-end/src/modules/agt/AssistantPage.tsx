@@ -1,6 +1,7 @@
 import { BotMessageSquare, FileText, History, MessageSquarePlus, SendHorizontal, Trash2 } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { t } from '@i18n';
 import { ConfirmDialog } from '@/components/data/form';
 import { DataBlock, ErrorBlock, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
@@ -85,7 +86,7 @@ export function AssistantPage() {
   useEffect(() => setPending(null), [messageCount]);
   const remove = useAction((id: number) => api.delete(`/agt/conversations/${id}`), {
     refresh: '/agt',
-    success: 'Đã xóa hội thoại.',
+    success: t('Đã xóa hội thoại.'),
     onDone: () => {
       if (removing === conversationId) select(null);
       setRemoving(null);
@@ -111,7 +112,7 @@ export function AssistantPage() {
     <div className="flex h-[calc(100dvh-3.5rem-2rem-4rem)] min-h-[420px] gap-4 md:h-[calc(100dvh-3.5rem-3rem-1.5rem)]">
       <aside className="bg-card hidden w-64 flex-none flex-col overflow-hidden rounded-xl border shadow-xs lg:flex">
         <div className="border-b p-3">
-          <Button className="w-full" onClick={() => select(null)}><MessageSquarePlus />Hội thoại mới</Button>
+          <Button className="w-full" onClick={() => select(null)}><MessageSquarePlus />{t('Hội thoại mới')}</Button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">{list}</div>
       </aside>
@@ -119,9 +120,9 @@ export function AssistantPage() {
       <section className="bg-card flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border shadow-xs">
         <header className="flex h-12 flex-none items-center gap-2 border-b px-3 md:px-4">
           <BotMessageSquare aria-hidden className="text-primary size-5 flex-none" />
-          <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{detail.data?.title ?? 'Trợ lý AI'}</h1>
-          <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => setHistoryOpen(true)}><History />Hội thoại</Button>
-          <Button variant="ghost" size="sm" className="lg:hidden" aria-label="Hội thoại mới" onClick={() => select(null)}><MessageSquarePlus /></Button>
+          <h1 className="min-w-0 flex-1 truncate text-[15px] font-semibold">{detail.data?.title ?? t('Trợ lý AI')}</h1>
+          <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => setHistoryOpen(true)}><History />{t('Hội thoại')}</Button>
+          <Button variant="ghost" size="sm" className="lg:hidden" aria-label={t('Hội thoại mới')} onClick={() => select(null)}><MessageSquarePlus /></Button>
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -144,7 +145,7 @@ export function AssistantPage() {
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
         <SheetContent side="left" className="w-80 p-0">
           <SheetHeader className="border-b p-4">
-            <SheetTitle>Hội thoại</SheetTitle>
+            <SheetTitle>{t('Hội thoại')}</SheetTitle>
           </SheetHeader>
           <div className="overflow-y-auto p-2">{list}</div>
         </SheetContent>
@@ -153,9 +154,9 @@ export function AssistantPage() {
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}
-        title="Xóa hội thoại?"
-        description="Hội thoại bị xóa khỏi danh sách của bạn. Đơn đã gửi qua trợ lý vẫn giữ nguyên."
-        confirmLabel="Xóa"
+        title={t('Xóa hội thoại?')}
+        description={t('Hội thoại bị xóa khỏi danh sách của bạn. Đơn đã gửi qua trợ lý vẫn giữ nguyên.')}
+        confirmLabel={t('Xóa')}
         busy={remove.isPending}
         onConfirm={() => removing && remove.mutate(removing)}
       />
@@ -164,7 +165,7 @@ export function AssistantPage() {
 }
 
 function ConversationList({ conversations, activeId, onSelect, onRemove }: { conversations: AssistantState['conversations']; activeId: number | null; onSelect: (id: number) => void; onRemove: (id: number) => void }) {
-  if (!conversations.length) return <p className="text-muted-foreground px-2 py-3 text-xs">Chưa có hội thoại nào.</p>;
+  if (!conversations.length) return <p className="text-muted-foreground px-2 py-3 text-xs">{t('Chưa có hội thoại nào.')}</p>;
   return (
     <ul className="space-y-0.5">
       {conversations.map((c) => (
@@ -173,7 +174,7 @@ function ConversationList({ conversations, activeId, onSelect, onRemove }: { con
             <span className="block truncate font-medium">{c.title}</span>
             <span className="text-muted-foreground num text-xs">{fmtDateTime(c.lastMessageAt)}</span>
           </button>
-          <Button variant="ghost" size="icon" className="text-muted-foreground mr-1 size-8 flex-none opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100" aria-label={`Xóa hội thoại ${c.title}`} onClick={() => onRemove(c.id)}>
+          <Button variant="ghost" size="icon" className="text-muted-foreground mr-1 size-8 flex-none opacity-100 lg:opacity-0 lg:group-hover:opacity-100 lg:focus-visible:opacity-100" aria-label={t('Xóa hội thoại {title}', { title: c.title })} onClick={() => onRemove(c.id)}>
             <Trash2 />
           </Button>
         </li>
@@ -187,26 +188,26 @@ function Welcome({ problem, pending, busy, onAsk }: { problem: string | null; pe
   if (pending) return <div className="p-3 md:p-4"><Pending text={pending} busy={busy} /></div>;
   // Gợi ý theo đúng quyền của người đang dùng, để không gợi ý câu hỏi sẽ bị từ chối.
   const suggestions = [
-    me?.employeeId && can('lvo.balance') ? 'Tôi còn bao nhiêu ngày phép năm?' : null,
-    me?.employeeId && can('att.schedule') ? 'Tuần này tôi làm ca nào?' : null,
-    me?.employeeId && can('lvo.leave', 'create') ? 'Tạo giúp tôi đơn nghỉ phép năm' : null,
-    'Nghỉ cưới được nghỉ mấy ngày?',
-    can('lvo.leave', 'approve') ? 'Có đơn nào đang chờ tôi duyệt không?' : null,
-    can('att.report') ? 'Báo cáo chấm công tháng này theo phòng ban' : null,
-    can('core.report') ? 'Báo cáo nhân sự tháng này' : null,
-    can('rec.job') ? 'Các vị trí đang tuyển có bao nhiêu hồ sơ?' : null,
+    me?.employeeId && can('lvo.balance') ? t('Tôi còn bao nhiêu ngày phép năm?') : null,
+    me?.employeeId && can('att.schedule') ? t('Tuần này tôi làm ca nào?') : null,
+    me?.employeeId && can('lvo.leave', 'create') ? t('Tạo giúp tôi đơn nghỉ phép năm') : null,
+    t('Nghỉ cưới được nghỉ mấy ngày?'),
+    can('lvo.leave', 'approve') ? t('Có đơn nào đang chờ tôi duyệt không?') : null,
+    can('att.report') ? t('Báo cáo chấm công tháng này theo phòng ban') : null,
+    can('core.report') ? t('Báo cáo nhân sự tháng này') : null,
+    can('rec.job') ? t('Các vị trí đang tuyển có bao nhiêu hồ sơ?') : null,
   ].filter((s): s is string => Boolean(s));
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center px-4 py-8 text-center md:py-12">
       <span className="bg-primary-soft text-primary flex size-12 items-center justify-center rounded-full">
         <BotMessageSquare aria-hidden className="size-6" />
       </span>
-      <h2 className="mt-3">Bạn cần tra cứu gì?</h2>
+      <h2 className="mt-3">{t('Bạn cần tra cứu gì?')}</h2>
       <p className="text-muted-foreground mt-1">
-        Hỏi về công, phép, làm thêm giờ, công tác, tuyển dụng hoặc nội quy công ty, nhờ làm báo cáo nhanh hay tạo đơn. Trợ lý chỉ trả lời trong phạm vi bạn được xem, và chỉ gửi đơn khi bạn bấm Xác nhận.
+        {t('Hỏi về công, phép, làm thêm giờ, công tác, tuyển dụng hoặc nội quy công ty, nhờ làm báo cáo nhanh hay tạo đơn. Trợ lý chỉ trả lời trong phạm vi bạn được xem, và chỉ gửi đơn khi bạn bấm Xác nhận.')}
       </p>
       {problem ? (
-        <div className="mt-5 w-full text-left"><ErrorBlock message={`Trợ lý AI chưa dùng được: ${problem} Hãy báo System Admin.`} /></div>
+        <div className="mt-5 w-full text-left"><ErrorBlock message={t('Trợ lý AI chưa dùng được: {problem} Hãy báo System Admin.', { problem })} /></div>
       ) : (
         <div className="mt-5 grid w-full gap-2 sm:grid-cols-2">
           {suggestions.map((s) => (
@@ -226,7 +227,7 @@ function Thread({ conversation, pending, busy }: { conversation: Conversation; p
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [count, pending]);
-  const calls = new Map(conversation.toolCalls.map((t) => [t.id, t]));
+  const calls = new Map(conversation.toolCalls.map((item) => [item.id, item]));
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       {conversation.messages.map((m) =>
@@ -255,7 +256,7 @@ function Pending({ text, busy }: { text: string; busy: boolean }) {
     <div className="mx-auto max-w-3xl space-y-4">
       <UserBubble>{text}</UserBubble>
       {busy ? (
-        <div className="space-y-2" aria-busy="true" aria-label="Trợ lý đang trả lời">
+        <div className="space-y-2" aria-busy="true" aria-label={t('Trợ lý đang trả lời')}>
           <Skeleton className="h-4 w-3/4" />
           <Skeleton className="h-4 w-1/2" />
         </div>
@@ -301,7 +302,7 @@ const INDENT = ['pl-0', 'pl-5', 'pl-10', 'pl-14'];
 function AnswerTable({ table }: { table: Extract<Block, { type: 'table' }> }) {
   const side = table.header.map((_, c) => (table.align[c] === 'right' || table.rows.every((r) => isNumeric(r[c])) ? 'num text-right' : 'text-left'));
   return (
-    <div className="overflow-x-auto rounded-lg border" tabIndex={0} role="region" aria-label="Bảng số liệu, cuộn ngang được">
+    <div className="overflow-x-auto rounded-lg border" tabIndex={0} role="region" aria-label={t('Bảng số liệu, cuộn ngang được')}>
       <table className="w-full border-collapse text-sm">
         <thead className="bg-muted text-muted-foreground text-xs">
           <tr>{table.header.map((h, c) => <th key={c} scope="col" className={cn('px-3 py-2 font-medium whitespace-nowrap', side[c])}><Inline text={h} /></th>)}</tr>
@@ -341,13 +342,13 @@ function RichText({ text }: { text: string }) {
 function Sources({ citations }: { citations: Citation[] }) {
   return (
     <div className="rounded-lg border">
-      <p className="text-muted-foreground border-b px-3 py-1.5 text-xs font-medium">Nguồn trong Tài liệu công ty</p>
+      <p className="text-muted-foreground border-b px-3 py-1.5 text-xs font-medium">{t('Nguồn trong Tài liệu công ty')}</p>
       <ul className="divide-y">
         {citations.map((c) => (
           <li key={c.n} className="px-3 py-2">
             <Link to={`/tai-lieu?van-ban=${c.documentId}`} className="text-primary inline-flex items-center gap-1.5 font-medium hover:underline">
               <FileText aria-hidden className="size-4 flex-none" />
-              [{c.n}] {c.title} (bản {c.version}) · {c.section}
+              {t('[{n}] {title} (bản {version}) · {section}', { n: c.n, title: c.title, version: c.version, section: c.section })}
             </Link>
             <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">{c.text}</p>
           </li>
@@ -379,20 +380,20 @@ function ProposalCard({ proposal, call }: { proposal: Proposal; call?: ToolCallS
         ))}
         {call?.resultRef ? (
           <>
-            <dt className="text-muted-foreground">Mã đơn</dt>
+            <dt className="text-muted-foreground">{t('Mã đơn')}</dt>
             <dd className="font-mono">{call.resultRef}</dd>
           </>
         ) : null}
       </dl>
       {status === 'PROPOSED' ? (
         <div className="flex gap-2 border-t px-3 py-2.5">
-          <Button className="flex-1 sm:flex-none" disabled={confirm.isPending || cancel.isPending} onClick={() => confirm.mutate()}>Xác nhận gửi</Button>
-          <Button variant="outline" className="flex-1 sm:flex-none" disabled={confirm.isPending || cancel.isPending} onClick={() => cancel.mutate()}>Hủy</Button>
+          <Button className="flex-1 sm:flex-none" disabled={confirm.isPending || cancel.isPending} onClick={() => confirm.mutate()}>{t('Xác nhận gửi')}</Button>
+          <Button variant="outline" className="flex-1 sm:flex-none" disabled={confirm.isPending || cancel.isPending} onClick={() => cancel.mutate()}>{t('Hủy')}</Button>
         </div>
       ) : null}
       {status === 'DONE' ? (
         <div className="border-t px-3 py-2 text-xs">
-          <Link to="/don-tu" className="text-primary hover:underline">Xem ở mục Đơn từ</Link>
+          <Link to="/don-tu" className="text-primary hover:underline">{t('Xem ở mục Đơn từ')}</Link>
         </div>
       ) : null}
     </div>
@@ -422,17 +423,17 @@ function Composer({ disabled, busy, onSend }: { disabled: boolean; busy: boolean
           value={text}
           disabled={disabled}
           maxLength={2000}
-          aria-label="Câu hỏi cho trợ lý"
-          placeholder={disabled ? 'Trợ lý AI chưa sẵn sàng' : 'Nhập câu hỏi cho trợ lý'}
+          aria-label={t('Câu hỏi cho trợ lý')}
+          placeholder={disabled ? t('Trợ lý AI chưa sẵn sàng') : t('Nhập câu hỏi cho trợ lý')}
           className="max-h-40 min-h-11 resize-none text-base md:text-sm"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
         />
-        <Button size="icon" className="size-11 flex-none" aria-label="Gửi câu hỏi" disabled={disabled || busy || !text.trim()} onClick={submit}>
+        <Button size="icon" className="size-11 flex-none" aria-label={t('Gửi câu hỏi')} disabled={disabled || busy || !text.trim()} onClick={submit}>
           <SendHorizontal />
         </Button>
       </div>
-      <p className="text-muted-foreground mx-auto mt-1.5 hidden max-w-3xl text-xs md:block">Trợ lý có thể nhầm. Hãy kiểm tra thẻ xác nhận trước khi gửi đơn.</p>
+      <p className="text-muted-foreground mx-auto mt-1.5 hidden max-w-3xl text-xs md:block">{t('Trợ lý có thể nhầm. Hãy kiểm tra thẻ xác nhận trước khi gửi đơn.')}</p>
     </div>
   );
 }

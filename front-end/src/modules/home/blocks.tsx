@@ -1,6 +1,7 @@
 import { AlertTriangle, Cake, CalendarHeart, ChevronRight, KeyRound, Lock, Paperclip, Pin, ShieldCheck, Sparkles, UserPlus, UserX } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { t } from '@i18n';
 import { DataBlock, ErrorBlock, KpiStrip, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtMonth, todayText } from '@/lib/format';
@@ -8,7 +9,7 @@ import { useAction, useFetch } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 import { Attachments, LinkedText, type AttachedFile } from './Attachments';
 
-export function MoreLink({ to, label = 'Xem tất cả' }: { to: string; label?: string }) {
+export function MoreLink({ to, label = t('Xem tất cả') }: { to: string; label?: string }) {
   return (
     <Link className="text-primary inline-flex flex-none items-center gap-0.5 text-sm font-medium whitespace-nowrap hover:underline" to={to}>
       {label} <ChevronRight aria-hidden className="size-4" />
@@ -48,16 +49,16 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
   return (
     <li className="py-2.5 first:pt-0 last:pb-0">
       <button type="button" onClick={toggle} className="flex w-full items-start gap-2 text-left" aria-expanded={open}>
-        {item.pinned && !item.expired ? <Pin aria-label="Tin ghim" className="text-primary mt-1 size-3.5 flex-none" /> : <span aria-hidden className={cn('mt-2 size-2 flex-none rounded-full', unread ? 'bg-primary' : 'bg-transparent')} />}
+        {item.pinned && !item.expired ? <Pin aria-label={t('Tin ghim')} className="text-primary mt-1 size-3.5 flex-none" /> : <span aria-hidden className={cn('mt-2 size-2 flex-none rounded-full', unread ? 'bg-primary' : 'bg-transparent')} />}
         <span className="min-w-0 flex-1">
           <span className={cn('block', unread && 'font-semibold')}>{item.title}</span>
           <span className="text-muted-foreground block text-xs">
             {compact ? fmtDate(item.createdAt.slice(0, 10)) : (
               <>
                 {item.createdBy}, {fmtDateTime(item.createdAt)}
-                {item.departmentIds.length ? ' · gửi một số phòng ban' : ''}
-                {item.expired ? ' · tin cũ' : ''}
-                {item.files.length ? <>{' · '}<span className="inline-flex items-center gap-0.5"><Paperclip aria-hidden className="size-3" />{item.files.length} file</span></> : null}
+                {item.departmentIds.length ? t(' · gửi một số phòng ban') : ''}
+                {item.expired ? t(' · tin cũ') : ''}
+                {item.files.length ? <>{' · '}<span className="inline-flex items-center gap-0.5"><Paperclip aria-hidden className="size-3" />{t('{n} file', { n: item.files.length })}</span></> : null}
               </>
             )}
           </span>
@@ -67,8 +68,8 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
         <div className="mt-2 ml-5">
           <p className="text-sm break-words whitespace-pre-line"><LinkedText text={item.body} /></p>
           <Attachments files={compact ? item.files.filter((f) => f.mime.startsWith('image/')).slice(0, 1) : item.files} />
-          {item.link ? <Link className="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium hover:underline" to={item.link}>Xem văn bản <ChevronRight aria-hidden className="size-4" /></Link> : null}
-          {compact && item.files.length > 1 ? <Link className="text-primary mt-1 inline-block text-xs hover:underline" to="/bang-tin">Xem đủ {item.files.length} tệp ở Bảng tin</Link> : null}
+          {item.link ? <Link className="text-primary mt-2 inline-flex items-center gap-1 text-sm font-medium hover:underline" to={item.link}>{t('Xem văn bản')} <ChevronRight aria-hidden className="size-4" /></Link> : null}
+          {compact && item.files.length > 1 ? <Link className="text-primary mt-1 inline-block text-xs hover:underline" to="/bang-tin">{t('Xem đủ {n} tệp ở Bảng tin', { n: item.files.length })}</Link> : null}
         </div>
       ) : null}
       {actions ? <div className="mt-1 ml-5 flex flex-wrap gap-2">{actions}</div> : null}
@@ -82,7 +83,7 @@ export function AnnouncementsBlock() {
   const items = (query.data ?? []).filter((a) => !a.expired).sort((a, b) => Number(b.pinned) - Number(a.pinned) || Number(a.read) - Number(b.read)).slice(0, 2);
   const unread = (query.data ?? []).filter((a) => !a.expired && !a.read).length;
   return (
-    <Panel title={<span className="inline-flex items-center gap-2">Bảng tin{unread ? <StatusBadge label={`${unread} mới`} tone="info" /> : null}</span>} actions={<MoreLink to="/bang-tin" />}>
+    <Panel title={<span className="inline-flex items-center gap-2">{t('Bảng tin')}{unread ? <StatusBadge label={t('{unread} mới', { unread })} tone="info" /> : null}</span>} actions={<MoreLink to="/bang-tin" />}>
       <DataBlock query={query} rows={2}>
         {() =>
           items.length ? (
@@ -90,7 +91,7 @@ export function AnnouncementsBlock() {
               {items.map((a) => <AnnouncementItem key={a.id} item={a} compact />)}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">Chưa có tin nào đang hiển thị.</p>
+            <p className="text-muted-foreground text-sm">{t('Chưa có tin nào đang hiển thị.')}</p>
           )
         }
       </DataBlock>
@@ -111,21 +112,21 @@ export function TasksPanel({ approvals, hr }: { approvals: Task[]; hr: boolean }
   const todos = useFetch<{ title: string; detail: string; link: string }[]>('/home/todos');
   const hrTasks = useFetch<HrTasks>(hr ? '/home/hr' : null);
   return (
-    <Panel title="Việc cần làm">
+    <Panel title={t('Việc cần làm')}>
       <DataBlock query={todos} rows={2}>
         {(mine) => {
-          const tasks = [...approvals, ...(hrTasks.data ? hrTaskList(hrTasks.data) : []), ...mine.map((t) => ({ title: t.title, detail: t.detail, to: t.link }))];
-          if (!tasks.length && !hrTasks.error) return <p className="text-muted-foreground text-sm">Không có việc nào đang chờ bạn.</p>;
+          const tasks = [...approvals, ...(hrTasks.data ? hrTaskList(hrTasks.data) : []), ...mine.map((item) => ({ title: item.title, detail: item.detail, to: item.link }))];
+          if (!tasks.length && !hrTasks.error) return <p className="text-muted-foreground text-sm">{t('Không có việc nào đang chờ bạn.')}</p>;
           return (
             <>
               {hrTasks.error ? <ErrorBlock message={hrTasks.error.message} onRetry={() => hrTasks.refetch()} /> : null}
               <ul className="divide-rule -my-2 divide-y">
-                {tasks.map((t, i) => (
-                  <li key={`${i}-${t.title}`}>
-                    <Link to={t.to} className="group flex items-center gap-3 py-2.5">
+                {tasks.map((item, i) => (
+                  <li key={`${i}-${item.title}`}>
+                    <Link to={item.to} className="group flex items-center gap-3 py-2.5">
                       <span className="min-w-0 flex-1">
-                        <span className="group-hover:text-primary block text-sm font-medium transition-colors duration-150">{t.title}</span>
-                        {t.detail ? <span className="text-muted-foreground block text-xs">{t.detail}</span> : null}
+                        <span className="group-hover:text-primary block text-sm font-medium transition-colors duration-150">{item.title}</span>
+                        {item.detail ? <span className="text-muted-foreground block text-xs">{item.detail}</span> : null}
                       </span>
                       <ChevronRight aria-hidden className="text-muted-foreground size-4 flex-none" />
                     </Link>
@@ -152,11 +153,11 @@ type AbsentGroup = 'leave' | 'onsite' | 'away' | 'notIn' | 'late';
 type AbsentToday = { working: number } & Record<AbsentGroup, Person[]>;
 
 const ABSENT_GROUPS: { key: AbsentGroup; label: string; tone: 'off' | 'info' | 'bad' | 'warn' }[] = [
-  { key: 'notIn', label: 'Chưa chấm công', tone: 'bad' },
-  { key: 'late', label: 'Đi muộn', tone: 'warn' },
-  { key: 'leave', label: 'Nghỉ', tone: 'off' },
-  { key: 'onsite', label: 'Công tác', tone: 'info' },
-  { key: 'away', label: 'Làm ngoài văn phòng', tone: 'info' },
+  { key: 'notIn', label: t('Chưa chấm công'), tone: 'bad' },
+  { key: 'late', label: t('Đi muộn'), tone: 'warn' },
+  { key: 'leave', label: t('Nghỉ'), tone: 'off' },
+  { key: 'onsite', label: t('Công tác'), tone: 'info' },
+  { key: 'away', label: t('Làm ngoài văn phòng'), tone: 'info' },
 ];
 
 // Nhóm đông người chỉ hiện vài tên đầu để khung không kéo dài trang.
@@ -166,11 +167,11 @@ export function AbsentTodayBlock({ title, link }: { title: string; link?: string
   const [expanded, setExpanded] = useState<AbsentGroup | null>(null);
   const query = useFetch<AbsentToday>('/home/absent-today');
   return (
-    <Panel title={title} actions={link ? <MoreLink to={link} label="Lịch vắng mặt" /> : undefined}>
+    <Panel title={title} actions={link ? <MoreLink to={link} label={t('Lịch vắng mặt')} /> : undefined}>
       <DataBlock query={query} rows={3}>
         {(data) => {
           const groups = ABSENT_GROUPS.filter((g) => data[g.key].length);
-          if (!groups.length) return <p className="text-muted-foreground text-sm">{data.working ? 'Hôm nay mọi người đều đi làm đúng giờ.' : 'Hôm nay không có ca làm việc.'}</p>;
+          if (!groups.length) return <p className="text-muted-foreground text-sm">{data.working ? t('Hôm nay mọi người đều đi làm đúng giờ.') : t('Hôm nay không có ca làm việc.')}</p>;
           return (
             <div className="@container">
             <dl className="space-y-3">
@@ -185,7 +186,7 @@ export function AbsentTodayBlock({ title, link }: { title: string; link?: string
                       </Link>
                     ))}
                     {data[g.key].length > NAMES_SHOWN && expanded !== g.key ? (
-                      <button type="button" className="text-primary font-medium hover:underline" onClick={() => setExpanded(g.key)}>và {data[g.key].length - NAMES_SHOWN} người khác</button>
+                      <button type="button" className="text-primary font-medium hover:underline" onClick={() => setExpanded(g.key)}>{t('và {n} người khác', { n: data[g.key].length - NAMES_SHOWN })}</button>
                     ) : null}
                   </dd>
                 </div>
@@ -224,7 +225,7 @@ export function AlertsBlock({ title, mineOnly, employeeId }: { title: string; mi
           </li>
         ))}
       </ul>
-      {items.length > 8 ? <p className="text-muted-foreground mt-2 text-xs">và {items.length - 8} cảnh báo khác.</p> : null}
+      {items.length > 8 ? <p className="text-muted-foreground mt-2 text-xs">{t('và {n} cảnh báo khác.', { n: items.length - 8 })}</p> : null}
     </Panel>
   );
 }
@@ -262,7 +263,7 @@ function PeopleList({ icon: Icon, title, people }: { icon: typeof Cake; title: s
           </li>
         ))}
       </ul>
-      {people.length > 6 ? <p className="text-muted-foreground text-xs">và {people.length - 6} người khác</p> : null}
+      {people.length > 6 ? <p className="text-muted-foreground text-xs">{t('và {n} người khác', { n: people.length - 6 })}</p> : null}
     </div>
   );
 }
@@ -274,9 +275,9 @@ export function CelebrationsBlock() {
   return (
     <Panel title={<span className="inline-flex items-center gap-2"><Sparkles aria-hidden className="size-4" />{fmtMonth(todayText())}</span>}>
       <div className="space-y-4">
-        <PeopleList icon={Cake} title="Sinh nhật" people={data.birthdays.map((b) => ({ key: `b${b.id}`, card: b, note: b.isToday ? 'Hôm nay' : dayMonth(b.day), highlight: b.isToday }))} />
-        <PeopleList icon={CalendarHeart} title="Kỷ niệm năm làm việc" people={data.anniversaries.map((a) => ({ key: `a${a.id}`, card: a, note: `${a.years} năm, ${dayMonth(a.day)}` }))} />
-        <PeopleList icon={UserPlus} title="Chào mừng người mới" people={data.newcomers.map((n) => ({ key: `n${n.id}`, card: n, note: fmtDate(n.joinDate) }))} />
+        <PeopleList icon={Cake} title={t('Sinh nhật')} people={data.birthdays.map((b) => ({ key: `b${b.id}`, card: b, note: b.isToday ? t('Hôm nay') : dayMonth(b.day), highlight: b.isToday }))} />
+        <PeopleList icon={CalendarHeart} title={t('Kỷ niệm năm làm việc')} people={data.anniversaries.map((a) => ({ key: `a${a.id}`, card: a, note: t('{years} năm, {day}', { years: a.years, day: dayMonth(a.day) }) }))} />
+        <PeopleList icon={UserPlus} title={t('Chào mừng người mới')} people={data.newcomers.map((n) => ({ key: `n${n.id}`, card: n, note: fmtDate(n.joinDate) }))} />
       </div>
     </Panel>
   );
@@ -301,15 +302,15 @@ interface HrTasks {
 export function HrFigures() {
   const query = useFetch<HrTasks>('/home/hr');
   return (
-    <section aria-label="Số liệu nhân sự" className="bg-card @container overflow-hidden rounded-xl border shadow-xs">
+    <section aria-label={t('Số liệu nhân sự')} className="bg-card @container overflow-hidden rounded-xl border shadow-xs">
       <DataBlock query={query} rows={1}>
-        {(t) => (
+        {(item) => (
           <ul className="bg-rule grid grid-cols-2 gap-px @md:grid-cols-4">
             {[
-              { label: 'Tổng nhân sự', value: t.headcount, to: '/nhan-vien' },
-              { label: 'Hợp đồng sắp hết hạn', value: t.contractsExpiring, to: '/hop-dong' },
-              { label: 'Vị trí đang tuyển', value: t.openJobs, to: '/tuyen-dung/vi-tri?status=OPEN' },
-              { label: 'Đơn chờ duyệt', value: t.pendingRequests, to: '/don-tu?xem=tat-ca&trang-thai=PENDING' },
+              { label: t('Tổng nhân sự'), value: item.headcount, to: '/nhan-vien' },
+              { label: t('Hợp đồng sắp hết hạn'), value: item.contractsExpiring, to: '/hop-dong' },
+              { label: t('Vị trí đang tuyển'), value: item.openJobs, to: '/tuyen-dung/vi-tri?status=OPEN' },
+              { label: t('Đơn chờ duyệt'), value: item.pendingRequests, to: '/don-tu?xem=tat-ca&trang-thai=PENDING' },
             ].map((i) => (
               <li key={i.label} className="bg-card">
                 <Link to={i.to} className="group focus-visible:ring-ring flex h-full flex-col px-4 py-3 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset">
@@ -325,19 +326,19 @@ export function HrFigures() {
   );
 }
 
-function hrTaskList(t: HrTasks): Task[] {
-  const contracts = [t.contractsExpiring ? `${t.contractsExpiring} sắp hết hạn` : '', t.contractsExpired ? `${t.contractsExpired} đã hết hạn chưa ký mới` : ''].filter(Boolean);
+function hrTaskList(item: HrTasks): Task[] {
+  const contracts = [item.contractsExpiring ? t('{contractsExpiring} sắp hết hạn', { contractsExpiring: item.contractsExpiring }) : '', item.contractsExpired ? t('{contractsExpired} đã hết hạn chưa ký mới', { contractsExpired: item.contractsExpired }) : ''].filter(Boolean);
   return [
-    ...(t.resignationsWaiting ? [{ title: `${t.resignationsWaiting} đơn xin nghỉ việc đã duyệt`, detail: 'Chờ HR xác nhận nghỉ việc', to: '/don-tu?xem=tat-ca' }] : []),
-    ...(t.incompleteProfiles ? [{ title: `${t.incompleteProfiles} nhân viên chưa đủ hồ sơ`, detail: 'Tài khoản, hợp đồng, lịch làm việc hoặc quản lý', to: '/nhan-vien/can-hoan-tat' }] : []),
-    ...(contracts.length ? [{ title: `${t.contractsExpiring + t.contractsExpired} hợp đồng cần xử lý`, detail: contracts.join(', '), to: '/hop-dong' }] : []),
-    ...(t.profileRequests ? [{ title: `${t.profileRequests} đề nghị cập nhật hồ sơ`, detail: 'Chờ duyệt', to: '/nhan-vien' }] : []),
-    ...t.confirmations.map((c) => ({
-      title: `Xác nhận bảng công ${fmtMonth(c.period.startDate).toLowerCase()}`,
-      detail: `${c.counts.CONFIRMED}/${c.total} đã xác nhận${c.openFeedback ? `, ${c.openFeedback} báo sai chờ xử lý` : ''}`,
+    ...(item.resignationsWaiting ? [{ title: t('{resignationsWaiting} đơn xin nghỉ việc đã duyệt', { resignationsWaiting: item.resignationsWaiting }), detail: t('Chờ HR xác nhận nghỉ việc'), to: '/don-tu?xem=tat-ca' }] : []),
+    ...(item.incompleteProfiles ? [{ title: t('{incompleteProfiles} nhân viên chưa đủ hồ sơ', { incompleteProfiles: item.incompleteProfiles }), detail: t('Tài khoản, hợp đồng, lịch làm việc hoặc quản lý'), to: '/nhan-vien/can-hoan-tat' }] : []),
+    ...(contracts.length ? [{ title: t('{contractsExpiring} hợp đồng cần xử lý', { contractsExpiring: item.contractsExpiring + item.contractsExpired }), detail: contracts.join(', '), to: '/hop-dong' }] : []),
+    ...(item.profileRequests ? [{ title: t('{profileRequests} đề nghị cập nhật hồ sơ', { profileRequests: item.profileRequests }), detail: t('Chờ duyệt'), to: '/nhan-vien' }] : []),
+    ...item.confirmations.map((c) => ({
+      title: t('Xác nhận bảng công {startDate}', { startDate: fmtMonth(c.period.startDate).toLowerCase() }),
+      detail: t('{CONFIRMED}/{total} đã xác nhận{x}', { CONFIRMED: c.counts.CONFIRMED, total: c.total, x: c.openFeedback ? t(', {openFeedback} báo sai chờ xử lý', { openFeedback: c.openFeedback }) : '' }),
       to: '/cham-cong/bang-cong?xem=xac-nhan',
     })),
-    ...(t.offersWaiting ? [{ title: `${t.offersWaiting} thư mời nhận việc`, detail: 'Chờ ứng viên trả lời', to: '/tuyen-dung/ung-vien' }] : []),
+    ...(item.offersWaiting ? [{ title: t('{offersWaiting} thư mời nhận việc', { offersWaiting: item.offersWaiting }), detail: t('Chờ ứng viên trả lời'), to: '/tuyen-dung/ung-vien' }] : []),
   ];
 }
 
@@ -359,13 +360,13 @@ export function AdminBlock() {
           <div className="space-y-4">
             <KpiStrip
               items={[
-                { label: 'Tài khoản hoạt động', value: count('ACTIVE'), icon: ShieldCheck, tone: 'good' },
-                { label: 'Khóa tạm do sai mật khẩu', value: count('TEMP_LOCKED'), icon: KeyRound, tone: 'warn' },
-                { label: 'Đã khóa', value: count('LOCKED'), icon: Lock, tone: 'off' },
-                { label: 'Nhân viên chưa có tài khoản', value: data.withoutAccount, icon: UserX, tone: 'info' },
+                { label: t('Tài khoản hoạt động'), value: count('ACTIVE'), icon: ShieldCheck, tone: 'good' },
+                { label: t('Khóa tạm do sai mật khẩu'), value: count('TEMP_LOCKED'), icon: KeyRound, tone: 'warn' },
+                { label: t('Đã khóa'), value: count('LOCKED'), icon: Lock, tone: 'off' },
+                { label: t('Nhân viên chưa có tài khoản'), value: data.withoutAccount, icon: UserX, tone: 'info' },
               ]}
             />
-            <Panel title="Thao tác gần đây" actions={<MoreLink to="/cau-hinh/nhat-ky" />}>
+            <Panel title={t('Thao tác gần đây')} actions={<MoreLink to="/cau-hinh/nhat-ky" />}>
               <ul className="divide-rule divide-y text-sm">
                 {data.audit.map((a) => (
                   <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">

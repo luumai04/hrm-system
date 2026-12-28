@@ -1,3 +1,4 @@
+import { t } from '@i18n';
 import type { Binding, EffectSpec, FieldType } from '@form';
 import type { BoundField } from './FormBuilder';
 
@@ -6,7 +7,7 @@ export function boundFields(spec: EffectSpec, binding: Binding): Record<string, 
   const bound: Record<string, BoundField> = {};
   for (const param of spec.params) {
     const key = binding[param.name];
-    if (key) bound[key] = { param: param.label, types: param.types as FieldType[], required: param.required };
+    if (key) bound[key] = { param: t(param.label), types: param.types as FieldType[], required: param.required };
   }
   return bound;
 }

@@ -1,5 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@i18n';
 import { StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -23,9 +24,9 @@ export interface SuggestedCriterion {
 export function SuggestedLevel({ row }: { row: SuggestedCriterion }) {
   return (
     <>
-      <span className="text-muted-foreground block text-xs">{row.groupName}{row.interviewOnly ? ', chỉ phỏng vấn' : ''}</span>
+      <span className="text-muted-foreground block text-xs">{row.groupName}{row.interviewOnly ? t(', chỉ phỏng vấn') : ''}</span>
       <span className="block text-xs">{row.level}</span>
-      {row.proposed.length ? <span className="tone-warn mt-1 inline-block rounded px-1.5 text-xs">Số AI đề xuất, JD không nêu: {row.proposed.join(', ')}</span> : null}
+      {row.proposed.length ? <span className="tone-warn mt-1 inline-block rounded px-1.5 text-xs">{t('Số AI đề xuất, JD không nêu: {proposed}', { proposed: row.proposed.join(', ') })}</span> : null}
     </>
   );
 }
@@ -45,13 +46,13 @@ export function SuggestCriteria({ url, onPick }: { url: string; onPick: (rows: S
   return (
     <>
       <Button variant="outline" size="sm" disabled={suggest.isPending} onClick={() => suggest.mutate()}>
-        <Sparkles />{suggest.isPending ? 'Đang phân tích JD...' : 'Gợi ý từ JD'}
+        <Sparkles />{suggest.isPending ? t('Đang phân tích JD...') : t('Gợi ý từ JD')}
       </Button>
       <Dialog open={Boolean(items)} onOpenChange={() => setItems(null)}>
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Gợi ý tiêu chí từ JD</DialogTitle>
-            <DialogDescription className="sr-only">Chọn dòng cần dùng. Sau khi thêm, bạn vẫn sửa được tiêu chí và trọng số trước khi lưu.</DialogDescription>
+            <DialogTitle>{t('Gợi ý tiêu chí từ JD')}</DialogTitle>
+            <DialogDescription className="sr-only">{t('Chọn dòng cần dùng. Sau khi thêm, bạn vẫn sửa được tiêu chí và trọng số trước khi lưu.')}</DialogDescription>
           </DialogHeader>
           <ul className="max-h-[60vh] space-y-1 overflow-auto">
             {items?.map((row) => (
@@ -69,7 +70,7 @@ export function SuggestCriteria({ url, onPick }: { url: string; onPick: (rows: S
             ))}
           </ul>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setItems(null)}>Đóng</Button>
+            <Button variant="outline" onClick={() => setItems(null)}>{t('Đóng')}</Button>
             <Button
               disabled={!picked.length}
               onClick={() => {
@@ -77,7 +78,7 @@ export function SuggestCriteria({ url, onPick }: { url: string; onPick: (rows: S
                 setItems(null);
               }}
             >
-              Thêm vào bộ tiêu chí
+              {t('Thêm vào bộ tiêu chí')}
             </Button>
           </DialogFooter>
         </DialogContent>

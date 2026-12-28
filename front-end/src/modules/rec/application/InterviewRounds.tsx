@@ -1,5 +1,6 @@
 import { MoreHorizontal } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { t } from '@i18n';
 import { Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
@@ -24,37 +25,37 @@ export function InterviewRounds({ app, actions }: { app: ApplicationDetail; acti
   const seesCards = seesAll || hasRole('MANAGER');
   return (
     <div className="space-y-4">
-      <Panel title="Vòng phỏng vấn">
+      <Panel title={t('Vòng phỏng vấn@@menu')}>
         <DataTable
           rows={app.interviews}
           rowKey={(i) => i.id}
-          empty="Chưa có vòng phỏng vấn."
+          empty={t('Chưa có vòng phỏng vấn.')}
           columns={[
-            { header: 'Vòng', cell: (i) => <span className="block min-w-36 whitespace-normal">{i.round}. {i.name}</span>, primary: true },
+            { header: t('Vòng'), cell: (i) => <span className="block min-w-36 whitespace-normal">{i.round}. {i.name}</span>, primary: true },
             {
-              header: 'Thời gian',
+              header: t('Thời gian'),
               cell: (i) => (
                 <span className="block">
                   <span className="num">{fmtDateTime(i.startAt)}</span>
                   <span className="text-muted-foreground block text-xs">{INTERVIEW_MODES[i.mode]}</span>
-                  {isHr && i.invitedAt ? <span className="text-muted-foreground block text-xs whitespace-normal">Đã gửi thư mời {fmtDateTime(i.invitedAt)}</span> : null}
+                  {isHr && i.invitedAt ? <span className="text-muted-foreground block text-xs whitespace-normal">{t('Đã gửi thư mời {invitedAt}', { invitedAt: fmtDateTime(i.invitedAt) })}</span> : null}
                 </span>
               ),
             },
             ...(seesCards
               ? [
                   {
-                    header: 'Phiếu',
+                    header: t('Phiếu'),
                     cell: (i: Interview) => {
                       const cards = roundCards(i.id) ?? [];
                       const given = cards.filter((c) => c.status).length;
-                      if (!given) return <span className="text-muted-foreground text-xs">Chưa giao</span>;
-                      return <span className="num text-xs" title={cards.map((c) => `${c.name}: ${c.status === 'SUBMITTED' ? 'đã nộp' : c.status ? 'chưa nộp' : 'chưa giao'}`).join('\n')}>{cards.filter((c) => c.status === 'SUBMITTED').length}/{cards.length} đã nộp</span>;
+                      if (!given) return <span className="text-muted-foreground text-xs">{t('Chưa giao')}</span>;
+                      return <span className="num text-xs" title={cards.map((c) => `${c.name}: ${c.status === 'SUBMITTED' ? t('đã nộp') : c.status ? t('chưa nộp') : t('chưa giao')}`).join('\n')}>{t('{n}/{n2} đã nộp', { n: cards.filter((c) => c.status === 'SUBMITTED').length, n2: cards.length })}</span>;
                     },
                   },
                 ]
               : []),
-            { header: 'Trạng thái', cell: (i) => <span className="flex flex-wrap items-center gap-1.5"><StatusBadge code={i.status} />{i.result ? <OutcomeTag outcome={i.result} /> : null}</span> },
+            { header: t('Trạng thái'), cell: (i) => <span className="flex flex-wrap items-center gap-1.5"><StatusBadge code={i.status} />{i.result ? <OutcomeTag outcome={i.result} /> : null}</span> },
           ]}
           actions={(i) => {
             if (i.status !== 'SCHEDULED') return null;
@@ -62,30 +63,30 @@ export function InterviewRounds({ app, actions }: { app: ApplicationDetail; acti
             if (!isHr) {
               return mine || app.canRecordResult ? (
                 <>
-                  {mine ? <Button size="sm" variant="ghost" onClick={() => navigate(`/tuyen-dung/phong-van/${i.id}/phieu`)}>Phiếu của tôi</Button> : null}
-                  {app.canRecordResult ? <Button size="sm" variant="ghost" onClick={() => open({ kind: 'result', interview: i })}>Chốt kết quả</Button> : null}
+                  {mine ? <Button size="sm" variant="ghost" onClick={() => navigate(`/tuyen-dung/phong-van/${i.id}/phieu`)}>{t('Phiếu của tôi')}</Button> : null}
+                  {app.canRecordResult ? <Button size="sm" variant="ghost" onClick={() => open({ kind: 'result', interview: i })}>{t('Chốt kết quả')}</Button> : null}
                 </>
               ) : null;
             }
             // Mỗi vòng một nút theo việc còn thiếu: giao phiếu, gửi thư mời, rồi chốt kết quả; việc khác vào menu.
             const unassigned = (roundCards(i.id) ?? []).some((c) => !c.status);
-            const assignStep = { label: 'Giao phiếu', run: () => assign.mutate(i.id) };
-            const inviteStep = { label: i.invitedAt ? 'Gửi lại thư mời' : 'Gửi thư mời', run: () => open({ kind: 'invite', interviewId: i.id }) };
-            const resultStep = { label: 'Chốt kết quả', run: () => open({ kind: 'result', interview: i }) };
+            const assignStep = { label: t('Giao phiếu'), run: () => assign.mutate(i.id) };
+            const inviteStep = { label: i.invitedAt ? t('Gửi lại thư mời') : t('Gửi thư mời'), run: () => open({ kind: 'invite', interviewId: i.id }) };
+            const resultStep = { label: t('Chốt kết quả'), run: () => open({ kind: 'result', interview: i }) };
             const main = unassigned ? assignStep : !i.invitedAt ? inviteStep : resultStep;
             const rest = [
               ...[inviteStep, resultStep].filter((s) => s !== main),
-              ...(mine ? [{ label: 'Phiếu của tôi', run: () => navigate(`/tuyen-dung/phong-van/${i.id}/phieu`) }] : []),
-              { label: 'Đổi lịch', run: () => open({ kind: 'reschedule', interview: i }) },
-              { label: 'Ứng viên vắng', run: () => noShow.mutate(i.id) },
-              { label: 'Hủy vòng', run: () => open({ kind: 'cancelRound', interview: i }) },
+              ...(mine ? [{ label: t('Phiếu của tôi'), run: () => navigate(`/tuyen-dung/phong-van/${i.id}/phieu`) }] : []),
+              { label: t('Đổi lịch'), run: () => open({ kind: 'reschedule', interview: i }) },
+              { label: t('Ứng viên vắng'), run: () => noShow.mutate(i.id) },
+              { label: t('Hủy vòng'), run: () => open({ kind: 'cancelRound', interview: i }) },
             ];
             return (
               <>
                 <Button size="sm" variant="ghost" disabled={assign.isPending} onClick={main.run}>{main.label}</Button>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="size-8" aria-label={`Thao tác khác với ${i.name}`}><MoreHorizontal /></Button>
+                    <Button variant="ghost" size="icon" className="size-8" aria-label={t('Thao tác khác với {name}', { name: i.name })}><MoreHorizontal /></Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     {rest.map((item) => <DropdownMenuItem key={item.label} onSelect={item.run}>{item.label}</DropdownMenuItem>)}

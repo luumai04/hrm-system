@@ -1,4 +1,5 @@
 import { AlertTriangle } from 'lucide-react';
+import { t } from '@i18n';
 import { DataBlock, StatusBadge } from '@/components/data/page';
 import { fmtDay, weekdayOf } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
@@ -25,7 +26,7 @@ export function StaffingImpact({ kind, id }: { kind: 'leave' | 'onsite' | 'shift
           {data.warn ? (
             <p className="tone-warn flex items-start gap-2 rounded-lg px-3 py-2">
               <AlertTriangle aria-hidden className="mt-0.5 size-4 flex-none" />
-              Có ca dưới số người tối thiểu nếu duyệt đơn này. Bạn vẫn duyệt được, hãy cân nhắc.
+              {t('Có ca dưới số người tối thiểu nếu duyệt đơn này. Bạn vẫn duyệt được, hãy cân nhắc.')}
             </p>
           ) : null}
           {data.departments.map((d) => (
@@ -35,11 +36,11 @@ export function StaffingImpact({ kind, id }: { kind: 'leave' | 'onsite' | 'shift
                 <table className="w-full min-w-[420px] text-sm">
                   <thead>
                     <tr className="text-muted-foreground text-xs">
-                      <th className="py-1 pr-2 text-left font-normal">Ngày</th>
-                      <th className="py-1 pr-2 text-left font-normal">Ca</th>
-                      <th className="py-1 pr-2 text-right font-normal">Còn làm</th>
-                      <th className="py-1 pr-2 text-right font-normal">Tối thiểu</th>
-                      <th className="py-1 text-left font-normal">Vắng</th>
+                      <th className="py-1 pr-2 text-left font-normal">{t('Ngày')}</th>
+                      <th className="py-1 pr-2 text-left font-normal">{t('Ca')}</th>
+                      <th className="py-1 pr-2 text-right font-normal">{t('Còn làm')}</th>
+                      <th className="py-1 pr-2 text-right font-normal">{t('Tối thiểu')}</th>
+                      <th className="py-1 text-left font-normal">{t('Vắng')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -49,7 +50,7 @@ export function StaffingImpact({ kind, id }: { kind: 'leave' | 'onsite' | 'shift
                           <td className="num py-1.5 pr-2">{index === 0 ? `${weekdayOf(day.date)} ${fmtDay(day.date)}` : ''}</td>
                           <td className="py-1.5 pr-2">{s.code}</td>
                           <td className="num py-1.5 pr-2 text-right font-medium">
-                            {s.warn ? <AlertTriangle aria-label="Dưới ngưỡng" className="mr-1 inline size-3.5" /> : null}
+                            {s.warn ? <AlertTriangle aria-label={t('Dưới ngưỡng')} className="mr-1 inline size-3.5" /> : null}
                             {s.remaining}/{s.scheduled}
                           </td>
                           <td className="num py-1.5 pr-2 text-right">{s.min ?? '–'}</td>
@@ -60,10 +61,10 @@ export function StaffingImpact({ kind, id }: { kind: 'leave' | 'onsite' | 'shift
                   </tbody>
                 </table>
               </div>
-              {d.days.every((day) => !day.shifts.length) ? <p className="text-muted-foreground text-xs">Những ngày này phòng không có ca nào.</p> : null}
+              {d.days.every((day) => !day.shifts.length) ? <p className="text-muted-foreground text-xs">{t('Những ngày này phòng không có ca nào.')}</p> : null}
               {d.overlaps.length ? (
                 <div className="space-y-1">
-                  <p className="text-muted-foreground text-xs">Đơn khác trùng ngày trong phòng</p>
+                  <p className="text-muted-foreground text-xs">{t('Đơn khác trùng ngày trong phòng')}</p>
                   <ul className="space-y-1">
                     {d.overlaps.map((o) => (
                       <li key={`${o.employeeName}-${o.label}-${o.dates[0]}`} className="flex flex-wrap items-center gap-2 text-xs">

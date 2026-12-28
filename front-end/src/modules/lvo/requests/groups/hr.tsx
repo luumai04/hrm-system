@@ -1,5 +1,6 @@
 import { UserMinus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { t } from '@i18n';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -11,19 +12,19 @@ import { typeIn, typeOption, type CreateContext, type CreateForm, type DetailPro
 // Đơn nhân sự: xin nghỉ việc, cập nhật hồ sơ, dịch vụ nhân sự. Đơn cập nhật hồ sơ tạo ở trang hồ sơ.
 const RESIGN = 'resignation';
 const SERVICE = 'hr-service';
-const SERVICE_NOTE = 'HR duyệt yêu cầu rồi xử lý; bạn nhận thông báo khi được duyệt.';
-const RESIGN_NOTE = 'Đơn đi qua các cấp của quy trình duyệt. Duyệt xong HR hoàn tất thủ tục nghỉ việc; trong thời gian đó bạn vẫn làm việc bình thường.';
+const SERVICE_NOTE = t('HR duyệt yêu cầu rồi xử lý; bạn nhận thông báo khi được duyệt.');
+const RESIGN_NOTE = t('Đơn đi qua các cấp của quy trình duyệt. Duyệt xong HR hoàn tất thủ tục nghỉ việc; trong thời gian đó bạn vẫn làm việc bình thường.');
 
 function Detail({ item, actsAsHr, children }: DetailProps) {
   const navigate = useNavigate();
   const profile = item.kind === 'profile';
   return children({
     cancelNeedsReason: !profile,
-    whenLabel: profile ? 'Nội dung' : item.kind === SERVICE ? 'Tiêu đề' : undefined,
-    reasonLabel: profile ? 'Ghi chú' : undefined,
-    actions: item.kind === RESIGN && item.status === 'APPROVED' && actsAsHr ? <Button onClick={() => navigate(`/nhan-vien/${item.employeeId}?nghi-viec=1`)}><UserMinus />Xác nhận nghỉ việc</Button> : null,
+    whenLabel: profile ? t('Nội dung') : item.kind === SERVICE ? t('Tiêu đề') : undefined,
+    reasonLabel: profile ? t('Ghi chú') : undefined,
+    actions: item.kind === RESIGN && item.status === 'APPROVED' && actsAsHr ? <Button onClick={() => navigate(`/nhan-vien/${item.employeeId}?nghi-viec=1`)}><UserMinus />{t('Xác nhận nghỉ việc')}</Button> : null,
     before: item.profile ? (
-      <Section title="Thông tin đề nghị thay đổi">
+      <Section title={t('Thông tin đề nghị thay đổi')}>
         <ProfileChanges request={{ ...item.profile, note: null }} />
       </Section>
     ) : null,
@@ -33,7 +34,7 @@ function Detail({ item, actsAsHr, children }: DetailProps) {
 function useCreate({ draft, types }: CreateContext): CreateForm {
   const { me, can } = useAuth();
   const creatable: Record<string, boolean> = { [RESIGN]: Boolean(me?.employeeId) && can('core.resignation', 'create'), [SERVICE]: Boolean(me?.employeeId) && can('core.hr_service', 'create') };
-  const mine = types.filter((t) => creatable[t.base]);
+  const mine = types.filter((item) => creatable[item.base]);
   const requestType = typeIn(mine, draft);
   const service = requestType?.base === SERVICE;
   return {
@@ -47,4 +48,4 @@ function useCreate({ draft, types }: CreateContext): CreateForm {
   };
 }
 
-export const hrGroup: RequestGroup = { label: 'Đơn nhân sự', kinds: [RESIGN, 'profile', SERVICE], Detail, useCreate };
+export const hrGroup: RequestGroup = { label: t('Đơn nhân sự'), kinds: [RESIGN, 'profile', SERVICE], Detail, useCreate };

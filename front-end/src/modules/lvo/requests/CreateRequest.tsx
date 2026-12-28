@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { t } from '@i18n';
 import { FormDialog, type Field, type FormValues } from '@/components/data/form';
 import { useAction, useFetch } from '@/lib/hooks';
 import { absenceGroup } from './groups/absence';
@@ -19,7 +20,7 @@ export interface Preset {
 }
 
 // Một nút Tạo đơn từ cho mọi loại: mỗi nhóm đơn đưa vào loại đơn, ô nhập và cách gửi của mình.
-export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', preset }: { open: boolean; onOpenChange: (open: boolean) => void; title?: string; preset?: Preset }) {
+export function CreateRequest({ open, onOpenChange, title = t('Tạo đơn từ'), preset }: { open: boolean; onOpenChange: (open: boolean) => void; title?: string; preset?: Preset }) {
   const [draft, setDraft] = useState<FormValues>({});
   const { data } = useFetch<ActiveType[]>(open ? '/request-types/active' : null);
   const context = { open, draft, types: data ?? [] };
@@ -27,7 +28,7 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
   const forms = [absenceGroup.useCreate(context), locationGroup.useCreate(context), attendanceGroup.useCreate(context), hrGroup.useCreate(context), proposalGroup.useCreate(context)];
   // Chọn sẵn loại hệ thống của đơn gốc và điền các ô theo tham số đã gắn của form.
   const presetPatch = useMemo(() => {
-    const type = preset && data?.find((t) => t.base === preset.base && t.isSystem);
+    const type = preset && data?.find((item) => item.base === preset.base && item.isSystem);
     if (!preset || !type?.binding) return undefined;
     const fill = Object.entries(preset.params).flatMap(([param, value]) => (value === undefined || value === null || !type.binding![param] ? [] : [[`f_${type.binding![param]}`, String(value)]]));
     return { type: `rt:${type.id}`, ...Object.fromEntries(fill) };
@@ -43,18 +44,18 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
   }, [typeKey, Boolean(selected)]);
   const patch = useMemo(() => (presetPatch || defaults ? { ...defaults, ...presetPatch } : undefined), [presetPatch, defaults]);
   // Mở từ một ngày hay một trang riêng (vd. Công của tôi, OT) thì chỉ chọn được các loại của đơn gốc đó.
-  const allowed = preset ? new Set((data ?? []).filter((t) => t.base === preset.base).map((t) => `rt:${t.id}`)) : null;
+  const allowed = preset ? new Set((data ?? []).filter((item) => item.base === preset.base).map((item) => `rt:${item.id}`)) : null;
   const shared = useLookups(selected?.form ?? NO_FORM);
   const lookups = { ...shared, ...selected?.lookups };
 
   const create = useAction(async (v: FormValues) => selected!.submit(await answersOf(selected!.form, v)), {
     refresh: ['/lvo', '/att', '/home', '/resignations', '/proposals', '/hr-services'],
-    success: selected?.success ?? 'Đã gửi đơn, người duyệt sẽ nhận thông báo.',
+    success: selected?.success ?? t('Đã gửi đơn, người duyệt sẽ nhận thông báo.'),
     onDone: () => onOpenChange(false),
   });
 
   const fields: Field[] = [
-    { name: 'type', label: 'Loại đơn', type: 'select', required: true, options: forms.flatMap((f) => f.options).filter((o) => !allowed || allowed.has(o.value)), placeholder: 'Chọn loại đơn' },
+    { name: 'type', label: t('Loại đơn'), type: 'select', required: true, options: forms.flatMap((f) => f.options).filter((o) => !allowed || allowed.has(o.value)), placeholder: t('Chọn loại đơn') },
     ...forms.flatMap((f) => f.fields),
     ...(selected ? formFields(selected.form, lookups) : []),
   ];
@@ -65,7 +66,7 @@ export function CreateRequest({ open, onOpenChange, title = 'Tạo đơn từ', 
       onOpenChange={onOpenChange}
       title={title}
       patch={patch}
-      submitLabel="Gửi đơn"
+      submitLabel={t('Gửi đơn')}
       busy={create.isPending}
       initial={Object.assign({}, ...forms.map((f) => f.initial))}
       onChange={setDraft}

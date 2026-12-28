@@ -1,4 +1,5 @@
 import { REQUEST_BASES } from '@request-bases';
+import { t } from '@i18n';
 import type { RequestKind } from './model';
 
 // Màn quản lý loại đơn (chủ dự án chốt 22/12/2026): một bảng chung gồm loại nghỉ (LVO) và các loại đơn khác (CORE).
@@ -56,8 +57,8 @@ interface Group {
 export function typeRows(leaves: LeaveType[], others: RequestType[], groups: Group[]): TypeRow[] {
   const groupOf = (base: string) => groups.find((g) => g.kinds.includes(base));
   const rows: TypeRow[] = [
-    ...leaves.map((t): TypeRow => ({ kind: 'leave', id: t.id, code: t.code, name: t.name, base: 'leave', group: groupOf('leave')?.label ?? '', isSystem: t.isSystem, deletable: t.deletable, status: t.status, leave: t })),
-    ...others.map((t): TypeRow => ({ kind: 'request', id: t.id, code: t.code, name: t.name, base: t.base, group: groupOf(t.base)?.label ?? '', isSystem: t.isSystem, deletable: t.deletable, status: t.status, other: t })),
+    ...leaves.map((item): TypeRow => ({ kind: 'leave', id: item.id, code: item.code, name: item.name, base: 'leave', group: groupOf('leave')?.label ?? '', isSystem: item.isSystem, deletable: item.deletable, status: item.status, leave: item })),
+    ...others.map((item): TypeRow => ({ kind: 'request', id: item.id, code: item.code, name: item.name, base: item.base, group: groupOf(item.base)?.label ?? '', isSystem: item.isSystem, deletable: item.deletable, status: item.status, other: item })),
   ];
   const order = (r: TypeRow) => {
     const g = groups.findIndex((x) => x.kinds.includes(r.base));
@@ -70,7 +71,7 @@ export function typeRows(leaves: LeaveType[], others: RequestType[], groups: Gro
   });
 }
 
-export const tagOf = (r: TypeRow) => (r.isSystem ? 'Đơn gốc' : `Theo đơn gốc: ${REQUEST_BASES[r.base].shortLabel}`);
+export const tagOf = (r: TypeRow) => (r.isSystem ? t('Đơn gốc') : t('Theo đơn gốc: {shortLabel}', { shortLabel: t(REQUEST_BASES[r.base].shortLabel) }));
 
 export const typePath = (r: { kind: 'leave' | 'request'; id: number }) => `/cau-hinh/loai-don/${r.kind === 'leave' ? 'nghi' : 'don'}/${r.id}`;
 

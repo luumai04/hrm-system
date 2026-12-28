@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '@i18n';
 import type { Field, FormValues, Option } from '@/components/data/form';
 import type { Binding, FormSchema } from '@form';
 import { api, fileUrl } from '@/lib/api';
@@ -33,7 +34,7 @@ interface LeaveType {
 
 // Một kỳ thì giữ "trong tuần / trong tháng"; nhiều kỳ thì ghi rõ tuần từ ngày nào, tháng nào.
 const quotaPeriodLabel = (period: 'WEEK' | 'MONTH', start: string, several: boolean) =>
-  !several ? (period === 'WEEK' ? 'trong tuần' : 'trong tháng') : period === 'WEEK' ? `tuần từ ${start.slice(8, 10)}/${start.slice(5, 7)}` : `tháng ${start.slice(5, 7)}/${start.slice(0, 4)}`;
+  !several ? (period === 'WEEK' ? t('trong tuần') : t('trong tháng')) : period === 'WEEK' ? t('tuần từ {start}/{start2}', { start: start.slice(8, 10), start2: start.slice(5, 7) }) : t('tháng {start}/{start2}', { start: start.slice(5, 7), start2: start.slice(0, 4) });
 
 interface Preview {
   total: number;
@@ -45,23 +46,23 @@ interface Preview {
 }
 
 const SELF = 'self';
-const SESSION: Record<string, string> = { ALL: '', AM: ' sáng', PM: ' chiều' };
+const SESSION: Record<string, string> = { ALL: '', AM: t(' sáng'), PM: t(' chiều') };
 
 function Detail({ item, showImpact, children }: DetailProps) {
   const leave = useFetch<LeaveDetail>(item.path);
   return children({
     cancelNeedsReason: true,
-    history: leave.data?.history.map((h) => ({ key: `h${h.id}`, at: h.at, text: `${h.action}, ${h.actorName}`, note: h.reason })),
+    history: leave.data?.history.map((h) => ({ key: `h${h.id}`, at: h.at, text: `${t(h.action)}, ${t(h.actorName)}`, note: h.reason && t(h.reason) })),
     after: (
       <>
         {showImpact ? (
-          <Section title="Người còn làm nếu duyệt">
+          <Section title={t('Người còn làm nếu duyệt')}>
             <StaffingImpact kind="leave" id={item.id} />
           </Section>
         ) : null}
         {leave.data ? (
-          <Section title={`Ngày tính phép (${fmtNumber(leave.data.days.reduce((s, d) => s + d.value, 0), 1)})`}>
-            <p className="num">{leave.data.days.map((d) => `${fmtDay(d.date)}${SESSION[d.session] ?? ''}`).join(', ') || 'Không có ngày làm việc nào bị trừ'}</p>
+          <Section title={t('Ngày tính phép ({days})', { days: fmtNumber(leave.data.days.reduce((s, d) => s + d.value, 0), 1) })}>
+            <p className="num">{leave.data.days.map((d) => `${fmtDay(d.date)}${SESSION[d.session] ?? ''}`).join(', ') || t('Không có ngày làm việc nào bị trừ')}</p>
             {leave.data.files.map((f) => (
               <a key={f.id} className="text-primary mt-1 block font-medium hover:underline" href={fileUrl(f.id)} target="_blank" rel="noreferrer">{f.name}</a>
             ))}
@@ -97,7 +98,7 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
 
   const type = String(draft.type ?? '');
   const isLeave = (v: FormValues) => String(v.type ?? '').startsWith('leave:');
-  const leaveType = leaveTypes?.find((t) => `leave:${t.id}` === type && t.form);
+  const leaveType = leaveTypes?.find((item) => `leave:${item.id}` === type && item.form);
   const targetId = draft.employeeId && draft.employeeId !== SELF ? String(draft.employeeId) : undefined;
   const autoApprove = Boolean(targetId && draft.autoApprove);
 
@@ -120,12 +121,12 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
   }, [open, leaveReady, type, targetId, fromDate, toDate, firstSession, lastSession]);
 
   const people: Option[] = [
-    ...(me?.employeeId ? [{ value: SELF, label: 'Chính tôi' }] : []),
+    ...(me?.employeeId ? [{ value: SELF, label: t('Chính tôi') }] : []),
     ...(staff.data ?? []).filter((e) => e.id !== me?.employeeId).map((e) => ({ value: String(e.id), label: `${e.fullName} (${e.code})` })),
   ];
   const fields: Field[] = [
-    { name: 'employeeId', label: 'Người nghỉ', type: 'select', required: true, options: people, placeholder: 'Chọn nhân viên', help: 'Tạo hộ khi nhân viên không tự gửi được, không xét hạn báo trước', when: (v) => isLeave(v) && canProxy },
-    { name: 'autoApprove', label: 'Duyệt luôn, không qua quy trình duyệt', type: 'bool', when: (v) => isLeave(v) && Boolean(v.employeeId) && v.employeeId !== SELF },
+    { name: 'employeeId', label: t('Người nghỉ'), type: 'select', required: true, options: people, placeholder: t('Chọn nhân viên'), help: t('Tạo hộ khi nhân viên không tự gửi được, không xét hạn báo trước'), when: (v) => isLeave(v) && canProxy },
+    { name: 'autoApprove', label: t('Duyệt luôn, không qua quy trình duyệt'), type: 'bool', when: (v) => isLeave(v) && Boolean(v.employeeId) && v.employeeId !== SELF },
   ];
 
   let selected: Selection | null = null;
@@ -135,20 +136,20 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
       note: leaveType.description,
       // Mặc định nghỉ cả ngày mai; đổi loại nghỉ thì ngày đã nhập vẫn giữ.
       defaults: byBinding(binding, { period: { from: shiftDate(todayText(), 1), to: shiftDate(todayText(), 1) }, firstSession: 'ALL', lastSession: 'ALL' }),
-      success: autoApprove ? 'Đã tạo và duyệt đơn nghỉ.' : undefined,
+      success: autoApprove ? t('Đã tạo và duyệt đơn nghỉ.') : undefined,
       extra: (
         <>
           {computed ? (
             <p className="bg-muted rounded-lg px-3 py-2 text-sm">
-              Số ngày nghỉ: <b className="num">{fmtNumber(computed.total, 1)}</b>. Số dư phép sau khi nghỉ: <b className="num">{fmtNumber(computed.afterLeave, 1)}</b> ngày.
+              {t('Số ngày nghỉ:')} <b className="num">{fmtNumber(computed.total, 1)}</b>{t('. Số dư phép sau khi nghỉ:')} <b className="num">{fmtNumber(computed.afterLeave, 1)}</b> {t('ngày.')}
               {computed.remoteQuota
                 ? computed.remoteQuota.periods.map((q) => (
                     <span key={q.start} className="block">
-                      Làm từ xa {quotaPeriodLabel(computed.remoteQuota!.period, q.start, computed.remoteQuota!.periods.length > 1)}: đã đăng ký <b className="num">{fmtNumber(q.used, 1)}</b>/<span className="num">{computed.remoteQuota!.max}</span> ngày.
+                      {t('Làm từ xa {period}: đã đăng ký', { period: quotaPeriodLabel(computed.remoteQuota!.period, q.start, computed.remoteQuota!.periods.length > 1) })} <b className="num">{fmtNumber(q.used, 1)}</b>/<span className="num">{computed.remoteQuota!.max}</span> {t('ngày.')}
                     </span>
                   ))
                 : null}
-              {autoApprove ? null : <span className="text-muted-foreground block">Người duyệt: {computed.approvers.join(', sau đó ')}</span>}
+              {autoApprove ? null : <span className="text-muted-foreground block">{t('Người duyệt: {approvers}', { approvers: computed.approvers.join(t(', sau đó ')) })}</span>}
             </p>
           ) : null}
           {leaveReady && !targetId ? <TeamAbsenceHint from={fromDate} to={toDate} excludeId={me?.employeeId} /> : null}
@@ -161,7 +162,7 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
   return {
     options: [
       // Người đã chấm Online không cần đơn làm từ xa; HR vẫn thấy để tạo hộ người khác, tạo cho mình thì API chặn.
-      ...(leaveTypes ?? []).filter((t) => t.status === 'ACTIVE' && t.form && !(t.remoteWork && me?.punch.alwaysOnline && !canProxy)).map((t) => ({ value: `leave:${t.id}`, label: t.name, group: 'Đơn vắng mặt' })),
+      ...(leaveTypes ?? []).filter((item) => item.status === 'ACTIVE' && item.form && !(item.remoteWork && me?.punch.alwaysOnline && !canProxy)).map((item) => ({ value: `leave:${item.id}`, label: t(item.name), group: t('Đơn vắng mặt') })),
     ],
     initial: { employeeId: me?.employeeId ? SELF : undefined },
     fields,
@@ -169,4 +170,4 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
   };
 }
 
-export const absenceGroup: RequestGroup = { label: 'Đơn vắng mặt', kinds: ['leave'], Detail, useCreate };
+export const absenceGroup: RequestGroup = { label: t('Đơn vắng mặt'), kinds: ['leave'], Detail, useCreate };

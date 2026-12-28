@@ -1,13 +1,13 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { Field, FormValues, Option } from '@/components/data/form';
 import type { FormSchema } from '@form';
-import type { GROUP_LABELS } from '@request-bases';
+import { t } from '@i18n';
 import type { Lookups } from '../form/schema-fields';
 import type { RequestItem, RequestKind } from '../model';
 
 // Strategy theo nhóm đơn: mỗi nhóm khai báo phần riêng của mình, các màn chỉ đọc từ đây.
 export interface RequestGroup {
-  label: (typeof GROUP_LABELS)[keyof typeof GROUP_LABELS];
+  label: string;
   kinds: RequestKind[];
   // Phần riêng ở khung chi tiết đơn. Là component để mỗi nhóm tự tải thêm dữ liệu của nó.
   Detail: ComponentType<DetailProps>;
@@ -88,8 +88,8 @@ export interface CreateForm {
   selected: Selection | null;
 }
 
-export const typeOption = (t: ActiveType): Option => ({ value: `rt:${t.id}`, label: t.name, group: t.groupLabel });
-export const typeIn = (types: ActiveType[], v: FormValues) => types.find((t) => `rt:${t.id}` === v.type);
+export const typeOption = (item: ActiveType): Option => ({ value: `rt:${item.id}`, label: t(item.name), group: t(item.groupLabel) });
+export const typeIn = (types: ActiveType[], v: FormValues) => types.find((item) => `rt:${item.id}` === v.type);
 
 // Giá trị mặc định theo tên tham số effect -> theo key trường đã gắn, để form đặt key khác vẫn được điền sẵn.
 export const byBinding = (binding: Record<string, string> | null | undefined, values: Record<string, unknown>) =>

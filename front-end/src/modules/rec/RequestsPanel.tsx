@@ -1,6 +1,7 @@
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { t } from '@i18n';
 import { FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -47,7 +48,7 @@ function jobsSummary(row: RequestRow) {
   for (const job of row.jobs) if (job.status !== 'CLOSED') counts.set(job.status, (counts.get(job.status) ?? 0) + 1);
   return ['OPEN', 'PAUSED', 'DRAFT']
     .filter((status) => counts.has(status))
-    .map((status) => `${counts.get(status)} vị trí ${jobStatusLabel(status)}`)
+    .map((status) => t('{status} vị trí {status2}', { status: counts.get(status), status2: jobStatusLabel(status) }))
     .join(' · ');
 }
 
@@ -56,7 +57,7 @@ export function RequestStatus({ row }: { row: RequestRow }) {
   const note = row.status === 'PENDING' ? (row.subStatus ? REQUEST_SUB_STATUSES[row.subStatus] : '') : row.status === 'APPROVED' ? jobsSummary(row) : '';
   return (
     <span className="flex flex-col items-start gap-0.5">
-      {waitingForJob(row) ? <StatusBadge tone="warn" label={row.allocated ? `Còn ${row.quantity - row.allocated} người chưa mở vị trí` : 'Chờ mở vị trí'} /> : <StatusBadge code={row.status} />}
+      {waitingForJob(row) ? <StatusBadge tone="warn" label={row.allocated ? t('Còn {quantity} người chưa mở vị trí', { quantity: row.quantity - row.allocated }) : t('Chờ mở vị trí')} /> : <StatusBadge code={row.status} />}
       {note ? <span className="text-muted-foreground text-xs">{note}</span> : null}
     </span>
   );
@@ -82,7 +83,7 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
   const departments = useOptions('/departments', { status: 'ACTIVE' });
   const positions = useOptions('/positions', { status: 'ACTIVE' });
   const refresh = ['/rec', '/home'];
-  const create = useAction((v: FormValues) => api.post('/rec/requests', v), { refresh, success: 'Đã tạo yêu cầu tuyển dụng, HR sẽ làm rõ JD và lập tiêu chí.', onDone: () => setCreating(false) });
+  const create = useAction((v: FormValues) => api.post('/rec/requests', v), { refresh, success: t('Đã tạo yêu cầu tuyển dụng, HR sẽ làm rõ JD và lập tiêu chí.'), onDone: () => setCreating(false) });
   const all = query.data ?? [];
   const open = all.filter(isOpen);
   const closed = all.length - open.length;
@@ -90,16 +91,16 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
 
   return (
     <Panel
-      title={`Yêu cầu tuyển dụng${open.length ? ` (${open.length} cần xử lý)` : ''}`}
+      title={t('Yêu cầu tuyển dụng{x}', { x: open.length ? t(' ({n} cần xử lý)', { n: open.length }) : '' })}
       className="mb-4"
       actions={
         <span className="flex flex-wrap items-center justify-end gap-2">
           {closed ? (
             <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
-              {showAll ? 'Chỉ xem yêu cầu tuyển dụng cần xử lý' : `Xem cả ${closed} yêu cầu tuyển dụng đã xong`}
+              {showAll ? t('Chỉ xem yêu cầu tuyển dụng cần xử lý') : t('Xem cả {closed} yêu cầu tuyển dụng đã xong', { closed })}
             </Button>
           ) : null}
-          {canCreate ? <Button size="sm" variant="outline" onClick={() => setCreating(true)}><Plus />Tạo yêu cầu tuyển dụng</Button> : null}
+          {canCreate ? <Button size="sm" variant="outline" onClick={() => setCreating(true)}><Plus />{t('Tạo yêu cầu tuyển dụng')}</Button> : null}
         </span>
       }
     >
@@ -107,16 +108,16 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
         {() =>
           // Không có việc gì thì chỉ một dòng, để danh sách vị trí lên gần đầu trang.
           !showAll && !open.length ? (
-            <p className="text-muted-foreground">Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí.</p>
+            <p className="text-muted-foreground">{t('Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí.')}</p>
           ) : (
             <DataTable
               rows={showAll ? all : open}
               rowKey={(r) => r.id}
               onRowClick={(r) => view(r.id)}
-              empty="Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí."
+              empty={t('Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí.')}
               columns={[
                 {
-                  header: 'Chức danh',
+                  header: t('Chức danh'),
                   primary: true,
                   wrap: true,
                   cell: (r) => (
@@ -126,13 +127,13 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
                     </span>
                   ),
                 },
-                { header: 'Phòng ban', cell: (r) => r.departmentName },
-                { header: 'Đã tuyển', cell: (r) => <span className="num">{r.hired}/{r.quantity}</span>, align: 'right' },
-                { header: 'Lý do', cell: (r) => REQUEST_REASONS[r.reason], hideOnMobile: true },
-                { header: 'Hạn cần', cell: (r) => <span className="num">{fmtDate(r.neededBy)}</span> },
-                { header: 'Trạng thái', cell: (r) => <RequestStatus row={r} /> },
+                { header: t('Phòng ban'), cell: (r) => r.departmentName },
+                { header: t('Đã tuyển'), cell: (r) => <span className="num">{r.hired}/{r.quantity}</span>, align: 'right' },
+                { header: t('Lý do'), cell: (r) => REQUEST_REASONS[r.reason], hideOnMobile: true },
+                { header: t('Hạn cần'), cell: (r) => <span className="num">{fmtDate(r.neededBy)}</span> },
+                { header: t('Trạng thái'), cell: (r) => <RequestStatus row={r} /> },
               ]}
-              actions={(r) => (waitingForJob(r) && can('rec.job', 'create') ? <Button size="sm" onClick={() => onOpenJob(r)}>Mở vị trí</Button> : null)}
+              actions={(r) => (waitingForJob(r) && can('rec.job', 'create') ? <Button size="sm" onClick={() => onOpenJob(r)}>{t('Mở vị trí')}</Button> : null)}
             />
           )
         }
@@ -140,21 +141,21 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
       <FormDialog
         open={creating}
         onOpenChange={setCreating}
-        title="Tạo yêu cầu tuyển dụng"
+        title={t('Tạo yêu cầu tuyển dụng')}
         wide
-        submitLabel="Gửi"
+        submitLabel={t('Gửi')}
         busy={create.isPending}
         initial={{ quantity: 1, reason: 'NEW' }}
         fields={[
-          { name: 'departmentId', label: 'Phòng ban', type: 'select', required: true, options: departments },
-          { name: 'positionId', label: 'Chức danh', type: 'select', required: true, options: positions },
-          { name: 'quantity', label: 'Số lượng', type: 'number', required: true },
-          { name: 'reason', label: 'Lý do', type: 'select', required: true, options: toOptions(REQUEST_REASONS) },
-          { name: 'neededBy', label: 'Hạn cần người', type: 'date', required: true },
-          { name: 'summary', label: 'Yêu cầu tóm tắt', type: 'textarea', required: true, full: true },
-          { name: 'description', label: 'Mô tả công việc (JD nháp)', type: 'textarea', full: true, help: 'Viết nháp việc cần làm, yêu cầu và quyền lợi. HR sẽ làm rõ và lập tiêu chí, rồi nhờ bạn xác nhận.' },
-          { name: 'requirements', label: 'Yêu cầu ứng viên', type: 'textarea', full: true },
-          { name: 'benefits', label: 'Quyền lợi', type: 'textarea', full: true },
+          { name: 'departmentId', label: t('Phòng ban'), type: 'select', required: true, options: departments },
+          { name: 'positionId', label: t('Chức danh'), type: 'select', required: true, options: positions },
+          { name: 'quantity', label: t('Số lượng'), type: 'number', required: true },
+          { name: 'reason', label: t('Lý do'), type: 'select', required: true, options: toOptions(REQUEST_REASONS) },
+          { name: 'neededBy', label: t('Hạn cần người'), type: 'date', required: true },
+          { name: 'summary', label: t('Yêu cầu tóm tắt'), type: 'textarea', required: true, full: true },
+          { name: 'description', label: t('Mô tả công việc (JD nháp)'), type: 'textarea', full: true, help: t('Viết nháp việc cần làm, yêu cầu và quyền lợi. HR sẽ làm rõ và lập tiêu chí, rồi nhờ bạn xác nhận.') },
+          { name: 'requirements', label: t('Yêu cầu ứng viên'), type: 'textarea', full: true },
+          { name: 'benefits', label: t('Quyền lợi'), type: 'textarea', full: true },
         ]}
         onSubmit={(v) => create.mutate(v)}
       />

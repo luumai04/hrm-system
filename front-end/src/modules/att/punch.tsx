@@ -1,4 +1,5 @@
 import { toast } from 'sonner';
+import { t } from '@i18n';
 import { api } from '@/lib/api';
 import { fmtTime } from '@/lib/format';
 import { useAction } from '@/lib/hooks';
@@ -34,21 +35,21 @@ export function usePunch(capture?: () => Promise<Blob>) {
       refresh: ['/home', '/att'],
       // HR có thể vừa bật camera hoặc tắt trang Chấm công khi nhân viên đang mở sẵn trang.
       refreshOnError: true,
-      onDone: (result: PunchResult) => toast.success(`Chấm công thành công lúc ${result.time} tại ${result.place}.`),
+      onDone: (result: PunchResult) => toast.success(t('Chấm công thành công lúc {time} tại {place}.', { time: result.time, place: result.place })),
     },
   );
 }
 
 const punchNote = ({ punches, required }: TodayPunch) => {
-  if (!punches.length) return required ? `Hôm nay cần chấm ${required} lần.` : 'Chưa có lượt chấm nào.';
+  if (!punches.length) return required ? t('Hôm nay cần chấm {required} lần.', { required }) : t('Chưa có lượt chấm nào.');
   const times = punches.map((p) => fmtTime(p.at)).join(', ');
-  return required ? `Đã chấm ${punches.length}/${required} lần: ${times}` : `Đã chấm: ${times}`;
+  return required ? t('Đã chấm {n}/{required} lần: {times}', { n: punches.length, required, times }) : t('Đã chấm: {times}', { times });
 };
 
 export function TodaySummary({ data }: { data: TodayPunch }) {
   return (
     <>
-      <h2>Chấm công hôm nay</h2>
+      <h2>{t('Chấm công hôm nay')}</h2>
       {data.shifts.length ? (
         <ul className="mt-1 flex flex-wrap gap-x-4">
           {data.shifts.map((s) => (
@@ -58,7 +59,7 @@ export function TodaySummary({ data }: { data: TodayPunch }) {
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground mt-1">Hôm nay bạn không có ca.</p>
+        <p className="text-muted-foreground mt-1">{t('Hôm nay bạn không có ca.')}</p>
       )}
       <p className="text-muted-foreground num mt-0.5 text-sm">{punchNote(data)}</p>
     </>

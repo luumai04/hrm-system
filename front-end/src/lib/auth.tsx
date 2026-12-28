@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import type { Language } from '@i18n';
+import { t } from '@i18n';
 import { api } from './api';
 
 type Action = 'view' | 'create' | 'update' | 'delete' | 'approve';
@@ -57,6 +58,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const value = useContext(AuthContext);
-  if (!value) throw new Error('useAuth phải nằm trong AuthProvider');
+  if (!value) throw new Error(t('useAuth phải nằm trong AuthProvider'));
   return value;
 }

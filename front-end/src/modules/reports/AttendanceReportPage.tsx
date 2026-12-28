@@ -1,5 +1,6 @@
 import { ChevronRight, Clock, Timer, TriangleAlert, UserCheck, UserX } from 'lucide-react';
 import { Fragment, useState } from 'react';
+import { t } from '@i18n';
 import { distinctOf, ratioOf, sumOf, type Dimension, type Measure } from '@/components/report/pivot';
 import { ReportExplorer } from '@/components/report/ReportExplorer';
 import { BarRow } from '@/components/data/bars';
@@ -80,21 +81,21 @@ interface AttendanceFact {
 }
 
 // Kỳ công bắt đầu ngày 1 thì gọi theo tháng; bắt đầu ngày khác thì ghi ngày bắt đầu.
-const periodLabel = (start: string) => (start.endsWith('-01') ? `${start.slice(5, 7)}/${start.slice(0, 4)}` : `Kỳ từ ${fmtDate(start)}`);
+const periodLabel = (start: string) => (start.endsWith('-01') ? `${start.slice(5, 7)}/${start.slice(0, 4)}` : t('Kỳ từ {start}', { start: fmtDate(start) }));
 
 const DIMENSIONS: Dimension<AttendanceFact>[] = [
   {
     key: 'period',
-    label: 'Kỳ công',
+    label: t('Kỳ công'),
     value: (f) => f.period,
     format: periodLabel,
     time: true,
   },
-  { key: 'department', label: 'Phòng ban', value: (f) => f.department },
-  { key: 'employee', label: 'Nhân viên', value: (f) => f.employee },
+  { key: 'department', label: t('Phòng ban'), value: (f) => f.department },
+  { key: 'employee', label: t('Nhân viên'), value: (f) => f.employee },
 ];
 
-const AVG = 'Trung bình mỗi người mỗi kỳ';
+const AVG = t('Trung bình mỗi người mỗi kỳ');
 const additive = (key: string, label: string, unit: string, pick: (f: AttendanceFact) => number, digits = 2): Measure<AttendanceFact> => ({
   key,
   label,
@@ -107,13 +108,13 @@ const additive = (key: string, label: string, unit: string, pick: (f: Attendance
 
 function measuresOf(leaveTypes: { code: string; name: string }[]): Measure<AttendanceFact>[] {
   return [
-    additive('otActual', 'Làm thêm thực tế', 'giờ', (f) => f.otActual, 1),
-    additive('otApproved', 'Làm thêm đã duyệt', 'giờ', (f) => f.otApproved, 1),
-    additive('actual', 'Công thực tế', 'công', (f) => f.actual),
-    additive('standard', 'Công chuẩn', 'công', (f) => f.standard),
+    additive('otActual', t('Làm thêm thực tế'), t('giờ'), (f) => f.otActual, 1),
+    additive('otApproved', t('Làm thêm đã duyệt'), t('giờ'), (f) => f.otApproved, 1),
+    additive('actual', t('Công thực tế'), t('công'), (f) => f.actual),
+    additive('standard', t('Công chuẩn'), t('công'), (f) => f.standard),
     {
       key: 'workRate',
-      label: 'Công / định mức',
+      label: t('Công / định mức'),
       unit: '%',
       digits: 1,
       value: ratioOf(
@@ -121,15 +122,15 @@ function measuresOf(leaveTypes: { code: string; name: string }[]): Measure<Atten
         (f) => f.standard,
       ),
     },
-    additive('lateCount', 'Đi muộn', 'lần', (f) => f.lateCount, 0),
-    additive('earlyCount', 'Về sớm', 'lần', (f) => f.earlyCount, 0),
-    additive('missing', 'Thiếu chấm công', 'ca', (f) => f.missing, 0),
-    additive('absentValue', 'Vắng không phép', 'công', (f) => f.absentValue),
-    ...leaveTypes.map((t) => additive(`leave.${t.code}`, t.name, 'công', (f) => f.leaveByCode[t.code] ?? 0)),
+    additive('lateCount', t('Đi muộn'), t('lần'), (f) => f.lateCount, 0),
+    additive('earlyCount', t('Về sớm'), t('lần'), (f) => f.earlyCount, 0),
+    additive('missing', t('Thiếu chấm công'), t('ca'), (f) => f.missing, 0),
+    additive('absentValue', t('Vắng không phép'), t('công'), (f) => f.absentValue),
+    ...leaveTypes.map((item) => additive(`leave.${item.code}`, t(item.name), t('công'), (f) => f.leaveByCode[item.code] ?? 0)),
     {
       key: 'people',
-      label: 'Số người',
-      unit: 'người',
+      label: t('Số người'),
+      unit: t('người'),
       digits: 0,
       value: distinctOf((f) => f.employee),
     },
@@ -141,19 +142,19 @@ const count = (value: number) => (value ? fmtNumber(value) : <span className="te
 const LEVELS: Record<Level, { label: string; tone: 'warn' | 'bad'; cell: string } | null> = {
   OK: null,
   NEAR: {
-    label: 'Gần chạm giới hạn',
+    label: t('Gần chạm giới hạn'),
     tone: 'warn',
     cell: 'bg-[var(--warn-bg)] text-[var(--warn-ink)]',
   },
   OVER: {
-    label: 'Vượt giới hạn',
+    label: t('Vượt giới hạn'),
     tone: 'bad',
     cell: 'bg-[var(--bad-bg)] text-[var(--bad-ink)]',
   },
 };
 
 // Công của toàn thời gian, kèm số ca của bán thời gian nếu có.
-const workAndShifts = (work: number, shifts: number) => (shifts ? `${fmtNumber(work)} · ${fmtNumber(shifts, 0)} ca` : fmtNumber(work));
+const workAndShifts = (work: number, shifts: number) => (shifts ? `${fmtNumber(work)} · ${fmtNumber(shifts, 0)} ${t('ca')}` : fmtNumber(work));
 
 // So sánh giữa các phòng: tính trên đầu người, vì phòng đông thì tổng số lần luôn lớn.
 function DepartmentBars({ title, note, rows }: { title: string; note: string; rows: { name: string; value: number; text: string; hint: string }[] }) {
@@ -171,12 +172,12 @@ function DepartmentBars({ title, note, rows }: { title: string; note: string; ro
 }
 
 function DepartmentCompare({ departments }: { departments: PeriodReport['departments'] }) {
-  const perHead = (unit: string, pick: (d: Totals) => number) =>
-    departments.map((d) => ({ name: d.name, value: pick(d) / d.people, text: `${fmtNumber(pick(d) / d.people, 1)}/người`, hint: `${d.name}: ${fmtNumber(pick(d), 0)} ${unit}, ${d.people} người` }));
+  const perHead = (unit: (n: number) => string, pick: (d: Totals) => number) =>
+    departments.map((d) => ({ name: d.name, value: pick(d) / d.people, text: t('{d}/người', { d: fmtNumber(pick(d) / d.people, 1) }), hint: t('{name}: {d} {unit}, {people} người', { name: d.name, d: fmtNumber(pick(d), 0), unit: unit(pick(d)), people: d.people }) }));
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <DepartmentBars title="Đi muộn, về sớm theo phòng ban" note="Số lần trung bình mỗi người trong kỳ. Tổng số lần ở bảng chi tiết bên dưới." rows={perHead('lần', (d) => d.lateCount + d.earlyCount)} />
-      <DepartmentBars title="Thiếu chấm công theo phòng ban" note="Số ca trung bình mỗi người trong kỳ. Tổng số ca ở bảng chi tiết bên dưới." rows={perHead('ca', (d) => d.missing)} />
+      <DepartmentBars title={t('Đi muộn, về sớm theo phòng ban')} note={t('Số lần trung bình mỗi người trong kỳ. Tổng số lần ở bảng chi tiết bên dưới.')} rows={perHead((n) => (n === 1 ? t('lần@@một') : t('lần')), (d) => d.lateCount + d.earlyCount)} />
+      <DepartmentBars title={t('Thiếu chấm công theo phòng ban')} note={t('Số ca trung bình mỗi người trong kỳ. Tổng số ca ở bảng chi tiết bên dưới.')} rows={perHead((n) => (n === 1 ? t('ca@@một') : t('ca')), (d) => d.missing)} />
     </div>
   );
 }
@@ -193,42 +194,42 @@ function ReportTable({ data }: { data: PeriodReport }) {
     </th>
   );
   // Dòng tổng của một phòng hoặc toàn công ty; cột OT tháng, năm của từng người không cộng gộp.
-  const totalRow = (key: string, label: string, t: Totals, name?: string) => (
+  const totalRow = (key: string, label: string, item: Totals, name?: string) => (
     <tr key={key} className={cn('font-medium', name ? 'bg-muted/60' : 'bg-muted font-semibold')}>
       <th scope="row" colSpan={2} className="bg-muted sticky left-0 z-10 p-2 text-left whitespace-nowrap">
         {name ? (
           <button type="button" className="focus-visible:ring-ring flex min-h-6 cursor-pointer items-center gap-1.5 rounded outline-none focus-visible:ring-2" aria-expanded={open.has(name)} onClick={() => toggle(name)}>
             <ChevronRight aria-hidden className={cn('size-4 flex-none transition-transform duration-150', open.has(name) && 'rotate-90')} />
-            {label} <span className="text-muted-foreground font-normal">{t.people} người</span>
+            {label} <span className="text-muted-foreground font-normal">{t('{people} người', { people: item.people })}</span>
           </button>
         ) : (
           <>
-            {label} <span className="text-muted-foreground font-normal">{t.people} người</span>
+            {label} <span className="text-muted-foreground font-normal">{t('{people} người', { people: item.people })}</span>
           </>
         )}
       </th>
-      <td className={cell}>{workAndShifts(t.standard, t.standardShifts)}</td>
-      <td className={cell}>{workAndShifts(t.actual, t.workedShifts)}</td>
-      <td className={cell}>{count(t.lateCount)}</td>
-      <td className={cell}>{count(t.earlyCount)}</td>
-      <td className={cell}>{count(t.missing)}</td>
-      <td className={cell}>{count(t.absentValue)}</td>
+      <td className={cell}>{workAndShifts(item.standard, item.standardShifts)}</td>
+      <td className={cell}>{workAndShifts(item.actual, item.workedShifts)}</td>
+      <td className={cell}>{count(item.lateCount)}</td>
+      <td className={cell}>{count(item.earlyCount)}</td>
+      <td className={cell}>{count(item.missing)}</td>
+      <td className={cell}>{count(item.absentValue)}</td>
       {data.leaveTypes.map((l) => (
         <td key={l.code} className={cell}>
-          {count(t.leaveByCode[l.code] ?? 0)}
+          {count(item.leaveByCode[l.code] ?? 0)}
         </td>
       ))}
-      <td className={cell}>{count(t.otApproved)}</td>
-      <td className={cell}>{count(t.otActual)}</td>
+      <td className={cell}>{count(item.otApproved)}</td>
+      <td className={cell}>{count(item.otActual)}</td>
       <td className={cell} colSpan={2} />
-      <td className="border-rule border-b p-2 text-right whitespace-nowrap">{t.nearLimit ? `${t.nearLimit} người cần chú ý` : ''}</td>
+      <td className="border-rule border-b p-2 text-right whitespace-nowrap">{item.nearLimit ? t('{nearLimit} người cần chú ý', { nearLimit: item.nearLimit }) : ''}</td>
     </tr>
   );
   return (
     <>
       {data.departments.length > 1 ? (
         <Button variant="outline" size="sm" className="mb-3" onClick={() => setOpen(new Set(allOpen ? [] : data.departments.map((d) => d.name)))}>
-          {allOpen ? 'Thu gọn tất cả' : 'Mở tất cả phòng ban'}
+          {allOpen ? t('Thu gọn tất cả') : t('Mở tất cả phòng ban')}
         </Button>
       ) : null}
       <div className="overflow-x-auto">
@@ -236,21 +237,21 @@ function ReportTable({ data }: { data: PeriodReport }) {
           <thead>
             <tr className="text-muted-foreground text-xs">
               <th scope="col" className="bg-card sticky left-0 z-10 border-b p-2 text-left font-medium">
-                Mã
+                {t('Mã')}
               </th>
-              {head('Họ tên', 'left')}
-              {head('Định mức')}
-              {head('Thực tế')}
-              {head('Muộn')}
-              {head('Sớm')}
-              {head('Thiếu chấm công')}
-              {head('Vắng')}
-              {data.leaveTypes.map((l) => head(l.name))}
-              {head('Làm thêm đã duyệt')}
-              {head('Làm thêm thực tế')}
-              {head(`Làm thêm tháng ${data.month.slice(5)}`)}
-              {head('Làm thêm năm')}
-              {head('Cảnh báo làm thêm giờ')}
+              {head(t('Họ tên'), 'left')}
+              {head(t('Định mức'))}
+              {head(t('Thực tế'))}
+              {head(t('Muộn'))}
+              {head(t('Sớm'))}
+              {head(t('Thiếu chấm công'))}
+              {head(t('Vắng'))}
+              {data.leaveTypes.map((l) => head(t(l.name)))}
+              {head(t('Làm thêm đã duyệt'))}
+              {head(t('Làm thêm thực tế'))}
+              {head(t('Làm thêm tháng {month}', { month: data.month.slice(5) }))}
+              {head(t('Làm thêm năm'))}
+              {head(t('Cảnh báo làm thêm giờ'))}
             </tr>
           </thead>
           <tbody>
@@ -268,10 +269,10 @@ function ReportTable({ data }: { data: PeriodReport }) {
                         </th>
                         <td className="border-rule border-b p-2 whitespace-nowrap">
                           {p.fullName}
-                          {p.workType === 'PART_TIME' ? <span className="text-muted-foreground ml-1.5 text-xs">Bán thời gian</span> : null}
+                          {p.workType === 'PART_TIME' ? <span className="text-muted-foreground ml-1.5 text-xs">{t('Bán thời gian')}</span> : null}
                         </td>
-                        <td className={cell}>{p.workType === 'PART_TIME' ? `${p.standardShifts} ca` : count(p.standard)}</td>
-                        <td className={cell}>{p.workType === 'PART_TIME' ? `${p.workedShifts} ca` : count(p.actual)}</td>
+                        <td className={cell}>{p.workType === 'PART_TIME' ? `${p.standardShifts} ${t('ca')}` : count(p.standard)}</td>
+                        <td className={cell}>{p.workType === 'PART_TIME' ? `${p.workedShifts} ${t('ca')}` : count(p.actual)}</td>
                         <td className={cell}>{count(p.lateCount)}</td>
                         <td className={cell}>{count(p.earlyCount)}</td>
                         <td className={cell}>{count(p.missing)}</td>
@@ -292,7 +293,7 @@ function ReportTable({ data }: { data: PeriodReport }) {
               </Fragment>
             ))}
           </tbody>
-          <tfoot>{totalRow('all', 'Toàn bộ', data.total)}</tfoot>
+          <tfoot>{totalRow('all', t('Toàn bộ'), data.total)}</tfoot>
         </table>
       </div>
     </>
@@ -310,59 +311,59 @@ export function AttendanceReportPage() {
   return (
     <>
       <PageHeader
-        title="Báo cáo chấm công và làm thêm giờ"
-        note={`${fmtDate(range.from)} đến ${fmtDate(range.to)}${running ? ', kỳ đang chạy, công tính đến hết hôm qua' : ''}`}
+        title={t('Báo cáo chấm công và làm thêm giờ')}
+        note={t('{from} đến {to}{x}', { from: fmtDate(range.from), to: fmtDate(range.to), x: running ? t(', kỳ đang chạy, công tính đến hết hôm qua') : '' })}
         actions={
           <Button variant="outline" asChild>
-            <a href={`/api${withQuery('/att/report/period/export', params)}`}>Xuất Excel</a>
+            <a href={`/api${withQuery('/att/report/period/export', params)}`}>{t('Xuất Excel')}</a>
           </Button>
         }
       />
       <FilterBar>
         {select}
-        <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder="Tất cả phòng ban" className="w-full sm:w-60" />
-        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder="Mọi loại hình" className="w-full sm:w-44" />
+        <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} className="w-full sm:w-60" />
+        <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder={t('Mọi loại hình')} className="w-full sm:w-44" />
       </FilterBar>
       <DataBlock query={query} rows={6}>
         {(data) =>
           !data.people.length ? (
-            <EmptyBlock>Không có nhân viên nào trong phạm vi bạn được xem.</EmptyBlock>
+            <EmptyBlock>{t('Không có nhân viên nào trong phạm vi bạn được xem.')}</EmptyBlock>
           ) : (
             <div className="space-y-4">
               <KpiStrip
                 items={[
                   {
-                    label: 'Công thực tế',
+                    label: t('Công thực tế'),
                     value: fmtNumber(data.total.actual),
-                    note: `trên ${fmtNumber(data.total.standard)} công chuẩn${data.total.standardShifts ? `; bán thời gian ${data.total.workedShifts}/${data.total.standardShifts} ca` : ''}`,
+                    note: t('trên {standard} công chuẩn{x}', { standard: fmtNumber(data.total.standard), x: data.total.standardShifts ? t('; bán thời gian {workedShifts}/{standardShifts} ca', { workedShifts: data.total.workedShifts, standardShifts: data.total.standardShifts }) : '' }),
                     icon: UserCheck,
                     tone: 'good',
                   },
                   {
-                    label: 'Đi muộn, về sớm',
+                    label: t('Đi muộn, về sớm'),
                     value: data.total.lateCount + data.total.earlyCount,
-                    note: `${data.total.lateCount} muộn, ${data.total.earlyCount} sớm`,
+                    note: t('{lateCount} muộn, {earlyCount} sớm', { lateCount: data.total.lateCount, earlyCount: data.total.earlyCount }),
                     icon: Clock,
                     tone: 'warn',
                   },
                   {
-                    label: 'Thiếu chấm công',
+                    label: t('Thiếu chấm công'),
                     value: data.total.missing,
-                    note: 'ca, cần xử lý trước khi chốt kỳ',
+                    note: t('ca, cần xử lý trước khi chốt kỳ'),
                     icon: UserX,
                     tone: 'bad',
                   },
                   {
-                    label: 'Giờ làm thêm thực tế',
+                    label: t('Giờ làm thêm thực tế'),
                     value: fmtNumber(data.total.otActual, 1),
-                    note: `${fmtNumber(data.total.otApproved, 1)} giờ đã duyệt`,
+                    note: t('{otApproved} giờ đã duyệt', { otApproved: fmtNumber(data.total.otApproved, 1) }),
                     icon: Timer,
                     tone: 'info',
                   },
                   {
-                    label: 'Gần chạm giới hạn giờ làm thêm',
+                    label: t('Gần chạm giới hạn giờ làm thêm'),
                     value: data.total.nearLimit,
-                    note: `từ ${data.limits.percent}% giới hạn ${data.limits.month} giờ/tháng, ${data.limits.year} giờ/năm`,
+                    note: t('từ {percent}% giới hạn {month} giờ/tháng, {year} giờ/năm', { percent: data.limits.percent, month: data.limits.month, year: data.limits.year }),
                     icon: TriangleAlert,
                     tone: data.total.nearLimit ? 'bad' : 'good',
                   },
@@ -370,7 +371,7 @@ export function AttendanceReportPage() {
               />
               <ReportExplorer
                 id="cham-cong"
-                title="Chấm công và làm thêm giờ"
+                title={t('Chấm công và làm thêm giờ')}
                 facts={data.facts}
                 dimensions={DIMENSIONS}
                 measures={measuresOf(data.leaveTypes)}
@@ -384,11 +385,10 @@ export function AttendanceReportPage() {
                 table={
                   <div className="space-y-4">
                     {data.departments.length > 1 ? <DepartmentCompare departments={data.departments} /> : null}
-                    <Panel title="Chi tiết theo phòng ban và từng người">
+                    <Panel title={t('Chi tiết theo phòng ban và từng người')}>
                       <ReportTable key={data.departments.map((d) => d.name).join()} data={data} />
                       <p className="text-muted-foreground mt-3 text-xs">
-                        Công tính theo ngày cho nhân viên toàn thời gian; bán thời gian tính theo ca có chấm công, ca định mức theo lịch trừ ngày lễ, có giới hạn giờ làm thêm tháng, năm riêng. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. Làm thêm đã duyệt và làm thêm thực tế tính theo giờ trong kỳ; làm thêm giờ
-                        tháng {data.month.slice(5)} và làm thêm năm là giờ làm thêm thực tế cộng dồn đến {fmtDate(data.end)} so với giới hạn trong Cấu hình chung, ô tô màu khi đạt {data.limits.percent}% giới hạn trở lên.
+                        {t('Công tính theo ngày cho nhân viên toàn thời gian; bán thời gian tính theo ca có chấm công, ca định mức theo lịch trừ ngày lễ, có giới hạn giờ làm thêm tháng, năm riêng. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. Làm thêm đã duyệt và làm thêm thực tế tính theo giờ trong kỳ; làm thêm giờ tháng {month} và làm thêm năm là giờ làm thêm thực tế cộng dồn đến {end} so với giới hạn trong Cấu hình chung, ô tô màu khi đạt {percent}% giới hạn trở lên.', { month: data.month.slice(5), end: fmtDate(data.end), percent: data.limits.percent })}
                       </p>
                     </Panel>
                   </div>

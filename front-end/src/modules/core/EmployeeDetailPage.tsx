@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
+import { t } from '@i18n';
 import { FormDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, EmptyBlock, KeyValues, PageHeader, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -85,13 +86,13 @@ function ActionDialogs({ employee, dialog, setDialog, resignation }: { employee:
   const { data: roles } = useFetch<{ id: number; name: string; code: string | null }[]>('/roles');
   const refresh = ['/employees', '/accounts'];
   const close = () => setDialog(null);
-  const update = useAction((values: FormValues) => api.put(`/employees/${employee.id}`, values), { refresh, success: 'Đã lưu hồ sơ.', onDone: close });
-  const transfer = useAction((values: FormValues) => api.post(`/employees/${employee.id}/transfers`, { ...values, changeManager: Boolean(values.managerId) }), { refresh, success: 'Đã ghi nhận điều chuyển.', onDone: close });
-  const changeStatus = useAction((values: FormValues) => api.post(`/employees/${employee.id}/status`, values), { refresh, success: 'Đã đổi trạng thái.', onDone: close });
+  const update = useAction((values: FormValues) => api.put(`/employees/${employee.id}`, values), { refresh, success: t('Đã lưu hồ sơ.'), onDone: close });
+  const transfer = useAction((values: FormValues) => api.post(`/employees/${employee.id}/transfers`, { ...values, changeManager: Boolean(values.managerId) }), { refresh, success: t('Đã ghi nhận điều chuyển.'), onDone: close });
+  const changeStatus = useAction((values: FormValues) => api.post(`/employees/${employee.id}/status`, values), { refresh, success: t('Đã đổi trạng thái.'), onDone: close });
   const [temp, setTemp] = useState<string | null>(null);
   const createAccount = useAction((values: FormValues) => api.post<{ tempPassword?: string }>('/accounts', { employeeId: employee.id, roleIds: (values.roleIds as string[]).map(Number) }), {
     refresh,
-    success: 'Đã tạo tài khoản.',
+    success: t('Đã tạo tài khoản.'),
     onDone: (result: { tempPassword?: string }) => {
       close();
       if (result.tempPassword) setTemp(result.tempPassword);
@@ -100,28 +101,28 @@ function ActionDialogs({ employee, dialog, setDialog, resignation }: { employee:
 
   const profileFields = employeeFields([], [], []).filter((f) => !['departmentId', 'positionId', 'managerId'].includes(f.name));
   const transferFields: Field[] = [
-    { name: 'departmentId', label: 'Phòng ban mới', type: 'select', options: departments },
-    { name: 'positionId', label: 'Chức danh mới', type: 'select', options: positions },
-    { name: 'managerId', label: 'Quản lý mới', type: 'select', options: people },
-    { name: 'effectiveDate', label: 'Ngày hiệu lực', type: 'date', required: true },
-    { name: 'reason', label: 'Lý do', type: 'textarea', required: true },
+    { name: 'departmentId', label: t('Phòng ban mới'), type: 'select', options: departments },
+    { name: 'positionId', label: t('Chức danh mới'), type: 'select', options: positions },
+    { name: 'managerId', label: t('Quản lý mới'), type: 'select', options: people },
+    { name: 'effectiveDate', label: t('Ngày hiệu lực'), type: 'date', required: true },
+    { name: 'reason', label: t('Lý do'), type: 'textarea', required: true },
   ];
   const resignFields: Field[] = [
-    { name: 'date', label: 'Ngày nghỉ việc', type: 'date', required: true },
-    { name: 'reason', label: 'Lý do', type: 'textarea', required: true },
-    { name: 'headReplacementId', label: 'Người thay vai trò Trưởng phòng', type: 'select', options: people, help: 'Bắt buộc nếu nhân viên đang là Trưởng phòng' },
-    { name: 'managerReplacementId', label: 'Người thay vai trò Quản lý trực tiếp', type: 'select', options: people, help: 'Bắt buộc nếu nhân viên đang quản lý người khác' },
+    { name: 'date', label: t('Ngày nghỉ việc'), type: 'date', required: true },
+    { name: 'reason', label: t('Lý do'), type: 'textarea', required: true },
+    { name: 'headReplacementId', label: t('Người thay vai trò Trưởng phòng'), type: 'select', options: people, help: t('Bắt buộc nếu nhân viên đang là Trưởng phòng') },
+    { name: 'managerReplacementId', label: t('Người thay vai trò Quản lý trực tiếp'), type: 'select', options: people, help: t('Bắt buộc nếu nhân viên đang quản lý người khác') },
   ];
 
   return (
     <>
-      <FormDialog open={dialog === 'edit'} onOpenChange={close} title="Sửa hồ sơ" wide fields={profileFields} initial={employee as unknown as FormValues} busy={update.isPending} onSubmit={(v) => update.mutate(v)} />
-      <FormDialog open={dialog === 'transfer'} onOpenChange={close} title="Điều chuyển" description="Ngày hiệu lực trong tương lai sẽ được áp dụng tự động." fields={transferFields} initial={{ effectiveDate: todayText() }} busy={transfer.isPending} onSubmit={(v) => transfer.mutate(v)} />
-      <FormDialog open={dialog === 'suspend'} onOpenChange={close} title="Tạm nghỉ" fields={[{ name: 'from', label: 'Từ ngày', type: 'date', required: true }, { name: 'to', label: 'Đến ngày', type: 'date', required: true }, { name: 'reason', label: 'Lý do', type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'SUSPEND' })} />
-      <FormDialog open={dialog === 'resign'} onOpenChange={close} title="Xác nhận nghỉ việc" description="Tài khoản sẽ bị khóa sau ngày nghỉ việc." fields={resignFields} initial={resignation ? { date: resignation.lastDate, reason: resignation.reason } : undefined} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} submitLabel="Xác nhận nghỉ việc" />
-      <FormDialog open={dialog === 'rehire'} onOpenChange={close} title="Tiếp nhận lại" description="Giữ nguyên mã nhân viên cũ." fields={[{ name: 'reason', label: 'Lý do', type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'REHIRE' })} />
-      <FormDialog open={dialog === 'account'} onOpenChange={close} title="Tạo tài khoản" description={`Tên đăng nhập: ${employee.workEmail}`} fields={[{ name: 'roleIds', label: 'Vai trò', type: 'multi', required: true, options: (roles ?? []).filter((r) => r.code !== 'ADMIN' && r.code !== 'BOARD').map((r) => ({ value: String(r.id), label: r.name })) }]} initial={{ roleIds: (roles ?? []).filter((r) => r.code === 'EMPLOYEE').map((r) => String(r.id)) }} busy={createAccount.isPending} onSubmit={(v) => createAccount.mutate(v)} />
-      <FormDialog open={Boolean(temp)} onOpenChange={() => setTemp(null)} title="Mật khẩu tạm" description="Chưa cấu hình email nên hãy chuyển mật khẩu này cho nhân viên. Mật khẩu chỉ hiện một lần." fields={[]} submitLabel="Đã ghi lại" onSubmit={() => setTemp(null)}>
+      <FormDialog open={dialog === 'edit'} onOpenChange={close} title={t('Sửa hồ sơ')} wide fields={profileFields} initial={employee as unknown as FormValues} busy={update.isPending} onSubmit={(v) => update.mutate(v)} />
+      <FormDialog open={dialog === 'transfer'} onOpenChange={close} title={t('Điều chuyển')} description={t('Ngày hiệu lực trong tương lai sẽ được áp dụng tự động.')} fields={transferFields} initial={{ effectiveDate: todayText() }} busy={transfer.isPending} onSubmit={(v) => transfer.mutate(v)} />
+      <FormDialog open={dialog === 'suspend'} onOpenChange={close} title={t('Tạm nghỉ@@nút')} fields={[{ name: 'from', label: t('Từ ngày'), type: 'date', required: true }, { name: 'to', label: t('Đến ngày'), type: 'date', required: true }, { name: 'reason', label: t('Lý do'), type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'SUSPEND' })} />
+      <FormDialog open={dialog === 'resign'} onOpenChange={close} title={t('Xác nhận nghỉ việc')} description={t('Tài khoản sẽ bị khóa sau ngày nghỉ việc.')} fields={resignFields} initial={resignation ? { date: resignation.lastDate, reason: resignation.reason } : undefined} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} submitLabel={t('Xác nhận nghỉ việc')} />
+      <FormDialog open={dialog === 'rehire'} onOpenChange={close} title={t('Tiếp nhận lại')} description={t('Giữ nguyên mã nhân viên cũ.')} fields={[{ name: 'reason', label: t('Lý do'), type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'REHIRE' })} />
+      <FormDialog open={dialog === 'account'} onOpenChange={close} title={t('Tạo tài khoản')} description={t('Tên đăng nhập: {workEmail}', { workEmail: employee.workEmail })} fields={[{ name: 'roleIds', label: t('Vai trò'), type: 'multi', required: true, options: (roles ?? []).filter((r) => r.code !== 'ADMIN' && r.code !== 'BOARD').map((r) => ({ value: String(r.id), label: r.name })) }]} initial={{ roleIds: (roles ?? []).filter((r) => r.code === 'EMPLOYEE').map((r) => String(r.id)) }} busy={createAccount.isPending} onSubmit={(v) => createAccount.mutate(v)} />
+      <FormDialog open={Boolean(temp)} onOpenChange={() => setTemp(null)} title={t('Mật khẩu tạm')} description={t('Chưa cấu hình email nên hãy chuyển mật khẩu này cho nhân viên. Mật khẩu chỉ hiện một lần.')} fields={[]} submitLabel={t('Đã ghi lại')} onSubmit={() => setTemp(null)}>
         <p className="code rounded bg-muted p-2 text-center text-base">{temp}</p>
       </FormDialog>
     </>
@@ -143,7 +144,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
   const myRequests = useFetch<ProfileRequest[]>(mine && can('core.profile_request', 'create') ? '/profile-requests' : null, { employeeId: id, status: undefined });
   const hasPending = Boolean(myRequests.data?.some((r) => r.status === 'PENDING'));
   const history = useFetch<HistoryRow[]>(can('core.history') ? `/employees/${id}/history` : null);
-  const cancelTransfer = useAction((transferId: number) => api.post(`/transfers/${transferId}/cancel`), { refresh: '/employees', success: 'Đã hủy điều chuyển.' });
+  const cancelTransfer = useAction((transferId: number) => api.post(`/transfers/${transferId}/cancel`), { refresh: '/employees', success: t('Đã hủy điều chuyển.') });
   const manage = can('core.employee', 'update');
   const [params, setParams] = useSearchParams();
   const approvedResignation = useFetch<ApprovedResignation[]>(manage && can('core.resignation') ? '/resignations' : null, { employeeId: id, status: 'APPROVED' });
@@ -156,7 +157,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
   }, [params, manage, approvedResignation.isLoading, setParams]);
   // Ảnh của chính mình thì tự đổi, lưu ngay không qua duyệt; HR đổi được cho mọi người.
   const changesAvatar = manage || mine;
-  const avatar = useAction((file: File) => api.post(manage ? `/employees/${id}/avatar` : '/me/avatar', toFormData({ file })), { refresh: '/employees', success: 'Đã cập nhật ảnh đại diện.' });
+  const avatar = useAction((file: File) => api.post(manage ? `/employees/${id}/avatar` : '/me/avatar', toFormData({ file })), { refresh: '/employees', success: t('Đã cập nhật ảnh đại diện.') });
   // API chỉ trả ngày sinh khi người xem được xem đầy đủ hồ sơ.
   const full = Boolean(query.data && 'birthDate' in query.data);
   // HR, Ban giám đốc xem mọi hồ sơ, còn lại chỉ xem hợp đồng của chính mình; Manager mở hồ sơ nhân viên Team thì không có tab này.
@@ -167,27 +168,27 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
       {(e) => (
         <>
           <PageHeader
-            title={own ? 'Hồ sơ của tôi' : e.fullName}
+            title={own ? t('Hồ sơ của tôi') : e.fullName}
             back={own ? undefined : '/nhan-vien'}
             note={
               <span className="flex flex-wrap items-center gap-2">
                 <span className="code">{e.code}</span> {e.positionName}, {e.departmentName} <EmployeeStatus status={e.status} joinDate={e.joinDate} />
                 {e.employeeType ? <StatusBadge label={EMPLOYEE_TYPES[e.employeeType]} tone={e.employeeType === 'OFFICIAL' ? 'good' : 'warn'} /> : null}
-                {e.profileGaps ? <StatusBadge label={e.profileGaps.length ? 'Hồ sơ chưa hoàn thiện' : 'Hồ sơ đã hoàn thiện'} tone={e.profileGaps.length ? 'warn' : 'good'} /> : null}
+                {e.profileGaps ? <StatusBadge label={e.profileGaps.length ? t('Hồ sơ chưa hoàn thiện') : t('Hồ sơ đã hoàn thiện')} tone={e.profileGaps.length ? 'warn' : 'good'} /> : null}
               </span>
             }
             actions={
               manage ? (
                 <>
-                  {e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('edit')}>Sửa hồ sơ</Button> : null}
-                  {can('core.assignment', 'update') && e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('transfer')}>Điều chuyển</Button> : null}
-                  {e.status === 'ACTIVE' ? <Button variant="outline" size="sm" onClick={() => setDialog('suspend')}>Tạm nghỉ</Button> : null}
-                  {e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('resign')}>Nghỉ việc</Button> : <Button variant="outline" size="sm" onClick={() => setDialog('rehire')}>Tiếp nhận lại</Button>}
-                  {can('core.account', 'create') && !e.account && e.status !== 'RESIGNED' ? <Button size="sm" onClick={() => setDialog('account')}>Tạo tài khoản</Button> : null}
+                  {e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('edit')}>{t('Sửa hồ sơ')}</Button> : null}
+                  {can('core.assignment', 'update') && e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('transfer')}>{t('Điều chuyển')}</Button> : null}
+                  {e.status === 'ACTIVE' ? <Button variant="outline" size="sm" onClick={() => setDialog('suspend')}>{t('Tạm nghỉ@@nút')}</Button> : null}
+                  {e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('resign')}>{t('Nghỉ việc@@nút')}</Button> : <Button variant="outline" size="sm" onClick={() => setDialog('rehire')}>{t('Tiếp nhận lại')}</Button>}
+                  {can('core.account', 'create') && !e.account && e.status !== 'RESIGNED' ? <Button size="sm" onClick={() => setDialog('account')}>{t('Tạo tài khoản')}</Button> : null}
                 </>
               ) : mine && can('core.profile_request', 'create') && e.status !== 'RESIGNED' ? (
-                <Button size="sm" disabled={hasPending} title={hasPending ? 'Bạn đang có một đề nghị chờ HR duyệt' : undefined} onClick={() => setRequesting(true)}>
-                  {hasPending ? 'Đề nghị đang chờ duyệt' : 'Đề nghị cập nhật'}
+                <Button size="sm" disabled={hasPending} title={hasPending ? t('Bạn đang có một đề nghị chờ HR duyệt') : undefined} onClick={() => setRequesting(true)}>
+                  {hasPending ? t('Đề nghị đang chờ duyệt') : t('Đề nghị cập nhật')}
                 </Button>
               ) : null
             }
@@ -195,38 +196,38 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
           {manage && resignation && e.status !== 'RESIGNED' && !e.resignDate ? (
             <div className="tone-info mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3">
               <p>
-                Đơn xin nghỉ việc {resignation.code} đã duyệt: nghỉ từ <b className="num">{fmtDate(resignation.lastDate)}</b>. Lý do: {resignation.reason}
+                {t('Đơn xin nghỉ việc {code} đã duyệt: nghỉ từ', { code: resignation.code })} <b className="num">{fmtDate(resignation.lastDate)}</b>{t('. Lý do: {reason}', { reason: resignation.reason })}
               </p>
-              <Button size="sm" onClick={() => setDialog('resign')}>Xác nhận nghỉ việc</Button>
+              <Button size="sm" onClick={() => setDialog('resign')}>{t('Xác nhận nghỉ việc')}</Button>
             </div>
           ) : null}
           <Tabs defaultValue="profile">
             <TabsList className="max-w-full overflow-x-auto">
-              <TabsTrigger value="profile">Tổng quan</TabsTrigger>
+              <TabsTrigger value="profile">{t('Tổng quan')}</TabsTrigger>
               {full ? (
                 <>
-                  <TabsTrigger value="personal">Cá nhân</TabsTrigger>
-                  <TabsTrigger value="contact">Liên hệ</TabsTrigger>
-                  <TabsTrigger value="education">Học vấn</TabsTrigger>
+                  <TabsTrigger value="personal">{t('Cá nhân')}</TabsTrigger>
+                  <TabsTrigger value="contact">{t('Liên hệ')}</TabsTrigger>
+                  <TabsTrigger value="education">{t('Học vấn')}</TabsTrigger>
                 </>
               ) : null}
-              {seesContracts ? <TabsTrigger value="contracts">Hợp đồng</TabsTrigger> : null}
-              {can('core.history') ? <TabsTrigger value="history">Lịch sử</TabsTrigger> : null}
+              {seesContracts ? <TabsTrigger value="contracts">{t('Hợp đồng@@menu')}</TabsTrigger> : null}
+              {can('core.history') ? <TabsTrigger value="history">{t('Lịch sử')}</TabsTrigger> : null}
             </TabsList>
             <TabsContent value="profile" className="space-y-4">
               {/* Người gửi, HR và người đang đến lượt duyệt thấy đề nghị; người khác nhận danh sách rỗng nên khối này tự ẩn. */}
               {can('core.profile_request') ? <ProfileRequestPanel employeeId={e.id} own={mine} /> : null}
               {e.profileGaps?.length ? (
                 <p className="tone-warn rounded-lg px-4 py-3">
-                  Hồ sơ còn thiếu: {e.profileGaps.join(', ')}.
+                  {t('Hồ sơ còn thiếu: {profileGaps}.', { profileGaps: e.profileGaps.join(', ') })}
                 </p>
               ) : null}
               <Panel
-                title="Công việc"
+                title={t('Công việc')}
                 actions={
                   changesAvatar ? (
                     <label className="text-primary cursor-pointer text-xs font-medium hover:underline">
-                      Đổi ảnh đại diện
+                      {t('Đổi ảnh đại diện')}
                       <input type="file" accept="image/jpeg,image/png" className="sr-only" onChange={(event) => event.target.files?.[0] && avatar.mutate(event.target.files[0])} />
                     </label>
                   ) : null
@@ -237,18 +238,18 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
                   <div className="min-w-0 flex-1">
                     <KeyValues
                       items={[
-                        { label: 'Email công ty', value: e.workEmail },
-                        { label: 'Phòng ban', value: e.departmentName },
-                        { label: 'Chức danh', value: e.positionName },
+                        { label: t('Email công ty'), value: e.workEmail },
+                        { label: t('Phòng ban'), value: e.departmentName },
+                        { label: t('Chức danh'), value: e.positionName },
                         ...(full
                           ? [
-                              { label: 'Quản lý trực tiếp', value: e.managerName },
-                              { label: 'Ngày vào làm', value: fmtDate(e.joinDate) },
-                              { label: 'Ngày chính thức', value: fmtDate(e.officialDate) },
-                              { label: 'Thâm niên', value: fmtSeniority(e.seniority) },
-                              { label: 'Loại hình làm việc', value: e.workType ? WORK_TYPES[e.workType] : null },
-                              { label: 'Hình thức làm việc', value: e.workMode ? WORK_PLACES[e.workMode] : null },
-                              { label: 'Ngày nghỉ việc', value: fmtDate(e.resignDate) },
+                              { label: t('Quản lý trực tiếp'), value: e.managerName },
+                              { label: t('Ngày vào làm'), value: fmtDate(e.joinDate) },
+                              { label: t('Ngày chính thức'), value: fmtDate(e.officialDate) },
+                              { label: t('Thâm niên'), value: fmtSeniority(e.seniority) },
+                              { label: t('Loại hình làm việc'), value: e.workType ? WORK_TYPES[e.workType] : null },
+                              { label: t('Hình thức làm việc'), value: e.workMode ? WORK_PLACES[e.workMode] : null },
+                              { label: t('Ngày nghỉ việc'), value: fmtDate(e.resignDate) },
                             ]
                           : []),
                       ]}
@@ -256,18 +257,18 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
                   </div>
                 </div>
               </Panel>
-              <Panel title="Công tháng này">
+              <Panel title={t('Công tháng này@@nhân viên')}>
                 {can('att.timesheet') ? <Attendance employeeId={e.id} /> : <Dash />}
               </Panel>
               {e.pendingTransfers.length ? (
-                <Panel title="Điều chuyển chờ hiệu lực">
+                <Panel title={t('Điều chuyển chờ hiệu lực')}>
                   <ul className="divide-rule divide-y">
-                    {e.pendingTransfers.map((t) => (
-                      <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+                    {e.pendingTransfers.map((item) => (
+                      <li key={item.id} className="flex items-center justify-between gap-3 py-2">
                         <span>
-                          Từ {fmtDate(t.effectiveDate)}: {[t.departmentName, t.positionName, t.managerName].filter(Boolean).join(', ')}
+                          {t('Từ {effectiveDate}: {Boolean}', { effectiveDate: fmtDate(item.effectiveDate), Boolean: [item.departmentName, item.positionName, item.managerName].filter(Boolean).join(', ') })}
                         </span>
-                        <Button size="sm" variant="outline" onClick={() => cancelTransfer.mutate(t.id)}>Hủy</Button>
+                        <Button size="sm" variant="outline" onClick={() => cancelTransfer.mutate(item.id)}>{t('Hủy')}</Button>
                       </li>
                     ))}
                   </ul>
@@ -278,16 +279,16 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               <Panel>
                 <KeyValues
                   items={[
-                    { label: 'Giới tính', value: e.gender },
-                    { label: 'Ngày sinh', value: fmtDate(e.birthDate) },
-                    { label: 'Nơi sinh', value: e.birthPlace },
-                    { label: 'Quê quán', value: e.hometown },
-                    { label: 'Quốc tịch', value: e.nationality },
-                    { label: 'Dân tộc', value: e.ethnicity },
-                    { label: 'Tình trạng hôn nhân', value: e.maritalStatus ? MARITAL_STATUSES[e.maritalStatus] : null },
-                    { label: 'Số CCCD', value: e.nationalId },
-                    { label: 'Ngày cấp CCCD', value: fmtDate(e.nationalIdDate) },
-                    { label: 'Nơi cấp CCCD', value: e.nationalIdPlace },
+                    { label: t('Giới tính'), value: e.gender },
+                    { label: t('Ngày sinh'), value: fmtDate(e.birthDate) },
+                    { label: t('Nơi sinh'), value: e.birthPlace },
+                    { label: t('Quê quán'), value: e.hometown },
+                    { label: t('Quốc tịch'), value: e.nationality },
+                    { label: t('Dân tộc'), value: e.ethnicity },
+                    { label: t('Tình trạng hôn nhân'), value: e.maritalStatus ? MARITAL_STATUSES[e.maritalStatus] : null },
+                    { label: t('Số CCCD'), value: e.nationalId },
+                    { label: t('Ngày cấp CCCD'), value: fmtDate(e.nationalIdDate) },
+                    { label: t('Nơi cấp CCCD'), value: e.nationalIdPlace },
                   ]}
                 />
               </Panel>
@@ -296,19 +297,19 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               <Panel>
                 <KeyValues
                   items={[
-                    { label: 'Số điện thoại', value: e.phone },
-                    { label: 'Email cá nhân', value: e.personalEmail },
-                    { label: 'Địa chỉ hiện tại', value: e.address },
-                    { label: 'Địa chỉ thường trú', value: e.permanentAddress },
+                    { label: t('Số điện thoại'), value: e.phone },
+                    { label: t('Email cá nhân'), value: e.personalEmail },
+                    { label: t('Địa chỉ hiện tại'), value: e.address },
+                    { label: t('Địa chỉ thường trú'), value: e.permanentAddress },
                   ]}
                 />
               </Panel>
-              <Panel title="Liên hệ khẩn cấp">
+              <Panel title={t('Liên hệ khẩn cấp')}>
                 <KeyValues
                   items={[
-                    { label: 'Họ tên', value: e.emergencyName },
-                    { label: 'Quan hệ', value: e.emergencyRelation },
-                    { label: 'Số điện thoại', value: e.emergencyPhone },
+                    { label: t('Họ tên'), value: e.emergencyName },
+                    { label: t('Quan hệ'), value: e.emergencyRelation },
+                    { label: t('Số điện thoại'), value: e.emergencyPhone },
                   ]}
                 />
               </Panel>
@@ -317,9 +318,9 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               <Panel>
                 <KeyValues
                   items={[
-                    { label: 'Trình độ', value: e.educationLevel ? EDUCATION_LEVELS[e.educationLevel] : null },
-                    { label: 'Chuyên ngành', value: e.major },
-                    { label: 'Trường', value: e.school },
+                    { label: t('Trình độ'), value: e.educationLevel ? EDUCATION_LEVELS[e.educationLevel] : null },
+                    { label: t('Chuyên ngành'), value: e.major },
+                    { label: t('Trường'), value: e.school },
                   ]}
                 />
               </Panel>
@@ -333,12 +334,12 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
                       rows={rows}
                       rowKey={(r) => r.id}
                       columns={[
-                        { header: 'Thời điểm', cell: (r) => <span className="num">{fmtDateTime(r.at)}</span> },
-                        { header: 'Trường', cell: (r) => r.field, primary: true },
-                        { header: 'Cũ', wrap: true, cell: (r) => r.oldValue ?? <Dash /> },
-                        { header: 'Mới', wrap: true, cell: (r) => r.newValue ?? <Dash /> },
-                        { header: 'Hiệu lực', cell: (r) => fmtDate(r.effectiveDate) || <Dash /> },
-                        { header: 'Người sửa', cell: (r) => r.actorName },
+                        { header: t('Thời điểm'), cell: (r) => <span className="num">{fmtDateTime(r.at)}</span> },
+                        { header: t('Trường'), cell: (r) => t(r.field), primary: true },
+                        { header: t('Cũ'), wrap: true, cell: (r) => (r.oldValue ? t(r.oldValue) : <Dash />) },
+                        { header: t('Mới'), wrap: true, cell: (r) => (r.newValue ? t(r.newValue) : <Dash />) },
+                        { header: t('Hiệu lực'), cell: (r) => fmtDate(r.effectiveDate) || <Dash /> },
+                        { header: t('Người sửa'), cell: (r) => r.actorName },
                       ]}
                     />
                   )}
@@ -364,8 +365,8 @@ export function MyProfilePage() {
   if (me?.employeeId) return <EmployeeView id={me.employeeId} own />;
   return (
     <>
-      <PageHeader title="Hồ sơ của tôi" />
-      <EmptyBlock>Tài khoản này không gắn với nhân viên nên không có hồ sơ cá nhân.</EmptyBlock>
+      <PageHeader title={t('Hồ sơ của tôi')} />
+      <EmptyBlock>{t('Tài khoản này không gắn với nhân viên nên không có hồ sơ cá nhân.')}</EmptyBlock>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { t } from '@i18n';
 import { ConfirmDialog, FormDialog, ReasonDialog } from '@/components/data/form';
 import { Dash, EmptyBlock, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -34,7 +35,7 @@ export function OutcomeTag({ outcome }: { outcome: string | null }) {
 export const needsConsiderWarning = (outcome: string | null, to: string) => to === 'OFFER' && outcome === 'CONSIDER';
 
 export function ConsiderDialog({ open, onClose, busy, onConfirm }: { open: boolean; onClose: () => void; busy: boolean; onConfirm: () => void }) {
-  return <ConfirmDialog open={open} onOpenChange={onClose} title="Ứng viên đang ở mức Cân nhắc" description="Vòng phỏng vấn gần nhất có kết quả Cân nhắc, chưa phải Đạt. Bạn vẫn muốn chuyển sang Mời nhận việc?" confirmLabel="Vẫn chuyển" busy={busy} onConfirm={onConfirm} />;
+  return <ConfirmDialog open={open} onOpenChange={onClose} title={t('Ứng viên đang ở mức Cân nhắc')} description={t('Vòng phỏng vấn gần nhất có kết quả Cân nhắc, chưa phải Đạt. Bạn vẫn muốn chuyển sang Mời nhận việc?')} confirmLabel={t('Vẫn chuyển')} busy={busy} onConfirm={onConfirm} />;
 }
 
 // BR-REC-11: chỉ tiến hoặc lùi 1 bước trong Mới → Đã tuyển; Chờ xác nhận phải xác nhận ở hồ sơ, Đã tuyển không lùi.
@@ -55,7 +56,7 @@ export function AiScore({ score, stale, empty }: { score: number | null; stale: 
   return (
     <span className="inline-flex items-center gap-1.5">
       <span className="num">{score}</span>
-      {stale ? <StatusBadge tone="warn" label="Cần đánh giá lại" /> : null}
+      {stale ? <StatusBadge tone="warn" label={t('Cần đánh giá lại')} /> : null}
     </span>
   );
 }
@@ -75,23 +76,23 @@ function CardMenu({ card, onMove, onPending }: { card: BoardCard; onMove: (to: s
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-7 flex-none" aria-label={`Thao tác với ${card.fullName}`} onClick={(e) => e.stopPropagation()}>
+        <Button variant="ghost" size="icon" className="size-7 flex-none" aria-label={t('Thao tác với {fullName}', { fullName: card.fullName })} onClick={(e) => e.stopPropagation()}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-        {next ? <DropdownMenuItem onSelect={() => onMove(next)}>Chuyển sang {stageLabel(next)}</DropdownMenuItem> : null}
-        {prev ? <DropdownMenuItem onSelect={() => onPending({ kind: 'back', id: card.id, to: prev })}>Lùi về {stageLabel(prev)}</DropdownMenuItem> : null}
+        {next ? <DropdownMenuItem onSelect={() => onMove(next)}>{t('Chuyển sang {next}', { next: stageLabel(next) })}</DropdownMenuItem> : null}
+        {prev ? <DropdownMenuItem onSelect={() => onPending({ kind: 'back', id: card.id, to: prev })}>{t('Lùi về {prev}', { prev: stageLabel(prev) })}</DropdownMenuItem> : null}
         {card.stage === 'CONFIRMING' ? (
           <DropdownMenuItem asChild>
-            <Link to={`/tuyen-dung/ho-so/${card.id}`}>Mở hồ sơ để xác nhận</Link>
+            <Link to={`/tuyen-dung/ho-so/${card.id}`}>{t('Mở hồ sơ để xác nhận')}</Link>
           </DropdownMenuItem>
         ) : null}
         {open && card.stage !== 'CONFIRMING' ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => onPending({ kind: 'REJECTED', id: card.id })}>Không trúng tuyển</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onPending({ kind: 'WITHDRAWN', id: card.id })}>Ứng viên rút hồ sơ</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onPending({ kind: 'REJECTED', id: card.id })}>{t('Không trúng tuyển')}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onPending({ kind: 'WITHDRAWN', id: card.id })}>{t('Ứng viên rút hồ sơ')}</DropdownMenuItem>
           </>
         ) : null}
       </DropdownMenuContent>
@@ -111,10 +112,10 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
   const [showEnded, setShowEnded] = useState(false);
   const canConfirm = can('rec.candidate', 'update');
   const { data: settings } = useFetch<{ key: string; value: string[] }[]>(pending?.kind === 'REJECTED' ? '/settings/rec' : null);
-  const rejectReasons = (settings?.find((s) => s.key === 'rec.reject_reasons')?.value ?? []).map((value) => ({ value, label: value }));
+  const rejectReasons = (settings?.find((s) => s.key === 'rec.reject_reasons')?.value ?? []).map((value) => ({ value, label: t(value) }));
   const close = () => setPending(null);
   const move = useAction(({ id, to, reason }: { id: number; to: string; reason?: string }) => api.post(`/rec/applications/${id}/move`, { to, reason }), { refresh: '/rec', onDone: close });
-  const conclude = useAction(({ id, ...body }: { id: number; stage: string; reason: unknown; note?: unknown }) => api.post(`/rec/applications/${id}/conclude`, body), { refresh: '/rec', success: 'Đã kết luận hồ sơ.', onDone: close });
+  const conclude = useAction(({ id, ...body }: { id: number; stage: string; reason: unknown; note?: unknown }) => api.post(`/rec/applications/${id}/conclude`, body), { refresh: '/rec', success: t('Đã kết luận hồ sơ.'), onDone: close });
 
   function drop(event: DragEvent, to: string) {
     event.preventDefault();
@@ -140,7 +141,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
   return (
     <>
       <div className="mb-2 flex items-center justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={() => setSortAi(!sortAi)}>{sortAi ? 'Bỏ sắp xếp' : 'Sắp xếp theo điểm AI'}</Button>
+        <Button variant="ghost" size="sm" onClick={() => setSortAi(!sortAi)}>{sortAi ? t('Bỏ sắp xếp') : t('Sắp xếp theo điểm AI')}</Button>
       </div>
       {!has ? <EmptyBlock>{empty}</EmptyBlock> : null}
       {has && view === 'table' ? (
@@ -149,13 +150,13 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
           rowKey={(r) => r.id}
           onRowClick={(r) => navigate(`/tuyen-dung/ho-so/${r.id}`)}
           columns={[
-            { header: 'Họ tên', cell: (r) => r.fullName, primary: true },
-            ...(showJob ? [{ header: 'Vị trí', cell: (r: BoardCard) => r.jobTitle }] : []),
-            { header: 'Giai đoạn', cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
-            { header: 'Kết quả', cell: (r) => <OutcomeTag outcome={r.outcome} /> },
-            { header: 'Điểm AI', cell: (r) => <AiScore score={r.aiScore} stale={r.aiStale} />, align: 'right' },
-            { header: 'Điểm PV', cell: (r) => r.interviewScore ?? <Dash />, align: 'right' },
-            { header: 'Vào giai đoạn', cell: (r) => <span className="num">{fmtDate(r.stageAt.slice(0, 10))}</span> },
+            { header: t('Họ tên'), cell: (r) => r.fullName, primary: true },
+            ...(showJob ? [{ header: t('Vị trí'), cell: (r: BoardCard) => r.jobTitle }] : []),
+            { header: t('Giai đoạn'), cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
+            { header: t('Kết quả'), cell: (r) => <OutcomeTag outcome={r.outcome} /> },
+            { header: t('Điểm AI'), cell: (r) => <AiScore score={r.aiScore} stale={r.aiStale} />, align: 'right' },
+            { header: t('Điểm PV'), cell: (r) => r.interviewScore ?? <Dash />, align: 'right' },
+            { header: t('Vào giai đoạn'), cell: (r) => <span className="num">{fmtDate(r.stageAt.slice(0, 10))}</span> },
           ]}
           actions={canMove ? menu : undefined}
         />
@@ -178,7 +179,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
                     {stageLabel(stage)} <span className="num text-muted-foreground">{cards.length}</span>
                   </h3>
                   {stage === 'CONFIRMING' && canConfirm ? (
-                    <Button size="sm" className="mb-2 w-full" onClick={() => setConfirming(cards.map((c) => c.id))}>Xác nhận lần lượt</Button>
+                    <Button size="sm" className="mb-2 w-full" onClick={() => setConfirming(cards.map((c) => c.id))}>{t('Xác nhận lần lượt')}</Button>
                   ) : null}
                   <ul className="space-y-1.5">
                     {cards.map((card) => (
@@ -200,14 +201,14 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
                         <div className="text-muted-foreground mt-1.5 flex justify-between gap-2 text-xs">
                           <span className="flex gap-2">
                             <Score label="AI" value={card.aiScore} />
-                            <Score label="PV" value={card.interviewScore} />
+                            <Score label={t('PV')} value={card.interviewScore} />
                           </span>
-                          <span className="num" title={`Vào giai đoạn ngày ${fmtDate(card.stageAt.slice(0, 10))}`}>{daysIn(card)} ngày</span>
+                          <span className="num" title={t('Vào giai đoạn ngày {stageAt}', { stageAt: fmtDate(card.stageAt.slice(0, 10)) })}>{t('{card} ngày', { card: daysIn(card) })}</span>
                         </div>
                         {card.outcome || card.aiStale ? (
                           <div className="mt-1 flex flex-wrap gap-1">
                             <OutcomeTag outcome={card.outcome} />
-                            {card.aiStale ? <StatusBadge tone="warn" label="Cần đánh giá lại" /> : null}
+                            {card.aiStale ? <StatusBadge tone="warn" label={t('Cần đánh giá lại')} /> : null}
                           </div>
                         ) : null}
                       </li>
@@ -219,11 +220,11 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
           </div>
           {ended.length ? (
             <Panel
-              title={`Đã kết thúc (${ended.length})`}
+              title={t('Đã kết thúc ({n})', { n: ended.length })}
               className="mt-3"
               actions={
                 <Button variant="ghost" size="sm" aria-expanded={showEnded} onClick={() => setShowEnded(!showEnded)}>
-                  {showEnded ? 'Thu gọn' : 'Xem'}
+                  {showEnded ? t('Thu gọn') : t('Xem')}
                   <ChevronDown className={cn('transition-transform duration-150', showEnded && 'rotate-180')} />
                 </Button>
               }
@@ -247,16 +248,16 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
       ) : null}
       {confirming ? <ConfirmQueue ids={confirming} onClose={() => setConfirming(null)} /> : null}
       <ConsiderDialog open={pending?.kind === 'consider'} onClose={close} busy={move.isPending} onConfirm={() => pending?.kind === 'consider' && move.mutate({ id: pending.id, to: 'OFFER' })} />
-      <ReasonDialog open={pending?.kind === 'back'} onOpenChange={close} title="Lùi giai đoạn" submitLabel="Lùi" busy={move.isPending} onSubmit={(reason) => pending?.kind === 'back' && move.mutate({ id: pending.id, to: pending.to, reason })} />
+      <ReasonDialog open={pending?.kind === 'back'} onOpenChange={close} title={t('Lùi giai đoạn')} submitLabel={t('Lùi')} busy={move.isPending} onSubmit={(reason) => pending?.kind === 'back' && move.mutate({ id: pending.id, to: pending.to, reason })} />
       <FormDialog
         open={pending?.kind === 'REJECTED'}
         onOpenChange={close}
-        title="Đánh dấu không trúng tuyển"
+        title={t('Đánh dấu không trúng tuyển')}
         busy={conclude.isPending}
-        fields={[{ name: 'reason', label: 'Lý do', type: 'select', required: true, options: rejectReasons }, { name: 'note', label: 'Ghi chú', type: 'textarea' }]}
+        fields={[{ name: 'reason', label: t('Lý do'), type: 'select', required: true, options: rejectReasons }, { name: 'note', label: t('Ghi chú'), type: 'textarea' }]}
         onSubmit={(v) => pending && conclude.mutate({ id: pending.id, stage: 'REJECTED', reason: v.reason, note: v.note })}
       />
-      <ReasonDialog open={pending?.kind === 'WITHDRAWN'} onOpenChange={close} title="Ứng viên rút hồ sơ" busy={conclude.isPending} onSubmit={(reason) => pending && conclude.mutate({ id: pending.id, stage: 'WITHDRAWN', reason })} />
+      <ReasonDialog open={pending?.kind === 'WITHDRAWN'} onOpenChange={close} title={t('Ứng viên rút hồ sơ')} busy={conclude.isPending} onSubmit={(reason) => pending && conclude.mutate({ id: pending.id, stage: 'WITHDRAWN', reason })} />
     </>
   );
 }

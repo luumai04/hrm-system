@@ -1,5 +1,6 @@
 import { ArrowDownToLine, ArrowUpFromLine, CircleCheck, MessageSquareText } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@i18n';
 import { FilterSelect } from '@/components/data/form';
 import { Dash, DataBlock, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable, Pager } from '@/components/data/table';
@@ -44,21 +45,21 @@ export function AssistantLogPage() {
 
   return (
     <>
-      <PageHeader title="Nhật ký trợ lý AI" note="Nội dung hội thoại không hiển thị ở đây." />
+      <PageHeader title={t('Nhật ký trợ lý AI')} note={t('Nội dung hội thoại không hiển thị ở đây.')} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm">
-          Từ
+          {t('Từ')}
           <Input type="date" className="h-8 w-40" value={from} max={to} onChange={(e) => resetPage(setFrom)(e.target.value)} />
         </label>
         <label className="flex items-center gap-2 text-sm">
-          đến
+          {t('đến')}
           <Input type="date" className="h-8 w-40" value={to} min={from} onChange={(e) => resetPage(setTo)(e.target.value)} />
         </label>
         <FilterSelect
           value={status}
           onChange={resetPage(setStatus)}
           options={Object.entries(AGT_CALL_STATUSES).map(([value, s]) => ({ value, label: s.label }))}
-          placeholder="Mọi trạng thái"
+          placeholder={t('Mọi trạng thái')}
           className="w-48"
         />
       </div>
@@ -69,24 +70,24 @@ export function AssistantLogPage() {
             <div className="space-y-4">
               <KpiStrip
                 items={[
-                  { label: 'Câu trả lời của trợ lý', value: data.usage.answers, icon: MessageSquareText },
-                  { label: 'Lượt gọi thành công', value: n('DONE'), note: `${n('DENIED')} lượt bị từ chối vì quyền, ${n('FAILED')} lượt lỗi`, icon: CircleCheck, tone: 'good' },
-                  { label: 'Token đầu vào', value: fmtNumber(data.usage.inputTokens, 0), icon: ArrowUpFromLine, tone: 'none' },
-                  { label: 'Token đầu ra', value: fmtNumber(data.usage.outputTokens, 0), icon: ArrowDownToLine, tone: 'none' },
+                  { label: t('Câu trả lời của trợ lý'), value: data.usage.answers, icon: MessageSquareText },
+                  { label: t('Lượt gọi thành công'), value: n('DONE'), note: t('{n} lượt bị từ chối vì quyền, {n2} lượt lỗi', { n: n('DENIED'), n2: n('FAILED') }), icon: CircleCheck, tone: 'good' },
+                  { label: t('Token đầu vào'), value: fmtNumber(data.usage.inputTokens, 0), icon: ArrowUpFromLine, tone: 'none' },
+                  { label: t('Token đầu ra'), value: fmtNumber(data.usage.outputTokens, 0), icon: ArrowDownToLine, tone: 'none' },
                 ]}
               />
               <Panel>
                 <DataTable
                   rows={data.rows}
                   rowKey={(r) => r.id}
-                  empty="Trợ lý chưa gọi công cụ nào trong khoảng này."
+                  empty={t('Trợ lý chưa gọi công cụ nào trong khoảng này.')}
                   columns={[
-                    { header: 'Thời điểm', cell: (r) => <span className="num">{fmtDateTime(r.createdAt)}</span>, width: '140px' },
-                    { header: 'Người dùng', cell: (r) => r.employeeName ?? r.userEmail, primary: true },
-                    { header: 'Công cụ', cell: (r) => <span className="font-mono text-xs">{r.tool}</span> },
-                    { header: 'Loại', cell: (r) => (r.kind === 'WRITE' ? 'Ghi' : 'Đọc') },
+                    { header: t('Thời điểm'), cell: (r) => <span className="num">{fmtDateTime(r.createdAt)}</span>, width: '140px' },
+                    { header: t('Người dùng'), cell: (r) => r.employeeName ?? r.userEmail, primary: true },
+                    { header: t('Công cụ'), cell: (r) => <span className="font-mono text-xs">{r.tool}</span> },
+                    { header: t('Loại'), cell: (r) => (r.kind === 'WRITE' ? t('Ghi') : t('Đọc')) },
                     {
-                      header: 'Quyền',
+                      header: t('Quyền'),
                       cell: (r) =>
                         r.functionKey ? (
                           <span>
@@ -98,8 +99,8 @@ export function AssistantLogPage() {
                         ),
                       hideOnMobile: true,
                     },
-                    { header: 'Trạng thái', cell: (r) => <StatusBadge tone={AGT_CALL_STATUSES[r.status]?.tone} label={AGT_CALL_STATUSES[r.status]?.label ?? r.status} /> },
-                    { header: 'Kết quả', cell: (r) => (r.resultRef ? <span className="font-mono">{r.resultRef}</span> : r.error ?? <Dash />), wrap: true },
+                    { header: t('Trạng thái'), cell: (r) => <StatusBadge tone={AGT_CALL_STATUSES[r.status]?.tone} label={AGT_CALL_STATUSES[r.status]?.label ?? r.status} /> },
+                    { header: t('Kết quả'), cell: (r) => (r.resultRef ? <span className="font-mono">{r.resultRef}</span> : r.error ?? <Dash />), wrap: true },
                   ]}
                 />
                 <Pager page={page} size={50} total={data.total} onPage={setPage} />

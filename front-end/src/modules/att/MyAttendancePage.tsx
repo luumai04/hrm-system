@@ -1,5 +1,6 @@
 import { CalendarCheck, ChevronLeft, ChevronRight, Clock, UserCheck, UserX } from 'lucide-react';
 import { lazy, Suspense, useMemo, useState } from 'react';
+import { t } from '@i18n';
 import { DataBlock, KpiStrip, PageHeader, Panel } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth';
@@ -12,7 +13,7 @@ import { adjustmentParams, AttendanceStrip, DayDetailDialog, ToneLegend, type Ca
 // Đề xuất điều chỉnh dùng form Tạo đơn từ của loại điều chỉnh, điền sẵn theo ngày đang xem.
 const CreateRequest = lazy(() => import('@/modules/lvo/requests/CreateRequest').then((m) => ({ default: m.CreateRequest })));
 
-const WEEK_HEADERS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const WEEK_HEADERS = [t('T2'), t('T3'), t('T4'), t('T5'), t('T6'), t('T7'), t('CN')];
 
 export function MonthCalendar({ days, onPick }: { days: CalendarDay[]; onPick: (date: string) => void }) {
   const offset = (new Date(`${days[0].date}T00:00:00`).getDay() + 6) % 7;
@@ -27,7 +28,7 @@ export function MonthCalendar({ days, onPick }: { days: CalendarDay[]; onPick: (
           <button key={day.date} type="button" onClick={() => onPick(day.date)} className={cn('flex min-h-20 flex-col rounded p-1.5 text-left text-xs transition-opacity hover:opacity-80', `tone-${day.tone}`, day.future && 'opacity-60')}>
             <span className="num flex justify-between font-medium">
               {Number(day.date.slice(8, 10))}
-              {day.workValue ? <span>{day.workValue}{day.unit === 'SHIFT' ? ' ca' : ''}{day.edited ? '*' : ''}</span> : null}
+              {day.workValue ? <span>{day.workValue}{day.unit === 'SHIFT' ? ` ${t('ca')}` : ''}{day.edited ? '*' : ''}</span> : null}
             </span>
             {day.shifts.length ? (
               day.shifts.map((s) => (
@@ -38,7 +39,7 @@ export function MonthCalendar({ days, onPick }: { days: CalendarDay[]; onPick: (
             ) : (
               <span className="truncate">{day.plannedShifts.join(' ')}</span>
             )}
-            {day.otHours ? <span className="num">Làm thêm giờ {day.otHours}h</span> : null}
+            {day.otHours ? <span className="num">{t('Làm thêm giờ {otHours}h', { otHours: day.otHours })}</span> : null}
           </button>
         ))}
       </div>
@@ -62,12 +63,12 @@ export function MyAttendancePage() {
   return (
     <>
       <PageHeader
-        title="Công của tôi"
+        title={t('Công của tôi')}
         actions={
           <>
-            <Button variant="outline" size="icon" aria-label="Tháng trước" onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
+            <Button variant="outline" size="icon" aria-label={t('Tháng trước')} onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
             <span className="num w-28 text-center font-medium">{fmtMonth(month)}</span>
-            <Button variant="outline" size="icon" aria-label="Tháng sau" onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
+            <Button variant="outline" size="icon" aria-label={t('Tháng sau')} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
           </>
         }
       />
@@ -79,15 +80,15 @@ export function MyAttendancePage() {
               // Bán thời gian tính theo ca có chấm công.
               ...(row.workType === 'PART_TIME'
                 ? [
-                    { label: 'Ca chuẩn', value: row.standardShifts, note: 'bán thời gian', icon: CalendarCheck, tone: 'info' as const },
-                    { label: 'Ca thực tế', value: row.workedShifts, note: 'ca có chấm công', icon: UserCheck, tone: 'good' as const },
+                    { label: t('Ca chuẩn'), value: row.standardShifts, note: t('bán thời gian'), icon: CalendarCheck, tone: 'info' as const },
+                    { label: t('Ca thực tế'), value: row.workedShifts, note: t('ca có chấm công'), icon: UserCheck, tone: 'good' as const },
                   ]
                 : [
-                    { label: 'Công chuẩn', value: row.standard, icon: CalendarCheck, tone: 'info' as const },
-                    { label: 'Công thực tế', value: row.actual, icon: UserCheck, tone: 'good' as const },
+                    { label: t('Công chuẩn'), value: row.standard, icon: CalendarCheck, tone: 'info' as const },
+                    { label: t('Công thực tế'), value: row.actual, icon: UserCheck, tone: 'good' as const },
                   ]),
-              { label: 'Đi muộn', value: row.lateCount, note: 'lần', icon: Clock, tone: 'warn' },
-              { label: 'Thiếu chấm công', value: row.missing, note: 'ca', icon: UserX, tone: 'bad' },
+              { label: t('Đi muộn'), value: row.lateCount, note: row.lateCount === 1 ? t('lần@@một') : t('lần'), icon: Clock, tone: 'warn' },
+              { label: t('Thiếu chấm công'), value: row.missing, note: row.missing === 1 ? t('ca@@một') : t('ca'), icon: UserX, tone: 'bad' },
             ]}
           />
         ) : null}
@@ -109,7 +110,7 @@ export function MyAttendancePage() {
         onClose={() => setPicked(null)}
         actions={(detail) =>
           can('att.adjustment', 'create') && detail.shifts.length ? (
-            <Button className="w-full" variant="outline" onClick={() => setAdjusting(detail)}>Đề xuất điều chỉnh</Button>
+            <Button className="w-full" variant="outline" onClick={() => setAdjusting(detail)}>{t('Đề xuất điều chỉnh')}</Button>
           ) : null
         }
       />
@@ -117,7 +118,7 @@ export function MyAttendancePage() {
         <Suspense fallback={null}>
           <CreateRequest
             open
-            title="Đề xuất điều chỉnh chấm công"
+            title={t('Đề xuất điều chỉnh chấm công')}
             preset={preset}
             onOpenChange={(open) => {
               if (open) return;

@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { t } from '@i18n';
 import { DataBlock, Panel, StatusBadge } from '@/components/data/page';
 import { useAuth } from '@/lib/auth';
 import { fmtDay, fmtNumber, monthRange, shiftDate, todayText, weekdayOf } from '@/lib/format';
@@ -16,7 +17,7 @@ export function MonthPanel({ employeeId }: { employeeId: number }) {
   const { from, to } = monthRange(todayText());
   const query = useCalendar(employeeId, from, to);
   return (
-    <Panel title="Công tháng này" actions={<MoreLink to="/cham-cong/cua-toi" />}>
+    <Panel title={t('Công tháng này')} actions={<MoreLink to="/cham-cong/cua-toi" />}>
       <DataBlock query={query} rows={1}>{(days) => <MonthStrip days={days} />}</DataBlock>
     </Panel>
   );
@@ -39,26 +40,26 @@ export const presentHours = (shifts: Pick<CalendarDay['shifts'][number], 'checkI
 
 // Cùng màu với biểu đồ Tình hình chấm công của quản lý.
 const HOUR_GROUPS = [
-  { label: 'Đúng giờ', color: 'var(--series-1)' },
-  { label: 'Đi muộn, về sớm', color: 'var(--series-3)' },
-  { label: 'Thiếu chấm công', color: 'var(--series-8)' },
+  { label: t('Đúng giờ'), color: 'var(--series-1)' },
+  { label: t('Đi muộn, về sớm'), color: 'var(--series-3)' },
+  { label: t('Thiếu chấm công'), color: 'var(--series-8)' },
 ];
 const colorOf = (day: CalendarDay) => HOUR_GROUPS[day.tone === 'warn' ? 1 : day.tone === 'bad' ? 2 : 0].color;
 
 function hourColumn(day: CalendarDay): DayColumn {
   const hours = presentHours(day.shifts);
-  const text = `${fmtNumber(hours, 1)} giờ có mặt`;
+  const text = t('{hours} giờ có mặt', { hours: fmtNumber(hours, 1) });
   const status = day.tone === 'none' ? '' : toneLabels[day.tone];
   return {
     date: day.date,
     parts: hours ? [{ key: 'hours', color: colorOf(day), value: hours }] : [],
-    summary: hours ? [text, status].filter(Boolean).join(', ') : 'không có giờ có mặt',
+    summary: hours ? [text, status].filter(Boolean).join(', ') : t('không có giờ có mặt'),
     tip: (
       <>
         <p className="num">{text}</p>
         {status ? <p>{status}</p> : null}
         {day.shifts.map((s) => <p key={s.code} className="text-muted-foreground num">{s.code} {s.checkIn ?? '–'}–{s.checkOut ?? '–'}</p>)}
-        {day.otHours ? <p className="text-muted-foreground num">Làm thêm giờ {fmtNumber(day.otHours, 1)} giờ</p> : null}
+        {day.otHours ? <p className="text-muted-foreground num">{t('Làm thêm giờ {otHours} giờ', { otHours: fmtNumber(day.otHours, 1) })}</p> : null}
       </>
     ),
   };
@@ -83,17 +84,17 @@ export function MyMonthPanel({ employeeId }: { employeeId: number }) {
   const row = sheet.data?.find((r) => r.employeeId === employeeId);
   const partTime = row?.workType === 'PART_TIME';
   return (
-    <Panel className="flex flex-col lg:max-h-[46rem] lg:flex-1" title="Công tháng này" actions={<MoreLink to="/cham-cong/cua-toi" />}>
+    <Panel className="flex flex-col lg:max-h-[46rem] lg:flex-1" title={t('Công tháng này')} actions={<MoreLink to="/cham-cong/cua-toi" />}>
       <DataBlock query={query} rows={6}>
         {(all) => {
           const days = all.filter((d) => d.date >= month.from);
           const recent = all.filter((d) => d.date >= firstDay && d.date <= today);
           const peak = Math.max(...recent.map((d) => presentHours(d.shifts)));
           const figures = [
-            { label: partTime ? 'Ca đã làm' : 'Ngày công', value: row ? fmtNumber(partTime ? row.workedShifts : row.actual) : '–', of: row ? fmtNumber(partTime ? row.standardShifts : row.standard) : null },
-            { label: 'Ngày đi muộn, về sớm', value: days.filter((d) => d.tone === 'warn').length },
-            { label: 'Ngày thiếu chấm công', value: days.filter((d) => d.tone === 'bad').length },
-            { label: 'Giờ làm thêm', value: fmtNumber(days.reduce((sum, d) => sum + d.otHours, 0), 1) },
+            { label: partTime ? t('Ca đã làm') : t('Ngày công'), value: row ? fmtNumber(partTime ? row.workedShifts : row.actual) : '–', of: row ? fmtNumber(partTime ? row.standardShifts : row.standard) : null },
+            { label: t('Ngày đi muộn, về sớm'), value: days.filter((d) => d.tone === 'warn').length },
+            { label: t('Ngày thiếu chấm công'), value: days.filter((d) => d.tone === 'bad').length },
+            { label: t('Giờ làm thêm'), value: fmtNumber(days.reduce((sum, d) => sum + d.otHours, 0), 1) },
           ];
           return (
             <>
@@ -112,14 +113,14 @@ export function MyMonthPanel({ employeeId }: { employeeId: number }) {
               {peak ? (
                 <div className="mt-6 flex flex-1 flex-col">
                   <div className="text-muted-foreground mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
-                    <p>Giờ có mặt mỗi ngày, 14 ngày gần nhất</p>
+                    <p>{t('Giờ có mặt mỗi ngày, 14 ngày gần nhất')}</p>
                     <ul className="flex flex-wrap gap-x-3 gap-y-1">
                       {HOUR_GROUPS.map((g) => (
                         <li key={g.label} className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-[3px]" style={{ background: g.color }} />{g.label}</li>
                       ))}
                     </ul>
                   </div>
-                  <DayColumns days={recent.map(hourColumn)} top={[8, 12, 16, 20].find((t) => t >= peak) ?? 24} />
+                  <DayColumns days={recent.map(hourColumn)} top={[8, 12, 16, 20].find((item) => item >= peak) ?? 24} />
                 </div>
               ) : null}
             </>
@@ -137,17 +138,17 @@ export function UpcomingPanel({ employeeId }: { employeeId: number }) {
   const requests = useRequests();
   const away = (date: string) => requests.data?.find((r) => r.employeeId === employeeId && r.status === 'APPROVED' && (r.kind === 'leave' || r.kind === 'onsite') && r.dates.includes(date));
   return (
-    <Panel title="Lịch 7 ngày tới">
+    <Panel title={t('Lịch 7 ngày tới')}>
       <DataBlock query={query} rows={2}>
         {(days) => (
           <ol className="divide-rule -my-2 divide-y">
             {days.map((day) => {
               const request = away(day.date);
-              const off = day.type === 'HOLIDAY' ? 'Lễ' : day.type === 'WORK' || day.type === 'MAKEUP' ? 'Không có ca' : 'Nghỉ';
+              const off = day.type === 'HOLIDAY' ? t('Lễ') : day.type === 'WORK' || day.type === 'MAKEUP' ? t('Không có ca') : t('Nghỉ');
               const isToday = day.date === today;
               return (
                 <li key={day.date} className={cn('flex items-baseline justify-between gap-3 py-2 text-sm', isToday && 'text-primary font-semibold')}>
-                  <span className="flex-none">{isToday ? 'Hôm nay' : weekdayOf(day.date)} <span className="num">{fmtDay(day.date)}</span></span>
+                  <span className="flex-none">{isToday ? t('Hôm nay') : weekdayOf(day.date)} <span className="num">{fmtDay(day.date)}</span></span>
                   <span className={cn('min-w-0 text-right', !day.plannedTime && !request && 'text-muted-foreground')}>
                     {request ? <span className="block truncate font-medium">{request.title}</span> : null}
                     {day.plannedTime ? <span className="num">{day.plannedTime.start}–{day.plannedTime.end}</span> : request ? null : off}
@@ -166,11 +167,11 @@ export function MyRequestsPanel() {
   const { me } = useAuth();
   const query = useRequests();
   return (
-    <Panel title="Đơn của tôi" actions={<MoreLink to="/don-tu?xem=cua-toi" />}>
+    <Panel title={t('Đơn của tôi')} actions={<MoreLink to="/don-tu?xem=cua-toi" />}>
       <DataBlock query={query} rows={3}>
         {(all) => {
           const mine = all.filter((r) => r.employeeId === me?.employeeId).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
-          if (!mine.length) return <p className="text-muted-foreground text-sm">Bạn chưa gửi đơn nào.</p>;
+          if (!mine.length) return <p className="text-muted-foreground text-sm">{t('Bạn chưa gửi đơn nào.')}</p>;
           return (
             <ul className="divide-rule -my-2 divide-y">
               {mine.map((r) => (

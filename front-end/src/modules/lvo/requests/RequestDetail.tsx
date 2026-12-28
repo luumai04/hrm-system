@@ -1,5 +1,6 @@
 import { ArrowLeft, Check, CircleDot, MessageSquareReply, MessageSquareWarning, X } from 'lucide-react';
 import { useState } from 'react';
+import { t } from '@i18n';
 import { ReasonDialog } from '@/components/data/form';
 import { DataBlock, KeyValues, StatusBadge } from '@/components/data/page';
 import { RequestValues } from '@/components/data/request-values';
@@ -37,11 +38,11 @@ export interface ApprovalTrail {
   actions: { id: number; level: number; action: 'APPROVE' | 'REJECT' | 'REQUEST_INFO' | 'SUPPLEMENT' | 'CANCEL'; actorName: string; note: string | null; at: string }[];
 }
 
-const STEP_LABEL = { APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', CURRENT: 'Đang chờ duyệt', WAITING: 'Chưa tới lượt' };
+const STEP_LABEL = { APPROVED: t('Đã duyệt'), REJECTED: t('Từ chối'), CURRENT: t('Đang chờ duyệt'), WAITING: t('Chưa tới lượt') };
 const STEP_TONE = { APPROVED: 'tone-good', REJECTED: 'tone-bad', CURRENT: 'tone-info', WAITING: 'tone-none' };
-const APPROVER_STATUS = { APPROVED: 'Đã duyệt', REJECTED: 'Từ chối', SKIPPED: 'Không cần duyệt', CURRENT: 'Đang chờ', WAITING: 'Chưa tới lượt' };
+const APPROVER_STATUS = { APPROVED: t('Đã duyệt'), REJECTED: t('Từ chối'), SKIPPED: t('Không cần duyệt'), CURRENT: t('Đang chờ'), WAITING: t('Chưa tới lượt') };
 const APPROVER_TONE = { APPROVED: 'good', REJECTED: 'bad', SKIPPED: 'none', CURRENT: 'info', WAITING: 'none' } as const;
-const ACTION_LABEL = { APPROVE: 'Duyệt', REJECT: 'Từ chối', REQUEST_INFO: 'Yêu cầu bổ sung', SUPPLEMENT: 'Bổ sung thông tin', CANCEL: 'Hủy đơn' };
+const ACTION_LABEL = { APPROVE: t('Duyệt'), REJECT: t('Từ chối'), REQUEST_INFO: t('Yêu cầu bổ sung'), SUPPLEMENT: t('Bổ sung thông tin'), CANCEL: t('Hủy đơn') };
 
 export const useTrail = (item: RequestItem | null) => useFetch<ApprovalTrail>(item ? `${item.path}/approval` : null);
 
@@ -56,78 +57,78 @@ export function RequestPane({ item, onBack, onDecided }: { item: RequestItem; on
   const refresh = ['/lvo', '/att', '/home', '/resignations', '/proposals', '/hr-services', '/profile-requests', '/employees'];
   const close = { refresh, onDone: () => setMode(null) };
   const decided = { refresh, onDone: () => { setMode(null); onDecided(); } };
-  const approve = useAction(() => api.post(`${path}/approve`), { ...decided, success: 'Đã duyệt đơn.' });
-  const reject = useAction((reason: string) => api.post(`${path}/reject`, { reason }), { ...decided, success: 'Đã từ chối đơn.' });
-  const requestInfo = useAction((note: string) => api.post(`${path}/request-info`, { note }), { ...decided, success: 'Đã gửi yêu cầu bổ sung cho người gửi.' });
-  const supplement = useAction((note: string) => api.post(`${path}/supplement`, { note }), { ...close, success: 'Đã gửi thông tin bổ sung.' });
-  const cancel = useAction((reason?: string) => api.post(`${path}/cancel`, reason ? { reason } : {}), { ...close, success: 'Đã hủy đơn.' });
-  const t = trail.data;
+  const approve = useAction(() => api.post(`${path}/approve`), { ...decided, success: t('Đã duyệt đơn.') });
+  const reject = useAction((reason: string) => api.post(`${path}/reject`, { reason }), { ...decided, success: t('Đã từ chối đơn.') });
+  const requestInfo = useAction((note: string) => api.post(`${path}/request-info`, { note }), { ...decided, success: t('Đã gửi yêu cầu bổ sung cho người gửi.') });
+  const supplement = useAction((note: string) => api.post(`${path}/supplement`, { note }), { ...close, success: t('Đã gửi thông tin bổ sung.') });
+  const cancel = useAction((reason?: string) => api.post(`${path}/cancel`, reason ? { reason } : {}), { ...close, success: t('Đã hủy đơn.') });
+  const approval = trail.data;
   // Chính sách hủy của từng loại gốc nằm ở back-end (người tạo, hạn hủy, HR).
-  const cancellable = Boolean(t?.canCancel);
-  const showImpact = item.status === 'PENDING' && Boolean(t?.canDecide || actsAsHr);
+  const cancellable = Boolean(approval?.canCancel);
+  const showImpact = item.status === 'PENDING' && Boolean(approval?.canDecide || actsAsHr);
 
   return (
     <Detail item={item} showImpact={showImpact} actsAsHr={actsAsHr}>
       {(parts) => (
     <article className="bg-card flex min-h-0 flex-col rounded-xl border shadow-xs">
       <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 rounded-t-xl border-b bg-[var(--card)] px-4 py-3">
-        <Button variant="ghost" size="icon" aria-label="Quay lại danh sách" className="lg:hidden" onClick={onBack}><ArrowLeft /></Button>
+        <Button variant="ghost" size="icon" aria-label={t('Quay lại danh sách')} className="lg:hidden" onClick={onBack}><ArrowLeft /></Button>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base">{item.title}</h2>
           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
             <span className="code text-muted-foreground">{item.code}</span>
             <StatusBadge code={item.status} />
-            {t?.needsInfo ? <StatusBadge label="Chờ bổ sung" tone="warn" /> : null}
-            {t && t.levels > 1 && item.status === 'PENDING' ? <span className="text-muted-foreground">Cấp {t.level}/{t.levels}</span> : null}
+            {approval?.needsInfo ? <StatusBadge label={t('Chờ bổ sung')} tone="warn" /> : null}
+            {approval && approval.levels > 1 && item.status === 'PENDING' ? <span className="text-muted-foreground">{t('Cấp {level}/{levels}', { level: approval.level, levels: approval.levels })}</span> : null}
           </div>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
-          {t?.canDecide ? (
+          {approval?.canDecide ? (
             <>
-              <Button disabled={approve.isPending} onClick={() => approve.mutate()}><Check />Duyệt</Button>
-              <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setMode('reject')}><X />Từ chối</Button>
-              <Button variant="outline" onClick={() => setMode('info')}><MessageSquareWarning />Yêu cầu bổ sung</Button>
+              <Button disabled={approve.isPending} onClick={() => approve.mutate()}><Check />{t('Duyệt')}</Button>
+              <Button variant="outline" className="text-destructive hover:text-destructive" onClick={() => setMode('reject')}><X />{t('Từ chối')}</Button>
+              <Button variant="outline" onClick={() => setMode('info')}><MessageSquareWarning />{t('Yêu cầu bổ sung')}</Button>
             </>
           ) : null}
           {parts.actions}
-          {t?.canSupplement ? <Button onClick={() => setMode('supplement')}><MessageSquareReply />Bổ sung thông tin</Button> : null}
-          {cancellable ? <Button variant="ghost" onClick={() => (parts.cancelNeedsReason ? setMode('cancel') : cancel.mutate(undefined))}>Hủy đơn</Button> : null}
+          {approval?.canSupplement ? <Button onClick={() => setMode('supplement')}><MessageSquareReply />{t('Bổ sung thông tin')}</Button> : null}
+          {cancellable ? <Button variant="ghost" onClick={() => (parts.cancelNeedsReason ? setMode('cancel') : cancel.mutate(undefined))}>{t('Hủy đơn')}</Button> : null}
         </div>
       </header>
 
       <div className="space-y-4 p-4">
-        {t?.needsInfo ? (
+        {approval?.needsInfo ? (
           <p className="tone-warn rounded-lg px-3 py-2 text-sm">
-            Người duyệt yêu cầu bổ sung: {t.actions.filter((a) => a.action === 'REQUEST_INFO').at(-1)?.note}
+            {t('Người duyệt yêu cầu bổ sung: {note}', { note: approval.actions.filter((a) => a.action === 'REQUEST_INFO').at(-1)?.note })}
           </p>
         ) : null}
         <KeyValues
           items={[
-            { label: 'Người gửi', value: item.employeeName },
-            { label: 'Ngày gửi', value: fmtDateTime(item.createdAt) },
-            { label: parts.whenLabel ?? 'Thời gian đề xuất', value: item.when },
-            { label: 'Nhóm đơn', value: item.group },
+            { label: t('Người gửi'), value: item.employeeName },
+            { label: t('Ngày gửi'), value: fmtDateTime(item.createdAt) },
+            { label: parts.whenLabel ?? t('Thời gian đề xuất'), value: item.when },
+            { label: t('Nhóm đơn'), value: item.group },
           ]}
         />
         {parts.before}
         {item.reason ? (
-          <Section title={parts.reasonLabel ?? 'Lý do'}>
+          <Section title={parts.reasonLabel ?? t('Lý do')}>
             <p className="whitespace-pre-line">{item.reason}</p>
           </Section>
         ) : null}
-        {t?.fields.length ? (
-          <Section title="Thông tin trong đơn">
-            <RequestValues values={t.fields} />
+        {approval?.fields.length ? (
+          <Section title={t('Thông tin trong đơn')}>
+            <RequestValues values={approval.fields} />
           </Section>
         ) : null}
         {item.decisionReason ? (
-          <Section title="Phản hồi của người duyệt">
+          <Section title={t('Phản hồi của người duyệt')}>
             <p>{item.decisionReason}</p>
           </Section>
         ) : null}
         {parts.after}
 
-        <Section title="Quy trình duyệt">
+        <Section title={t('Quy trình duyệt')}>
           <DataBlock query={trail} rows={2}>
             {(data) => (
               <ol className="space-y-3">
@@ -138,7 +139,7 @@ export function RequestPane({ item, onBack, onDecided }: { item: RequestItem; on
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">Cấp {s.level}{s.approvers.length > 1 ? '' : `: ${s.approverName}`}</span>
+                        <span className="font-medium">{t('Cấp {level}', { level: s.level })}{s.approvers.length > 1 ? '' : `: ${s.approverName}`}</span>
                         {s.approvers.length > 1 || !s.approverName.includes(s.kindLabel) ? <span className="text-muted-foreground text-xs">{s.approvers.length > 1 ? s.modeLabel : s.kindLabel}</span> : null}
                         <StatusBadge label={STEP_LABEL[s.status]} tone={s.status === 'APPROVED' ? 'good' : s.status === 'REJECTED' ? 'bad' : s.status === 'CURRENT' ? 'info' : 'none'} />
                       </div>
@@ -163,12 +164,12 @@ export function RequestPane({ item, onBack, onDecided }: { item: RequestItem; on
           </DataBlock>
         </Section>
 
-        {t?.actions.length || parts.history?.length ? (
-          <Section title="Lịch sử xử lý">
+        {approval?.actions.length || parts.history?.length ? (
+          <Section title={t('Lịch sử xử lý')}>
             <ol className="border-border space-y-2 border-l pl-3">
               {[
                 ...(parts.history ?? []),
-                ...(t?.actions.filter((a) => !parts.history || a.action === 'REQUEST_INFO' || a.action === 'SUPPLEMENT' || (t.levels > 1 && a.action === 'APPROVE')).map((a) => ({ key: `a${a.id}`, at: a.at, text: `${ACTION_LABEL[a.action]}${a.action === 'APPROVE' && t.levels > 1 ? ` cấp ${a.level + 1}` : ''}, ${a.actorName}`, note: a.note })) ?? []),
+                ...(approval?.actions.filter((a) => !parts.history || a.action === 'REQUEST_INFO' || a.action === 'SUPPLEMENT' || (approval.levels > 1 && a.action === 'APPROVE')).map((a) => ({ key: `a${a.id}`, at: a.at, text: `${ACTION_LABEL[a.action]}${a.action === 'APPROVE' && approval.levels > 1 ? t(' cấp {level}', { level: a.level + 1 }) : ''}, ${a.actorName}`, note: a.note })) ?? []),
               ]
                 .sort((a, b) => a.at.localeCompare(b.at))
                 .map((h) => (
@@ -183,10 +184,10 @@ export function RequestPane({ item, onBack, onDecided }: { item: RequestItem; on
         ) : null}
       </div>
 
-      <ReasonDialog open={mode === 'reject'} onOpenChange={() => setMode(null)} title="Từ chối đơn" submitLabel="Từ chối" busy={reject.isPending} onSubmit={(v) => reject.mutate(v)} />
-      <ReasonDialog open={mode === 'info'} onOpenChange={() => setMode(null)} title="Yêu cầu bổ sung" label="Nội dung cần người gửi bổ sung" submitLabel="Gửi yêu cầu" busy={requestInfo.isPending} onSubmit={(v) => requestInfo.mutate(v)} />
-      <ReasonDialog open={mode === 'supplement'} onOpenChange={() => setMode(null)} title="Bổ sung thông tin" label="Nội dung bổ sung" submitLabel="Gửi" busy={supplement.isPending} onSubmit={(v) => supplement.mutate(v)} />
-      <ReasonDialog open={mode === 'cancel'} onOpenChange={() => setMode(null)} title="Hủy đơn" submitLabel="Hủy đơn" busy={cancel.isPending} onSubmit={(v) => cancel.mutate(v)} />
+      <ReasonDialog open={mode === 'reject'} onOpenChange={() => setMode(null)} title={t('Từ chối đơn')} submitLabel={t('Từ chối')} busy={reject.isPending} onSubmit={(v) => reject.mutate(v)} />
+      <ReasonDialog open={mode === 'info'} onOpenChange={() => setMode(null)} title={t('Yêu cầu bổ sung')} label={t('Nội dung cần người gửi bổ sung')} submitLabel={t('Gửi yêu cầu')} busy={requestInfo.isPending} onSubmit={(v) => requestInfo.mutate(v)} />
+      <ReasonDialog open={mode === 'supplement'} onOpenChange={() => setMode(null)} title={t('Bổ sung thông tin')} label={t('Nội dung bổ sung')} submitLabel={t('Gửi')} busy={supplement.isPending} onSubmit={(v) => supplement.mutate(v)} />
+      <ReasonDialog open={mode === 'cancel'} onOpenChange={() => setMode(null)} title={t('Hủy đơn')} submitLabel={t('Hủy đơn')} busy={cancel.isPending} onSubmit={(v) => cancel.mutate(v)} />
     </article>
       )}
     </Detail>

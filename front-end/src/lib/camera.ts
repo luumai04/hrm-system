@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '@i18n';
 
 const ERRORS: Record<string, string> = {
-  NotAllowedError: 'Hãy cho phép trình duyệt dùng camera rồi thử lại.',
-  NotFoundError: 'Thiết bị này không có camera.',
-  NotReadableError: 'Camera đang được ứng dụng khác dùng. Hãy tắt ứng dụng đó rồi thử lại.',
+  NotAllowedError: t('Hãy cho phép trình duyệt dùng camera rồi thử lại.'),
+  NotFoundError: t('Thiết bị này không có camera.'),
+  NotReadableError: t('Camera đang được ứng dụng khác dùng. Hãy tắt ứng dụng đó rồi thử lại.'),
 };
 
 const MAX_WIDTH = 720;
@@ -19,7 +20,7 @@ export function useCamera(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     if (!window.isSecureContext || !navigator.mediaDevices) {
-      setError('Trang cần mở bằng HTTPS mới dùng được camera. Hãy báo quản trị hệ thống.');
+      setError(t('Trang cần mở bằng HTTPS mới dùng được camera. Hãy báo quản trị hệ thống.'));
       return;
     }
     let stream: MediaStream | undefined;
@@ -33,7 +34,7 @@ export function useCamera(enabled: boolean) {
         video.onloadeddata = () => setReady(true);
         video.srcObject = media;
       },
-      (failure: DOMException) => setError(ERRORS[failure.name] ?? 'Không mở được camera. Hãy thử lại.'),
+      (failure: DOMException) => setError(ERRORS[failure.name] ?? t('Không mở được camera. Hãy thử lại.')),
     );
     return () => {
       left = true;
@@ -55,7 +56,7 @@ export function useCamera(enabled: boolean) {
       canvas.width = Math.round(video.videoWidth * scale);
       canvas.height = Math.round(video.videoHeight * scale);
       canvas.getContext('2d')!.drawImage(video, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Không chụp được ảnh. Hãy thử lại.'))), 'image/jpeg', 0.8);
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(t('Không chụp được ảnh. Hãy thử lại.')))), 'image/jpeg', 0.8);
     });
 
   return { videoRef, ready, error, retry, capture };

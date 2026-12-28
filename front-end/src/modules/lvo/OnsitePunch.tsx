@@ -2,6 +2,7 @@ import { LocateFixed, MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { t } from '@i18n';
 import { DataBlock, EmptyBlock, Panel, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
@@ -58,7 +59,7 @@ export default function OnsitePunch() {
 
   return (
     <>
-      {query.data?.shifts.length ? <p className="text-muted-foreground mb-3">Ca hôm nay: {query.data.shifts.map((s) => `${s.startTime}–${s.endTime}`).join(', ')}</p> : null}
+      {query.data?.shifts.length ? <p className="text-muted-foreground mb-3">{t('Ca hôm nay: {shifts}', { shifts: query.data.shifts.map((s) => `${s.startTime}–${s.endTime}`).join(', ') })}</p> : null}
       <DataBlock query={query} rows={4}>
         {(data) =>
           data.trips.length ? (
@@ -73,27 +74,27 @@ export default function OnsitePunch() {
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       {distance !== null ? (
                         <span className="num">
-                          Cách địa điểm {distance} m, cho phép {location.radius} m <StatusBadge tone={inside ? 'good' : 'bad'} label={inside ? 'Trong vùng' : 'Ngoài vùng'} />
+                          {t('Cách địa điểm {distance} m, cho phép {radius} m', { distance, radius: location.radius })} <StatusBadge tone={inside ? 'good' : 'bad'} label={inside ? t('Trong vùng') : t('Ngoài vùng')} />
                         </span>
                       ) : (
-                        <span className="text-muted-foreground">{locationError ?? 'Đang lấy vị trí của bạn.'}</span>
+                        <span className="text-muted-foreground">{locationError ?? t('Đang lấy vị trí của bạn.')}</span>
                       )}
-                      <Button variant="ghost" size="sm" onClick={() => locate().catch(() => undefined)}><LocateFixed />Lấy lại vị trí</Button>
+                      <Button variant="ghost" size="sm" onClick={() => locate().catch(() => undefined)}><LocateFixed />{t('Lấy lại vị trí')}</Button>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      <Button size="lg" className="h-12" disabled={check.isPending} onClick={() => check.mutate({ onsiteId: onsite.id, type: 'IN' })}>Chấm vào</Button>
-                      <Button size="lg" variant="outline" className="h-12" disabled={check.isPending} onClick={() => check.mutate({ onsiteId: onsite.id, type: 'OUT' })}>Chấm ra</Button>
+                      <Button size="lg" className="h-12" disabled={check.isPending} onClick={() => check.mutate({ onsiteId: onsite.id, type: 'IN' })}>{t('Chấm vào')}</Button>
+                      <Button size="lg" variant="outline" className="h-12" disabled={check.isPending} onClick={() => check.mutate({ onsiteId: onsite.id, type: 'OUT' })}>{t('Chấm ra')}</Button>
                     </div>
                   </Panel>
                 );
               })}
               {data.evidence.length ? (
-                <Panel title="Lượt chấm hôm nay">
+                <Panel title={t('Lượt chấm hôm nay')}>
                   <ul className="divide-rule divide-y">
                     {data.evidence.map((e) => (
                       <li key={e.id} className="flex items-center justify-between gap-3 py-2">
-                        <span className="num">{fmtTime(e.at)} {e.type === 'IN' ? 'Giờ vào' : 'Giờ ra'}</span>
-                        <StatusBadge tone={e.valid ? 'good' : 'bad'} label={e.valid ? 'Hợp lệ' : 'Không hợp lệ'} />
+                        <span className="num">{fmtTime(e.at)} {e.type === 'IN' ? t('Giờ vào') : t('Giờ ra')}</span>
+                        <StatusBadge tone={e.valid ? 'good' : 'bad'} label={e.valid ? t('Hợp lệ') : t('Không hợp lệ')} />
                       </li>
                     ))}
                   </ul>
@@ -102,8 +103,8 @@ export default function OnsitePunch() {
             </div>
           ) : (
             <EmptyBlock icon={MapPin}>
-              <p>Bạn chưa có đơn công tác được duyệt hôm nay.</p>
-              {can('lvo.onsite', 'create') ? <Button asChild className="mt-3"><Link to="/onsite?tao=moi">Tạo đơn công tác</Link></Button> : null}
+              <p>{t('Bạn chưa có đơn công tác được duyệt hôm nay.')}</p>
+              {can('lvo.onsite', 'create') ? <Button asChild className="mt-3"><Link to="/onsite?tao=moi">{t('Tạo đơn công tác')}</Link></Button> : null}
             </EmptyBlock>
           )
         }

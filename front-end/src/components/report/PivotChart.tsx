@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '@i18n';
 import { fmtNumber } from '@/lib/format';
 import { nameOf } from './PivotTable';
 import type { Agg, Dimension, Measure, PivotResult } from './pivot';
@@ -101,7 +102,7 @@ export function PivotChart<F>({ result, rowDim, colDim, measure, agg, kind, colo
     seriesKeys = seriesKeys.filter((k) => top.has(k));
   }
   const series: Series[] = colDim
-    ? [...seriesKeys.map((k, i) => ({ key: k, name: nameOf(colDim, k), color: colorOf?.(k) ?? `var(--series-${i + 1})`, keys: [k] })), ...(others.length ? [{ key: '__other', name: `Khác (${others.length})`, color: OTHER_COLOR, keys: others }] : [])]
+    ? [...seriesKeys.map((k, i) => ({ key: k, name: nameOf(colDim, k), color: colorOf?.(k) ?? `var(--series-${i + 1})`, keys: [k] })), ...(others.length ? [{ key: '__other', name: t('Khác ({n})', { n: others.length }), color: OTHER_COLOR, keys: others }] : [])]
     : [{ key: '__all', name: measure.label, color: 'var(--series-1)', keys: [] }];
 
   // Danh mục trên trục: thời gian theo thứ tự; chiều khác xếp giảm dần và giữ 20 mục đầu.
@@ -120,7 +121,7 @@ export function PivotChart<F>({ result, rowDim, colDim, measure, agg, kind, colo
   const top = niceMax(peak);
   const unit = measure.unit;
 
-  if (!categories.length) return <p className="text-muted-foreground py-8 text-center text-sm">Không có dữ liệu để vẽ.</p>;
+  if (!categories.length) return <p className="text-muted-foreground py-8 text-center text-sm">{t('Không có dữ liệu để vẽ.')}</p>;
 
   // --- Thanh ngang cho chiều không phải thời gian ---
   if (!rowDim.time) {
@@ -161,8 +162,8 @@ export function PivotChart<F>({ result, rowDim, colDim, measure, agg, kind, colo
         </ul>
         <figcaption className="text-muted-foreground text-xs">
           {measure.label}
-          {unit ? ` (${unit})` : ''}, xếp từ lớn đến nhỏ.
-          {clipped ? ` Hiện ${MAX_BARS} mục đầu, còn ${clipped} mục; xem đủ ở chế độ Pivot.` : ''}
+          {unit ? ` (${unit})` : ''}{t(', xếp từ lớn đến nhỏ.')}
+          {clipped ? t(' Hiện {MAX_BARS} mục đầu, còn {clipped} mục; xem đủ ở chế độ Pivot.', { MAX_BARS, clipped }) : ''}
         </figcaption>
       </figure>
     );
@@ -185,12 +186,12 @@ export function PivotChart<F>({ result, rowDim, colDim, measure, agg, kind, colo
       <Legend series={series} split={Boolean(colDim)} />
       <div ref={ref} className="relative w-full">
         {width ? (
-          <svg width={width} height={height} role="img" aria-label={`${measure.label} theo ${rowDim.label.toLowerCase()}`}>
-            {ticks.map((t) => (
-              <g key={t}>
-                <line x1={margin.left} x2={width - margin.right} y1={y(t)} y2={y(t)} stroke="var(--rule)" />
-                <text x={margin.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[11px]">
-                  {fmtNumber(t, 1)}
+          <svg width={width} height={height} role="img" aria-label={t('{measure} theo {dimension}', { measure: measure.label, dimension: rowDim.label.toLowerCase() })}>
+            {ticks.map((item) => (
+              <g key={item}>
+                <line x1={margin.left} x2={width - margin.right} y1={y(item)} y2={y(item)} stroke="var(--rule)" />
+                <text x={margin.left - 6} y={y(item)} dy="0.32em" textAnchor="end" className="fill-muted-foreground text-[11px]">
+                  {fmtNumber(item, 1)}
                 </text>
               </g>
             ))}
@@ -267,7 +268,7 @@ export function PivotChart<F>({ result, rowDim, colDim, measure, agg, kind, colo
       </div>
       <figcaption className="text-muted-foreground text-xs">
         {measure.label}
-        {unit ? ` (${unit})` : ''} theo {rowDim.label.toLowerCase()}. Rê chuột hoặc dùng phím Tab để xem từng số.
+        {unit ? ` (${unit})` : ''} {t('theo {label}. Rê chuột hoặc dùng phím Tab để xem từng số.', { label: rowDim.label.toLowerCase() })}
       </figcaption>
     </figure>
   );

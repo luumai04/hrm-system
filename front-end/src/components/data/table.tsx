@@ -1,5 +1,6 @@
 import { MoreHorizontal } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
+import { t } from '@i18n';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { Button } from '../ui/button';
@@ -47,7 +48,7 @@ function GroupTitle({ label, count }: { label: string; count: number }) {
   );
 }
 
-export function DataTable<T>({ rows, columns, rowKey, empty = 'Chưa có dữ liệu.', onRowClick, actions, groupBy }: Props<T>) {
+export function DataTable<T>({ rows, columns, rowKey, empty = t('Chưa có dữ liệu.'), onRowClick, actions, groupBy }: Props<T>) {
   if (!rows.length) return <EmptyBlock>{empty}</EmptyBlock>;
   const primary = columns.find((c) => c.primary) ?? columns[0];
   const secondary = columns.filter((c) => c !== primary && !c.hideOnMobile);
@@ -131,14 +132,14 @@ export function Pager({ page, size, total, onPage }: { page: number; size: numbe
   return (
     <div className="text-muted-foreground mt-3 flex items-center justify-between">
       <span className="num">
-        {(page - 1) * size + 1}–{end} trên {total}
+        {t('{page}–{end} trên {total}', { page: (page - 1) * size + 1, end, total })}
       </span>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-          Trước
+          {t('Trước')}
         </Button>
         <Button variant="outline" size="sm" disabled={end >= total} onClick={() => onPage(page + 1)}>
-          Sau
+          {t('Sau')}
         </Button>
       </div>
     </div>
@@ -161,7 +162,7 @@ export function RowActions({ label, items }: { label: string; items: (RowAction 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="icon" variant="ghost" className="size-8" aria-label={`Thao tác với ${label}`}>
+        <Button size="icon" variant="ghost" className="size-8" aria-label={t('Thao tác với {label}', { label })}>
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>

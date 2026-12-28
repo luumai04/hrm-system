@@ -1,6 +1,7 @@
 import { MapPin, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { t } from '@i18n';
 import { FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
@@ -39,26 +40,26 @@ function TrackingDialog({ id, onClose }: { id: number | null; onClose: () => voi
     <Dialog open={Boolean(id)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Theo dõi tham gia</DialogTitle>
-          <DialogDescription>Dựa trên các lượt GPS hợp lệ.</DialogDescription>
+          <DialogTitle>{t('Theo dõi tham gia')}</DialogTitle>
+          <DialogDescription>{t('Dựa trên các lượt GPS hợp lệ.')}</DialogDescription>
         </DialogHeader>
         <DataBlock query={query}>
           {(data) => (
             <DataTable
               rows={data.rows}
               rowKey={(r) => `${r.employeeId}-${r.date}`}
-              empty="Chưa đến ngày đi công tác."
+              empty={t('Chưa đến ngày đi công tác.')}
               columns={[
-                { header: 'Nhân viên', cell: (r) => r.employeeName, primary: true },
-                { header: 'Ngày', cell: (r) => <span className="num">{fmtDate(r.date)}</span> },
-                { header: 'Vào', cell: (r) => r.checkIn ?? <Dash /> },
-                { header: 'Ra', cell: (r) => r.checkOut ?? <Dash /> },
-                { header: 'Trạng thái', cell: (r) => <StatusBadge tone={TONE[r.status]} label={r.status} /> },
+                { header: t('Nhân viên'), cell: (r) => r.employeeName, primary: true },
+                { header: t('Ngày'), cell: (r) => <span className="num">{fmtDate(r.date)}</span> },
+                { header: t('Vào'), cell: (r) => r.checkIn ?? <Dash /> },
+                { header: t('Ra'), cell: (r) => r.checkOut ?? <Dash /> },
+                { header: t('Trạng thái'), cell: (r) => <StatusBadge tone={TONE[r.status]} label={t(r.status)} /> },
               ]}
             />
           )}
         </DataBlock>
-        {id ? <Button variant="outline" asChild><a href={`/api/lvo/onsite/${id}/tracking/export`}>Xuất Excel</a></Button> : null}
+        {id ? <Button variant="outline" asChild><a href={`/api/lvo/onsite/${id}/tracking/export`}>{t('Xuất Excel')}</a></Button> : null}
       </DialogContent>
     </Dialog>
   );
@@ -77,50 +78,50 @@ function Requests() {
   const team = useEmployeeOptions();
   const isManager = can('lvo.onsite', 'approve');
   const refresh = ['/lvo', '/home'];
-  const cancel = useAction((id: number) => api.post(`/lvo/onsite/${id}/cancel`), { refresh, success: 'Đã hủy yêu cầu.' });
-  const changeMember = useAction((v: FormValues) => api.post(`/lvo/onsite/${memberOf?.onsite.id}/members`, { employeeId: Number(v.employeeId), add: v.action === 'ADD' }), { refresh, success: 'Đã cập nhật người tham gia.', onDone: () => setMemberOf(null) });
+  const cancel = useAction((id: number) => api.post(`/lvo/onsite/${id}/cancel`), { refresh, success: t('Đã hủy yêu cầu.') });
+  const changeMember = useAction((v: FormValues) => api.post(`/lvo/onsite/${memberOf?.onsite.id}/members`, { employeeId: Number(v.employeeId), add: v.action === 'ADD' }), { refresh, success: t('Đã cập nhật người tham gia.'), onDone: () => setMemberOf(null) });
   return (
     <Panel
-      title="Đơn công tác"
-      actions={<Button size="sm" onClick={() => setCreating(true)}><Plus />Tạo yêu cầu</Button>}
+      title={t('Đơn công tác')}
+      actions={<Button size="sm" onClick={() => setCreating(true)}><Plus />{t('Tạo yêu cầu')}</Button>}
     >
       <DataBlock query={query}>
         {(rows) => (
           <DataTable
             rows={rows}
             rowKey={(r) => r.onsite.id}
-            empty="Chưa có đơn công tác."
+            empty={t('Chưa có đơn công tác.')}
             columns={[
-              { header: 'Tiêu đề', cell: (r) => r.onsite.title, primary: true },
-              { header: 'Loại', cell: (r) => ONSITE_KINDS[r.onsite.kind] },
-              { header: 'Địa điểm', cell: (r) => r.locationName },
-              { header: 'Thời gian', cell: (r) => <span className="num">{fmtDate(r.onsite.fromDate)} – {fmtDate(r.onsite.toDate)}</span> },
-              { header: 'Người tham gia', cell: (r) => r.members.join(', ') },
-              { header: 'Trạng thái', cell: (r) => <StatusBadge code={r.onsite.status} /> },
+              { header: t('Tiêu đề'), cell: (r) => r.onsite.title, primary: true },
+              { header: t('Loại'), cell: (r) => ONSITE_KINDS[r.onsite.kind] },
+              { header: t('Địa điểm'), cell: (r) => r.locationName },
+              { header: t('Thời gian'), cell: (r) => <span className="num">{fmtDate(r.onsite.fromDate)} – {fmtDate(r.onsite.toDate)}</span> },
+              { header: t('Người tham gia'), cell: (r) => r.members.join(', ') },
+              { header: t('Trạng thái'), cell: (r) => <StatusBadge code={r.onsite.status} /> },
             ]}
             actions={(r) => (
               <>
-                {r.onsite.employeeId === me?.employeeId && r.onsite.status === 'PENDING' ? <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>Sửa</Button> : null}
-                {isManager && ['PENDING', 'APPROVED'].includes(r.onsite.status) && r.onsite.fromDate > todayText() ? <Button size="sm" variant="ghost" onClick={() => setMemberOf(r)}>Người tham gia</Button> : null}
-                {can('lvo.gps') && ['APPROVED', 'COMPLETED'].includes(r.onsite.status) ? <Button size="sm" variant="ghost" onClick={() => setTrackingId(r.onsite.id)}>Theo dõi</Button> : null}
-                {r.onsite.employeeId === me?.employeeId && ['PENDING', 'APPROVED'].includes(r.onsite.status) && r.onsite.fromDate > todayText() ? <Button size="sm" variant="ghost" onClick={() => cancel.mutate(r.onsite.id)}>Hủy</Button> : null}
+                {r.onsite.employeeId === me?.employeeId && r.onsite.status === 'PENDING' ? <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>{t('Sửa')}</Button> : null}
+                {isManager && ['PENDING', 'APPROVED'].includes(r.onsite.status) && r.onsite.fromDate > todayText() ? <Button size="sm" variant="ghost" onClick={() => setMemberOf(r)}>{t('Người tham gia')}</Button> : null}
+                {can('lvo.gps') && ['APPROVED', 'COMPLETED'].includes(r.onsite.status) ? <Button size="sm" variant="ghost" onClick={() => setTrackingId(r.onsite.id)}>{t('Theo dõi')}</Button> : null}
+                {r.onsite.employeeId === me?.employeeId && ['PENDING', 'APPROVED'].includes(r.onsite.status) && r.onsite.fromDate > todayText() ? <Button size="sm" variant="ghost" onClick={() => cancel.mutate(r.onsite.id)}>{t('Hủy')}</Button> : null}
               </>
             )}
           />
         )}
       </DataBlock>
-      {creating ? <CreateRequest open title="Tạo đơn công tác" preset={ONSITE_PRESET} onOpenChange={setCreating} /> : null}
+      {creating ? <CreateRequest open title={t('Tạo đơn công tác')} preset={ONSITE_PRESET} onOpenChange={setCreating} /> : null}
       {editing ? <EditOnsite id={editing.onsite.id} onClose={() => setEditing(null)} /> : null}
       <FormDialog
         open={Boolean(memberOf)}
         onOpenChange={() => setMemberOf(null)}
-        title="Thêm, bớt người tham gia"
-        description={memberOf ? `Đang tham gia: ${memberOf.members.join(', ')}` : undefined}
+        title={t('Thêm, bớt người tham gia')}
+        description={memberOf ? t('Đang tham gia: {members}', { members: memberOf.members.join(', ') }) : undefined}
         busy={changeMember.isPending}
         initial={{ action: 'ADD' }}
         fields={[
-          { name: 'action', label: 'Thao tác', type: 'select', required: true, options: [{ value: 'ADD', label: 'Thêm' }, { value: 'REMOVE', label: 'Bớt' }] },
-          { name: 'employeeId', label: 'Nhân viên', type: 'select', required: true, options: team },
+          { name: 'action', label: t('Thao tác'), type: 'select', required: true, options: [{ value: 'ADD', label: t('Thêm') }, { value: 'REMOVE', label: t('Bớt') }] },
+          { name: 'employeeId', label: t('Nhân viên'), type: 'select', required: true, options: team },
         ]}
         onSubmit={(v) => changeMember.mutate(v)}
       />
@@ -132,22 +133,22 @@ function Requests() {
 function EvidenceList() {
   const query = useFetch<Evidence[]>('/lvo/gps/evidence');
   return (
-    <Panel title="Dữ liệu GPS">
+    <Panel title={t('Dữ liệu GPS')}>
       <DataBlock query={query}>
         {(rows) => (
           <DataTable
             rows={rows}
             rowKey={(r) => r.evidence.id}
-            empty="Chưa có lượt GPS nào."
+            empty={t('Chưa có lượt GPS nào.')}
             columns={[
-              { header: 'Thời điểm', cell: (r) => <span className="num">{fmtDateTime(r.evidence.at)}</span> },
-              { header: 'Nhân viên', cell: (r) => r.employeeName, primary: true },
-              { header: 'Loại', cell: (r) => (r.evidence.type === 'IN' ? 'Giờ vào' : 'Giờ ra') },
-              { header: 'Khoảng cách', cell: (r) => (r.evidence.distance === null ? <Dash /> : `${Math.round(r.evidence.distance)} m`), align: 'right' },
-              { header: 'Độ chính xác', cell: (r) => `±${Math.round(r.evidence.accuracy)} m`, align: 'right' },
-              { header: 'Tọa độ', cell: (r) => <a className="text-primary font-medium hover:underline" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${r.evidence.lat}&mlon=${r.evidence.lng}#map=17/${r.evidence.lat}/${r.evidence.lng}`}>Xem bản đồ</a> },
-              { header: 'Kết quả', cell: (r) => <StatusBadge tone={r.evidence.valid ? 'good' : 'bad'} label={r.evidence.valid ? 'Hợp lệ' : 'Không hợp lệ'} /> },
-              { header: 'Lý do', wrap: true, cell: (r) => r.evidence.reason ?? <Dash /> },
+              { header: t('Thời điểm'), cell: (r) => <span className="num">{fmtDateTime(r.evidence.at)}</span> },
+              { header: t('Nhân viên'), cell: (r) => r.employeeName, primary: true },
+              { header: t('Loại'), cell: (r) => (r.evidence.type === 'IN' ? t('Giờ vào') : t('Giờ ra')) },
+              { header: t('Khoảng cách'), cell: (r) => (r.evidence.distance === null ? <Dash /> : `${Math.round(r.evidence.distance)} m`), align: 'right' },
+              { header: t('Độ chính xác'), cell: (r) => `±${Math.round(r.evidence.accuracy)} m`, align: 'right' },
+              { header: t('Tọa độ'), cell: (r) => <a className="text-primary font-medium hover:underline" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${r.evidence.lat}&mlon=${r.evidence.lng}#map=17/${r.evidence.lat}/${r.evidence.lng}`}>{t('Xem bản đồ')}</a> },
+              { header: t('Kết quả'), cell: (r) => <StatusBadge tone={r.evidence.valid ? 'good' : 'bad'} label={r.evidence.valid ? t('Hợp lệ') : t('Không hợp lệ')} /> },
+              { header: t('Lý do'), wrap: true, cell: (r) => r.evidence.reason ?? <Dash /> },
             ]}
           />
         )}
@@ -161,13 +162,13 @@ export function OnsitePage() {
   return (
     <>
       <PageHeader
-        title="Công tác"
-        actions={can('lvo.gps', 'create') ? <Button variant="outline" asChild><Link to="/cham-cong?che-do=onsite"><MapPin />Chấm công khi đi công tác</Link></Button> : null}
+        title={t('Công tác')}
+        actions={can('lvo.gps', 'create') ? <Button variant="outline" asChild><Link to="/cham-cong?che-do=onsite"><MapPin />{t('Chấm công khi đi công tác')}</Link></Button> : null}
       />
       <Tabs defaultValue="requests">
         <TabsList>
-          <TabsTrigger value="requests">Yêu cầu</TabsTrigger>
-          {can('lvo.gps') ? <TabsTrigger value="evidence">Dữ liệu GPS</TabsTrigger> : null}
+          <TabsTrigger value="requests">{t('Yêu cầu')}</TabsTrigger>
+          {can('lvo.gps') ? <TabsTrigger value="evidence">{t('Dữ liệu GPS')}</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="requests"><Requests /></TabsContent>
         <TabsContent value="evidence"><EvidenceList /></TabsContent>

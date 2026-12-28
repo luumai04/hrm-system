@@ -1,6 +1,7 @@
 import { Plus, Printer, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
+import { t } from '@i18n';
 import { ReasonDialog } from '@/components/data/form';
 import { BackButton, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
@@ -44,10 +45,10 @@ interface ScorecardData {
 }
 
 const SCALE = [1, 2, 3, 4, 5];
-const SOURCES: Record<string, string> = { JOB: 'Câu hỏi của vị trí', AI: 'AI gợi ý', HR: 'HR thêm', INTERVIEWER: 'Bạn thêm' };
+const SOURCES: Record<string, string> = { JOB: t('Câu hỏi của vị trí'), AI: t('AI gợi ý'), HR: t('HR thêm'), INTERVIEWER: t('Bạn thêm') };
 const SECTIONS = [
-  { value: 'GENERAL', title: 'II. Câu hỏi chung', note: 'Hỏi mọi ứng viên của vị trí như nhau để so sánh công bằng.' },
-  { value: 'SPECIFIC', title: 'III. Câu hỏi riêng', note: 'Làm rõ những điểm trong CV của ứng viên này.' },
+  { value: 'GENERAL', title: t('II. Câu hỏi chung'), note: t('Hỏi mọi ứng viên của vị trí như nhau để so sánh công bằng.') },
+  { value: 'SPECIFIC', title: t('III. Câu hỏi riêng'), note: t('Làm rõ những điểm trong CV của ứng viên này.') },
 ] as const;
 
 // Cùng công thức với back-end: "Chưa đánh giá được" bỏ khỏi mẫu số (chốt 13/12/2026).
@@ -87,7 +88,7 @@ function SectionTitle({ title, note }: { title: string; note: string }) {
 
 function ScoreRadio({ item, value, disabled, onChange }: { item: ScoreItem; value: 'unrated' | number; disabled: boolean; onChange: () => void }) {
   const checked = value === 'unrated' ? item.unrated : !item.unrated && item.score === value;
-  const label = value === 'unrated' ? 'Chưa đánh giá được' : `${value} điểm`;
+  const label = value === 'unrated' ? t('Chưa đánh giá được') : t('{value} điểm', { value });
   return (
     <label className={cn('flex size-11 items-center justify-center', disabled ? 'cursor-default' : 'cursor-pointer')}>
       <input type="radio" name={`score-${item.id}`} className="accent-primary size-4" aria-label={`${item.criterionName}: ${label}`} checked={checked} disabled={disabled} onChange={onChange} />
@@ -123,9 +124,9 @@ export function ScorecardPage() {
         questions: questions.map(({ id, section, criterionName, question, expected, answer }) => ({ id, section, criterionName, question, expected, answer })),
         submit,
       }),
-    { refresh: ['/rec', '/aie'], success: 'Đã lưu phiếu đánh giá phỏng vấn.' },
+    { refresh: ['/rec', '/aie'], success: t('Đã lưu phiếu đánh giá phỏng vấn.') },
   );
-  const reopen = useAction((reason: string) => api.post(`/rec/scorecards/${data?.scorecard?.id}/reopen`, { reason }), { refresh: ['/rec', '/aie'], success: 'Đã mở lại phiếu.', onDone: () => setReopening(false) });
+  const reopen = useAction((reason: string) => api.post(`/rec/scorecards/${data?.scorecard?.id}/reopen`, { reason }), { refresh: ['/rec', '/aie'], success: t('Đã mở lại phiếu.'), onDone: () => setReopening(false) });
 
   const editItem = (id: number, patch: Partial<ScoreItem>) => setItems((list) => list.map((i) => (i.id === id ? { ...i, ...patch } : i)));
   const editQuestion = (index: number, patch: Partial<CardQuestion>) => setQuestions((list) => list.map((q, i) => (i === index ? { ...q, ...patch } : q)));
@@ -140,44 +141,44 @@ export function ScorecardPage() {
     <div className="mx-auto max-w-[960px]">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <BackButton to="/tuyen-dung/phong-van" className="-ml-2" />
-        {card ? <Button variant="outline" onClick={() => window.print()}><Printer />In phiếu</Button> : null}
+        {card ? <Button variant="outline" onClick={() => window.print()}><Printer />{t('In phiếu')}</Button> : null}
       </div>
       {error ? <p className="text-destructive">{error.message}</p> : null}
-      {isLoading ? <p className="text-muted-foreground">Đang tải phiếu...</p> : null}
+      {isLoading ? <p className="text-muted-foreground">{t('Đang tải phiếu...')}</p> : null}
       {data && interview ? (
         <article className="bg-card space-y-6 rounded-xl border p-4 shadow-xs md:p-8 print:rounded-none print:border-0 print:p-0 print:shadow-none">
           <header className="space-y-4">
             <div className="text-center">
-              <h1 className="text-xl font-bold tracking-wide uppercase">Phiếu đánh giá phỏng vấn</h1>
-              {card ? <div className="mt-1 print:hidden"><StatusBadge code={card.status} label={card.status === 'DRAFT' ? 'Chưa nộp' : undefined} /></div> : null}
+              <h1 className="text-xl font-bold tracking-wide uppercase">{t('Phiếu đánh giá phỏng vấn')}</h1>
+              {card ? <div className="mt-1 print:hidden"><StatusBadge code={card.status} label={card.status === 'DRAFT' ? t('Chưa nộp') : undefined} /></div> : null}
             </div>
             <dl className="grid gap-x-8 md:grid-cols-2 print:grid-cols-2">
-              <Info label="Ứng viên">{interview.fullName}</Info>
-              <Info label="Vị trí ứng tuyển">{interview.jobTitle}</Info>
-              <Info label="Vòng phỏng vấn">{interview.name}</Info>
-              <Info label="Thời gian"><span className="num">{fmtDateTime(interview.startAt)}</span>, {interview.durationMinutes} phút</Info>
-              <Info label="Hình thức">{[INTERVIEW_MODES[interview.mode], interview.location].filter(Boolean).join(', ')}</Info>
-              <Info label="Người phỏng vấn">{data.interviewerName}</Info>
+              <Info label={t('Ứng viên')}>{interview.fullName}</Info>
+              <Info label={t('Vị trí ứng tuyển')}>{interview.jobTitle}</Info>
+              <Info label={t('Vòng phỏng vấn')}>{interview.name}</Info>
+              <Info label={t('Thời gian')}><span className="num">{fmtDateTime(interview.startAt)}</span>{t(', {durationMinutes} phút', { durationMinutes: interview.durationMinutes })}</Info>
+              <Info label={t('Hình thức@@phỏng vấn')}>{[INTERVIEW_MODES[interview.mode], interview.location].filter(Boolean).join(', ')}</Info>
+              <Info label={t('Người phỏng vấn')}>{data.interviewerName}</Info>
             </dl>
           </header>
 
-          {!card ? <p className="text-muted-foreground">HR chưa giao phiếu cho bạn ở vòng này. Khi được giao, bạn sẽ nhận thông báo.</p> : null}
+          {!card ? <p className="text-muted-foreground">{t('HR chưa giao phiếu cho bạn ở vòng này. Khi được giao, bạn sẽ nhận thông báo.')}</p> : null}
           {card ? (
             <>
-              {canEdit && !canScore ? <p className="tone-info rounded-md px-3 py-2 text-sm print:hidden">Trước giờ phỏng vấn bạn có thể xem, sửa, thêm, bỏ câu hỏi. Chấm điểm mở từ {fmtDateTime(interview.startAt)}.</p> : null}
-              {!canEdit && card.status === 'DRAFT' ? <p className="tone-warn rounded-md px-3 py-2 text-sm print:hidden">Vòng phỏng vấn đã có kết quả nên phiếu bị khóa.</p> : null}
+              {canEdit && !canScore ? <p className="tone-info rounded-md px-3 py-2 text-sm print:hidden">{t('Trước giờ phỏng vấn bạn có thể xem, sửa, thêm, bỏ câu hỏi. Chấm điểm mở từ {startAt}.', { startAt: fmtDateTime(interview.startAt) })}</p> : null}
+              {!canEdit && card.status === 'DRAFT' ? <p className="tone-warn rounded-md px-3 py-2 text-sm print:hidden">{t('Vòng phỏng vấn đã có kết quả nên phiếu bị khóa.')}</p> : null}
 
               <section>
-                <SectionTitle title="I. Khung năng lực" note={'Chấm 1 (rất kém) đến 5 (rất tốt), mỗi điểm cần ghi dẫn chứng. Không đủ thông tin thì chọn "Chưa đánh giá được": tiêu chí đó không tính vào điểm.'} />
+                <SectionTitle title={t('I. Khung năng lực')} note={t('Chấm 1 (rất kém) đến 5 (rất tốt), mỗi điểm cần ghi dẫn chứng. Không đủ thông tin thì chọn "Chưa đánh giá được": tiêu chí đó không tính vào điểm.')} />
                 {/* Màn rộng và bản in: bảng tick điểm như phiếu giấy. */}
                 <table className="hidden w-full border-collapse text-sm md:table print:table">
                   <thead>
                     <tr className="bg-muted/60 [&>th]:border [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-medium">
-                      <th className="w-[26%] text-left">Tiêu chí</th>
-                      <th className="w-16">Tỷ lệ</th>
+                      <th className="w-[26%] text-left">{t('Tiêu chí')}</th>
+                      <th className="w-16">{t('Tỷ lệ')}</th>
                       {SCALE.map((n) => <th key={n} className="num w-11">{n}</th>)}
-                      <th className="w-20 text-xs leading-tight">Chưa đánh giá được</th>
-                      <th className="text-left">Dẫn chứng</th>
+                      <th className="w-20 text-xs leading-tight">{t('Chưa đánh giá được')}</th>
+                      <th className="text-left">{t('Dẫn chứng')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -194,7 +195,7 @@ export function ScorecardPage() {
                           </td>
                         ))}
                         <td className="p-1">
-                          <FormText editable={canScore} label={`Dẫn chứng cho ${item.criterionName}`} className="border-0 shadow-none" placeholder={item.unrated ? 'Lý do (không bắt buộc)' : 'Ứng viên đã nói hoặc làm gì'} value={item.note ?? ''} onChange={(note) => editItem(item.id, { note })} />
+                          <FormText editable={canScore} label={t('Dẫn chứng cho {criterionName}', { criterionName: item.criterionName })} className="border-0 shadow-none" placeholder={item.unrated ? t('Lý do (không bắt buộc)') : t('Ứng viên đã nói hoặc làm gì')} value={item.note ?? ''} onChange={(note) => editItem(item.id, { note })} />
                         </td>
                       </tr>
                     ))}
@@ -213,12 +214,12 @@ export function ScorecardPage() {
                           const active = v === 'unrated' ? item.unrated : !item.unrated && item.score === v;
                           return (
                             <button key={v} type="button" disabled={!canScore} aria-pressed={active} onClick={() => editItem(item.id, pick(v))} className={cn('h-11 rounded-md border px-3 text-sm font-medium disabled:opacity-60', v === 'unrated' ? '' : 'num w-11', active ? 'border-primary bg-primary text-primary-foreground' : 'bg-background')}>
-                              {v === 'unrated' ? 'Chưa đánh giá được' : v}
+                              {v === 'unrated' ? t('Chưa đánh giá được') : v}
                             </button>
                           );
                         })}
                       </div>
-                      <FormText editable={canScore} label={`Dẫn chứng cho ${item.criterionName}`} placeholder={item.unrated ? 'Lý do chưa đánh giá được (không bắt buộc)' : 'Dẫn chứng: ứng viên đã nói hoặc làm gì'} value={item.note ?? ''} onChange={(note) => editItem(item.id, { note })} />
+                      <FormText editable={canScore} label={t('Dẫn chứng cho {criterionName}', { criterionName: item.criterionName })} placeholder={item.unrated ? t('Lý do chưa đánh giá được (không bắt buộc)') : t('Dẫn chứng: ứng viên đã nói hoặc làm gì')} value={item.note ?? ''} onChange={(note) => editItem(item.id, { note })} />
                     </fieldset>
                   ))}
                 </div>
@@ -233,31 +234,31 @@ export function ScorecardPage() {
                       <table className="w-full min-w-[560px] border-collapse text-sm print:min-w-0">
                         <thead>
                           <tr className="bg-muted/60 [&>th]:border [&>th]:px-2 [&>th]:py-1.5 [&>th]:text-left [&>th]:font-medium">
-                            <th className="w-10 text-center">STT</th>
-                            <th className="w-[45%]">Câu hỏi</th>
-                            <th>Ghi chép câu trả lời</th>
-                            {canEdit ? <th className="w-11 print:hidden"><span className="sr-only">Bỏ</span></th> : null}
+                            <th className="w-10 text-center">{t('STT')}</th>
+                            <th className="w-[45%]">{t('Câu hỏi')}</th>
+                            <th>{t('Ghi chép câu trả lời')}</th>
+                            {canEdit ? <th className="w-11 print:hidden"><span className="sr-only">{t('Bỏ')}</span></th> : null}
                           </tr>
                         </thead>
                         <tbody>
                           {rows.length === 0 ? (
-                            <tr><td colSpan={4} className="text-muted-foreground border px-2 py-3 text-center">Chưa có câu hỏi.</td></tr>
+                            <tr><td colSpan={4} className="text-muted-foreground border px-2 py-3 text-center">{t('Chưa có câu hỏi.')}</td></tr>
                           ) : null}
                           {rows.map(({ q, index }, n) => (
                             <tr key={index} className="break-inside-avoid align-top [&>td]:border">
                               <td className="num px-2 py-2 text-center">{n + 1}</td>
                               <td className="space-y-1 p-1">
-                                <FormText editable={canEdit} label="Câu hỏi" className="border-0 shadow-none" value={q.question} onChange={(question) => editQuestion(index, { question })} />
+                                <FormText editable={canEdit} label={t('Câu hỏi')} className="border-0 shadow-none" value={q.question} onChange={(question) => editQuestion(index, { question })} />
                                 <p className="text-muted-foreground px-1 text-xs">
-                                  {[q.source ? SOURCES[q.source] : null, q.criterionName ? `Tiêu chí: ${q.criterionName}` : null, q.expected ? `Ý cần nghe: ${q.expected}` : null].filter(Boolean).join('. ')}
+                                  {[q.source ? SOURCES[q.source] : null, q.criterionName ? t('Tiêu chí: {criterionName}', { criterionName: q.criterionName }) : null, q.expected ? t('Ý cần nghe: {expected}', { expected: q.expected }) : null].filter(Boolean).join('. ')}
                                 </p>
                               </td>
                               <td className="p-1">
-                                <FormText editable={canScore} label="Ghi chép câu trả lời" className="border-0 shadow-none" placeholder={canScore ? 'Ghi chép câu trả lời' : undefined} value={q.answer ?? ''} onChange={(answer) => editQuestion(index, { answer })} />
+                                <FormText editable={canScore} label={t('Ghi chép câu trả lời')} className="border-0 shadow-none" placeholder={canScore ? t('Ghi chép câu trả lời') : undefined} value={q.answer ?? ''} onChange={(answer) => editQuestion(index, { answer })} />
                               </td>
                               {canEdit ? (
                                 <td className="p-0 print:hidden">
-                                  <Button variant="ghost" size="icon" className="size-11" aria-label="Bỏ câu hỏi" onClick={() => setQuestions((list) => list.filter((_, i) => i !== index))}><Trash2 /></Button>
+                                  <Button variant="ghost" size="icon" className="size-11" aria-label={t('Bỏ câu hỏi')} onClick={() => setQuestions((list) => list.filter((_, i) => i !== index))}><Trash2 /></Button>
                                 </td>
                               ) : null}
                             </tr>
@@ -265,21 +266,21 @@ export function ScorecardPage() {
                         </tbody>
                       </table>
                     </div>
-                    {canEdit ? <Button variant="outline" size="sm" className="mt-2 print:hidden" onClick={() => addQuestion(section.value)}><Plus />Thêm câu hỏi</Button> : null}
+                    {canEdit ? <Button variant="outline" size="sm" className="mt-2 print:hidden" onClick={() => addQuestion(section.value)}><Plus />{t('Thêm câu hỏi')}</Button> : null}
                   </section>
                 );
               })}
 
               <section className="space-y-3">
-                <SectionTitle title="IV. Kết luận" note="Điểm tự tính theo tỷ lệ của các tiêu chí đã đánh giá." />
+                <SectionTitle title={t('IV. Kết luận')} note={t('Điểm tự tính theo tỷ lệ của các tiêu chí đã đánh giá.')} />
                 <div className="grid gap-3 rounded-lg border p-3 md:grid-cols-[auto_1fr] md:items-center print:grid-cols-[auto_1fr]">
                   <div className="md:border-r md:pr-6 print:border-r print:pr-6">
-                    <div className="text-muted-foreground text-xs">Điểm</div>
+                    <div className="text-muted-foreground text-xs">{t('Điểm')}</div>
                     <div><b className="num text-2xl">{live.score === null ? '–' : fmtNumber(live.score, 1)}</b>/100</div>
-                    <div className="text-muted-foreground text-xs">Đã đánh giá <span className="num">{live.rated}/{items.length}</span> tiêu chí</div>
+                    <div className="text-muted-foreground text-xs">{t('Đã đánh giá')} <span className="num">{live.rated}/{items.length}</span> {t('tiêu chí')}</div>
                   </div>
                   <fieldset disabled={!canScore} className="space-y-1">
-                    <legend className="font-medium">Đề xuất</legend>
+                    <legend className="font-medium">{t('Đề xuất')}</legend>
                     <div className="flex flex-wrap gap-x-6">
                       {Object.entries(RECOMMENDATIONS).map(([value, label]) => (
                         <label key={value} className="flex min-h-11 items-center gap-2">
@@ -288,27 +289,27 @@ export function ScorecardPage() {
                         </label>
                       ))}
                     </div>
-                    {live.needsCheck ? <StatusBadge tone="warn" label="Cần xác minh: tiêu chí bắt buộc chưa đánh giá được" /> : null}
+                    {live.needsCheck ? <StatusBadge tone="warn" label={t('Cần xác minh: tiêu chí bắt buộc chưa đánh giá được')} /> : null}
                   </fieldset>
                 </div>
                 <div className="space-y-1">
-                  <div className="font-medium">Nhận xét chung</div>
-                  <FormText editable={canScore} label="Nhận xét chung" className="min-h-20" value={comment} onChange={setComment} />
+                  <div className="font-medium">{t('Nhận xét chung')}</div>
+                  <FormText editable={canScore} label={t('Nhận xét chung')} className="min-h-20" value={comment} onChange={setComment} />
                 </div>
               </section>
 
               <footer className="grid break-inside-avoid grid-cols-2 gap-6 pt-2 text-center">
                 <div>
-                  <div className="text-muted-foreground">Ngày nộp</div>
+                  <div className="text-muted-foreground">{t('Ngày nộp')}</div>
                   <div className="num mt-1">{card.submittedAt ? fmtDateTime(card.submittedAt) : '.... / .... / ........'}</div>
                 </div>
                 <div>
-                  <div className="font-medium">Người phỏng vấn</div>
-                  <div className="text-muted-foreground text-xs">(Ký, ghi rõ họ tên)</div>
+                  <div className="font-medium">{t('Người phỏng vấn')}</div>
+                  <div className="text-muted-foreground text-xs">{t('(Ký, ghi rõ họ tên)')}</div>
                   <div className="mt-14">{data.interviewerName}</div>
                 </div>
               </footer>
-              {card.status === 'SUBMITTED' ? <p className="text-muted-foreground print:hidden">Phiếu đã nộp và bị khóa. Muốn sửa thì mở lại phiếu, sửa rồi nộp lại.</p> : null}
+              {card.status === 'SUBMITTED' ? <p className="text-muted-foreground print:hidden">{t('Phiếu đã nộp và bị khóa. Muốn sửa thì mở lại phiếu, sửa rồi nộp lại.')}</p> : null}
             </>
           ) : null}
         </article>
@@ -318,15 +319,15 @@ export function ScorecardPage() {
         <div className="bg-background/95 sticky bottom-0 -mx-4 mt-4 flex justify-end gap-2 border-t px-4 py-3 backdrop-blur md:-mx-6 md:px-6 print:hidden">
           {canEdit ? (
             <>
-              <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate(false)}>Lưu</Button>
-              <Button disabled={save.isPending || !canScore} onClick={() => save.mutate(true)}>Nộp phiếu</Button>
+              <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate(false)}>{t('Lưu')}</Button>
+              <Button disabled={save.isPending || !canScore} onClick={() => save.mutate(true)}>{t('Nộp phiếu')}</Button>
             </>
           ) : (
-            <Button variant="outline" onClick={() => setReopening(true)}>Mở lại phiếu</Button>
+            <Button variant="outline" onClick={() => setReopening(true)}>{t('Mở lại phiếu')}</Button>
           )}
         </div>
       ) : null}
-      <ReasonDialog open={reopening} onOpenChange={setReopening} title="Mở lại phiếu đánh giá phỏng vấn" submitLabel="Mở lại" busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
+      <ReasonDialog open={reopening} onOpenChange={setReopening} title={t('Mở lại phiếu đánh giá phỏng vấn')} submitLabel={t('Mở lại')} busy={reopen.isPending} onSubmit={(reason) => reopen.mutate(reason)} />
     </div>
   );
 }
