@@ -1,7 +1,7 @@
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { t } from '@i18n';
+import { language, t } from '@i18n';
 import { KeyValues, LoadingRows } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -34,6 +34,10 @@ const DONE: Record<Exclude<PublicOffer['status'], 'SENT'>, string> = {
 
 const money = (value: number | null) => (value ? t('{value} đ/tháng (gross)', { value: fmtNumber(value, 0) }) : null);
 
+// Tiếng Anh viết chữ tháng như trong thư, để 08/01 không bị đọc thành ngày 1 tháng 8.
+const longDate = (date: string) =>
+  language() === 'en' ? new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : fmtDate(date);
+
 // REC-06: ứng viên mở link trong thư mời nhận việc trên điện thoại, không cần tài khoản.
 export function OfferResponsePage() {
   const { token } = useParams();
@@ -56,12 +60,12 @@ export function OfferResponsePage() {
             </header>
             <KeyValues
               items={[
-                { label: t('Ngày vào làm'), value: fmtDate(offer.startDate) },
-                { label: t('Hợp đồng đầu tiên'), value: offer.contractType },
+                { label: t('Ngày vào làm'), value: longDate(offer.startDate) },
+                { label: t('Hợp đồng đầu tiên'), value: t(offer.contractType) },
                 { label: t('Lương chính thức'), value: money(offer.salary) },
                 ...(offer.probationSalary ? [{ label: t('Lương thử việc'), value: money(offer.probationSalary) }] : []),
                 { label: t('Nơi làm việc'), value: offer.workplace },
-                { label: t('Hạn phản hồi'), value: fmtDate(offer.deadline) },
+                { label: t('Hạn phản hồi'), value: longDate(offer.deadline) },
               ]}
             />
             {offer.note ? <p className="bg-muted rounded-lg px-3 py-2 text-sm whitespace-pre-line">{offer.note}</p> : null}
@@ -72,8 +76,8 @@ export function OfferResponsePage() {
                   <Textarea id="offer-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} />
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <Button size="lg" variant="outline" disabled={respond.isPending} onClick={() => respond.mutate(false)}><XCircle />{t('Từ chối')}</Button>
-                  <Button size="lg" disabled={respond.isPending} onClick={() => respond.mutate(true)}><CheckCircle2 />{t('Nhận việc')}</Button>
+                  <Button size="lg" variant="outline" disabled={respond.isPending} onClick={() => respond.mutate(false)}><XCircle />{t('Từ chối@@thu-moi')}</Button>
+                  <Button size="lg" disabled={respond.isPending} onClick={() => respond.mutate(true)}><CheckCircle2 />{t('Nhận việc@@thu-moi')}</Button>
                 </div>
               </div>
             ) : (

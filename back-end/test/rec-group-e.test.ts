@@ -6,6 +6,7 @@ import { findTypeByCode } from '../src/modules/lvo/models/leave.repo.ts';
 import { buildIcs, fillTemplate, freeSlots, recruitmentReport } from '../src/modules/rec/models/policy.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
+import { runInLanguage } from '../src/shared/language.ts';
 import { notifications } from '../src/shared/schema.ts';
 import { actorOf, boot, closeDb, expectCode, orgFixture } from './helpers.ts';
 
@@ -334,4 +335,55 @@ test('REC-05: email từ chối chỉ gửi cho hồ sơ Không trúng tuyển v
   assert.notEqual((await rec().candidates.detail(actor, id)).rejectionEmailedAt, null);
   await rec().pipeline.reopen(actor, id, 'Xét lại');
   assert.equal((await rec().candidates.detail(actor, id)).rejectionEmailedAt, null);
+});
+
+// Chốt 29/12/2026: HR chọn ngôn ngữ cho từng thư, không theo ngôn ngữ tài khoản HR.
+const VIETNAMESE = /[\u0102-\u01B0\u1EA0-\u1EF9]/;
+const withoutData = (text: string, ...data: string[]) => data.reduce((rest, value) => rest.replaceAll(value, ''), text);
+
+test('REC-06: thư mời phỏng vấn tiếng Anh dùng mẫu tiếng Anh; HR dùng tiếng Anh vẫn gửi được thư tiếng Việt', async () => {
+  const actor = await hr();
+  ({ jobId } = await newJob('Business Analyst', 2));
+  const id = await atInterview('John Tran', 'john@ungvien.vn', '0911000008');
+  setClock('2026-11-20 08:00:00');
+  const interview = await rec().interviews.create(actor, id, { name: 'HR screening', startAt: '2026-12-03 09:00:00', durationMinutes: 60, mode: 'ONSITE', location: 'Room 1', link: null, interviewerIds: [interviewer.id], force: true });
+  const company = await c.modules.core.api.companyName();
+
+  const letter = await rec().offers.previewInvite(actor, interview.id, 'en');
+  assert.match(letter.subject, /^Interview invitation: Business Analyst/);
+  assert.match(letter.body, /Dear John Tran/);
+  assert.match(letter.body, /round 1 \(HR screening\)/);
+  // Ngày viết chữ tháng để người đọc không nhầm 03/12 thành 12 tháng 3.
+  assert.match(letter.body, /09:00 on 3 December 2026, about 60 minutes/);
+  assert.doesNotMatch(withoutData(letter.body, company, actor.name), VIETNAMESE);
+  const { ics } = await rec().offers.sendInvite(actor, interview.id, { ...letter, language: 'en' });
+  assert.match(ics!, /SUMMARY:Interview: Business Analyst/);
+
+  const vietnamese = await runInLanguage('en', () => rec().offers.previewInvite(actor, interview.id, 'vi'));
+  assert.match(vietnamese.body, /09:00 ngày 03\/12\/2026, khoảng 60 phút/);
+  assert.match(vietnamese.body, /Hình thức: Trực tiếp/);
+});
+
+test('REC-06: thư mời nhận việc tiếng Anh nhớ ngôn ngữ đến lúc gửi, đường dẫn mở trang tiếng Anh; email từ chối có bản tiếng Anh', async () => {
+  const actor = await hr();
+  const company = await c.modules.core.api.companyName();
+  const id = await atInterview('Anna Le', 'anna@ungvien.vn', '0911000009');
+  await round(id, '2026-12-04', 'PASS');
+  await rec().pipeline.move(actor, id, 'OFFER');
+  const input = offerInput({ deadline: '2026-12-10', startDate: '2026-12-15', workplace: 'Hanoi office', language: 'en' });
+  const letter = await rec().offers.previewOffer(actor, id, input);
+  assert.match(letter.body, /Start date: 15 December 2026/);
+  assert.match(letter.body, /First contract: Probation/);
+  assert.match(letter.body, /Permanent salary: 20,000,000 VND\/month \(gross\)/);
+  assert.match(letter.body, /Probation salary: 17,000,000 VND/);
+  assert.doesNotMatch(withoutData(letter.subject + letter.body, company, actor.name), VIETNAMESE);
+
+  const sent = await sendApproved(id, input);
+  assert.match(sent.link!, /\?lang=en$/);
+  await rec().offers.respond(sent.link!.split('/').at(-1)!.split('?')[0]!, { accept: false, note: null });
+
+  await rec().pipeline.conclude(actor, id, { stage: 'REJECTED', reason: 'Khác', note: null });
+  const rejection = await rec().offers.previewRejection(actor, id, 'en');
+  assert.match(rejection.body, /Dear Anna Le/);
+  assert.doesNotMatch(withoutData(rejection.subject + rejection.body, company, actor.name), VIETNAMESE);
 });

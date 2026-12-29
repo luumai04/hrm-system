@@ -1,9 +1,10 @@
 import { Copy, Download, Send } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { t } from '@i18n';
-import { FormDialog, ReasonDialog, type FormValues } from '@/components/data/form';
+import { t, type Language } from '@i18n';
+import { FormDialog, ReasonDialog, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Panel, StatusBadge } from '@/components/data/page';
+import { LANGUAGE_OPTIONS } from '@/components/shell/language';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -19,7 +20,22 @@ interface Letter {
   body: string;
 }
 
-function LetterDialog({ open, title, letter, busy, onClose, onSend, submitLabel = t('Gửi thư'), note = t('Sửa trực tiếp nội dung nếu cần.') }: { open: boolean; title: string; letter: Letter | undefined; busy: boolean; onClose: () => void; onSend: (v: FormValues) => void; submitLabel?: string; note?: string }) {
+const LANGUAGE_FIELD: Field = { name: 'language', label: t('Ngôn ngữ thư'), type: 'select', required: true, options: LANGUAGE_OPTIONS };
+
+// Đổi ngôn ngữ thì dựng lại thư từ mẫu của ngôn ngữ đó; giữ thư cũ trên màn hình trong lúc chờ.
+function useLetter(path: string | null) {
+  const [language, setLanguage] = useState<Language>('vi');
+  const preview = useFetch<Letter>(path, { language });
+  const [letter, setLetter] = useState<Letter>();
+  useEffect(() => {
+    if (preview.data) setLetter(preview.data);
+  }, [preview.data]);
+  return { letter, setLanguage, loading: preview.isFetching, error: preview.error };
+}
+
+function LetterDialog({ open, title, letter, busy, onClose, onSend, onLanguage, submitLabel = t('Gửi thư'), note = t('Sửa trực tiếp nội dung nếu cần.') }: { open: boolean; title: string; letter: Letter | undefined; busy: boolean; onClose: () => void; onSend: (v: FormValues) => void; onLanguage?: (v: Language) => void; submitLabel?: string; note?: string }) {
+  // Giữ một tham chiếu cho mỗi thư, để vẽ lại không đè chữ HR đang sửa.
+  const patch = useMemo(() => (letter ? { subject: letter.subject, body: letter.body } : null), [letter]);
   return (
     <FormDialog
       open={open && Boolean(letter)}
@@ -29,8 +45,11 @@ function LetterDialog({ open, title, letter, busy, onClose, onSend, submitLabel 
       wide
       submitLabel={submitLabel}
       busy={busy}
-      initial={letter ? { subject: letter.subject, body: letter.body } : undefined}
+      initial={letter ? { ...(onLanguage ? { language: 'vi' } : {}), subject: letter.subject, body: letter.body } : undefined}
+      patch={patch}
+      onChange={(v) => v.language && onLanguage?.(v.language as Language)}
       fields={[
+        ...(onLanguage ? [LANGUAGE_FIELD] : []),
         { name: 'subject', label: t('Tiêu đề'), required: true, full: true },
         { name: 'body', label: t('Nội dung'), type: 'textarea', required: true, full: true, rows: 14 },
       ]}
@@ -71,7 +90,7 @@ function ManualSend({ open, onClose, link, ics }: { open: boolean; onClose: () =
 export function InviteDialog({ interviewId, onClose }: { interviewId: number; onClose: () => void }) {
   const [open, setOpen] = useState(true);
   const [manual, setManual] = useState<{ ics?: string } | null>(null);
-  const preview = useFetch<Letter>(open ? `/rec/interviews/${interviewId}/invite/preview` : null);
+  const preview = useLetter(open ? `/rec/interviews/${interviewId}/invite/preview` : null);
   const send = useAction((v: FormValues) => api.post<{ mailLive: boolean; ics?: string }>(`/rec/interviews/${interviewId}/invite`, v), {
     refresh: '/rec',
     success: t('Đã gửi thư mời phỏng vấn.'),
@@ -89,7 +108,7 @@ export function InviteDialog({ interviewId, onClose }: { interviewId: number; on
   }, [preview.error]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <LetterDialog open={open} title={t('Thư mời phỏng vấn')} letter={preview.data} busy={send.isPending} onClose={onClose} onSend={(v) => send.mutate(v)} />
+      <LetterDialog open={open} title={t('Thư mời phỏng vấn')} letter={preview.letter} busy={send.isPending || preview.loading} onLanguage={preview.setLanguage} onClose={onClose} onSend={(v) => send.mutate(v)} />
       <ManualSend open={Boolean(manual)} ics={manual?.ics} onClose={onClose} />
     </>
   );
@@ -97,7 +116,7 @@ export function InviteDialog({ interviewId, onClose }: { interviewId: number; on
 
 // Chốt 17/12/2026: HR xem thư dựng từ mẫu rồi mới gửi; thư không kèm điểm AI.
 export function RejectionDialog({ applicationId, onClose }: { applicationId: number; onClose: () => void }) {
-  const preview = useFetch<Letter>(`/rec/applications/${applicationId}/rejection/preview`);
+  const preview = useLetter(`/rec/applications/${applicationId}/rejection/preview`);
   const [manual, setManual] = useState(false);
   const send = useAction((v: FormValues) => api.post<{ mailLive: boolean }>(`/rec/applications/${applicationId}/rejection`, v), {
     refresh: '/rec',
@@ -111,7 +130,7 @@ export function RejectionDialog({ applicationId, onClose }: { applicationId: num
   }, [preview.error]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <LetterDialog open={!manual} title={t('Email từ chối')} letter={preview.data} busy={send.isPending} onClose={onClose} onSend={(v) => send.mutate(v)} />
+      <LetterDialog open={!manual} title={t('Email từ chối')} letter={preview.letter} busy={send.isPending || preview.loading} onLanguage={preview.setLanguage} onClose={onClose} onSend={(v) => send.mutate(v)} />
       <ManualSend open={manual} onClose={onClose} />
     </>
   );
@@ -232,7 +251,7 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
         description={t('Lương là số gộp (gross) theo tháng, được ghi trong thư.')}
         submitLabel={t('Xem thư')}
         busy={preview.isPending}
-        initial={{ contractType: 'PROBATION', workplace: defaultWorkplace, deadline: shiftDate(todayText(), 3), startDate: shiftDate(todayText(), 10) }}
+        initial={{ language: 'vi', contractType: 'PROBATION', workplace: defaultWorkplace, deadline: shiftDate(todayText(), 3), startDate: shiftDate(todayText(), 10) }}
         fields={[
           { name: 'startDate', label: t('Ngày vào làm'), type: 'date', required: true },
           { name: 'contractType', label: t('Hợp đồng đầu tiên'), type: 'select', required: true, options: toOptions(CONTRACT_TYPES) },
@@ -240,6 +259,7 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
           { name: 'probationSalary', label: t('Lương thử việc (đồng/tháng)'), type: 'number', required: true, when: (v) => v.contractType === 'PROBATION' },
           { name: 'workplace', label: t('Nơi làm việc') },
           { name: 'deadline', label: t('Hạn phản hồi'), type: 'date', required: true, help: t('Quá hạn chưa phản hồi thì thư tự hết hạn') },
+          LANGUAGE_FIELD,
           { name: 'note', label: t('Ghi chú thêm trong thư'), type: 'textarea', placeholder: t('Ví dụ: mang theo CCCD và sổ BHXH ngày đầu đi làm') },
         ]}
         onSubmit={(v) => {

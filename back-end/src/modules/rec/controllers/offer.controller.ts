@@ -1,13 +1,15 @@
 import { z } from 'zod';
 import { controller, dateStr, idParam, optionalText, parse } from '../../../shared/http.ts';
+import { LANGUAGES } from '../../../shared/i18n/index.ts';
 import type { LetterService } from '../services/letter.service.ts';
 import type { OfferService } from '../services/offer.service.ts';
 
-const letterSchema = z.object({
+const languageSchema = z.object({ language: z.enum(LANGUAGES).default('vi') });
+const letterSchema = languageSchema.extend({
   subject: z.string().trim().min(1, 'Vui lòng nhập tiêu đề thư.').max(200),
   body: z.string().trim().min(1, 'Vui lòng nhập nội dung thư.').max(10000),
 });
-const offerSchema = z.object({
+const offerSchema = languageSchema.extend({
   startDate: dateStr,
   contractType: z.enum(['PROBATION', 'FIXED_TERM', 'INDEFINITE'], { error: 'Vui lòng chọn loại hợp đồng đầu tiên.' }),
   workplace: optionalText(255),
@@ -24,7 +26,7 @@ const respondSchema = z.object({ accept: z.boolean(), note: optionalText(1000) }
 export function createOfferController({ offers, letters }: { offers: OfferService; letters: LetterService }) {
   return controller({
     async previewInvite(req, res) {
-      res.json(await letters.previewInvite(req.user, idParam(req)));
+      res.json(await letters.previewInvite(req.user, idParam(req), parse(languageSchema, req.query).language));
     },
     async sendInvite(req, res) {
       res.json(await letters.sendInvite(req.user, idParam(req), parse(letterSchema, req.body)));
@@ -50,7 +52,7 @@ export function createOfferController({ offers, letters }: { offers: OfferServic
       res.json({ ok: true });
     },
     async previewRejection(req, res) {
-      res.json(await letters.previewRejection(req.user, idParam(req)));
+      res.json(await letters.previewRejection(req.user, idParam(req), parse(languageSchema, req.query).language));
     },
     async sendRejection(req, res) {
       res.json(await letters.sendRejection(req.user, idParam(req), parse(letterSchema, req.body)));

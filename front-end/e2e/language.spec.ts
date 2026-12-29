@@ -101,3 +101,70 @@ test('HR dùng tiếng Anh mở được các trang chính, không trang nào tr
     await page.request.put('/api/auth/language', { data: { language: 'vi' } });
   }
 });
+
+// Chốt 29/12/2026: ngôn ngữ thư do HR chọn từng thư; tài khoản HR và trưởng phòng vẫn dùng tiếng Việt.
+test('HR gửi thư mời nhận việc tiếng Anh, ứng viên mở đường dẫn thấy trang tiếng Anh', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const open = async (email?: string) => {
+    const page = await (await browser.newContext({ locale: 'vi-VN' })).newPage();
+    if (email) await login(page, email);
+    return page;
+  };
+  const hr = await open(ACCOUNTS.hr);
+  await hr.goto('/tuyen-dung/ung-vien');
+  await hr.getByText('Vương Thùy Dung', { exact: true }).first().click();
+  await hr.getByRole('button', { name: 'Soạn thư mời nhận việc' }).click();
+  const form = hr.getByRole('dialog', { name: 'Thư mời nhận việc' });
+  await form.getByLabel(/^Lương chính thức/).fill('20000000');
+  await form.getByLabel(/^Lương thử việc/).fill('17000000');
+  await form.getByRole('combobox', { name: /^Ngôn ngữ thư/ }).click();
+  await hr.getByRole('option', { name: 'English' }).click();
+  await form.getByRole('button', { name: 'Xem thư' }).click();
+  const letter = hr.getByRole('dialog', { name: 'Xem thư và gửi duyệt' });
+  await expect(letter.getByLabel(/^Nội dung/)).toHaveValue(/Dear Vương Thùy Dung[\s\S]*20,000,000 VND/);
+  await letter.getByRole('button', { name: 'Gửi duyệt' }).click();
+  await expect(hr.getByText('Chờ duyệt').first()).toBeVisible();
+
+  const manager = await open(ACCOUNTS.manager);
+  await manager.goto(new URL(hr.url()).pathname);
+  await manager.getByRole('button', { name: 'Duyệt', exact: true }).click();
+  await expect(manager.getByText('Đã duyệt, chờ gửi')).toBeVisible();
+
+  await hr.reload();
+  await hr.getByRole('button', { name: 'Gửi cho ứng viên' }).click();
+  const link = await hr.getByLabel('Đường dẫn phản hồi').inputValue();
+
+  const candidate = await open();
+  await candidate.setViewportSize({ width: 390, height: 844 });
+  // APP_URL của máy chạy test có thể là cổng khác.
+  const { pathname, search } = new URL(link, hr.url());
+  await candidate.goto(pathname + search);
+  await expect(candidate.getByRole('heading', { name: 'Offer letter' })).toBeVisible();
+  await expect(candidate.getByText('Probation', { exact: true })).toBeVisible();
+  await expect(candidate.getByText(/^\d{1,2} [A-Z][a-z]+ \d{4}$/)).toHaveCount(2);
+  await expect(candidate.getByRole('button', { name: 'Accept offer' })).toBeVisible();
+  expect(await candidate.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await candidate.screenshot({ path: 'e2e/results/thu-moi-tieng-anh.png' });
+  await candidate.getByRole('button', { name: 'Decline' }).click();
+  await expect(candidate.getByText(/You have declined this offer/)).toBeVisible();
+  for (const page of [hr, manager, candidate]) await page.context().close();
+});
+
+test('Đổi ngôn ngữ trong hộp thư mời phỏng vấn thì thư dựng lại từ mẫu của ngôn ngữ đó', async ({ page }) => {
+  await login(page, ACCOUNTS.hr);
+  await page.goto('/tuyen-dung/ung-vien');
+  await page.getByText('Tạ Minh Khôi', { exact: true }).first().click();
+  await page.getByRole('button', { name: /^Gửi (lại )?thư mời/ }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Thư mời phỏng vấn' });
+  const body = dialog.getByLabel(/^Nội dung/);
+  await expect(body).toHaveValue(/^Chào Tạ Minh Khôi/);
+  for (const [language, start] of [['English', /^Dear Tạ Minh Khôi/], ['Tiếng Việt', /^Chào Tạ Minh Khôi/]] as const) {
+    await dialog.getByRole('combobox', { name: /^Ngôn ngữ thư/ }).click();
+    await page.getByRole('option', { name: language }).click();
+    await expect(body).toHaveValue(start);
+  }
+  // Chữ HR sửa không bị thư mẫu đè lại.
+  await body.fill('Nội dung HR tự sửa');
+  await dialog.getByLabel(/^Tiêu đề/).fill('Tiêu đề HR tự sửa');
+  await expect(body).toHaveValue('Nội dung HR tự sửa');
+});

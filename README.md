@@ -132,7 +132,8 @@ Tiếng Việt là chính, có thêm tiếng Anh. Mỗi tài khoản nhớ ngôn
 
 - Câu tiếng Việt viết ngay trong code và là khóa: `t('Còn {n} ngày', { n })`. Bản tiếng Anh ở `back-end/src/shared/i18n/en`, front-end dùng chung. Từ trùng chữ khác nghĩa ghi thêm sau `@@`: `t('Nhân viên@@menu')`.
 - Lỗi, Excel theo ngôn ngữ người gọi; thông báo và email theo ngôn ngữ người nhận; trợ lý AI trả lời theo ngôn ngữ tài khoản.
-- Giữ tiếng Việt: dữ liệu người dùng nhập, thư gửi ứng viên, nhật ký thao tác, nhận xét của AI khi chấm CV.
+- Thư gửi ứng viên: HR chọn tiếng Việt hoặc tiếng Anh cho từng thư (mặc định tiếng Việt), mẫu của cả hai ngôn ngữ sửa ở Cấu hình; trang ứng viên trả lời mở theo ngôn ngữ của thư.
+- Giữ tiếng Việt: dữ liệu người dùng nhập, nhật ký thao tác, nhận xét của AI khi chấm CV.
 - Thêm chữ mới mà quên bản tiếng Anh thì `front-end/src/lib/i18n.test.ts` báo lỗi.
 
 ## Cấu hình

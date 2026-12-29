@@ -1,4 +1,5 @@
 import { boolean, doublePrecision, index, integer, pgTable, primaryKey, serial, text, unique } from 'drizzle-orm/pg-core';
+import type { Language } from '../../../shared/i18n/index.ts';
 import { at, day } from '../../../shared/schema.ts';
 import { departments, employees, positions, type EducationLevel, type RequestStatus, type WorkType } from '../../core/models/schema.ts';
 import type { ApplicationStage, CriterionKind, InterviewMode, InterviewResult, InterviewStatus, JobStatus, OfferContract, OfferStatus, Outcome, QuestionSection, QuestionSource, Recommendation, RequestReason, RequestSubStatus, ScorecardStatus } from './policy.ts';
@@ -248,6 +249,7 @@ export const recOffers = pgTable(
     note: text('note'),
     subject: text('subject').notNull(),
     body: text('body').notNull(),
+    language: text('language').$type<Language>().notNull().default('vi'),
     // Lương gross theo tháng (chốt 17/12/2026); thử việc chỉ có khi hợp đồng đầu là Thử việc.
     salary: integer('salary'),
     probationSalary: integer('probation_salary'),

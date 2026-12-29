@@ -1,6 +1,9 @@
 import type { Dictionary } from '../index.ts';
 
 export default {
+  'Ngôn ngữ thư': 'Letter language',
+  'Nhận việc@@thu-moi': 'Accept offer',
+  'Từ chối@@thu-moi': 'Decline',
   'Ghi chú nội bộ': 'Internal note',
   'Chỉ HR thấy': 'Visible to HR only',
   'Cần có email hoặc số điện thoại': 'An email or phone number is required',

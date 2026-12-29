@@ -1,16 +1,15 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { t } from '../../../shared/i18n/index.ts';
+import { language, t, type Language } from '../../../shared/i18n/index.ts';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { dmy, nowStr, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { AppError, fail, forbidden, notFound } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
-import { setting } from '../../../shared/settings.ts';
 import { actorDepartmentIds, createApprovalFlow, defaultWorkflowId, type CoreApi } from '../../core/index.ts';
-import { applicationOf, letterVars, type Letter } from './letter.service.ts';
+import { applicationOf, fillLetter, letterDate, letterVars, type Letter } from './letter.service.ts';
 import type { PipelineService } from './pipeline.service.ts';
-import { fillTemplate, OFFER_CONTRACTS, offerMachine, type OfferContract, type OfferStatus } from '../models/policy.ts';
+import { OFFER_CONTRACTS, offerMachine, type OfferContract, type OfferStatus } from '../models/policy.ts';
 import * as repo from '../models/rec.repo.ts';
 import type { RecOffer } from '../models/schema.ts';
 
@@ -22,14 +21,15 @@ export interface OfferInput {
   salary: number;
   probationSalary: number | null;
   note: string | null;
+  language?: Language;
 }
 
 const LINK_VAR = '{link_phan_hoi}';
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-const linkOf = (token: string) => `${process.env.APP_URL || ''}/ung-vien/offer/${token}`;
-const money = (value: number) => `${value.toLocaleString('vi-VN')} đồng/tháng (gross)`;
+// Trang trả lời mở theo ngôn ngữ của thư.
+const linkOf = (token: string, of: Language) => `${process.env.APP_URL || ''}/ung-vien/offer/${token}${of === 'en' ? '?lang=en' : ''}`;
 
-const said = (value: number) => t('{amount} đồng/tháng (gross)', { amount: value.toLocaleString('vi-VN') });
+const said = (value: number) => t('{amount} đồng/tháng (gross)', { amount: value.toLocaleString(language() === 'en' ? 'en-US' : 'vi-VN') });
 
 type OfferRequest = RecOffer & { employeeId: number; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' };
 
@@ -90,22 +90,23 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
     if (input.startDate < input.deadline) fail('VALIDATION', 'Ngày vào làm phải sau hạn phản hồi.');
     if (input.contractType === 'PROBATION' && !input.probationSalary) fail('VALIDATION', 'Vui lòng nhập lương thử việc.');
     const probation = input.contractType === 'PROBATION' ? input.probationSalary : null;
-    const vars = {
-      ...(await letterVars(core, actor, application.fullName, job.title)),
-      ngay_nhan_viec: dmy(input.startDate),
+    const common = await letterVars(core, actor, application.fullName, job.title);
+    const vars = () => ({
+      ...common,
+      ngay_nhan_viec: letterDate(input.startDate),
       noi_lam_viec: input.workplace ?? job.workplace ?? '',
-      loai_hop_dong: OFFER_CONTRACTS[input.contractType],
-      luong: money(input.salary),
-      luong_thu_viec: probation === null ? '' : `Lương thử việc: ${money(probation)}`,
-      han_phan_hoi: dmy(input.deadline),
+      loai_hop_dong: t(OFFER_CONTRACTS[input.contractType]),
+      luong: said(input.salary),
+      luong_thu_viec: probation === null ? '' : t('Lương thử việc: {salary}', { salary: said(probation) }),
+      han_phan_hoi: letterDate(input.deadline),
       ghi_chu: input.note ?? '',
-    };
+    });
     return { application, job, vars, probation };
   }
 
   async function previewOffer(actor: Actor, applicationId: number, input: OfferInput) {
     const { application, vars } = await offerContext(actor, applicationId, input);
-    return { to: application.email, subject: fillTemplate(setting<string>('rec.offer_subject'), vars), body: fillTemplate(setting<string>('rec.offer_body'), vars) };
+    return { to: application.email, ...fillLetter('offer', input.language ?? 'vi', vars) };
   }
 
   // HR soạn thư rồi gửi duyệt; thư giữ nguyên biến link để gắn lúc gửi.
@@ -116,7 +117,7 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
     return tx(async () => {
       const row = await repo.insertOffer({
         applicationId, startDate: input.startDate, contractType: input.contractType, workplace: input.workplace, deadline: input.deadline, note: input.note,
-        salary: input.salary, probationSalary: probation, subject: input.subject, body: input.body, draftedById: drafter, draftedBy: actor.name,
+        salary: input.salary, probationSalary: probation, subject: input.subject, body: input.body, language: input.language ?? 'vi', draftedById: drafter, draftedBy: actor.name,
       });
       const request = asRequest(row);
       if (!(await core.currentApprovers('offer', request)).length) fail('VALIDATION', 'Chưa có ai duyệt được thư này. Hãy đặt trưởng phòng cho phòng đang tuyển hoặc sửa quy trình duyệt thư mời nhận việc.');
@@ -135,7 +136,7 @@ export function createOfferService({ core, notifier, pipeline }: { core: CoreApi
     if (!application.email) fail('VALIDATION', 'Ứng viên chưa có email.');
     if (offer.deadline < today()) fail('VALIDATION', 'Thư đã quá hạn phản hồi trước khi gửi. Hãy hủy và soạn thư mới.');
     const token = randomBytes(32).toString('base64url');
-    const link = linkOf(token);
+    const link = linkOf(token, offer.language);
     // HR xóa mất biến link khi sửa thư thì vẫn chèn link ở cuối, vì ứng viên cần nó để trả lời.
     const body = offer.body.includes(LINK_VAR) ? offer.body.replaceAll(LINK_VAR, link) : `${offer.body}\n\n${link}`;
     await tx(async () => {

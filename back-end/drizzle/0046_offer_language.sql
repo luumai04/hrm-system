@@ -1,0 +1,1 @@
+ALTER TABLE "rec_offers" ADD COLUMN "language" text DEFAULT 'vi' NOT NULL;
