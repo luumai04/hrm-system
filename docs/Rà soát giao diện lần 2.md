@@ -1,6 +1,6 @@
 # Rà soát giao diện Onroll lần 2
 
-Ngày: 30/12/2026, sau khi đã sửa xong 5 giai đoạn trong `Plan sửa giao diện.md`. Trạng thái: **đã chốt 3 câu hỏi ở mục 7, chưa sửa code.**
+Ngày: 30/12/2026, sau khi đã sửa xong 5 giai đoạn trong `Plan sửa giao diện.md`. Trạng thái: **đã sửa xong mục 2, 3, 4 và Ctrl+K (31/12/2026). Không làm khung xem nhanh và các bước AI.**
 
 ## 1. Kết luận
 

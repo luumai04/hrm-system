@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { isRequestItem } from '@/modules/home/inbox';
 import { AccountLanguage, loginLanguage } from './language';
 import { MOBILE_NAV, NAV, type NavItem } from './nav';
+import { QuickSearch, type PageLink } from './QuickSearch';
 import { settingsItemOf } from './settings-nav';
 
 // Mục đã lọc theo quyền; `to` là trang đầu tiên người dùng được vào.
@@ -412,6 +413,14 @@ function MobileBar() {
   );
 }
 
+// Mọi trang người dùng vào được từ menu, cho ô tìm nhanh; Cấu hình liệt kê từng mục riêng.
+const pagesOf = (items: Visible[], parent?: string): PageLink[] =>
+  items.flatMap((item) => {
+    const inner = item.children ?? item.tabs;
+    if (inner?.length) return pagesOf(inner, item.label);
+    return item.to === '/cau-hinh' ? [] : [{ label: item.label, parent: parent === item.label ? undefined : parent, to: item.to }];
+  });
+
 export function AppShell() {
   const [open, setOpen] = useState(false);
   const { collapsed, toggle } = useCollapsed();
@@ -458,6 +467,7 @@ export function AppShell() {
             {/* Điện thoại không đủ chỗ, tên đã có ngay ở tiêu đề trang. */}
             {crumb ? <span className="font-medium max-md:hidden"><span className="text-muted-foreground font-normal"> / </span>{crumb}</span> : null}
           </div>
+          <QuickSearch pages={pagesOf(tree)} />
           <Notifications />
         </header>
         <main className={cn('min-h-0 flex-1 overflow-y-auto md:pb-0 print:overflow-visible print:pb-0', mobile.length > 1 && 'pb-16')}>

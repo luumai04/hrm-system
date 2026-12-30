@@ -108,4 +108,10 @@ export default {
   'Đã đổi mật khẩu.': 'Password changed.',
   'Bạn cần đổi mật khẩu tạm trước khi dùng hệ thống.': 'You need to change your temporary password before using the system.',
   'Mật khẩu hiện tại': 'Current password',
+  'Tìm nhanh': 'Quick search',
+  'Tìm trang, nhân viên, ứng viên': 'Search pages, employees, candidates',
+  'Trang': 'Pages',
+  'Đang tìm': 'Searching',
+  'Không tìm thấy kết quả.': 'No results found.',
+  'Tìm trang': 'Search pages',
 } satisfies Dictionary;
