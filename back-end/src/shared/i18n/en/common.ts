@@ -368,6 +368,7 @@ export default {
   'Giờ có mặt mỗi ngày, 14 ngày gần nhất': 'Hours present per day, last 14 days',
   'Lịch 7 ngày tới': 'Next 7 days',
   'Không có ca': 'No shift',
+  'Chưa tính công': 'Not calculated yet',
   'Đơn của tôi': 'My requests',
   'Bạn chưa gửi đơn nào.': 'You have not sent any requests.',
   'Kỳ từ {start}': 'Period from {start}',

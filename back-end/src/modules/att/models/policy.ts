@@ -205,11 +205,11 @@ export function presenceOf(rows: PresenceRow[]): Presence | null {
 export const paidShift = (r: { status: ResultStatus }) => PRESENT.includes(r.status) || r.status === 'HOLIDAY' || r.status === 'LEAVE';
 export const shiftCount = (results: { status: ResultStatus }[]) => results.filter(paidShift).length;
 
-// Màu ngày trên Calendar View (F17.2): good xanh, warn vàng, bad đỏ, off tím, none xám.
-export type DayTone = 'good' | 'warn' | 'bad' | 'off' | 'none';
+// Màu ngày trên Calendar View (F17.2): good xanh, warn vàng, bad đỏ, off tím, none xám. pending là có ca nhưng chưa có kết quả chốt.
+export type DayTone = 'good' | 'warn' | 'bad' | 'off' | 'none' | 'pending';
 
-export function dayToneOf(statuses: ResultStatus[]): DayTone {
-  if (!statuses.length) return 'none';
+export function dayToneOf(statuses: ResultStatus[], scheduled: boolean): DayTone {
+  if (!statuses.length) return scheduled ? 'pending' : 'none';
   if (statuses.some((s) => NEEDS_ATTENTION.includes(s))) return 'bad';
   if (statuses.some((s) => s === 'LATE' || s === 'EARLY' || s === 'LATE_EARLY')) return 'warn';
   if (statuses.every((s) => s === 'LEAVE' || s === 'UNPAID' || s === 'HOLIDAY')) return 'off';

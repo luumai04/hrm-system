@@ -24,9 +24,9 @@ export interface CalendarDay {
   tone: DayTone;
 }
 
-// 5 trạng thái ngày công theo F17.2; 'info' chỉ dùng cho giao diện, không phải trạng thái công.
-export type DayTone = Exclude<Tone, 'info'>;
-export const toneLabels: Record<DayTone, string> = { good: t('Đủ công'), warn: t('Đi muộn, về sớm'), bad: t('Thiếu chấm công, vắng'), off: t('Nghỉ phép, lễ'), none: t('Không có ca') };
+// 5 trạng thái ngày công theo F17.2, thêm 'pending' là có ca nhưng chưa tính; 'info' chỉ dùng cho giao diện, không phải trạng thái công.
+export type DayTone = Exclude<Tone, 'info'> | 'pending';
+export const toneLabels: Record<DayTone, string> = { good: t('Đủ công'), warn: t('Đi muộn, về sớm'), bad: t('Thiếu chấm công, vắng'), off: t('Nghỉ phép, lễ'), none: t('Không có ca'), pending: t('Chưa tính công') };
 
 // Dải công: yếu tố riêng của sản phẩm, nhìn một giây biết tháng này ổn hay không (DESIGN.md). Khung hẹp thì xếp hai, ba hàng để luôn thấy đủ tháng.
 export function AttendanceStrip({ days, onPick }: { days: CalendarDay[]; onPick?: (date: string) => void }) {

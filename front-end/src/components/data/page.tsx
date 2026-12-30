@@ -53,11 +53,12 @@ export function SaveBar({ busy, disabled, onSave, children }: { busy: boolean; d
 }
 
 // Viên trạng thái có chấm màu phía trước, để không chỉ dựa vào màu nền (ui-ux-pro-max: color-not-only).
-export function StatusBadge({ code, label, tone }: { code?: string; label?: string; tone?: Tone }) {
+// wrap: nhãn dài do người dùng nhập, nằm trong cột hẹp.
+export function StatusBadge({ code, label, tone, wrap }: { code?: string; label?: string; tone?: Tone; wrap?: boolean }) {
   const known = code ? STATUS[code as StatusCode] : undefined;
   return (
-    <span className={cn('inline-flex h-6 flex-none items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap', `tone-${tone ?? known?.tone ?? 'none'}`)}>
-      <span aria-hidden className="size-1.5 rounded-full bg-current opacity-70" />
+    <span className={cn('inline-flex items-center gap-1.5 px-2.5 text-xs font-medium', wrap ? 'min-h-6 max-w-full rounded-xl py-1 break-words' : 'h-6 flex-none rounded-full whitespace-nowrap', `tone-${tone ?? known?.tone ?? 'none'}`)}>
+      <span aria-hidden className="size-1.5 flex-none rounded-full bg-current opacity-70" />
       {label ?? known?.label ?? code}
     </span>
   );

@@ -160,6 +160,9 @@
 .tone-bad { background: var(--bad-bg); color: var(--bad-ink); }
 .tone-off { background: var(--off-bg); color: var(--off-ink); }
 .tone-none { background: var(--none-bg); color: var(--none-ink); }
+/* Viền đứt để phân biệt với xám đặc của ngày không có ca. */
+.tone-pending { background: var(--card); color: var(--none-ink); }
+.tone-pending:not(:focus-visible) { outline: 1px dashed currentColor; outline-offset: -1px; }
 .tone-info { background: var(--primary-soft); color: #1d4ed8; }
 
 /* Trên điện thoại: vùng bấm tối thiểu 44px, chữ ô nhập 16px để iOS không tự phóng to khi chạm. */

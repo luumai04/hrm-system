@@ -59,11 +59,11 @@ const blankRow = () => ({
 type DayResult = Awaited<ReturnType<typeof punches.resultsInRange>>[number];
 
 // F17.2: công và màu của một ô ngày, dùng chung cho lịch một người và bảng chấm công. Bán thời gian thì ô là số ca.
-const dayOutcome = (date: string, day: DayResult[], edit: { value: number } | undefined, partTime: boolean) => ({
+const dayOutcome = (date: string, day: DayResult[], edit: { value: number } | undefined, partTime: boolean, scheduled: boolean) => ({
   workValue: edit ? edit.value : partTime ? shiftCount(day.map((r) => r.result)) : round2(day.reduce((sum, r) => sum + r.result.workValue, 0)),
   unit: partTime ? ('SHIFT' as const) : ('WORK' as const),
   edited: Boolean(edit),
-  tone: date > today() ? 'none' : dayToneOf(day.filter((d) => d.result.final || d.result.status === 'HOLIDAY').map((d) => d.result.status)),
+  tone: date > today() ? 'none' : dayToneOf(day.filter((d) => d.result.final || d.result.status === 'HOLIDAY').map((d) => d.result.status), scheduled),
 });
 
 export type TimesheetService = ReturnType<typeof createTimesheetService>;
@@ -173,7 +173,7 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
         last: day.length > 1 ? day.at(-1)!.at.slice(11, 16) : null,
         shifts: (shifts.get(key) ?? []).map((e) => ({ code: e.shift.code, name: e.shift.name, startTime: e.shift.startTime, endTime: e.shift.endTime })).sort((a, b) => a.startTime.localeCompare(b.startTime)),
         leaveCode: dayResults.find((r) => r.result.leaveCode)?.result.leaveCode ?? null,
-        ...dayOutcome(date, dayResults, edits.get(key), partTime.has(employeeId)),
+        ...dayOutcome(date, dayResults, edits.get(key), partTime.has(employeeId), shifts.has(key)),
       };
     };
 
@@ -191,10 +191,10 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
     const results = await punches.resultsInRange([employeeId], from, to);
     const ot = await punches.otActualsInRange([employeeId], from, to);
     const edits = await periodRepo.editsInRange([employeeId], from, to);
-    const planned = await schedule.entriesInRange([employeeId], from, to);
+    const planned = await schedule.effectiveInRange([employeeId], from, to);
     return eachDay(from, to).map((date) => {
       const day = results.filter((r) => r.result.date === date).sort((a, b) => a.shift.startTime.localeCompare(b.shift.startTime));
-      const shiftsOfDay = planned.filter((p) => p.date === date && p.status === 'PUBLISHED').map((p) => p.shift);
+      const shiftsOfDay = planned.filter((p) => p.date === date).map((p) => p.shift);
       const edit = edits.find((e) => e.date === date && e.field === 'WORK');
       return {
         date,
@@ -204,7 +204,7 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
         plannedTime: shiftsOfDay.length ? { start: shiftsOfDay.map((s) => s.startTime).sort()[0], end: shiftsOfDay.map((s) => s.endTime).sort().at(-1)! } : null,
         shifts: day.map(({ result: r, shift }) => ({ code: shift.code, checkIn: r.checkIn, checkOut: r.checkOut, status: r.status, final: r.final, onsite: r.onsite, adjusted: r.adjusted, leaveCode: r.leaveCode })),
         otHours: round2(ot.filter((o) => o.date === date).reduce((sum, o) => sum + o.minutes, 0) / 60),
-        ...dayOutcome(date, day, edit, partTime),
+        ...dayOutcome(date, day, edit, partTime, shiftsOfDay.length > 0),
       };
     });
   }

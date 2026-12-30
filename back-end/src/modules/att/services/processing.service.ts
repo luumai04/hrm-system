@@ -1,5 +1,5 @@
 import { t } from '../../../shared/i18n/index.ts';
-import { addDays, dm, nowTime, round2, toMin, today } from '../../../shared/clock.ts';
+import { dm, nowTime, round2, toMin, today } from '../../../shared/clock.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { setting } from '../../../shared/settings.ts';
 import type { CalendarService } from './calendar.service.ts';
@@ -105,19 +105,19 @@ export function createProcessingService({ core, absence, calendar, notifier }: D
   }
 
   // ATT mục 6.3, bước 4: hết cửa sổ chấm công thì kết quả chốt, báo nếu thiếu công.
+  // Quét mọi ngày của kỳ chưa chốt, vì máy chủ có thể đã tắt nhiều ngày liền.
   async function finalizeDue() {
-    const yesterday = addDays(today(), -1);
-    const pending = await punches.notFinalBetween(yesterday, today());
+    const pending = await punches.notFinalUntil(today());
     const missing = await punches.scheduledWithoutResult(today());
     for (const { employeeId, date } of [...pending, ...missing]) await processDay(employeeId, date);
-    for (const row of await punches.unnotifiedAttention()) {
-      await notifier.toEmployees([row.employeeId], () => ({
+    for (const row of await punches.unnotifiedAttentionDays()) {
+      if (!row.alreadyNotified) await notifier.toEmployees([row.employeeId], () => ({
         code: 'NTF-ATT-03',
         title: t('Công ngày {date} cần kiểm tra', { date: dm(row.date) }),
         body: t('Ca của bạn đang thiếu chấm công hoặc vắng mặt. Nếu có sai sót, hãy tạo yêu cầu điều chỉnh.'),
         link: '/cham-cong/cua-toi',
       }));
-      await punches.markNotified(row.id);
+      await punches.markDayNotified(row.employeeId, row.date);
     }
   }
 

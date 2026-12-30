@@ -98,7 +98,7 @@ function ExplainList({ title, rows, tone }: { title: string; rows: Result[]; ton
       <h3 className="mb-1 text-xs font-semibold">{title}</h3>
       {rows.length ? (
         <ul className="flex flex-wrap gap-1">
-          {rows.map((r) => <li key={r.id}><StatusBadge tone={tone} label={r.name} /></li>)}
+          {rows.map((r) => <li key={r.id} className="min-w-0"><StatusBadge wrap tone={tone} label={r.name} /></li>)}
         </ul>
       ) : <Dash />}
     </div>

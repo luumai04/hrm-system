@@ -38,6 +38,7 @@ Trạng thái ngày công theo spec F17.2, cặp nền nhạt và chữ đậm (
 | Thiếu chấm công, vắng (đỏ) | `#ffedea` | `#831c1e` |
 | Nghỉ phép, lễ (tím, do spec quy định) | `#f0e9f7` | `#54307a` |
 | Không có ca (xám) | `#eef0f1` | `#55585a` |
+| Chưa tính công (nền thẻ, viền đứt; ngoài spec) | `#ffffff` | `#55585a` |
 
 Không gradient trang trí, không glass, không chế độ tối. Không đặt mã màu cứng trong component: dùng token.
 

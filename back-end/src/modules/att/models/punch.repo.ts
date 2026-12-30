@@ -1,7 +1,7 @@
-import { and, asc, between, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, between, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notExists, or, sql } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
-import { attOtActuals, attPunches, attResults, attSchedule, attShifts } from './schema.ts';
+import { attOtActuals, attOverrides, attPeriods, attPunches, attResults, attSchedule, attShifts } from './schema.ts';
 import type { OtType, PunchKind, PunchSource } from './policy.ts';
 
 export interface PunchInput {
@@ -106,22 +106,40 @@ export const resultsInRange = (employeeIds: number[] | null, from: string, to: s
     .innerJoin(attShifts, eq(attShifts.id, attResults.shiftId))
     .where(and(employeeIds ? inArray(attResults.employeeId, employeeIds) : undefined, between(attResults.date, from, to)));
 
-export const unnotifiedAttention = () =>
+// Mỗi người mỗi ngày một dòng. alreadyNotified: ca khác trong ngày chốt sớm hơn đã báo rồi.
+const needsAttention = and(eq(attResults.final, true), inArray(attResults.status, ['MISSING_IN', 'MISSING_OUT', 'ABSENT']));
+export const unnotifiedAttentionDays = () =>
   db()
-    .select({ id: attResults.id, employeeId: attResults.employeeId, date: attResults.date, status: attResults.status })
+    .select({ employeeId: attResults.employeeId, date: attResults.date, alreadyNotified: sql<boolean>`bool_or(${attResults.notified})` })
     .from(attResults)
-    .where(and(eq(attResults.final, true), eq(attResults.notified, false), inArray(attResults.status, ['MISSING_IN', 'MISSING_OUT', 'ABSENT'])));
-export const markNotified = (id: number) => db().update(attResults).set({ notified: true }).where(eq(attResults.id, id));
+    .where(needsAttention)
+    .groupBy(attResults.employeeId, attResults.date)
+    .having(sql`not bool_and(${attResults.notified})`);
+export const markDayNotified = (employeeId: number, date: string) =>
+  db().update(attResults).set({ notified: true }).where(and(eq(attResults.employeeId, employeeId), eq(attResults.date, date), needsAttention));
 
-export const notFinalBetween = (from: string, to: string) =>
-  db().selectDistinct({ employeeId: attResults.employeeId, date: attResults.date }).from(attResults).where(and(eq(attResults.final, false), gte(attResults.date, from), lte(attResults.date, to)));
+// BR-ATT-19: ngày thuộc kỳ đã chốt thì không tính lại.
+const inOpenPeriod = (date: typeof attResults.date | typeof attSchedule.date | typeof attOverrides.date) =>
+  notExists(db().select({ id: attPeriods.id }).from(attPeriods).where(and(eq(attPeriods.status, 'CLOSED'), lte(attPeriods.startDate, date), gte(attPeriods.endDate, date))));
 
-export const scheduledWithoutResult = (date: string) =>
-  db()
+export const notFinalUntil = (until: string) =>
+  db().selectDistinct({ employeeId: attResults.employeeId, date: attResults.date }).from(attResults).where(and(eq(attResults.final, false), lte(attResults.date, until), inOpenPeriod(attResults.date)));
+
+// Theo lịch hiệu lực (BR-ATT-07): ngày đã đổi ca thì so với ca mới, không so với lịch gốc.
+export async function scheduledWithoutResult(until: string) {
+  const overridden = db().select({ id: attOverrides.id }).from(attOverrides).where(and(eq(attOverrides.employeeId, attSchedule.employeeId), eq(attOverrides.date, attSchedule.date)));
+  const planned = await db()
     .selectDistinct({ employeeId: attSchedule.employeeId, date: attSchedule.date })
     .from(attSchedule)
     .leftJoin(attResults, and(eq(attResults.employeeId, attSchedule.employeeId), eq(attResults.date, attSchedule.date), eq(attResults.shiftId, attSchedule.shiftId)))
-    .where(and(eq(attSchedule.date, date), eq(attSchedule.status, 'PUBLISHED'), isNull(attResults.id)));
+    .where(and(lte(attSchedule.date, until), eq(attSchedule.status, 'PUBLISHED'), isNull(attResults.id), notExists(overridden), inOpenPeriod(attSchedule.date)));
+  const changed = await db()
+    .selectDistinct({ employeeId: attOverrides.employeeId, date: attOverrides.date })
+    .from(attOverrides)
+    .leftJoin(attResults, and(eq(attResults.employeeId, attOverrides.employeeId), eq(attResults.date, attOverrides.date), eq(attResults.shiftId, attOverrides.shiftId)))
+    .where(and(lte(attOverrides.date, until), isNull(attResults.id), inOpenPeriod(attOverrides.date)));
+  return [...planned, ...changed];
+}
 
 export async function replaceOtActuals(employeeId: number, date: string, rows: { requestId: number | null; minutes: number; makeupMinutes?: number; otType: OtType }[]) {
   await db().delete(attOtActuals).where(and(eq(attOtActuals.employeeId, employeeId), eq(attOtActuals.date, date)));
