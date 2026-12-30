@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { t } from '@i18n';
 import { FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -116,9 +116,15 @@ export function InterviewQuestions({ applicationId, jobId }: { applicationId: nu
                 canManage
                   ? (q) => (
                       <>
-                        {interviews.length ? <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'select', question: q })}>{q.round ? t('Đổi vòng') : t('Gán vòng')}</Button> : null}
-                        <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'edit', question: q })}>{t('Sửa')}</Button>
-                        <Button size="sm" variant="ghost" onClick={() => discard.mutate(q.id)}>{t('Bỏ')}</Button>
+                        {interviews.length && !q.round ? <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'select', question: q })}>{t('Gán vòng')}</Button> : null}
+                        <RowActions
+                          label={q.criterionName}
+                          items={[
+                            interviews.length > 0 && q.round !== null && { label: t('Đổi vòng'), onSelect: () => setDialog({ kind: 'select', question: q }) },
+                            { label: t('Sửa'), onSelect: () => setDialog({ kind: 'edit', question: q }) },
+                            { label: t('Bỏ'), danger: true, onSelect: () => discard.mutate(q.id) },
+                          ]}
+                        />
                       </>
                     )
                   : undefined

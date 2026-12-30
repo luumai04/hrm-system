@@ -500,7 +500,7 @@ export default {
   '{confirmedBy} xác nhận lúc {confirmedAt}.': 'Confirmed by {confirmedBy} at {confirmedAt}.',
   'Văn bản AI dùng để chấm': 'Text used by AI for scoring',
   ', thông tin cá nhân đã được ẩn': ', with personal information hidden',
-  '. Tệp gốc xem ở khối CV.': '. See the original file in the CV section.',
+  '. Tệp gốc mở bằng nút Xem CV.': '. Use View CV to open the original file.',
   'Bản {cvVersion}': 'Version {cvVersion}',
   'Bản {criteriaVersion}': 'Version {criteriaVersion}',
   'Mô hình': 'Model',
@@ -709,4 +709,9 @@ export default {
   'Gửi câu hỏi': 'Send question',
   'Trợ lý có thể nhầm. Hãy kiểm tra thẻ xác nhận trước khi gửi đơn.': 'The assistant can make mistakes. Check the confirmation card before sending a request.',
   'Đã lưu thiết lập vị trí.': 'Position setup saved.',
+  'Đánh giá CV': 'CV evaluation',
+  'Xem CV': 'View CV',
+  'Điểm phỏng vấn': 'Interview score',
+  'Chờ hoàn thành vòng {round}': 'Waiting for round {round} to finish',
+  'Tóm tắt hồ sơ': 'Application summary',
 } satisfies Dictionary;

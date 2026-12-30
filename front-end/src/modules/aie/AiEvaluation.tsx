@@ -294,7 +294,7 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
                   {document ? <TabsContent value="profile"><ProfileView document={document} /></TabsContent> : null}
                   {evaluation?.scoringText ? (
                     <TabsContent value="cv" className="space-y-2">
-                      <p className="text-muted-foreground text-xs">{t('Văn bản AI dùng để chấm')}{evaluation.anonymized ? t(', thông tin cá nhân đã được ẩn') : ''}{t('. Tệp gốc xem ở khối CV.')}</p>
+                      <p className="text-muted-foreground text-xs">{t('Văn bản AI dùng để chấm')}{evaluation.anonymized ? t(', thông tin cá nhân đã được ẩn') : ''}{t('. Tệp gốc mở bằng nút Xem CV.')}</p>
                       <CvText text={evaluation.scoringText} quote={quote} />
                     </TabsContent>
                   ) : null}

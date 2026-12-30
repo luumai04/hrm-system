@@ -41,6 +41,7 @@ test.describe('Hồ sơ ứng viên', () => {
     await page.getByRole('menuitem', { name: 'Sửa thông tin' }).click();
     await page.getByLabel('Công ty hiện tại').fill('Công ty An Phát');
     await page.getByRole('button', { name: 'Lưu' }).click();
+    await page.getByRole('tab', { name: 'Thông tin' }).click();
     await expect(page.getByText('Công ty An Phát')).toBeVisible();
 
     await page.getByRole('button', { name: 'Không trúng tuyển', exact: true }).click();

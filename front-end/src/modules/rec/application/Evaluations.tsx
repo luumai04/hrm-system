@@ -61,6 +61,13 @@ function CardView({ card, onClose }: { card: SubmittedCard; onClose: () => void 
   );
 }
 
+// Điểm chỉ có khi vòng đã chốt kết quả (BR-REC); phiếu đã nộp mà vòng chưa xong thì nói rõ đang chờ vòng nào.
+export function InterviewScore({ id }: { id: number }) {
+  const { data } = useFetch<Evaluation>(`/rec/applications/${id}/evaluations`);
+  if (data && data.interviewScore === null && data.cards.length) return <span className="text-muted-foreground text-xs font-normal">{t('Chờ hoàn thành vòng {round}', { round: Math.min(...data.cards.map((c) => c.round)) })}</span>;
+  return data?.interviewScore == null ? t('Chưa có') : <span className="num">{fmtNumber(data.interviewScore, 1)}</span>;
+}
+
 export function Evaluations({ id }: { id: number }) {
   const { can } = useAuth();
   const [reopening, setReopening] = useState<number | null>(null);
@@ -73,10 +80,7 @@ export function Evaluations({ id }: { id: number }) {
         {(data) => (
           <>
             {data.blind ? <p className="tone-info mb-2 rounded-md px-3 py-2 text-sm">{t('Bạn còn phiếu đánh giá phỏng vấn chưa nộp ở hồ sơ này. Điểm AI, điểm phỏng vấn và phiếu của người khác hiện sau khi bạn nộp phiếu.')}</p> : null}
-            <p className="mb-2">
-              {t('Điểm phỏng vấn:')} <b className="num">{fmtNumber(data.interviewScore, 1) || '–'}</b>
-              {data.requiredWarning ? <span className="ml-2"><StatusBadge tone="bad" label={t('Chưa đạt tiêu chí bắt buộc')} /></span> : null}
-            </p>
+            {data.requiredWarning ? <p className="mb-2"><StatusBadge tone="bad" label={t('Chưa đạt tiêu chí bắt buộc')} /></p> : null}
             <DataTable
               rows={data.cards}
               rowKey={(c) => c.scorecard.id}

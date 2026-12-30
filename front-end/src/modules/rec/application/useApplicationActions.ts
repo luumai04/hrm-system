@@ -66,9 +66,13 @@ export function useApplicationActions(applicationId: number) {
 }
 
 // Tình trạng phiếu của từng người phỏng vấn theo vòng; chỉ người được xem đánh giá mới tải.
-export function useRoundCards(applicationId: number) {
+export function useSeesCards() {
   const { hasRole, actsAsHr } = useAuth();
-  const seesCards = actsAsHr || hasRole('BOARD') || hasRole('MANAGER');
+  return actsAsHr || hasRole('BOARD') || hasRole('MANAGER');
+}
+
+export function useRoundCards(applicationId: number) {
+  const seesCards = useSeesCards();
   const { data } = useFetch<Evaluation>(seesCards ? `/rec/applications/${applicationId}/evaluations` : null);
   return (interviewId: number) => data?.rounds.find((r) => r.interviewId === interviewId)?.cards;
 }

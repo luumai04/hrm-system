@@ -4,7 +4,6 @@ import { KeyValues, Panel } from '@/components/data/page';
 import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/format';
 import { EDUCATION_LEVELS } from '@/lib/labels';
-import { AiScore } from '../PipelineBoard';
 import type { ApplicationDetail } from './types';
 
 // Khối thông tin chỉ hiện trường đã có dữ liệu, sửa ở menu Sửa thông tin.
@@ -19,8 +18,6 @@ export function CandidateInfo({ app }: { app: ApplicationDetail }) {
         items={filled([
           ...(seesAll
             ? [
-                { label: 'Email', value: app.email },
-                { label: t('Số điện thoại'), value: app.phone },
                 { label: t('Ngày sinh'), value: fmtDate(app.birthDate) },
                 { label: t('Địa chỉ'), value: app.address },
               ]
@@ -42,7 +39,6 @@ export function CandidateInfo({ app }: { app: ApplicationDetail }) {
                 { label: t('Lưu hồ sơ cho cơ hội sau'), value: app.retainConsentAt ? t('Đồng ý từ {retainConsentAt}', { retainConsentAt: fmtDate(app.retainConsentAt.slice(0, 10)) }) : t('Không, xóa 30 ngày sau khi kết thúc') },
               ]
             : []),
-          ...(seesAll || hasRole('MANAGER') ? [{ label: t('Điểm AI'), value: app.aiHidden ? <span className="text-muted-foreground">{t('Hiện sau khi bạn nộp phiếu đánh giá phỏng vấn')}</span> : <AiScore score={app.aiScore} stale={app.aiStale} empty={t('Chưa có')} /> }] : []),
           { label: t('Lý do kết thúc'), value: app.endReason },
           { label: t('Đã gửi email từ chối'), value: fmtDateTime(app.rejectionEmailedAt) },
         ])}
