@@ -97,7 +97,7 @@ function ShiftChip({ cell }: { cell: Cell }) {
       title={`${cell.name} ${timeOf(cell)}${cell.status === 'DRAFT' ? t(', bản nháp') : ''}`}
       className={cn(
         'num truncate rounded px-1 py-0.5 text-center text-[11px] leading-tight font-medium',
-        cell.status === 'DRAFT' ? 'border-primary/60 text-primary bg-card border border-dashed' : 'bg-slate-700 text-white',
+        cell.status === 'DRAFT' ? 'border-primary/60 text-primary bg-card border border-dashed' : 'bg-slate-100 text-slate-700',
         cell.override && 'tone-warn border-transparent',
       )}
     >
@@ -320,7 +320,7 @@ export function SchedulePage() {
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} />
         <div className="text-muted-foreground ml-auto flex flex-wrap items-center gap-3 text-xs">
           <span className="inline-flex items-center gap-1.5"><span className="border-primary/60 inline-block h-3 w-5 rounded-sm border border-dashed" />{t('Bản nháp')}</span>
-          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm bg-slate-700" />{t('Đã công bố')}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="inline-block h-3 w-5 rounded-sm border border-slate-300 bg-slate-100" />{t('Đã công bố')}</span>
           <span className="inline-flex items-center gap-1.5"><span className="tone-warn inline-block h-3 w-5 rounded-sm" />{t('Đã sửa riêng')}</span>
           <span className="inline-flex items-center gap-1.5"><House aria-hidden className="size-3.5" />{t('Chấm Online')}</span>
         </div>

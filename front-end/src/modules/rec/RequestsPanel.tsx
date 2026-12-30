@@ -89,55 +89,63 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
   const closed = all.length - open.length;
   if (query.data && !all.length && !canCreate) return null;
 
+  const buttons = (
+    <span className="flex flex-wrap items-center justify-end gap-2">
+      {closed ? (
+        <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
+          {showAll ? t('Chỉ xem yêu cầu tuyển dụng cần xử lý') : t('Xem cả {closed} yêu cầu tuyển dụng đã xong', { closed })}
+        </Button>
+      ) : null}
+      {canCreate ? <Button size="sm" variant="outline" onClick={() => setCreating(true)}><Plus />{t('Tạo yêu cầu tuyển dụng')}</Button> : null}
+    </span>
+  );
+  // Không có việc gì thì cả khối chỉ còn một dòng, để danh sách vị trí lên gần đầu trang.
+  const idle = Boolean(query.data) && !showAll && !open.length;
+
   return (
-    <Panel
-      title={t('Yêu cầu tuyển dụng{x}', { x: open.length ? t(' ({n} cần xử lý)', { n: open.length }) : '' })}
-      className="mb-4"
-      actions={
-        <span className="flex flex-wrap items-center justify-end gap-2">
-          {closed ? (
-            <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
-              {showAll ? t('Chỉ xem yêu cầu tuyển dụng cần xử lý') : t('Xem cả {closed} yêu cầu tuyển dụng đã xong', { closed })}
-            </Button>
-          ) : null}
-          {canCreate ? <Button size="sm" variant="outline" onClick={() => setCreating(true)}><Plus />{t('Tạo yêu cầu tuyển dụng')}</Button> : null}
-        </span>
-      }
-    >
-      <DataBlock query={query} rows={2}>
-        {() =>
-          // Không có việc gì thì chỉ một dòng, để danh sách vị trí lên gần đầu trang.
-          !showAll && !open.length ? (
-            <p className="text-muted-foreground">{t('Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí.')}</p>
-          ) : (
-            <DataTable
-              rows={showAll ? all : open}
-              rowKey={(r) => r.id}
-              onRowClick={(r) => view(r.id)}
-              empty={t('Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí.')}
-              columns={[
-                {
-                  header: t('Chức danh'),
-                  primary: true,
-                  wrap: true,
-                  cell: (r) => (
-                    <span className="block max-w-md">
-                      {r.positionName}
-                      <span className="text-muted-foreground line-clamp-2 block text-xs font-normal" title={r.summary}>{r.summary}</span>
-                    </span>
-                  ),
-                },
-                { header: t('Phòng ban'), cell: (r) => r.departmentName },
-                { header: t('Đã tuyển'), cell: (r) => <span className="num">{r.hired}/{r.quantity}</span>, align: 'right' },
-                { header: t('Lý do'), cell: (r) => REQUEST_REASONS[r.reason], hideOnMobile: true },
-                { header: t('Hạn cần'), cell: (r) => <span className="num">{fmtDate(r.neededBy)}</span> },
-                { header: t('Trạng thái'), cell: (r) => <RequestStatus row={r} /> },
-              ]}
-              actions={(r) => (waitingForJob(r) && can('rec.job', 'create') ? <Button size="sm" onClick={() => onOpenJob(r)}>{t('Mở vị trí')}</Button> : null)}
-            />
-          )
-        }
-      </DataBlock>
+    <>
+      {idle ? (
+        <section aria-label={t('Yêu cầu tuyển dụng')} className="bg-card mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border px-4 py-2 shadow-xs">
+          <p className="text-muted-foreground text-sm">{t('Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí.')}</p>
+          {buttons}
+        </section>
+      ) : (
+        <Panel
+          title={t('Yêu cầu tuyển dụng{x}', { x: open.length ? t(' ({n} cần xử lý)', { n: open.length }) : '' })}
+          className="mb-4"
+          actions={buttons}
+        >
+          <DataBlock query={query} rows={2}>
+            {() => (
+              <DataTable
+                rows={showAll ? all : open}
+                rowKey={(r) => r.id}
+                onRowClick={(r) => view(r.id)}
+                empty={t('Không có yêu cầu tuyển dụng chờ duyệt hoặc chờ mở vị trí.')}
+                columns={[
+                  {
+                    header: t('Chức danh'),
+                    primary: true,
+                    wrap: true,
+                    cell: (r) => (
+                      <span className="block max-w-md">
+                        {r.positionName}
+                        <span className="text-muted-foreground line-clamp-2 block text-xs font-normal" title={r.summary}>{r.summary}</span>
+                      </span>
+                    ),
+                  },
+                  { header: t('Phòng ban'), cell: (r) => r.departmentName },
+                  { header: t('Đã tuyển'), cell: (r) => <span className="num">{r.hired}/{r.quantity}</span>, align: 'right' },
+                  { header: t('Lý do'), cell: (r) => REQUEST_REASONS[r.reason], hideOnMobile: true },
+                  { header: t('Hạn cần'), cell: (r) => <span className="num">{fmtDate(r.neededBy)}</span> },
+                  { header: t('Trạng thái'), cell: (r) => <RequestStatus row={r} /> },
+                ]}
+                actions={(r) => (waitingForJob(r) && can('rec.job', 'create') ? <Button size="sm" onClick={() => onOpenJob(r)}>{t('Mở vị trí')}</Button> : null)}
+              />
+            )}
+          </DataBlock>
+        </Panel>
+      )}
       <FormDialog
         open={creating}
         onOpenChange={setCreating}
@@ -160,6 +168,6 @@ export function RequestsPanel({ onOpenJob }: { onOpenJob: (request: RequestRow) 
         onSubmit={(v) => create.mutate(v)}
       />
       {viewing ? <RequestDetail id={viewing} onClose={() => view(null)} onOpenJob={onOpenJob} /> : null}
-    </Panel>
+    </>
   );
 }

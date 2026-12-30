@@ -93,7 +93,7 @@ function JobCard({ job, onOpen }: { job: JobRow; onOpen: () => void }) {
     <button type="button" onClick={onOpen} className="bg-card hover:border-primary/40 flex h-full w-full flex-col gap-3 rounded-xl border p-4 shadow-xs transition-[border-color,box-shadow] duration-150 hover:shadow-md text-left">
       <div className="flex w-full items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate font-semibold">{job.title}</div>
+          <div className="line-clamp-2 font-semibold" title={job.title}>{job.title}</div>
           <div className="text-muted-foreground truncate text-xs">
             <span className="code">{job.code}</span>, {job.departmentName}
           </div>
