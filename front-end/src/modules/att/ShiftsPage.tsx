@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtNumber } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { toOptions, WORK_MODES } from '@/lib/labels';
+import { countChanges } from '@/lib/unsaved';
 
 interface ShiftRow {
   id: number;
@@ -293,7 +294,15 @@ export function WorkModePage() {
         </div>
         <p className="text-muted-foreground mt-2">{t('Nhân viên xếp lịch Cố định được sinh lịch tự động theo mẫu lịch làm việc mặc định.')} {query.data ? null : <Dash />}</p>
       </Panel>
-      <SaveBar busy={save.isPending} onSave={() => save.mutate()} />
+      <SaveBar
+        changes={query.data ? countChanges({ mode, scheduleId }, { mode: query.data.companyMode, scheduleId: String(query.data.defaultScheduleId ?? '') }) : 0}
+        busy={save.isPending}
+        onSave={() => save.mutate()}
+        onReset={() => {
+          setMode(query.data!.companyMode);
+          setScheduleId(String(query.data!.defaultScheduleId ?? ''));
+        }}
+      />
     </div>
     {query.data?.companyMode === 'MIXED' ? <EmployeeModes modes={query.data.employeeModes} /> : null}
     </>

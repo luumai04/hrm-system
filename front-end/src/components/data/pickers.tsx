@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Plus, Search, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, FileText, Plus, Search, Upload, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { t } from '@i18n';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,8 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { autoColon, autoSlash, parseDateText, parseTimeText } from '@/lib/date-text';
-import { fmtDate, fmtLongDate, fmtMonth, fold, monthRange, shiftDate, shiftMonth, todayText, weekStart, weekdayOf } from '@/lib/format';
+import { fmtDate, fmtLongDate, fmtMonth, fmtNumber, fold, monthRange, shiftDate, shiftMonth, todayText, weekStart, weekdayOf } from '@/lib/format';
+import { useUploadPercent } from '@/lib/upload';
 import { cn } from '@/lib/utils';
 
 // Ô ngày, giờ, tệp của trình duyệt hiện theo ngôn ngữ trình duyệt (mm/dd/yyyy, "Choose File") nên dùng ô riêng cho thống nhất.
@@ -215,25 +216,59 @@ export function DateRangeFilter({ from, to, onFrom, onTo, className }: { from: s
   );
 }
 
+// '.pdf,.docx' hoặc 'image/jpeg,image/png' thành 'PDF, DOCX', 'JPEG, PNG'.
+const fileTypes = (accept?: string) => (accept ?? '').split(',').map((type) => type.trim().replace(/^.*[./]/, '').toUpperCase()).filter((type) => type && type !== '*').join(', ');
+const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${fmtNumber(bytes / 1024 / 1024, 1)} MB`);
+
 // Ô tệp thật nằm trong suốt phía trên nên vẫn bấm, kéo thả và dùng bàn phím như thường.
 export function FileInput({ id, accept, multiple, onChange, ...props }: { id?: string; accept?: string; multiple?: boolean; onChange: (files: File[]) => void; 'aria-describedby'?: string }) {
-  const [names, setNames] = useState<string[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [over, setOver] = useState(false);
+  const percent = useUploadPercent();
+  const title = files.map((f) => f.name).join(', ') || t('Chưa chọn tệp');
   return (
-    <div className="border-input bg-card focus-within:border-primary focus-within:ring-primary/20 relative flex h-9 items-center gap-3 overflow-hidden rounded-md border pr-3 text-sm shadow-xs focus-within:ring-3 max-md:h-11">
-      <span aria-hidden className="bg-muted flex h-full flex-none items-center border-r px-3 font-medium">{t('Chọn tệp')}</span>
-      <span aria-hidden className={cn('min-w-0 truncate', !names.length && 'text-muted-foreground')}>{names.join(', ') || t('Chưa chọn tệp')}</span>
+    <div className={cn('focus-within:border-primary focus-within:ring-primary/20 relative overflow-hidden rounded-lg border border-dashed px-4 py-3 text-sm transition-colors duration-150 focus-within:ring-3', over ? 'border-primary bg-primary-soft' : 'border-input bg-muted/40 hover:border-primary')}>
+      <div aria-hidden className="flex items-center gap-3">
+        <span className="bg-card text-primary flex size-9 flex-none items-center justify-center rounded-md border">{files.length ? <FileText className="size-4" /> : <Upload className="size-4" />}</span>
+        <span className="min-w-0 flex-1">
+          {files.length ? (
+            files.map((f) => (
+              <span key={f.name} className="flex justify-between gap-3">
+                <span className="truncate font-medium">{f.name}</span>
+                <span className="num text-muted-foreground flex-none text-xs leading-5">{fileSize(f.size)}</span>
+              </span>
+            ))
+          ) : (
+            <>
+              <span className="block font-medium">{t('Kéo tệp vào hoặc bấm để chọn')}</span>
+              {!props['aria-describedby'] && fileTypes(accept) ? <span className="text-muted-foreground block text-xs">{fileTypes(accept)}</span> : null}
+            </>
+          )}
+        </span>
+      </div>
+      {percent !== null && files.length ? (
+        <div className="mt-2.5">
+          <div role="progressbar" aria-label={t('Đang tải lên')} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className="bg-muted h-1.5 overflow-hidden rounded-full">
+            <div className="bg-primary h-full rounded-full transition-[width] duration-150" style={{ width: `${percent}%` }} />
+          </div>
+          <p className="text-muted-foreground num mt-1 text-xs">{percent < 100 ? t('Đang tải lên {percent}%', { percent }) : t('Đã tải lên, đang xử lý...')}</p>
+        </div>
+      ) : null}
       <input
         {...props}
         id={id}
         type="file"
-        title={names.join(', ') || t('Chưa chọn tệp')}
+        title={title}
         accept={accept}
         multiple={multiple}
-        className="absolute inset-0 cursor-pointer opacity-0"
+        className="absolute inset-0 size-full cursor-pointer opacity-0"
+        onDragEnter={() => setOver(true)}
+        onDragLeave={() => setOver(false)}
+        onDrop={() => setOver(false)}
         onChange={(e) => {
-          const files = [...(e.target.files ?? [])];
-          setNames(files.map((f) => f.name));
-          onChange(files);
+          const next = [...(e.target.files ?? [])];
+          setFiles(next);
+          onChange(next);
         }}
       />
     </div>

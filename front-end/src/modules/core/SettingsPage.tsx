@@ -6,6 +6,7 @@ import { WorkflowPanel } from '@/modules/lvo/requests/WorkflowEditor';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
+import { countChanges } from '@/lib/unsaved';
 
 export interface SettingRow {
   key: string;
@@ -43,8 +44,8 @@ const fromFormValue = (row: SettingRow, value: unknown) => {
   return value;
 };
 
-// Phần đang sửa của trang: đường dẫn API và nội dung sẽ lưu.
-type OnDraft = (path: string, body: unknown) => void;
+// Phần đang sửa của trang: đường dẫn API, nội dung sẽ lưu và số mục khác bản đã lưu.
+type OnDraft = (path: string, body: unknown, changes: number) => void;
 
 function ModuleSettings({ module, only, onDraft }: { module: string; only?: (row: SettingRow) => boolean; onDraft: OnDraft }) {
   const query = useFetch<SettingRow[]>(`/settings/${module}`);
@@ -55,7 +56,7 @@ function ModuleSettings({ module, only, onDraft }: { module: string; only?: (row
   const change = (key: string, value: unknown) => {
     const next = { ...values, [key]: value };
     setValues(next);
-    onDraft(`/settings/${module}`, Object.fromEntries((query.data ?? []).map((row) => [row.key, fromFormValue(row, next[row.key])])));
+    onDraft(`/settings/${module}`, Object.fromEntries((query.data ?? []).map((row) => [row.key, fromFormValue(row, next[row.key])])), countChanges(next, Object.fromEntries((query.data ?? []).map((row) => [row.key, toFormValue(row)]))));
   };
   return (
     <DataBlock query={query}>
@@ -91,7 +92,7 @@ function RecWorkflows({ onDraft }: { onDraft: OnDraft }) {
   return (
     <div className="grid items-start gap-4 xl:grid-cols-2">
       {flows.map((flow) => (
-        <WorkflowPanel key={flow.path} {...flow} canEdit={can('core.approval', 'update')} onDraft={(levels) => onDraft(flow.path, { levels })} />
+        <WorkflowPanel key={flow.path} {...flow} canEdit={can('core.approval', 'update')} onDraft={(levels, changed) => onDraft(flow.path, { levels }, Number(changed))} />
       ))}
     </div>
   );
@@ -107,11 +108,19 @@ export function SettingsPage({ title, parts, recWorkflows }: { title: string; pa
   const { can } = useAuth();
   const visible = parts.filter((p) => can(`${p.module}.settings`, 'update'));
   // Mỗi phần của trang lưu ở một API riêng nhưng người dùng chỉ thấy một nút Lưu; chỉ gửi phần đã sửa.
-  const [drafts, setDrafts] = useState<Record<string, unknown>>({});
-  const onDraft: OnDraft = (path, body) => setDrafts((d) => ({ ...d, [path]: body }));
+  const [drafts, setDrafts] = useState<Record<string, { body: unknown; changes: number }>>({});
+  // Sửa rồi trả về như cũ thì không còn gì để lưu.
+  const onDraft: OnDraft = (path, body, changes) =>
+    setDrafts(({ [path]: _old, ...rest }) => (changes ? { ...rest, [path]: { body, changes } } : rest));
+  // Bỏ thay đổi: dựng lại các phần từ giá trị đã lưu.
+  const [version, setVersion] = useState(0);
+  const reset = () => {
+    setDrafts({});
+    setVersion((v) => v + 1);
+  };
   const save = useAction(
     async () => {
-      for (const [path, body] of Object.entries(drafts)) await api.put(path, body);
+      for (const [path, { body }] of Object.entries(drafts)) await api.put(path, body);
     },
     {
       // Trang Chấm công và menu vẽ theo cấu hình nên phải tải lại ngay.
@@ -124,13 +133,13 @@ export function SettingsPage({ title, parts, recWorkflows }: { title: string; pa
   return (
     <>
       <PageHeader title={title} />
-      <div className="space-y-4">
+      <div key={version} className="space-y-4">
         {visible.map((p) => (
           <ModuleSettings key={p.module} module={p.module} only={p.only} onDraft={onDraft} />
         ))}
         {recWorkflows ? <RecWorkflows onDraft={onDraft} /> : null}
       </div>
-      <SaveBar busy={save.isPending} disabled={!Object.keys(drafts).length} onSave={() => save.mutate()} />
+      <SaveBar changes={Object.values(drafts).reduce((sum, d) => sum + d.changes, 0)} busy={save.isPending} onSave={() => save.mutate()} onReset={reset} />
     </>
   );
 }

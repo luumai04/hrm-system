@@ -16,6 +16,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtSalaryRange } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { CRITERION_KINDS, EDUCATION_LEVELS, jobStatusLabel, toOptions, WORK_TYPES } from '@/lib/labels';
+import { leave } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 import { AiRanking } from '@/modules/aie/AiRanking';
 import { TalentPool } from '@/modules/aie/TalentPool';
@@ -161,7 +162,17 @@ function JobSetup({ job }: { job: JobDetail }) {
     <>
       <CriteriaEditor job={job} rows={criteria} setRows={setCriteria} canEdit={canEdit} />
       <JobQuestions rows={questions} setRows={setQuestions} canEdit={canEdit} />
-      {canEdit ? <SaveBar busy={save.isPending} disabled={!criteriaChanged && !questionsChanged} onSave={() => save.mutate()} /> : null}
+      {canEdit ? (
+        <SaveBar
+          changes={criteriaChanged || questionsChanged}
+          busy={save.isPending}
+          onSave={() => save.mutate()}
+          onReset={() => {
+            setCriteria(job.criteria);
+            setQuestions(job.questions);
+          }}
+        />
+      ) : null}
       <RescoreDialog jobId={job.id} open={rescoring} onClose={() => setRescoring(false)} />
     </>
   );
@@ -227,7 +238,7 @@ export function JobDetailPage() {
                 ) : null
               }
             />
-            <Tabs value={tab} onValueChange={(value) => setParam('tab', value === 'setup' ? 'setup' : 'candidates')}>
+            <Tabs value={tab} onValueChange={(value) => leave(() => setParam('tab', value === 'setup' ? 'setup' : 'candidates'))}>
               <TabsList>
                 <TabsTrigger value="candidates">{t('Ứng viên@@menu')}</TabsTrigger>
                 <TabsTrigger value="setup">{t('Thiết lập vị trí')}</TabsTrigger>

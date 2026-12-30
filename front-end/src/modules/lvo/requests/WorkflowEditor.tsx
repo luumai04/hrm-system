@@ -111,7 +111,7 @@ interface WorkflowProps {
   title?: string;
   canEdit: boolean;
   warnings?: (levels: Level[]) => ReactNode;
-  onDraft?: (levels: Level[]) => void;
+  onDraft?: (levels: Level[], changed: boolean) => void;
 }
 
 export function WorkflowPanel(props: WorkflowProps) {
@@ -121,12 +121,14 @@ export function WorkflowPanel(props: WorkflowProps) {
 
 function WorkflowForm({ path, title, initial, canEdit, warnings, onDraft }: WorkflowProps & { initial: Level[] }) {
   const [levels, setLevels] = useState<Level[]>(initial);
+  const [saved, setSaved] = useState<Level[]>(initial);
+  const differs = (next: Level[]) => JSON.stringify(next) !== JSON.stringify(saved);
   const roles = (useFetch<{ id: number; name: string }[]>('/approval-workflows/roles').data ?? []).map((r) => ({ value: String(r.id), label: r.name }));
   const people = useEmployeeOptions('ACTIVE');
-  const save = useAction(() => api.put(path, { levels }), { refresh: path, success: t('Đã lưu quy trình duyệt.') });
+  const save = useAction(() => api.put(path, { levels }), { refresh: path, success: t('Đã lưu quy trình duyệt.'), onDone: () => setSaved(levels) });
   const change = (next: Level[]) => {
     setLevels(next);
-    onDraft?.(next);
+    onDraft?.(next, differs(next));
   };
   return (
     <div>
@@ -136,7 +138,7 @@ function WorkflowForm({ path, title, initial, canEdit, warnings, onDraft }: Work
         </fieldset>
         {warnings ? <div className="mt-3 space-y-3 empty:hidden">{warnings(levels)}</div> : null}
       </Panel>
-      {canEdit && !onDraft ? <SaveBar busy={save.isPending} onSave={() => save.mutate()} /> : null}
+      {canEdit && !onDraft ? <SaveBar changes={differs(levels)} busy={save.isPending} onSave={() => save.mutate()} onReset={() => setLevels(saved)} /> : null}
     </div>
   );
 }

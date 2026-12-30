@@ -272,7 +272,7 @@ export function ReasonDialog({ open, onOpenChange, title, label = t('Lý do'), s
   );
 }
 
-export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = t('Xác nhận'), danger, busy, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: ReactNode; confirmLabel?: string; danger?: boolean; busy?: boolean; onConfirm: () => void }) {
+export function ConfirmDialog({ open, onOpenChange, title, description, confirmLabel = t('Xác nhận'), cancelLabel = t('Hủy'), danger, busy, onConfirm }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description: ReactNode; confirmLabel?: string; cancelLabel?: string; danger?: boolean; busy?: boolean; onConfirm: () => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -284,7 +284,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t('Hủy')}
+            {cancelLabel}
           </Button>
           <Button variant={danger ? 'destructive' : 'default'} disabled={busy} onClick={onConfirm}>
             {confirmLabel}

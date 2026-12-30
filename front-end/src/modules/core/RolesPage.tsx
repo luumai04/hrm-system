@@ -11,6 +11,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
 import { SCOPES, toOptions } from '@/lib/labels';
+import { leave } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 interface RoleRow {
@@ -62,6 +63,7 @@ function PermissionMatrix({ role, actions }: { role: RoleRow; actions?: ReactNod
         return next;
       }),
     );
+  const changes = rows.filter((row, i) => JSON.stringify(row) !== JSON.stringify(query.data?.[i])).length;
   const ownRole = role.code ? hasRole(role.code) : false;
   // System Admin luôn toàn quyền, không sửa được (chủ dự án chốt 13/12/2026).
   const fixed = role.code === 'ADMIN';
@@ -122,7 +124,7 @@ function PermissionMatrix({ role, actions }: { role: RoleRow; actions?: ReactNod
           )}
         </DataBlock>
       </Panel>
-      {fixed || ownRole ? null : <SaveBar busy={save.isPending} onSave={() => save.mutate()} />}
+      {fixed || ownRole ? null : <SaveBar changes={changes} busy={save.isPending} onSave={() => save.mutate()} onReset={() => setRows(query.data ?? [])} />}
     </div>
   );
 }
@@ -146,7 +148,7 @@ export function RolesPage() {
               <ul className="space-y-0.5">
                 {roles.map((role) => (
                   <li key={role.id}>
-                    <button type="button" onClick={() => setSelectedId(role.id)} className={cn('hover:bg-accent w-full rounded-md px-2 py-1.5 text-left', selected?.id === role.id && 'bg-primary-soft text-primary font-medium')}>
+                    <button type="button" onClick={() => role.id !== selected?.id && leave(() => setSelectedId(role.id))} className={cn('hover:bg-accent w-full rounded-md px-2 py-1.5 text-left', selected?.id === role.id && 'bg-primary-soft text-primary font-medium')}>
                       <span className="block font-medium">{t(role.name)}</span>
                       <span className="text-muted-foreground text-xs">{t('{accountCount} tài khoản', { accountCount: role.accountCount })}</span>
                     </button>

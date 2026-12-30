@@ -8,6 +8,7 @@ import { fileUrl } from '@/lib/api';
 import { setCrumb } from '@/lib/crumb';
 import { initials } from '@/lib/format';
 import { STATUS, type StatusCode, type Tone } from '@/lib/labels';
+import { useUnsaved } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 // Mũi tên quay lại của trang chi tiết: về trang trước; mở thẳng bằng đường link (chưa có trang trước) thì về danh sách gốc.
@@ -42,11 +43,19 @@ export function PageHeader({ title, note, actions, back }: { title: string; note
   );
 }
 
-// Nút Lưu của trang: góc phải dưới, trang dài thì ghim ở đáy màn hình. Mỗi trang (hoặc mỗi thẻ) chỉ có một.
-export function SaveBar({ busy, disabled, onSave, children }: { busy: boolean; disabled?: boolean; onSave: () => void; children?: ReactNode }) {
+// Thanh Lưu của trang: chỉ hiện khi có thay đổi, ghim ở đáy màn hình; rời trang khi thanh còn hiện thì bị hỏi lại.
+// changes: số mục đã sửa, hoặc true khi không đếm được theo mục.
+export function SaveBar({ changes, busy, disabled, onSave, onReset }: { changes: number | boolean; busy: boolean; disabled?: boolean; onSave: () => void; onReset: () => void }) {
+  const active = Boolean(changes);
+  useUnsaved(active);
+  if (!active) return null;
   return (
-    <div className="bg-card sticky bottom-0 z-10 mt-4 flex items-center justify-end gap-3 rounded-xl border px-4 py-2.5 shadow-sm">
-      {children ? <div className="text-muted-foreground mr-auto min-w-0 text-sm">{children}</div> : null}
+    <div role="region" aria-label={t('Thay đổi chưa lưu')} className="bg-card animate-in fade-in slide-in-from-bottom-2 sticky bottom-0 z-10 mt-4 flex items-center justify-end gap-2 rounded-xl border px-4 py-2.5 max-md:gap-1 max-md:px-3 shadow-md duration-150">
+      <span className="mr-auto flex items-center gap-2 text-sm font-medium">
+        <span aria-hidden className="bg-primary size-2 rounded-full" />
+        {typeof changes === 'number' ? t('{n} thay đổi chưa lưu', { n: changes }) : t('Có thay đổi chưa lưu')}
+      </span>
+      <Button variant="ghost" className="max-md:px-2" disabled={busy} onClick={onReset}>{t('Bỏ thay đổi')}</Button>
       <Button disabled={busy || disabled} onClick={onSave}>{t('Lưu')}</Button>
     </div>
   );

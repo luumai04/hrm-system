@@ -1,4 +1,5 @@
 import { language, t } from '@i18n';
+import { sendForm } from './upload';
 
 export class ApiError extends Error {
   readonly code: string;
@@ -29,12 +30,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   // Trang chưa đăng nhập: máy chủ báo lỗi theo ngôn ngữ của trang; đã đăng nhập thì theo tài khoản.
   const headers: Record<string, string> = { 'X-Language': language() };
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
-  const response = await fetch(`/api${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers,
-    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
-  });
+  const response = isForm
+    ? await sendForm(method, `/api${path}`, headers, body)
+    : await fetch(`/api${path}`, { method, credentials: 'same-origin', headers, body: body === undefined ? undefined : JSON.stringify(body) });
   if (response.status === 401 && !path.startsWith('/auth')) window.dispatchEvent(new Event('hrm:session-expired'));
   const data = response.headers.get('content-type')?.includes('json') ? await response.json() : null;
   if (!response.ok) {

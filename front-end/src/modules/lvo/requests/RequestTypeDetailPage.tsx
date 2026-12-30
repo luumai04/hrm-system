@@ -10,6 +10,7 @@ import { api } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
+import { countChanges } from '@/lib/unsaved';
 import { REQUEST_BASES } from '@request-bases';
 import { checkFormVersion } from '@form';
 import { EffectBinding } from './form/EffectBinding';
@@ -23,6 +24,7 @@ import type { LeaveType, RequestType } from './types-admin';
 import { WorkflowPanel, type Level } from './WorkflowEditor';
 
 const LIST = '/cau-hinh/loai-don';
+const TAB = 'data-[state=inactive]:hidden';
 
 // Trang chi tiết một loại đơn (chủ dự án chốt 22/12/2026): Thông tin, Form, Liên kết, Quy trình duyệt.
 export function RequestTypeDetailPage() {
@@ -57,11 +59,12 @@ function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean
   const path = leave ? `/lvo/types/${type.id}` : `/request-types/${type.id}`;
   const refresh = ['/lvo/types', '/request-types'];
   const [values, setValues] = useState<FormValues>(infoValues(type));
+  const [saved, setSaved] = useState<FormValues>(infoValues(type));
   const [removing, setRemoving] = useState(false);
   const designed = useDesign(base, type.id);
   const active = type.status === 'ACTIVE';
 
-  const save = useAction(() => (leave ? api.put(path, leaveBody(values)) : api.put(path, requestBody(type as RequestType, values))), { refresh, success: t('Đã lưu loại đơn.') });
+  const save = useAction(() => (leave ? api.put(path, leaveBody(values)) : api.put(path, requestBody(type as RequestType, values))), { refresh, success: t('Đã lưu loại đơn.'), onDone: () => setSaved(values) });
   const toggle = useAction(
     () => {
       const status = active ? 'INACTIVE' : 'ACTIVE';
@@ -112,23 +115,24 @@ function Detail({ type, leave }: { type: LeaveType | RequestType; leave: boolean
           {hasForm ? <TabsTrigger value="link">{t('Liên kết')}</TabsTrigger> : null}
           <TabsTrigger value="flow">{t('Quy trình duyệt')}</TabsTrigger>
         </TabsList>
-        <TabsContent value="info">
+        {/* forceMount: đổi tab không làm mất phần đang sửa ở tab khác. */}
+        <TabsContent value="info" forceMount className={TAB}>
           <Panel>
             <Controls fields={infoFields(leave)} values={values} onChange={setValues} />
           </Panel>
-          <SaveBar busy={save.isPending} onSave={() => save.mutate()} />
+          <SaveBar changes={countChanges(values, saved)} busy={save.isPending} onSave={() => save.mutate()} onReset={() => setValues(saved)} />
         </TabsContent>
         {hasForm ? (
-          <TabsContent value="form">
+          <TabsContent value="form" forceMount className={TAB}>
             <FormTab typeId={type.id} leave={leave} designed={designed} />
           </TabsContent>
         ) : null}
         {hasForm ? (
-          <TabsContent value="link">
+          <TabsContent value="link" forceMount className={TAB}>
             <LinkTab typeId={type.id} leave={leave} designed={designed} />
           </TabsContent>
         ) : null}
-        <TabsContent value="flow">
+        <TabsContent value="flow" forceMount className={TAB}>
           <WorkflowPanel
             path={`${path}/workflow`}
             canEdit={leave ? can('lvo.leave_type', 'update') : can('core.approval', 'update')}
@@ -167,8 +171,8 @@ type Designed = ReturnType<typeof useDesign>;
 const formPath = (leave: boolean, typeId: number) => (leave ? `/lvo/types/${typeId}/form` : `/request-types/${typeId}/form`);
 
 // Lưu form là thêm phiên bản mới; đơn đã gửi giữ phiên bản lúc gửi.
-function useSaveDesign(leave: boolean, typeId: number, design: Design | null, success: string) {
-  return useAction(() => api.put(formPath(leave, typeId), design), { refresh: [formPath(leave, typeId), '/lvo/types', '/request-types'], success });
+function useSaveDesign(leave: boolean, typeId: number, { design, markSaved }: Designed, success: string) {
+  return useAction(() => api.put(formPath(leave, typeId), design), { refresh: [formPath(leave, typeId), '/lvo/types', '/request-types'], success, onDone: () => design && markSaved(design) });
 }
 
 function DesignState({ designed }: { designed: Designed }) {
@@ -185,7 +189,7 @@ function FormTab({ typeId, leave, designed }: { typeId: number; leave: boolean; 
   const { design, setDesign, spec } = designed;
   const issues = design && spec ? checkFormVersion({ ...design }, spec) : [];
   const issue = issues[0];
-  const save = useSaveDesign(leave, typeId, design, t('Đã lưu phiên bản biểu mẫu mới.'));
+  const save = useSaveDesign(leave, typeId, designed, t('Đã lưu phiên bản biểu mẫu mới.'));
   return (
     <div className="space-y-4" onKeyDown={keepEnter}>
       <div>
@@ -198,9 +202,9 @@ function FormTab({ typeId, leave, designed }: { typeId: number; leave: boolean; 
             </>
           ) : null}
         </Panel>
-        {design && spec ? <SaveBar busy={save.isPending} disabled={Boolean(issue)} onSave={() => save.mutate()} /> : null}
+        {design && spec ? <SaveBar changes={designed.changed} busy={save.isPending} disabled={Boolean(issue)} onSave={() => save.mutate()} onReset={designed.reset} /> : null}
       </div>
-      <Versions typeId={typeId} leave={leave} onRestored={setDesign} />
+      <Versions typeId={typeId} leave={leave} onRestored={designed.markSaved} />
     </div>
   );
 }
@@ -208,7 +212,7 @@ function FormTab({ typeId, leave, designed }: { typeId: number; leave: boolean; 
 function LinkTab({ typeId, leave, designed }: { typeId: number; leave: boolean; designed: Designed }) {
   const { design, setDesign, spec } = designed;
   const blocked = !design || !spec || checkFormVersion({ ...design }, spec).length > 0;
-  const save = useSaveDesign(leave, typeId, design, t('Đã lưu liên kết.'));
+  const save = useSaveDesign(leave, typeId, designed, t('Đã lưu liên kết.'));
   return (
     <div>
       <Panel>
@@ -217,7 +221,7 @@ function LinkTab({ typeId, leave, designed }: { typeId: number; leave: boolean; 
           <EffectBinding spec={spec} form={design.form} binding={design.binding} effectConfig={design.effectConfig} onChange={(next) => setDesign({ ...design, ...next })} />
         ) : null}
       </Panel>
-      {design && spec ? <SaveBar busy={save.isPending} disabled={blocked} onSave={() => save.mutate()} /> : null}
+      {design && spec ? <SaveBar changes={designed.changed} busy={save.isPending} disabled={blocked} onSave={() => save.mutate()} onReset={designed.reset} /> : null}
     </div>
   );
 }

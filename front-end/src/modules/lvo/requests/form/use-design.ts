@@ -25,13 +25,20 @@ export function useDesign(base: RequestKind, typeId: number | null) {
   const template = useFetch<Template | null>(enabled ? templatePath(base) : null);
   const current = useFetch<Current | null>(enabled && typeId ? currentPath(base, typeId) : null);
   const [design, setDesign] = useState<Design | null>(null);
+  const [saved, setSaved] = useState<Design | null>(null);
   const ready = enabled && !template.isLoading && (!typeId || !current.isLoading);
+
+  // Bản vừa tải, vừa lưu hoặc vừa khôi phục: mốc để biết còn thay đổi chưa lưu.
+  const markSaved = (next: Design) => {
+    setDesign(next);
+    setSaved(next);
+  };
 
   useEffect(() => {
     if (!ready || design) return;
     const source = current.data ?? template.data;
-    if (source) setDesign({ form: source.form, binding: source.binding, effectConfig: source.effectConfig });
+    if (source) markSaved({ form: source.form, binding: source.binding, effectConfig: source.effectConfig });
   }, [ready, design, current.data, template.data]);
 
-  return { enabled, design, setDesign, spec: template.data?.spec ?? null, loading: enabled && !design && !template.isError && !current.isError, failed: template.isError || current.isError };
+  return { enabled, design, setDesign, markSaved, changed: JSON.stringify(design) !== JSON.stringify(saved), reset: () => setDesign(saved), spec: template.data?.spec ?? null, loading: enabled && !design && !template.isError && !current.isError, failed: template.isError || current.isError };
 }
