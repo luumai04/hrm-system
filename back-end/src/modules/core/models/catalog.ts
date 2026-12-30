@@ -37,7 +37,7 @@ export const FUNCTIONS: FunctionDef[] = [
   F('core.account', 'Tài khoản', 'vcu', { HR: 'ALL:vcu' }),
   F('core.role', 'Vai trò', 'vcud'),
   F('core.permission', 'Quyền chức năng, phạm vi dữ liệu', 'vu'),
-  F('core.settings', 'Cấu hình CORE', 'vu'),
+  F('core.settings', 'Tham số hệ thống', 'vu'),
   F('core.audit', 'Nhật ký thao tác', 'v', { HR: 'ALL:v' }),
   F('core.approval', 'Quy trình duyệt đơn', 'vu', { HR: 'ALL:vu' }),
   F('home.board', 'Trang số liệu công ty', 'v', { BOARD: 'ALL:v' }),
@@ -53,7 +53,7 @@ export const FUNCTIONS: FunctionDef[] = [
   // SHR-04: HR đặt ngưỡng cảnh báo quá tải.
   F('alerts.settings', 'Ngưỡng cảnh báo quá tải', 'vu', { HR: 'ALL:vu' }),
 
-  F('att.calendar', 'Working Calendar', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'ALL:v', EMP: 'ALL:v' }),
+  F('att.calendar', 'Lịch làm việc', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'ALL:v', EMP: 'ALL:v' }),
   F('att.setup', 'Cách xếp lịch, ca mẫu, mẫu lịch làm việc', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'ALL:v' }),
   F('att.assign', 'Phân ca, công bố lịch', 'vcu', { HR: 'ALL:vcu', MANAGER: 'TEAM:vcu' }),
   F('att.schedule', 'Xem lịch làm việc', 'v', { BOARD: 'ALL:v', HR: 'ALL:v', MANAGER: 'TEAM:v', EMP: 'SELF:v' }),

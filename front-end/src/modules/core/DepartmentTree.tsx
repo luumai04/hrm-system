@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t } from '@i18n';
 import { cn } from '@/lib/utils';
-import { pathTo } from './OrgChart';
+import { pathTo, total } from './OrgChart';
 import type { DepartmentNode } from './OrgPage';
 
 function Row({ node, depth, value, expanded, onToggle, onChange }: { node: DepartmentNode; depth: number; value: string; expanded: Set<number>; onToggle: (id: number) => void; onChange: (id: string) => void }) {
@@ -20,7 +20,7 @@ function Row({ node, depth, value, expanded, onToggle, onChange }: { node: Depar
         )}
         <button type="button" aria-pressed={active} onClick={() => onChange(String(node.id))} className="flex min-w-0 flex-1 items-center justify-between gap-2 py-1 text-left">
           <span className="truncate">{node.name}</span>
-          <span className="num text-muted-foreground text-xs">{node.employeeCount}</span>
+          <span className="num text-muted-foreground text-xs">{total(node)}</span>
         </button>
       </div>
       {open && node.children.length ? (

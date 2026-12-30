@@ -359,4 +359,10 @@ export default {
   'Thao tác khác với nhân viên': 'More employee actions',
   'Thao tác khác với danh sách nhân viên': 'More employee list actions',
   'vai trò': 'role',
+  'Thao tác khác với bảng công': 'Other timesheet actions',
+  'Tỷ lệ nghỉ việc (%)': 'Turnover rate (%)',
+  'Mọi loại thao tác': 'All action types',
+  'Tài khoản và cấu hình': 'Accounts and settings',
+  'Mời phỏng vấn': 'Interview invitation',
+  'Ngôn ngữ của thư': 'Letter language',
 } satisfies Dictionary;

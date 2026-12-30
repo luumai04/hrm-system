@@ -62,7 +62,7 @@ export function AttendancePanel() {
   const query = useFetch<PresenceDay[]>('/home/attendance-trend');
   const today = query.data?.at(-1);
   return (
-    <Panel className="flex flex-col lg:max-h-[46rem] lg:flex-1" title={t('Tình hình chấm công')} actions={can('att.report') ? <MoreLink to="/bao-cao/cham-cong" label={t('Báo cáo')} /> : undefined}>
+    <Panel title={t('Tình hình chấm công')} actions={can('att.report') ? <MoreLink to="/bao-cao/cham-cong" label={t('Báo cáo')} /> : undefined}>
       <DataBlock query={query} rows={6}>
         {(days) => (
           <>

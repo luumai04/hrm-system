@@ -1,9 +1,10 @@
-import { CalendarCheck, CalendarDays, Clock, Download, Hash, Table2, Timer, UserCheck, UserX } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Clock, Hash, Table2, Timer, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
 import { ConfirmDialog, FilterBar, FilterSelect, FormDialog, ReasonDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, KpiStrip, PageHeader, Panel, StatusBadge, ViewSwitch } from '@/components/data/page';
+import { RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -215,6 +216,7 @@ export function TimesheetPage() {
         note={period ? <span className="flex items-center gap-2">{t('{startDate} đến {endDate}', { startDate: fmtDate(period.startDate), endDate: fmtDate(period.endDate) })} <StatusBadge code={period.status} /></span> : undefined}
         actions={
           <>
+            <ViewSwitch value={view} onChange={(value) => setView(value as View)} options={VIEWS} />
             {can('att.closing', 'update') && period?.status === 'OPEN' && (period.confirmOpenedAt || period.endDate < todayText()) ? (
               <Button variant="outline" onClick={() => setReviewing(true)}>{period.confirmOpenedAt ? t('Theo dõi xác nhận') : t('Mở xác nhận bảng công')}</Button>
             ) : null}
@@ -222,21 +224,14 @@ export function TimesheetPage() {
             {can('att.closing', 'update') && period?.status === 'CLOSED' ? <Button variant="outline" onClick={() => setReopening(true)}>{t('Mở lại')}</Button> : null}
           </>
         }
+        // Xuất đúng phần đang lọc.
+        more={can('att.export') ? <RowActions header label={t('Thao tác khác với bảng công')} items={[{ label: t('Xuất Excel'), onSelect: () => window.location.assign(`/api${withQuery('/att/timesheet/export', { ...range, departmentId, workType, q })}`) }]} /> : null}
       />
       <FilterBar>
-        <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder={t('Kỳ hiện tại')} className="w-60" />
+        <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder={t('Kỳ hiện tại')} className="w-52" />
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} />
         <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder={t('Mọi loại hình')} />
         <Input className="h-8 w-full sm:w-60" placeholder={t('Tìm theo tên, mã')} aria-label={t('Tìm nhân viên')} value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="flex flex-wrap items-center gap-2 max-sm:col-span-2 max-sm:justify-between sm:ml-auto">
-          {/* Xuất đúng phần đang lọc nên đứng cùng bộ lọc. */}
-          {can('att.export') ? (
-            <Button variant="outline" asChild>
-              <a href={`/api${withQuery('/att/timesheet/export', { ...range, departmentId, workType, q })}`}><Download />{t('Xuất Excel')}</a>
-            </Button>
-          ) : null}
-          <ViewSwitch value={view} onChange={(value) => setView(value as View)} options={VIEWS} />
-        </div>
       </FilterBar>
       <div className="space-y-4">
         <KpiStrip

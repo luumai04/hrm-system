@@ -1,8 +1,11 @@
-import { controller, idParam, pageOf, queryOf } from '../../../shared/http.ts';
+import { z } from 'zod';
+import { controller, dateStr, idParam, pageOf, parse, queryOf } from '../../../shared/http.ts';
 import { sendFile } from '../../../shared/files.ts';
 import { settingsOf, updateSettings } from '../../../shared/settings.ts';
 import { assertCan } from '../services/access.ts';
-import type { createAccountService } from '../services/account.service.ts';
+import { AUDIT_GROUP_KEYS, type createAccountService } from '../services/account.service.ts';
+
+const auditFilter = z.object({ from: dateStr.optional(), to: dateStr.optional(), group: z.enum(AUDIT_GROUP_KEYS).optional() });
 
 // Phần dùng chung cho mọi module: cấu hình theo module, nhật ký thao tác, thông báo của tôi, tải file.
 export function createSystemController({ accounts }: { accounts: ReturnType<typeof createAccountService> }) {
@@ -20,7 +23,7 @@ export function createSystemController({ accounts }: { accounts: ReturnType<type
     },
     async audit(req, res) {
       const q = queryOf(req);
-      res.json(await accounts.audit({ ...pageOf(q, 50), q: q.q }));
+      res.json(await accounts.audit({ ...pageOf(q, 50), q: q.q, ...parse(auditFilter, { from: q.from || undefined, to: q.to || undefined, group: q.group || undefined }) }));
     },
 
     async notifications(req, res) {

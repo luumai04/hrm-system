@@ -28,6 +28,7 @@ import { EmployeesPage } from '@/modules/core/EmployeesPage';
 import { IncompleteProfilesPage } from '@/modules/core/IncompleteProfilesPage';
 import { CompanyPage, DepartmentsPage, PositionsPage } from '@/modules/core/OrgPage';
 import { RolesPage } from '@/modules/core/RolesPage';
+import { LetterTemplatesPage } from '@/modules/core/LetterTemplatesPage';
 import { SettingsPage } from '@/modules/core/SettingsPage';
 import { AnnouncementsPage } from '@/modules/home/AnnouncementsPage';
 import { HomePage } from '@/modules/home/HomePage';
@@ -145,7 +146,7 @@ export function App() {
           <Route path="nguong-nhan-su" element={<StaffingRulesPage />} />
           <Route path="nghi-phep" element={<SettingsPage title={t('Tham số nghỉ phép, công tác')} parts={[{ module: 'lvo' }]} />} />
           <Route path="tuyen-dung" element={<SettingsPage title={t('Tham số tuyển dụng')} parts={[{ module: 'rec', only: (row) => !LETTER(row) }]} recWorkflows />} />
-          <Route path="mau-thu" element={<SettingsPage title={t('Mẫu thư ứng viên')} parts={[{ module: 'rec', only: LETTER }]} />} />
+          <Route path="mau-thu" element={<LetterTemplatesPage />} />
           <Route path="danh-gia-ai" element={<SettingsPage title={t('Đánh giá AI')} parts={[{ module: 'aie' }]} />} />
           <Route path="mo-hinh-ai" element={<AiModelsPage />} />
           <Route path="xu-ly-ai" element={<SettingsPage title={t('Giới hạn xử lý AI')} parts={[{ module: 'aieops' }]} />} />

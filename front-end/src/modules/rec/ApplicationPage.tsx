@@ -52,12 +52,10 @@ export function ApplicationPage() {
                   <>
                     {canEnd(app) ? <Button variant="outline" onClick={() => open({ kind: 'reject' })}>{t('Không trúng tuyển')}</Button> : null}
                     {primary ? <Button disabled={move.isPending} onClick={primary.run}>{primary.label}</Button> : null}
-                    {more.length ? (
-                      <RowActions header label={t('Thao tác khác với hồ sơ')} items={more.map((item) => ({ label: item.label, danger: item.danger, onSelect: item.run }))} />
-                    ) : null}
                   </>
                 ) : null
               }
+              more={isHr && more.length ? <RowActions header label={t('Thao tác khác với hồ sơ')} items={more.map((item) => ({ label: item.label, danger: item.danger, onSelect: item.run }))} /> : null}
             />
             <SummaryStrip app={app} />
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start">

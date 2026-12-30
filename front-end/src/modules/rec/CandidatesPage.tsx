@@ -1,4 +1,5 @@
 import { List, SquareKanban } from 'lucide-react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
 import { FilterBar, FilterSelect } from '@/components/data/form';
@@ -9,7 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtNumber } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { BOARD_STAGES, ENDED_STAGES, OUTCOMES, stageLabel } from '@/lib/labels';
-import { AiScore, OutcomeTag, PipelineBoard } from './PipelineBoard';
+import { AiScore, OutcomeTag, PipelineBoard, SortByAi } from './PipelineBoard';
 
 interface ApplicationRow {
   id: number;
@@ -85,6 +86,7 @@ function ApplicationList({ rows, group }: { rows: ApplicationRow[]; group: strin
 export function CandidatesPage() {
   const { can } = useAuth();
   const [params, setParams] = useSearchParams();
+  const [sortAi, setSortAi] = useState(false);
   const boardViews = can('rec.pipeline');
   const isHr = can('rec.pipeline', 'update');
   const views = boardViews ? VIEWS : VIEWS.filter((v) => v.value === 'list');
@@ -110,7 +112,7 @@ export function CandidatesPage() {
 
   return (
     <>
-      <PageHeader title={t('Ứng viên@@menu')} note={count} />
+      <PageHeader title={t('Ứng viên@@menu')} note={count} actions={views.length > 1 ? <ViewSwitch value={view} onChange={(value) => set({ view: value })} options={views} /> : null} />
       <FilterBar>
         <Input className="h-8 max-sm:col-span-2 sm:w-72" placeholder={t('Tìm theo tên, email, số điện thoại')} aria-label={t('Tìm ứng viên')} value={get('q')} onChange={(e) => set({ q: e.target.value })} />
         <FilterSelect value={get('jobId')} onChange={(jobId) => set({ jobId })} options={(jobs ?? []).map((j) => ({ value: String(j.id), label: j.title }))} placeholder={t('Tất cả vị trí')} />
@@ -123,15 +125,11 @@ export function CandidatesPage() {
             <FilterSelect value={get('group')} onChange={(group) => set({ group })} options={Object.entries(GROUPS).map(([value, g]) => ({ value, label: t('Nhóm theo {label}', { label: g.label.toLowerCase() }) }))} placeholder={t('Không nhóm')} />
           </>
         ) : null}
-        {views.length > 1 ? (
-          <div className="flex justify-end sm:ml-auto">
-            <ViewSwitch value={view} onChange={(value) => set({ view: value })} options={views} />
-          </div>
-        ) : null}
+        {view === 'kanban' ? <SortByAi on={sortAi} onChange={setSortAi} /> : null}
       </FilterBar>
       <DataBlock query={query} rows={8}>
         {(rows) => {
-          if (view === 'kanban') return <PipelineBoard applications={rows} showJob={!get('jobId')} empty={t('Không có hồ sơ phù hợp với bộ lọc.')} />;
+          if (view === 'kanban') return <PipelineBoard applications={rows} showJob={!get('jobId')} sortAi={sortAi} empty={t('Không có hồ sơ phù hợp với bộ lọc.')} />;
           return (
             <Panel>
               <ApplicationList rows={rows} group={get('group')} />

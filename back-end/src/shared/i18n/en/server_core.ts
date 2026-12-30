@@ -78,7 +78,6 @@ export default {
   'Lịch sử nhân viên': 'Employee history',
   'Cấu hình nhắc hạn hợp đồng': 'Contract expiry reminder settings',
   'Quyền chức năng, phạm vi dữ liệu': 'Function permissions and data scope',
-  'Cấu hình CORE': 'CORE settings',
   'Quy trình duyệt đơn': 'Request approval workflows',
   'Trang số liệu công ty': 'Company figures page',
   'Bảng tin nội bộ': 'Internal announcements',
@@ -358,4 +357,5 @@ export default {
   'Tối đa 50 ký tự.': 'At most 50 characters.',
   'Tối đa 1000 ký tự.': 'At most 1000 characters.',
   'Đề xuất@@đơn': 'Proposal',
+  'Lịch làm việc': 'Working calendar',
 } satisfies Dictionary;

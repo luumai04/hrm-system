@@ -542,4 +542,11 @@ export default {
   'Đang tải lên {percent}%': 'Uploading {percent}%',
   'Đã tải lên, đang xử lý...': 'Uploaded, processing...',
   'Tìm mục cấu hình': 'Search settings',
+  'Kỳ này': 'This period',
+  'Kỳ trước': 'Previous period',
+  '3 kỳ gần nhất': 'Last 3 periods',
+  '6 kỳ gần nhất': 'Last 6 periods',
+  '12 kỳ gần nhất': 'Last 12 periods',
+  'Chọn ngày': 'Custom dates',
+  'Khoảng thời gian': 'Date range',
 } satisfies Dictionary;

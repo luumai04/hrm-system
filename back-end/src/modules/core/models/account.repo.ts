@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, ne, not, notInArray, notLike, or, sql } from 'drizzle-orm';
 import type { Permission } from '../../../shared/actor.ts';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
@@ -165,8 +165,28 @@ export async function replacePermissions(roleId: number, items: { key: string; g
   for (const { key, grant } of items) await insertPermission(roleId, key, grant);
 }
 
-export async function listAudit({ q, limit, offset }: { q?: string; limit: number; offset: number }) {
-  const where: SQL | undefined = q ? or(ilike(auditLogs.action, `%${q}%`), ilike(auditLogs.actorName, `%${q}%`), ilike(auditLogs.objectType, `%${q}%`)) : undefined;
+// Nhóm thao tác để lọc nhật ký. Đăng nhập đứng riêng vì chiếm phần lớn số dòng.
+const isLogin = ilike(auditLogs.action, 'Đăng nhập%');
+const SYSTEM_TYPES = ['user', 'role', 'settings', 'company'];
+const AUDIT_GROUPS = {
+  login: isLogin,
+  people: and(or(ilike(auditLogs.objectType, 'core.%'), notLike(auditLogs.objectType, '%.%')), notInArray(auditLogs.objectType, SYSTEM_TYPES)),
+  attendance: ilike(auditLogs.objectType, 'att.%'),
+  leave: ilike(auditLogs.objectType, 'lvo.%'),
+  recruitment: ilike(auditLogs.objectType, 'rec.%'),
+  ai: or(ilike(auditLogs.objectType, 'aie.%'), ilike(auditLogs.objectType, 'agt.%')),
+  system: and(inArray(auditLogs.objectType, SYSTEM_TYPES), not(isLogin)),
+};
+export type AuditGroup = keyof typeof AUDIT_GROUPS;
+export const AUDIT_GROUP_KEYS = Object.keys(AUDIT_GROUPS) as [AuditGroup, ...AuditGroup[]];
+
+export async function listAudit({ q, from, to, group, limit, offset }: { q?: string; from?: string; to?: string; group?: AuditGroup; limit: number; offset: number }) {
+  const where = and(
+    q ? or(ilike(auditLogs.action, `%${q}%`), ilike(auditLogs.actorName, `%${q}%`), ilike(auditLogs.objectType, `%${q}%`)) : undefined,
+    from ? gte(auditLogs.at, `${from} 00:00:00`) : undefined,
+    to ? lte(auditLogs.at, `${to} 23:59:59`) : undefined,
+    group && AUDIT_GROUPS[group],
+  );
   const [{ total }] = await db().select({ total: count() }).from(auditLogs).where(where);
   return { total, rows: await db().select().from(auditLogs).where(where).orderBy(desc(auditLogs.id)).limit(limit).offset(offset) };
 }

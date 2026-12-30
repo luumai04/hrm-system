@@ -240,14 +240,17 @@ export function EmployeesPage() {
         title={t('Nhân viên@@menu')}
         note={view !== 'chart' && query.data ? t('{total} người', { total: query.data.total }) : undefined}
         actions={
-          can('core.employee', 'create') ? (
+          <>
+            <ViewSwitch value={view} onChange={(value) => set({ view: value })} options={VIEWS} />
+            {can('core.employee', 'create') ? (
             <>
               <Button variant="outline" onClick={() => navigate('/nhan-vien/can-hoan-tat')}>{t('Hồ sơ cần hoàn tất')}{incomplete.data?.length ? ` (${incomplete.data.length})` : ''}</Button>
               <Button onClick={() => setCreating(true)}><Plus />{t('Thêm nhân viên')}</Button>
-              <RowActions header label={t('Thao tác khác với danh sách nhân viên')} items={[{ label: t('Nhập từ Excel'), onSelect: () => setImporting(true) }, { label: t('Gán quản lý hàng loạt'), onSelect: () => setBulk(true) }]} />
             </>
-          ) : null
+            ) : null}
+          </>
         }
+        more={can('core.employee', 'create') ? <RowActions header label={t('Thao tác khác với danh sách nhân viên')} items={[{ label: t('Nhập từ Excel'), onSelect: () => setImporting(true) }, { label: t('Gán quản lý hàng loạt'), onSelect: () => setBulk(true) }]} /> : null}
       />
       {can('core.profile_request', 'approve') ? <PendingProfileRequests onOpen={(id) => navigate(`/nhan-vien/${id}`)} /> : null}
       <div className="xl:grid xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-6">
@@ -257,9 +260,8 @@ export function EmployeesPage() {
           </Panel>
         </aside>
         <div className="min-w-0">
-      <FilterBar>
-            {view !== 'chart' ? (
-              <>
+          {view !== 'chart' ? (
+            <FilterBar>
                 <div className="relative max-sm:col-span-2 sm:w-64">
                   <Search className="text-muted-foreground absolute top-2 left-2.5 size-4" />
                   <Input className="h-8 pl-8" placeholder={t('Tìm theo mã, họ tên, email')} aria-label={t('Tìm nhân viên')} value={get('q')} onChange={(e) => set({ q: e.target.value })} />
@@ -268,12 +270,8 @@ export function EmployeesPage() {
                 <FilterSelect value={get('status')} onChange={(status) => set({ status })} options={STATUS_OPTIONS} placeholder={t('Tất cả trạng thái')} />
                 <FilterSelect value={get('employeeType')} onChange={(employeeType) => set({ employeeType })} options={toOptions(EMPLOYEE_TYPES)} placeholder={t('Loại nhân viên')} />
                 <FilterSelect value={get('workType')} onChange={(workType) => set({ workType })} options={toOptions(WORK_TYPES)} placeholder={t('Hình thức')} />
-              </>
-            ) : null}
-            <div className="flex justify-end max-sm:col-span-2 sm:ml-auto">
-              <ViewSwitch value={view} onChange={(value) => set({ view: value })} options={VIEWS} />
-            </div>
-          </FilterBar>
+            </FilterBar>
+          ) : null}
           {view === 'chart' ? (
             <DataBlock query={tree} rows={6}>{(nodes) => <OrgChart tree={nodes} value={departmentId} onChange={(id) => set({ departmentId: id })} people={query.data?.rows} onShowList={() => set({ view: 'list' })} />}</DataBlock>
           ) : (

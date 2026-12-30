@@ -84,7 +84,7 @@ test('Giao diện không còn chữ tiếng Việt viết thẳng, ngoài t()', 
 // Chữ không hiện cho người dùng, hoặc cố ý giữ tiếng Việt: nhật ký, lời nhắc và công cụ của mô hình AI, dữ liệu mẫu, thư gửi ứng viên, nhận xét AI chấm CV.
 // employee-import: các giá trị tiếng Việt nhận trong tệp nhập.
 const KEPT_VIETNAMESE = [/agent-tools\.ts$/, /prompts\.ts$/, /scoring-rules\.ts$/, /adapters[\\/]llm\.ts$/, /aie[\\/]models[\\/]policy\.ts$/, /seed-(demo|staff)\.ts$/, /i18n[\\/]/, /rec[\\/]index\.ts$/, /dev-ui\.ts$/, /employee-import\.service\.ts$/];
-const KEPT_TEXT = ['Trả về JSON.', 'kiểm tra', 'Không có quyền chức năng', 'Không có quyền.', 'Lỗi: tham số không phải JSON hợp lệ.', 'Phần đầu', 'Không tìm thấy đoạn nào trong tài liệu công ty đang áp dụng.', 'Đã hiện thẻ xác nhận cho người dùng. Đơn CHƯA được gửi; chỉ gửi khi người dùng bấm Xác nhận.', 'Tìm đoạn liên quan trong nội quy, quy chế, quy định, chính sách đang áp dụng của công ty (mục Tài liệu). Trả các đoạn đánh số [n] để trích dẫn.'];
+const KEPT_TEXT = ['Đăng nhập%', 'Trả về JSON.', 'kiểm tra', 'Không có quyền chức năng', 'Không có quyền.', 'Lỗi: tham số không phải JSON hợp lệ.', 'Phần đầu', 'Không tìm thấy đoạn nào trong tài liệu công ty đang áp dụng.', 'Đã hiện thẻ xác nhận cho người dùng. Đơn CHƯA được gửi; chỉ gửi khi người dùng bấm Xác nhận.', 'Tìm đoạn liên quan trong nội quy, quy chế, quy định, chính sách đang áp dụng của công ty (mục Tài liệu). Trả các đoạn đánh số [n] để trích dẫn.'];
 
 test('Câu tiếng Việt ở server đều có bản tiếng Anh', () => {
   const paths = files(join(ROOT, 'back-end/src')).filter((path) => !KEPT_VIETNAMESE.some((rule) => rule.test(path)));

@@ -10,6 +10,8 @@ import { hashPassword, tempPassword, type AuthService } from './auth.service.ts'
 import { FUNCTIONS } from '../models/catalog.ts';
 import * as employees from '../models/employee.repo.ts';
 
+export { AUDIT_GROUP_KEYS } from '../models/account.repo.ts';
+
 export async function createUser(values: { employeeId?: number | null; email: string; password: string; mustChange?: boolean; roleIds: number[] }) {
   const passwordHash = hashPassword(values.password);
   const id = await repo.insertUser({ employeeId: values.employeeId ?? null, email: values.email, passwordHash, mustChange: values.mustChange ?? true });

@@ -9,7 +9,7 @@ import { fmtNumber, monthRange, todayText, weekdayOf } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 import { MyConfirmation } from './Confirmation';
-import { adjustmentParams, AttendanceStrip, DayDetailDialog, ToneLegend, toneLabels, type CalendarDay, type DayDetail } from './shared';
+import { adjustmentParams, DayDetailDialog, ToneLegend, toneLabels, type CalendarDay, type DayDetail } from './shared';
 
 // Đề xuất điều chỉnh dùng form Tạo đơn từ của loại điều chỉnh, điền sẵn theo ngày đang xem.
 const CreateRequest = lazy(() => import('@/modules/lvo/requests/CreateRequest').then((m) => ({ default: m.CreateRequest })));
@@ -128,8 +128,6 @@ export function MyAttendancePage() {
           <DataBlock query={query} rows={6}>
             {(days) => (
               <div className="space-y-3">
-                {/* Danh sách theo ngày trên điện thoại đã có đủ màu trạng thái. */}
-                <div className="max-md:hidden"><AttendanceStrip days={days} onPick={setPicked} /></div>
                 <MonthCalendar days={days} onPick={setPicked} />
                 <ToneLegend />
               </div>

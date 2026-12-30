@@ -183,4 +183,5 @@ export default {
   'Vòng đã hủy hoặc ứng viên vắng, không mở lại được phiếu.': 'The round was cancelled or the candidate did not show up, so the scorecard cannot be reopened.',
   'Phiếu đánh giá phỏng vấn được mở lại: {name}': 'Interview scorecard reopened: {name}',
   'Phiếu đánh giá phỏng vấn quá hạn: {name}': 'Interview scorecard overdue: {name}',
+  'Thời hạn và giới hạn': 'Deadlines and limits',
 } satisfies Dictionary;

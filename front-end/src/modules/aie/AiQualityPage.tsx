@@ -4,9 +4,10 @@ import { t } from '@i18n';
 import { FilterBar, FilterSelect } from '@/components/data/form';
 import { DataBlock, EmptyBlock, KpiStrip, PageHeader, Panel } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
-import { DateRangeFilter } from '@/components/data/pickers';
-import { fmtNumber, shiftDate, todayText } from '@/lib/format';
+import { Button } from '@/components/ui/button';
+import { fmtNumber } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
+import { rangeText, usePeriodRange } from '@/modules/reports/PeriodSelect';
 
 interface Stats {
   total: number;
@@ -21,6 +22,7 @@ interface Quality extends Stats {
   byCriterion: (Stats & { name: string })[];
 }
 
+const TOP = 10;
 const pct = (value: number) => `${fmtNumber(value, 1)}%`;
 
 const columns = [
@@ -31,17 +33,17 @@ const columns = [
 
 // AIE mục 8.4, AC-06.8–06.10: HR xem AI hay sai ở vị trí, tiêu chí nào để chỉnh bộ tiêu chí hoặc mô hình.
 export function AiQualityPage() {
-  const [from, setFrom] = useState(shiftDate(todayText(), -89));
-  const [to, setTo] = useState(todayText());
+  const { range, select } = usePeriodRange('3');
   const [jobId, setJobId] = useState('');
+  const [allCriteria, setAllCriteria] = useState(false);
   const jobs = useFetch<{ id: number; title: string }[]>('/rec/jobs');
-  const query = useFetch<Quality>(from && to && from <= to ? '/aie/quality' : null, { from, to, jobId });
+  const query = useFetch<Quality>('/aie/quality', { ...range, jobId });
 
   return (
     <>
-      <PageHeader title={t('Chất lượng AI')} />
+      <PageHeader title={t('Chất lượng AI')} note={rangeText(range)} />
       <FilterBar>
-        <DateRangeFilter from={from} to={to} onFrom={setFrom} onTo={setTo} />
+        {select}
         <FilterSelect value={jobId} onChange={setJobId} options={(jobs.data ?? []).map((j) => ({ value: String(j.id), label: j.title }))} placeholder={t('Tất cả vị trí')} className="w-60" />
       </FilterBar>
       <DataBlock query={query} rows={6}>
@@ -63,11 +65,12 @@ export function AiQualityPage() {
                 </Panel>
                 <Panel title={t('Theo tiêu chí')}>
                   <DataTable
-                    rows={r.byCriterion}
+                    rows={allCriteria ? r.byCriterion : r.byCriterion.slice(0, TOP)}
                     rowKey={(c) => c.name}
                     empty={t('Chưa có tiêu chí nào đủ 5 lượt chấm.')}
                     columns={[{ header: t('Tiêu chí'), cell: (c) => c.name, primary: true, wrap: true }, ...columns]}
                   />
+                  {r.byCriterion.length > TOP ? <Button variant="ghost" size="sm" className="text-primary mt-2" aria-expanded={allCriteria} onClick={() => setAllCriteria(!allCriteria)}>{allCriteria ? t('Thu gọn') : t('Xem thêm {n} tiêu chí', { n: r.byCriterion.length - TOP })}</Button> : null}
                   <p className="text-muted-foreground mt-2 text-xs">{t('Chỉ liệt kê tiêu chí có từ 5 lượt chấm, sắp theo tỷ lệ HR điều chỉnh. Tỷ lệ cao nghĩa là nên viết lại mức yêu cầu của tiêu chí cho rõ.')}</p>
                 </Panel>
               </div>

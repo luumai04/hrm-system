@@ -310,10 +310,10 @@ export function SchedulePage() {
             <>
               <Button variant="outline" onClick={() => setBulkOpen(true)}>{t('Phân ca hàng loạt')}</Button>
               <Button disabled={publish.isPending} onClick={() => publish.mutate()}>{t('Công bố tháng này')}</Button>
-              {canEditDay ? <RowActions header label={t('Thao tác khác với lịch')} items={[{ label: t('Đặt hình thức chấm'), onSelect: () => setPunchModeOpen(true) }]} /> : null}
             </>
           ) : null
         }
+        more={canAssign && canEditDay ? <RowActions header label={t('Thao tác khác với lịch')} items={[{ label: t('Đặt hình thức chấm'), onSelect: () => setPunchModeOpen(true) }]} /> : null}
       />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <MonthNav month={month} onChange={setMonth} />

@@ -7,8 +7,10 @@ import { DataBlock, Dash, KpiStrip, PageHeader, Panel, StatusBadge } from '@/com
 import { DataTable } from '@/components/data/table';
 import { ReportExplorer } from '@/components/report/ReportExplorer';
 import { stockOf, sumOf, type Dimension, type Measure } from '@/components/report/pivot';
+import { Button } from '@/components/ui/button';
+import { api } from '@/lib/api';
 import { fmtDate, fmtNumber } from '@/lib/format';
-import { useFetch } from '@/lib/hooks';
+import { useAction, useFetch } from '@/lib/hooks';
 import { CONTRACT_TYPES } from '@/lib/labels';
 import { usePeriodRange } from './PeriodSelect';
 
@@ -210,9 +212,14 @@ function PersonLink({ row }: { row: { employeeId: number; fullName: string; code
 export function WorkforceReportPage() {
   const { range, running, select } = usePeriodRange();
   const query = useFetch<WorkforceReport>('/reports/workforce', range);
+  const exporter = useAction(() => {
+    const header = [t('Phòng ban'), t('Đầu kỳ'), t('Vào@@nhân sự'), t('Nghỉ@@nhân sự'), t('Chuyển đến'), t('Chuyển đi'), t('Cuối kỳ'), t('Tỷ lệ nghỉ việc (%)')];
+    const rows = query.data!.departments.map((d) => [d.name, d.start, d.joined, d.left, d.moveIn, d.moveOut, d.end, d.turnoverRate]);
+    return api.download('/reports/table-export', { title: t('Nhân sự'), header, rows }, `bao-cao-nhan-su-${range.from}-${range.to}.xlsx`);
+  });
   return (
     <>
-      <PageHeader title={t('Báo cáo nhân sự')} note={t('{from} đến {to}{x}', { from: fmtDate(range.from), to: fmtDate(range.to), x: running ? t(', kỳ đang chạy, tính đến hôm nay') : '' })} />
+      <PageHeader title={t('Báo cáo nhân sự')} note={t('{from} đến {to}{x}', { from: fmtDate(range.from), to: fmtDate(range.to), x: running ? t(', kỳ đang chạy, tính đến hôm nay') : '' })} actions={<Button variant="outline" disabled={!query.data || exporter.isPending} onClick={() => exporter.mutate()}>{t('Xuất Excel')}</Button>} />
       <FilterBar>{select}</FilterBar>
       <DataBlock query={query} rows={6}>
         {(r) => (

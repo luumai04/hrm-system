@@ -81,8 +81,8 @@ export function AnnouncementsPage() {
                     actions={
                       manage ? (
                         <>
-                          <Button size="sm" variant="outline" onClick={() => setReaders(a)}>
-                            {t('Đã đọc')} {a.readCount ?? 0}/{a.recipientCount ?? 0}
+                          <Button size="sm" variant="ghost" className="text-muted-foreground max-sm:px-2" aria-label={`${t('Đã đọc')} ${a.readCount ?? 0}/${a.recipientCount ?? 0}`} onClick={() => setReaders(a)}>
+                            <span className="max-sm:hidden">{t('Đã đọc')}</span> <span className="num">{a.readCount ?? 0}/{a.recipientCount ?? 0}</span>
                           </Button>
                           <RowActions label={a.title} items={[{ label: t('Sửa'), onSelect: () => setEditing(a) }, { label: t('Gỡ'), danger: true, onSelect: () => setRemoving(a) }]} />
                         </>

@@ -6,9 +6,9 @@ import { DataBlock, Dash, KpiStrip, PageHeader, Panel, StatusBadge } from '@/com
 import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDateTime, fmtNumber } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
-import { MODEL_KINDS, MODEL_STATUSES, toOptions } from '@/lib/labels';
+import { aiErrorLabel, MODEL_KINDS, MODEL_STATUSES, toOptions } from '@/lib/labels';
 import { AiStatus } from './AiRanking';
 
 interface Model {
@@ -75,7 +75,7 @@ export function AiModelsPage() {
               { label: t('Đang chờ xử lý'), value: number(waiting), icon: Clock, tone: 'info' },
               { label: t('Lượt đã có kết quả'), value: number(data.statuses.filter((s) => ['REVIEW', 'CONFIRMED', 'SUPERSEDED'].includes(s.status))), icon: CheckCircle2, tone: 'good' },
               { label: t('Lượt lỗi'), value: failed, icon: TriangleAlert, tone: failed ? 'bad' : 'none' },
-              { label: t('Giây trung bình mỗi lượt'), value: data.averageSeconds ?? '–', icon: Clock, tone: 'info' },
+              { label: t('Giây trung bình mỗi lượt'), value: data.averageSeconds === null ? '–' : fmtNumber(data.averageSeconds, 1), icon: Clock, tone: 'info' },
             ]}
           />
         ) : null}
@@ -89,7 +89,6 @@ export function AiModelsPage() {
                 columns={[
                   { header: t('Tên mô hình'), cell: (m) => m.name, primary: true },
                   { header: t('Loại'), cell: (m) => MODEL_KINDS[m.kind] },
-                  { header: t('Địa chỉ'), cell: (m) => <span className="block max-w-44 truncate" title={m.baseUrl}>{m.baseUrl}</span> },
                   { header: t('Nơi chạy'), cell: (m) => (m.external ? <StatusBadge tone="warn" label={t('Bên ngoài')} /> : t('Nội bộ')) },
                   {
                     header: t('Trạng thái'),
@@ -126,7 +125,7 @@ export function AiModelsPage() {
               <div className="space-y-3">
                 {log.errors.length ? (
                   <ul className="flex flex-wrap gap-1">
-                    {log.errors.map((e) => <li key={e.type}><StatusBadge tone="bad" label={`${e.type}: ${e.n}`} /></li>)}
+                    {log.errors.map((e) => <li key={e.type}><StatusBadge tone="bad" label={`${aiErrorLabel(e.type)}: ${e.n}`} /></li>)}
                   </ul>
                 ) : null}
                 <DataTable
@@ -138,8 +137,8 @@ export function AiModelsPage() {
                     { header: t('Trạng thái'), cell: (r) => <AiStatus status={r.status} /> },
                     { header: t('Mô hình'), cell: (r) => r.llmModel ?? <Dash />, wrap: true },
                     { header: t('Lần thử'), cell: (r) => r.attempts, align: 'right' },
-                    { header: t('Thời gian (giây)'), cell: (r) => (r.durationMs === null ? <Dash /> : (r.durationMs / 1000).toFixed(1)), align: 'right' },
-                    { header: t('Loại lỗi'), cell: (r) => r.errorType ?? <Dash /> },
+                    { header: t('Thời gian (giây)'), cell: (r) => (r.durationMs === null ? <Dash /> : fmtNumber(r.durationMs / 1000, 1)), align: 'right' },
+                    { header: t('Loại lỗi'), cell: (r) => r.errorType ? aiErrorLabel(r.errorType) : <Dash /> },
                   ]}
                 />
               </div>

@@ -100,14 +100,18 @@ function CardMenu({ card, onMove, onPending }: { card: BoardCard; onMove: (to: s
   );
 }
 
+// Trang chứa bảng giữ trạng thái này để nút đứng cùng hàng bộ lọc.
+export function SortByAi({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return <Button variant="outline" size="sm" aria-pressed={on} className={on ? 'border-primary bg-primary-soft text-primary' : undefined} onClick={() => onChange(!on)}><ArrowDownWideNarrow />{t('Sắp xếp theo điểm AI')}</Button>;
+}
+
 // F08.1, F08.2: Kanban theo giai đoạn, kéo thẻ hoặc dùng menu trên thẻ (menu là cách dùng trên điện thoại).
-export function PipelineBoard({ applications, showJob, view = 'kanban', empty }: { applications: BoardCard[]; showJob: boolean; view?: 'kanban' | 'table'; empty: string }) {
+export function PipelineBoard({ applications, showJob, sortAi, view = 'kanban', empty }: { applications: BoardCard[]; showJob: boolean; sortAi: boolean; view?: 'kanban' | 'table'; empty: string }) {
   const { can } = useAuth();
   const navigate = useNavigate();
   const canMove = can('rec.pipeline', 'update');
   const [over, setOver] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
-  const [sortAi, setSortAi] = useState(false);
   const [confirming, setConfirming] = useState<number[] | null>(null);
   const [showEnded, setShowEnded] = useState(false);
   const canConfirm = can('rec.candidate', 'update');
@@ -140,9 +144,6 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
 
   return (
     <>
-      <div className="mb-2 flex items-center justify-end gap-2">
-        <Button variant="outline" size="sm" aria-pressed={sortAi} className={sortAi ? 'border-primary bg-primary-soft text-primary' : undefined} onClick={() => setSortAi(!sortAi)}><ArrowDownWideNarrow />{t('Sắp xếp theo điểm AI')}</Button>
-      </div>
       {!has ? <EmptyBlock>{empty}</EmptyBlock> : null}
       {has && view === 'table' ? (
         <DataTable
@@ -173,7 +174,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
                   onDragOver={canMove ? (e) => { e.preventDefault(); setOver(stage); } : undefined}
                   onDragLeave={() => setOver(null)}
                   onDrop={canMove ? (e) => drop(e, stage) : undefined}
-                  className={cn('bg-muted flex max-h-[max(20rem,calc(100dvh-20.5rem))] min-h-48 flex-col rounded-lg p-2 transition-colors duration-150', cards.length ? 'min-w-60 max-w-80 flex-1 md:min-w-52' : 'w-28 flex-none', over === stage && 'bg-primary-soft ring-primary/40 ring-2')}
+                  className={cn('bg-muted flex max-h-[max(20rem,calc(100dvh-18rem))] min-h-48 flex-col rounded-lg p-2 transition-colors duration-150', cards.length ? 'min-w-60 max-w-80 flex-1 md:min-w-52' : 'w-28 flex-none', over === stage && 'bg-primary-soft ring-primary/40 ring-2')}
                 >
                   <h3 className="mb-2 flex flex-none justify-between gap-1 px-1 text-xs font-medium">
                     {stageLabel(stage)} <span className="num text-muted-foreground">{cards.length}</span>
@@ -193,7 +194,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
                         <div className="flex items-start gap-2">
                           <span className="bg-muted text-muted-foreground flex size-7 flex-none items-center justify-center rounded-full text-xs font-medium">{initials(card.fullName)}</span>
                           <div className="min-w-0 flex-1">
-                            <div className="truncate font-medium">{card.fullName}</div>
+                            <div className="line-clamp-2 font-medium">{card.fullName}</div>
                             {showJob ? <div className="text-muted-foreground line-clamp-2 text-xs">{card.jobTitle}</div> : null}
                           </div>
                           {menu(card)}

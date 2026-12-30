@@ -22,7 +22,8 @@ export function BackButton({ to, className }: { to: string; className?: string }
 }
 
 // back: danh sách gốc của trang chi tiết; có thì hiện mũi tên quay lại bên trái tiêu đề.
-export function PageHeader({ title, note, actions, back }: { title: string; note?: ReactNode; actions?: ReactNode; back?: string }) {
+// more: nút ⋯; máy tính đứng cuối hàng nút, điện thoại đứng cạnh tiêu đề để không rơi xuống một hàng riêng.
+export function PageHeader({ title, note, actions, more, back }: { title: string; note?: ReactNode; actions?: ReactNode; more?: ReactNode; back?: string }) {
   // Trang chi tiết đưa tên đang xem lên cấp cuối của đường dẫn trên top bar.
   const crumb = back ? title : null;
   useEffect(() => {
@@ -30,15 +31,16 @@ export function PageHeader({ title, note, actions, back }: { title: string; note
     return () => setCrumb(null);
   }, [crumb]);
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <div className="flex min-w-0 items-start gap-1.5">
+    <header className={cn('mb-5 flex flex-wrap items-end gap-3', more ? 'gap-x-2 max-sm:items-start' : 'justify-between')}>
+      <div className={cn('flex min-w-0 items-start gap-1.5', more && 'mr-auto max-sm:flex-1')}>
         {back ? <BackButton to={back} className="-ml-2" /> : null}
         <div className="min-w-0">
           <h1>{title}</h1>
           {note ? <div className="text-muted-foreground mt-1">{note}</div> : null}
         </div>
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className={cn('flex flex-wrap items-center gap-2', more && 'max-sm:order-last max-sm:w-full')}>{actions}</div> : null}
+      {more}
     </header>
   );
 }
@@ -139,6 +141,9 @@ export interface KpiItem {
   note?: ReactNode;
   icon?: LucideIcon;
   tone?: Tone;
+  // Bấm ô số để lọc danh sách bên dưới; active là đang lọc theo ô này.
+  onClick?: () => void;
+  active?: boolean;
 }
 
 // Chia đều để không có thẻ lẻ cuối hàng; 6 thẻ thành 3 x 2.
@@ -149,20 +154,28 @@ const KPI_COLS: Record<number, string> = { 3: 'sm:grid-cols-3', 4: 'sm:grid-cols
 export function KpiStrip({ items }: { items: KpiItem[] }) {
   return (
     <div className={cn('grid grid-cols-2 gap-3 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2', KPI_COLS[items.length] ?? 'sm:grid-cols-3')}>
-      {items.map(({ label, value, note, icon: Icon, tone = 'info' }) => (
-        <div key={label} className="bg-card min-w-0 rounded-xl border p-3 shadow-xs sm:p-4">
-          <div className="flex min-h-8 items-center gap-2">
-            {Icon ? (
-              <span className={cn('flex size-8 flex-none items-center justify-center rounded-full', `tone-${tone}`)}>
-                <Icon aria-hidden className="size-4" />
-              </span>
-            ) : null}
-            <span className="text-muted-foreground min-w-0 text-xs font-medium">{label}</span>
-          </div>
-          <div className="num mt-2 text-[22px] leading-none font-semibold whitespace-nowrap sm:text-[28px]">{value}</div>
-          {note ? <div className="text-muted-foreground mt-1.5 text-xs">{note}</div> : null}
-        </div>
-      ))}
+      {items.map(({ label, value, note, icon: Icon, tone = 'info', onClick, active }) => {
+        const content = (
+          <>
+            <span className="flex min-h-8 items-center gap-2">
+              {Icon ? (
+                <span className={cn('flex size-8 flex-none items-center justify-center rounded-full', `tone-${tone}`)}>
+                  <Icon aria-hidden className="size-4" />
+                </span>
+              ) : null}
+              <span className="text-muted-foreground min-w-0 text-xs font-medium">{label}</span>
+            </span>
+            <span className="num mt-2 block text-[22px] leading-none font-semibold whitespace-nowrap sm:text-[28px]">{value}</span>
+            {note ? <span className="text-muted-foreground mt-1.5 block text-xs">{note}</span> : null}
+          </>
+        );
+        const card = 'bg-card min-w-0 rounded-xl border p-3 shadow-xs sm:p-4';
+        return onClick ? (
+          <button key={label} type="button" aria-pressed={active} onClick={onClick} className={cn(card, 'hover:border-primary/40 focus-visible:ring-ring flex flex-col text-left transition-colors duration-150 outline-none focus-visible:ring-2', active && 'border-primary bg-primary-soft hover:border-primary')}>{content}</button>
+        ) : (
+          <div key={label} className={card}>{content}</div>
+        );
+      })}
     </div>
   );
 }

@@ -361,4 +361,8 @@ export default {
   'Cấp phép đến tháng {n}': 'Leave granted up to month {n}',
   'Chuyển từ năm {n}': 'Carried over from {n}',
   'Phép năm trước chuyển sang hết hạn': 'Leave carried over from last year expired',
+  '{n} người sắp hết hạn': '{n} expiring soon',
+  'Số dư phép theo phòng ban và từng người': 'Leave balances by department and employee',
+  'Mở tất cả': 'Expand all',
+  'Hạn dùng': 'Use by',
 } satisfies Dictionary;

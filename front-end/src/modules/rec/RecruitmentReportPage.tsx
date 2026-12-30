@@ -5,9 +5,9 @@ import { FilterBar, FilterSelect } from '@/components/data/form';
 import { BarRow, Count } from '@/components/data/bars';
 import { DataBlock, Dash, EmptyBlock, KpiStrip, PageHeader, Panel } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
-import { DateRangeFilter } from '@/components/data/pickers';
-import { fmtNumber, shiftDate, todayText } from '@/lib/format';
+import { fmtNumber } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
+import { rangeText, usePeriodRange } from '@/modules/reports/PeriodSelect';
 
 // REC-07: báo cáo hiệu quả tuyển dụng theo hồ sơ nộp trong khoảng ngày. Một chuỗi số liệu mỗi khối nên dùng một màu.
 interface Report {
@@ -26,17 +26,16 @@ const AI_LABELS = { HIRED: t('Đã tuyển'), ENDED: t('Không trúng tuyển ho
 const pct = (value: number | null) => (value === null ? '–' : `${fmtNumber(value, 1)}%`);
 
 export function RecruitmentReportPage() {
-  const [from, setFrom] = useState(shiftDate(todayText(), -89));
-  const [to, setTo] = useState(todayText());
+  const { range, select } = usePeriodRange('3');
   const [jobId, setJobId] = useState('');
   const jobs = useFetch<{ id: number; title: string }[]>('/rec/jobs');
-  const query = useFetch<Report>(from && to && from <= to ? '/rec/report' : null, { from, to, jobId });
+  const query = useFetch<Report>('/rec/report', { ...range, jobId });
 
   return (
     <>
-      <PageHeader title={t('Báo cáo tuyển dụng')} />
+      <PageHeader title={t('Báo cáo tuyển dụng')} note={rangeText(range)} />
       <FilterBar>
-        <DateRangeFilter from={from} to={to} onFrom={setFrom} onTo={setTo} />
+        {select}
         <FilterSelect value={jobId} onChange={setJobId} options={(jobs.data ?? []).map((j) => ({ value: String(j.id), label: j.title }))} placeholder={t('Tất cả vị trí')} className="col-span-2 w-full sm:w-60" />
       </FilterBar>
       <DataBlock query={query} rows={6}>

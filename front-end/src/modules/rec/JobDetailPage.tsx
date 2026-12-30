@@ -25,7 +25,7 @@ import { SuggestCriteria } from '@/modules/aie/SuggestCriteria';
 import { AddCandidate } from './AddCandidate';
 import { CriteriaRows, totalWeight, fromSuggestion, type Criterion } from './CriteriaRows';
 import { Deadline, useJobFields, type JobRow } from './JobsPage';
-import { PipelineBoard, type BoardCard } from './PipelineBoard';
+import { PipelineBoard, SortByAi, type BoardCard } from './PipelineBoard';
 
 interface JobQuestion {
   question: string;
@@ -46,17 +46,20 @@ const CANDIDATE_VIEWS = [
 function Candidates({ jobId, view, onView }: { jobId: number; view: string; onView: (view: string) => void }) {
   const { can } = useAuth();
   const [talent, setTalent] = useState(false);
-  const query = useFetch<{ applications: BoardCard[] }>(view === 'table' && can('aie.result') ? null : `/rec/jobs/${jobId}/pipeline`);
+  const [sortAi, setSortAi] = useState(false);
+  const ranking = view === 'table' && can('aie.result');
+  const query = useFetch<{ applications: BoardCard[] }>(ranking ? null : `/rec/jobs/${jobId}/pipeline`);
   return (
     <>
       <div className="mb-2 flex flex-wrap items-center justify-end gap-2">
         {can('rec.report') && can('aie.result') ? <Button variant="outline" size="sm" onClick={() => setTalent(true)}><Search />{t('Tìm trong kho hồ sơ')}</Button> : null}
+        {ranking ? null : <SortByAi on={sortAi} onChange={setSortAi} />}
         <ViewSwitch value={view} onChange={onView} options={CANDIDATE_VIEWS} />
       </div>
-      {view === 'table' && can('aie.result') ? (
+      {ranking ? (
         <AiRanking jobId={jobId} />
       ) : (
-        <DataBlock query={query}>{(data) => <PipelineBoard applications={data.applications} showJob={false} view={view === 'table' ? 'table' : 'kanban'} empty={t('Chưa có hồ sơ nào.')} />}</DataBlock>
+        <DataBlock query={query}>{(data) => <PipelineBoard applications={data.applications} showJob={false} sortAi={sortAi} view={view === 'table' ? 'table' : 'kanban'} empty={t('Chưa có hồ sơ nào.')} />}</DataBlock>
       )}
       <Dialog open={talent} onOpenChange={setTalent}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-5xl">

@@ -129,6 +129,20 @@ export const MODEL_STATUSES: Record<string, { label: string; tone: Tone }> = {
   ERROR: pair(t('Lỗi'), 'bad'),
 };
 
+// Loại lỗi của lượt đánh giá AI (back-end shared/adapters/llm.ts).
+const AI_ERRORS: Record<string, string> = {
+  HTTP_401: t('Khóa dịch vụ không đúng'),
+  HTTP_402: t('Tài khoản dịch vụ hết tiền'),
+  HTTP_429: t('Vượt giới hạn số lượt gọi'),
+  HTTP_503: t('Dịch vụ quá tải'),
+  TIMEOUT: t('Dịch vụ trả lời quá lâu'),
+  CONNECTION: t('Không kết nối được dịch vụ'),
+  SCHEMA: t('Kết quả sai định dạng'),
+  CV_UNREADABLE: t('Không đọc được CV'),
+  INTERNAL: t('Lỗi hệ thống'),
+};
+export const aiErrorLabel = (type: string) => AI_ERRORS[type] ?? t('Dịch vụ báo lỗi {code}', { code: type.replace('HTTP_', '') });
+
 export const LEDGER_KINDS: Record<string, string> = { GRANT: t('Cấp tháng'), CARRY: t('Phép năm trước chuyển sang'), EXPIRE: t('Hết hạn'), APPROVE: t('Duyệt đơn@@quỹ phép'), CANCEL: t('Hủy đơn@@quỹ phép'), ADJUST: t('HR điều chỉnh') };
 
 // AGT: trạng thái lượt gọi công cụ của trợ lý (bảng 54).

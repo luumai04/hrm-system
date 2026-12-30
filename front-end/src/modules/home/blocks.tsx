@@ -48,7 +48,8 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
   };
   return (
     <li className="py-2.5 first:pt-0 last:pb-0">
-      <button type="button" onClick={toggle} className="flex w-full items-start gap-2 text-left max-md:min-h-11" aria-expanded={open}>
+      <div className="flex items-start gap-2">
+      <button type="button" onClick={toggle} className="flex min-w-0 flex-1 items-start gap-2 text-left max-md:min-h-11" aria-expanded={open}>
         {item.pinned && !item.expired ? <Pin aria-label={t('Tin ghim')} className="text-primary mt-1 size-3.5 flex-none" /> : <span aria-hidden className={cn('mt-2 size-2 flex-none rounded-full', unread ? 'bg-primary' : 'bg-transparent')} />}
         <span className="min-w-0 flex-1">
           <span className={cn('block', unread && 'font-semibold')}>{item.title}</span>
@@ -64,6 +65,8 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
           </span>
         </span>
       </button>
+      {actions ? <div className="flex flex-none items-center gap-1">{actions}</div> : null}
+      </div>
       {open ? (
         <div className="mt-2 ml-5">
           <p className="text-sm break-words whitespace-pre-line"><LinkedText text={item.body} /></p>
@@ -72,7 +75,6 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
           {compact && item.files.length > 1 ? <Link className="text-primary mt-1 inline-block text-xs hover:underline" to="/bang-tin">{t('Xem đủ {n} tệp ở Bảng tin', { n: item.files.length })}</Link> : null}
         </div>
       ) : null}
-      {actions ? <div className="mt-1 ml-5 flex flex-wrap gap-2">{actions}</div> : null}
     </li>
   );
 }

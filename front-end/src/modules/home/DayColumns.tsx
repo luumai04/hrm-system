@@ -23,13 +23,13 @@ function DayTooltip({ day, index, count }: { day: DayColumn; index: number; coun
 }
 
 // Biểu đồ cột theo ngày của trang Tổng quan, ngày cuối là hôm nay. ticks: các vạch chia cách đều, vạch cuối là đỉnh trục.
-// Vùng vẽ cao ít nhất 13rem và tự cao thêm để lấp khung khi cột bên cạnh dài hơn; bottom-9 là chỗ của nhãn ngày.
+// Vùng vẽ cao khoảng 280px (điện thoại 13rem) để không lấn át phần còn lại; bottom-9 là chỗ của nhãn ngày.
 export function DayColumns({ days, ticks }: { days: DayColumn[]; ticks: number[] }) {
   const top = ticks.at(-1)!;
   const [active, setActive] = useState<string | null>(null);
   const activeIndex = days.findIndex((d) => d.date === active && d.parts.length);
   return (
-    <figure className="flex flex-1 flex-col">
+    <figure className="flex flex-col lg:h-80">
       <div className="flex flex-1 gap-2">
         <div aria-hidden className="num text-muted-foreground relative mb-9 w-7 flex-none text-right text-[11px]">
           {ticks.map((v) => (

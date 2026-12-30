@@ -84,7 +84,7 @@ export function MyMonthPanel({ employeeId }: { employeeId: number }) {
   const row = sheet.data?.find((r) => r.employeeId === employeeId);
   const partTime = row?.workType === 'PART_TIME';
   return (
-    <Panel className="flex flex-col lg:max-h-[46rem] lg:flex-1" title={t('Công tháng này')} actions={<MoreLink to="/cham-cong/cua-toi" />}>
+    <Panel title={t('Công tháng này')} actions={<MoreLink to="/cham-cong/cua-toi" />}>
       <DataBlock query={query} rows={6}>
         {(all) => {
           const days = all.filter((d) => d.date >= month.from);

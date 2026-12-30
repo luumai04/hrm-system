@@ -16,7 +16,8 @@ export function pathTo(tree: DepartmentNode[], id: number): DepartmentNode[] {
   return [];
 }
 
-const total = (node: DepartmentNode): number => node.employeeCount + node.children.reduce((sum, c) => sum + total(c), 0);
+// Số người của phòng tính cả phòng con.
+export const total = (node: DepartmentNode): number => node.employeeCount + node.children.reduce((sum, c) => sum + total(c), 0);
 
 function DepartmentCard({ node, onOpen }: { node: DepartmentNode; onOpen: () => void }) {
   return (

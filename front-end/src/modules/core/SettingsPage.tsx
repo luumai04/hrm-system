@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { t } from '@i18n';
 import { FieldRow, type Field } from '@/components/data/form';
 import { DataBlock, PageHeader, Panel, SaveBar } from '@/components/data/page';
@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAction, useFetch } from '@/lib/hooks';
 import { countChanges } from '@/lib/unsaved';
+import { cn } from '@/lib/utils';
 
 export interface SettingRow {
   key: string;
@@ -65,15 +66,18 @@ function ModuleSettings({ module, only, onDraft }: { module: string; only?: (row
         const groups = [...new Set(shown.map((r) => r.group ?? ''))];
         return (
           <div className="space-y-4">
-            {groups.map((group) => (
-              <Panel key={group} title={group || undefined}>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {shown.filter((r) => (r.group ?? '') === group).map((row) => (
-                    <FieldRow key={row.key} field={toField(row)} value={values[row.key]} onChange={(value) => change(row.key, value)} />
-                  ))}
-                </div>
-              </Panel>
-            ))}
+            {groups.map((group) => {
+              const fields = shown.filter((r) => (r.group ?? '') === group);
+              return (
+                <Panel key={group} title={group || undefined}>
+                  <div className={cn('grid items-start gap-4 sm:grid-cols-2', fields.length > 2 && fields.every((r) => r.type === 'list') && 'xl:grid-cols-3')}>
+                    {fields.map((row) => (
+                      <FieldRow key={row.key} field={toField(row)} value={values[row.key]} onChange={(value) => change(row.key, value)} />
+                    ))}
+                  </div>
+                </Panel>
+              );
+            })}
           </div>
         );
       }}
@@ -104,7 +108,7 @@ export interface SettingsPart {
 }
 
 // Trang tham số của một mảng trong Cấu hình: tham số khai báo ở back-end, module nào không có quyền thì ẩn.
-export function SettingsPage({ title, parts, recWorkflows }: { title: string; parts: SettingsPart[]; recWorkflows?: boolean }) {
+export function SettingsPage({ title, parts, recWorkflows, toolbar }: { title: string; parts: SettingsPart[]; recWorkflows?: boolean; toolbar?: ReactNode }) {
   const { can } = useAuth();
   const visible = parts.filter((p) => can(`${p.module}.settings`, 'update'));
   // Mỗi phần của trang lưu ở một API riêng nhưng người dùng chỉ thấy một nút Lưu; chỉ gửi phần đã sửa.
@@ -133,6 +137,7 @@ export function SettingsPage({ title, parts, recWorkflows }: { title: string; pa
   return (
     <>
       <PageHeader title={title} />
+      {toolbar}
       <div key={version} className="space-y-4">
         {visible.map((p) => (
           <ModuleSettings key={p.module} module={p.module} only={p.only} onDraft={onDraft} />

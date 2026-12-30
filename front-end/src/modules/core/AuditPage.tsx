@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { t } from '@i18n';
 import { DataBlock, Dash, PageHeader, Panel } from '@/components/data/page';
+import { FilterBar, FilterSelect } from '@/components/data/form';
+import { DateRangeFilter } from '@/components/data/pickers';
 import { DataTable, Pager } from '@/components/data/table';
 import { Input } from '@/components/ui/input';
 import { fmtDateTime } from '@/lib/format';
@@ -17,14 +19,33 @@ interface AuditRow {
   objectId: string | null;
 }
 
+// Khớp AUDIT_GROUPS ở back-end.
+const GROUPS = [
+  { value: 'login', label: t('Đăng nhập') },
+  { value: 'people', label: t('Nhân sự') },
+  { value: 'attendance', label: t('Chấm công') },
+  { value: 'leave', label: t('Nghỉ phép, công tác') },
+  { value: 'recruitment', label: t('Tuyển dụng') },
+  { value: 'ai', label: 'AI' },
+  { value: 'system', label: t('Tài khoản và cấu hình') },
+];
+
 export function AuditPage() {
-  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState({ q: '', from: '', to: '', group: '' });
   const [page, setPage] = useState(1);
-  const query = useFetch<{ rows: AuditRow[]; total: number }>('/audit', { q, page });
+  const set = (patch: Partial<typeof filter>) => {
+    setFilter({ ...filter, ...patch });
+    setPage(1);
+  };
+  const query = useFetch<{ rows: AuditRow[]; total: number }>('/audit', { ...filter, page });
   return (
     <>
       <PageHeader title={t('Nhật ký thao tác')} />
-      <Input className="mb-3 h-8 sm:w-72" placeholder={t('Tìm theo thao tác, người thực hiện')} aria-label={t('Tìm nhật ký')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+      <FilterBar>
+        <Input className="h-8 max-sm:col-span-2 sm:w-72" placeholder={t('Tìm theo thao tác, người thực hiện')} aria-label={t('Tìm nhật ký')} value={filter.q} onChange={(e) => set({ q: e.target.value })} />
+        <FilterSelect value={filter.group} onChange={(group) => set({ group })} options={GROUPS} placeholder={t('Mọi loại thao tác')} className="max-sm:col-span-2" />
+        <DateRangeFilter from={filter.from} to={filter.to} onFrom={(from) => set({ from })} onTo={(to) => set({ to })} />
+      </FilterBar>
       <Panel>
         <DataBlock query={query}>
           {(data) => (

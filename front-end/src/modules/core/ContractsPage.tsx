@@ -210,15 +210,18 @@ export function ContractsPage() {
       <DataBlock query={query} rows={8}>
         {(all) => {
           const count = (...codes: string[]) => all.filter((r) => codes.includes(r.status)).length;
+          // Hợp đồng sắp hết hạn vẫn đang hiệu lực.
+          const inStatus = (r: ContractRow) => !status || r.status === status || (status === 'ACTIVE' && r.status === 'EXPIRING');
+          const filterBy = (value: string) => ({ active: status === value, onClick: () => setStatus(status === value ? '' : value) });
           const needle = fold(q.trim());
-          const rows = all.filter((r) => (!status || r.status === status) && fold(`${r.employeeCode} ${r.fullName} ${r.number}`).includes(needle)).sort(byUrgency);
+          const rows = all.filter((r) => inStatus(r) && fold(`${r.employeeCode} ${r.fullName} ${r.number}`).includes(needle)).sort(byUrgency);
           return (
             <div className="space-y-4">
               <KpiStrip
                 items={[
-                  { label: t('Đang hiệu lực'), value: count('ACTIVE', 'EXPIRING'), icon: CircleCheck, tone: 'good' },
-                  { label: t('Sắp hết hạn'), value: count('EXPIRING'), icon: CalendarClock, tone: 'warn' },
-                  { label: t('Đã hết hạn'), note: t('chưa ký mới'), value: count('EXPIRED'), icon: AlertTriangle, tone: 'bad' },
+                  { label: t('Đang hiệu lực'), value: count('ACTIVE', 'EXPIRING'), icon: CircleCheck, tone: 'good', ...filterBy('ACTIVE') },
+                  { label: t('Sắp hết hạn'), value: count('EXPIRING'), icon: CalendarClock, tone: 'warn', ...filterBy('EXPIRING') },
+                  { label: t('Đã hết hạn'), note: t('chưa ký mới'), value: count('EXPIRED'), icon: AlertTriangle, tone: 'bad', ...filterBy('EXPIRED') },
                 ]}
               />
               <Panel

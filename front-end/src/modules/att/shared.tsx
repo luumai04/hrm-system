@@ -55,7 +55,7 @@ export function ToneLegend() {
     <ul className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 text-xs">
       {(Object.keys(toneLabels) as DayTone[]).map((tone) => (
         <li key={tone} className="flex items-center gap-1">
-          <span className={cn('size-3 rounded-sm', `tone-${tone}`)} />
+          <span className={cn('size-3 rounded-sm', tone !== 'pending' && 'border-foreground/25 border', `tone-${tone}`)} />
           {toneLabels[tone]}
         </li>
       ))}
