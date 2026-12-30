@@ -1,8 +1,8 @@
-import { and, asc, between, count, desc, eq, getTableColumns, ilike, inArray, isNotNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, between, count, desc, eq, getTableColumns, gte, ilike, inArray, isNotNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
-import { departments, employeeHistory, employees, positions, roles, transfers, userRoles, users, type EducationLevel, type EmployeeStatus, type EmployeeType, type MaritalStatus, type TransferStatus, type WorkMode, type WorkType } from './schema.ts';
+import { departments, employeeHistory, employees, employeeSuspensions, positions, roles, transfers, userRoles, users, type EducationLevel, type EmployeeStatus, type EmployeeType, type MaritalStatus, type TransferStatus, type WorkMode, type WorkType } from './schema.ts';
 
 const manager = alias(employees, 'manager');
 
@@ -256,6 +256,23 @@ export const listTransfers = (employeeId: number) =>
 
 export const dueResignations = (date: string) =>
   db().select().from(employees).where(and(ne(employees.status, 'RESIGNED'), isNotNull(employees.resignDate), lt(employees.resignDate, date)));
+// Tạm nghỉ đã hẹn, tới ngày bắt đầu.
+export const dueSuspensions = (date: string) => db().select().from(employees).where(and(eq(employees.status, 'ACTIVE'), lte(employees.leaveFrom, date)));
+export const insertSuspension = (employeeId: number, fromDate: string, toDate: string) => db().insert(employeeSuspensions).values({ employeeId, fromDate, toDate });
+// Mọi đợt tạm nghỉ của một người, gồm đợt đang nghỉ hoặc đã hẹn.
+export async function suspensionsOf(employeeId: number) {
+  const ended = await db().select({ from: employeeSuspensions.fromDate, to: employeeSuspensions.toDate }).from(employeeSuspensions).where(eq(employeeSuspensions.employeeId, employeeId));
+  const current = await first(db().select({ from: employees.leaveFrom, to: employees.leaveTo }).from(employees).where(eq(employees.id, employeeId)));
+  return current?.from && current.to ? [...ended, { from: current.from, to: current.to }] : ended;
+}
+// Người có thời gian làm việc từ ngày đó trở đi, kể cả người đã nghỉ việc sau ngày đó; dùng cho bảng công và báo cáo của kỳ đã qua.
+export const employedSince = async (from: string, departmentIds?: number[]) =>
+  (
+    await db()
+      .select({ id: employees.id })
+      .from(employees)
+      .where(and(or(ne(employees.status, 'RESIGNED'), gte(employees.resignDate, from)), departmentIds ? inArray(employees.departmentId, departmentIds) : undefined))
+  ).map((e) => e.id);
 export const endedSuspensions = (date: string) => db().select().from(employees).where(and(eq(employees.status, 'ON_LEAVE'), lt(employees.leaveTo, date)));
 
 export async function headcount(scope: SQL | undefined) {

@@ -10,6 +10,7 @@ const contractSchema = z.object({
   startDate: dateStr,
   endDate: blankToNull(dateStr),
   note: optionalText(500),
+  limitReason: optionalText(500),
 });
 
 const terminateSchema = z.object({ date: dateStr, reason });

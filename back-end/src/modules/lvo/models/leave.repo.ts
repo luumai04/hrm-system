@@ -64,10 +64,24 @@ export const heldDays = async (employeeId: number, year: number) =>
   Number(
     (
       await db()
-        .select({ n: sum(leaveRequests.days) })
-        .from(leaveRequests)
+        .select({ n: sum(leaveRequestDays.value) })
+        .from(leaveRequestDays)
+        .innerJoin(leaveRequests, eq(leaveRequests.id, leaveRequestDays.requestId))
         .innerJoin(leaveTypes, eq(leaveTypes.id, leaveRequests.typeId))
-        .where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.status, 'PENDING'), eq(leaveTypes.deductAnnual, true), sql`extract(year from ${leaveRequests.fromDate}) = ${year}`))
+        .where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.status, 'PENDING'), eq(leaveTypes.deductAnnual, true), between(leaveRequestDays.date, `${year}-01-01`, `${year}-12-31`)))
+    )[0].n ?? 0,
+  );
+
+// Ngày phép năm đã duyệt nằm sau một ngày, trong cùng năm.
+export const approvedAnnualAfter = async (employeeId: number, date: string) =>
+  Number(
+    (
+      await db()
+        .select({ n: sum(leaveRequestDays.value) })
+        .from(leaveRequestDays)
+        .innerJoin(leaveRequests, eq(leaveRequests.id, leaveRequestDays.requestId))
+        .innerJoin(leaveTypes, eq(leaveTypes.id, leaveRequests.typeId))
+        .where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.status, 'APPROVED'), eq(leaveTypes.deductAnnual, true), gt(leaveRequestDays.date, date), lte(leaveRequestDays.date, `${date.slice(0, 4)}-12-31`)))
     )[0].n ?? 0,
   );
 
@@ -89,6 +103,9 @@ export async function replaceRequestDays(id: number, days: { date: string; sessi
   if (days.length) await db().insert(leaveRequestDays).values(days.map((d) => ({ ...d, requestId: id })));
   await db().update(leaveRequests).set({ days: total }).where(eq(leaveRequests.id, id));
 }
+
+export const eraseReasons = async (employeeId: number, blank: string) =>
+  (await db().update(leaveRequests).set({ reason: blank, decisionReason: null }).where(eq(leaveRequests.employeeId, employeeId)).returning({ id: leaveRequests.id })).map((r) => r.id);
 
 export const addHistory = (requestId: number, actorName: string, action: string, reason?: string | null) =>
   db().insert(leaveHistory).values({ requestId, actorName, action, reason, at: nowStr() });
@@ -142,7 +159,7 @@ export const listRequests = (scope: SQL | undefined, f: RequestFilter) =>
     .where(
       and(
         scope,
-        f.year ? sql`extract(year from ${leaveRequests.fromDate}) = ${f.year}` : undefined,
+        f.year ? and(lte(leaveRequests.fromDate, `${f.year}-12-31`), gte(leaveRequests.toDate, `${f.year}-01-01`)) : undefined,
         f.from ? gte(leaveRequests.toDate, f.from) : undefined,
         f.status ? eq(leaveRequests.status, f.status) : undefined,
         f.typeId ? eq(leaveRequests.typeId, f.typeId) : undefined,
@@ -156,11 +173,11 @@ export const pendingFor = (employeeIds: number[] | null) =>
   requestView().where(and(eq(leaveRequests.status, 'PENDING'), employeeIds ? inArray(leaveRequests.employeeId, employeeIds) : undefined)).orderBy(asc(leaveRequests.fromDate));
 export const pendingInRange = (from: string, to: string) =>
   db().select().from(leaveRequests).where(and(eq(leaveRequests.status, 'PENDING'), lte(leaveRequests.fromDate, to), gte(leaveRequests.toDate, from)));
-export const approvedTouching = (dates: string[], employeeId?: number) =>
+export const activeTouching = (dates: string[], employeeId?: number) =>
   db()
     .selectDistinct({ request: leaveRequests })
     .from(leaveRequests)
-    .where(and(eq(leaveRequests.status, 'APPROVED'), employeeId ? eq(leaveRequests.employeeId, employeeId) : undefined, lte(leaveRequests.fromDate, dates.at(-1)!), gte(leaveRequests.toDate, dates[0])));
+    .where(and(inArray(leaveRequests.status, ['PENDING', 'APPROVED']), employeeId ? eq(leaveRequests.employeeId, employeeId) : undefined, lte(leaveRequests.fromDate, dates.at(-1)!), gte(leaveRequests.toDate, dates[0])));
 
 // F06.2: lịch nghỉ tháng. Lý do và loại nghỉ không nằm trong kết quả (LVO mục 2.3).
 export const calendarRows = (from: string, to: string, employeeIds: number[] | null) =>

@@ -83,6 +83,8 @@ export function createCoreRoutes(c: CoreControllers) {
   router.get('/employees/:id', can('core.employee'), c.employee.detail);
   router.put('/employees/:id', can('core.employee', 'update'), c.employee.update);
   router.post('/employees/:id/status', can('core.employee', 'update'), c.employee.changeStatus);
+  router.get('/employees/:id/resignation-summary', can('core.employee', 'update'), c.employee.resignationSummary);
+  router.post('/employees/:id/anonymize', can('core.employee', 'update'), c.employee.anonymize);
   router.post('/employees/:id/avatar', can('core.employee', 'update'), upload.single('file'), c.employee.updateAvatar);
   // Ảnh của chính mình: chỉ cần đăng nhập, không qua duyệt.
   router.post('/me/avatar', upload.single('file'), c.employee.updateMyAvatar);

@@ -4,7 +4,7 @@ import type { Field, FormValues, Option } from '@/components/data/form';
 import type { Binding, FormSchema } from '@form';
 import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDay, fmtNumber, shiftDate, todayText } from '@/lib/format';
+import { fmtDate, fmtDay, fmtNumber, shiftDate, todayText } from '@/lib/format';
 import { useAction, useFetch, type EmployeePick } from '@/lib/hooks';
 import { TeamAbsenceHint } from '../../AbsenceCalendarPage';
 import { answerOf } from '../form/create-form';
@@ -40,6 +40,10 @@ interface Preview {
   total: number;
   available: number;
   afterLeave: number;
+  // Đơn vắt năm: ngày của năm nào trừ phép năm đó. Đơn một năm thì rỗng.
+  byYear: { year: number; days: number; afterLeave: number }[];
+  // Lịch làm việc mới có đến ngày này, phần sau của đơn được tính khi có lịch.
+  scheduledUntil: string | null;
   // Quỹ làm từ xa của từng tuần hoặc tháng mà đơn chạm tới; null khi không giới hạn.
   remoteQuota: { period: 'WEEK' | 'MONTH'; max: number; periods: { start: string; used: number }[] } | null;
   approvers: string[];
@@ -141,7 +145,11 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
         <>
           {computed ? (
             <p className="bg-muted rounded-lg px-3 py-2 text-sm">
-              {t('Số ngày nghỉ:')} <b className="num">{fmtNumber(computed.total, 1)}</b>{t('. Số dư phép sau khi nghỉ:')} <b className="num">{fmtNumber(computed.afterLeave, 1)}</b> {t('ngày.')}
+              {t('Số ngày nghỉ:')} <b className="num">{fmtNumber(computed.total, 1)}</b>{computed.byYear.length ? '.' : <>{t('. Số dư phép sau khi nghỉ:')} <b className="num">{fmtNumber(computed.afterLeave, 1)}</b> {t('ngày.')}</>}
+              {computed.byYear.map((y) => (
+                <span key={y.year} className="num block">{t('Năm {year}: nghỉ {days} ngày, phép còn {left} ngày.', { year: y.year, days: fmtNumber(y.days, 1), left: fmtNumber(y.afterLeave, 1) })}</span>
+              ))}
+              {computed.scheduledUntil ? <span className="block">{t('Lịch làm việc mới có đến {date}, các ngày sau được tính thêm khi có lịch.', { date: fmtDate(computed.scheduledUntil) })}</span> : null}
               {computed.remoteQuota
                 ? computed.remoteQuota.periods.map((q) => (
                     <span key={q.start} className="block">

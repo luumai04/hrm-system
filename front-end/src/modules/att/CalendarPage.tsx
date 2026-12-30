@@ -28,7 +28,7 @@ export function CalendarPage() {
   const canEdit = can('att.calendar', 'update');
   const [year, setYear] = useState(Number(todayText().slice(0, 4)));
   const [editing, setEditing] = useState<Partial<Period> | null>(null);
-  const query = useFetch<{ initialized: boolean; periods: Period[] }>('/att/calendar', { year });
+  const query = useFetch<{ initialized: boolean; missing: string[]; periods: Period[] }>('/att/calendar', { year });
   const refresh = '/att';
   const close = () => setEditing(null);
   const save = useAction((v: FormValues) => (editing?.id ? api.put(`/att/calendar/periods/${editing.id}`, v) : api.post('/att/calendar/periods', v)), { refresh, success: t('Đã lưu kỳ nghỉ.'), onDone: close });
@@ -44,6 +44,7 @@ export function CalendarPage() {
             <span className="num w-12 text-center font-medium">{year}</span>
             <Button variant="outline" size="icon" aria-label={t('Năm sau')} onClick={() => setYear(year + 1)}><ChevronRight /></Button>
             {canEdit && query.data && !query.data.initialized ? <Button variant="outline" disabled={init.isPending} onClick={() => init.mutate()}>{t('Khởi tạo ngày lễ {year}', { year })}</Button> : null}
+            {canEdit && query.data?.initialized && query.data.missing.length ? <Button variant="outline" disabled={init.isPending} title={query.data.missing.map((name) => t(name)).join(', ')} onClick={() => init.mutate()}>{t('Thêm {n} ngày lễ còn thiếu', { n: query.data.missing.length })}</Button> : null}
             {canEdit ? <Button onClick={() => setEditing({ type: 'HOLIDAY' })}><Plus />{t('Thêm kỳ nghỉ')}</Button> : null}
           </>
         }

@@ -95,7 +95,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 
 **Lịch làm việc**
 - Working Calendar: ngày nghỉ hàng tuần, khởi tạo ngày lễ theo năm, kỳ nghỉ lễ, nghỉ đặc biệt, làm bù.
-- **[Thay đổi]** Ngày lễ ở chế độ Cố định vẫn sinh ca, công bằng định mức, không cần chấm công (nhân viên bán thời gian không được phủ công lễ). Nghỉ đặc biệt vẫn không sinh ca.
+- **[Thay đổi]** Ngày lễ ở chế độ Cố định vẫn sinh ca, công bằng định mức, không cần chấm công (kể cả nhân viên bán thời gian). Bộ ngày lễ có 24/11 từ năm 2026. Nghỉ đặc biệt vẫn không sinh ca.
 - Cách xếp lịch của công ty (Cấu hình / Cách xếp lịch): Cố định, Theo ca hoặc Kết hợp (gán cách xếp lịch cho từng nhân viên). Khác với Chế độ làm việc trên hồ sơ (Tại văn phòng, Từ xa, Hybrid).
 - Ca mẫu, mẫu khung giờ, lịch mẫu (theo tuần hoặc chu kỳ N ngày).
 - **[Bổ sung]** Số ca mỗi ngày đặt ở mẫu khung giờ; số lần check-in và check-out (0 đến 4, ít nhất 1 lần) đặt trên từng ca. Cách chấm công cấu hình được: ví dụ 2 ca chấm 4 lần, 2 ca chấm 2 lần (vẫn nghỉ nửa ngày được), 1 ca chấm 2 hoặc 4 lần (không nghỉ nửa ngày được).
@@ -277,9 +277,19 @@ Tính chất chung:
 ### Hình thức làm việc [Bổ sung] (13/12/2026)
 
 - Hồ sơ có trường Hình thức làm việc: Toàn thời gian hoặc Bán thời gian (HR sửa, áp dụng theo giá trị hiện tại).
-- Bán thời gian làm theo lịch được thiết lập, vẫn đổi ca, OT, gửi đơn như thường nhưng **tính theo ca**: chỉ ca có chấm công mới tính 1 ca; mọi loại nghỉ là 0 ca; ca chuẩn theo lịch trừ ngày lễ.
-- Bán thời gian: ngày lễ không được phủ công (có chấm thì tính như ngày thường); không trừ công đi muộn, về sớm; không có phép năm (chuyển từ toàn thời gian sang thì số dư bị khóa); giới hạn OT tháng, năm riêng.
+- Bán thời gian làm theo lịch được thiết lập, vẫn đổi ca, OT, gửi đơn như thường nhưng **tính theo ca**: ca đi làm, ca ngày lễ và ca nghỉ có lương là 1 ca; nghỉ không lương và vắng là 0 ca; ca chuẩn theo lịch.
+- Bán thời gian: có công ngày lễ và phép năm như toàn thời gian (từ 30/12/2026); không trừ công đi muộn, về sớm; giới hạn OT tháng, năm riêng.
 - Bảng công và báo cáo hiện ca cho bán thời gian, công cho toàn thời gian, dòng tổng tách riêng; có lọc theo hình thức. Tổng quan điều hành chỉ tính công của toàn thời gian.
+
+### Bổ sung nghiệp vụ [Bổ sung] (30/12/2026)
+
+- Nghỉ dài hơn lịch đã sinh: Lịch sinh thêm tới đâu thì đơn nghỉ (chờ duyệt, đã duyệt) được tính tiếp tới đó, phép trừ thêm đúng phần đó; ngày thuộc kỳ công đã chốt giữ nguyên. Chưa có lịch của ngày đầu thì không tạo được đơn.
+- Phép vắt năm và chuyển năm (BR-LVO): Ngày của năm nào trừ phép năm đó, hủy thì hoàn đúng năm. Xem số dư năm sau chỉ là số tạm tính; sang năm mới mới chốt phép chuyển năm.
+- Tạm nghỉ (CORE F04): Đúng ngày bắt đầu mới đổi trạng thái; ngày tạm nghỉ ghi nghỉ không lương, không tính vắng; tháng nghỉ trọn không cấp phép. HR hủy được lịch đã hẹn, cho đi làm lại sớm.
+- Nghỉ việc và tiếp nhận lại (CORE F04): HR hủy được ngày nghỉ việc đã hẹn. Khi cho nghỉ việc, HR thấy số ngày báo trước còn thiếu so với luật (không chặn) và số ngày phép chưa nghỉ cần thanh toán (chỉ số ngày, không tính tiền). Người nghỉ việc vẫn hiện trong bảng công, báo cáo của kỳ còn làm. Tiếp nhận lại phải nhập ngày vào làm mới: thâm niên, phép tính lại từ ngày đó, tài khoản mở lại, ngày cũ nằm trong lịch sử.
+- Giới hạn hợp đồng: Xác định thời hạn quá 36 tháng, ký xác định thời hạn lần thứ ba, thử việc quá 60 ngày (cấu hình được): cảnh báo, HR ghi lý do mới lưu được; nhân viên không thấy lý do.
+- Làm thêm giờ ngày lễ: Tạo được đơn trùng ca ngày lễ: công lễ giữ nguyên, giờ làm tính vào làm thêm ngày lễ.
+- Thời hạn lưu dữ liệu cá nhân: Ảnh và tọa độ chấm công tự xóa sau 12 tháng, giờ vào ra và công giữ nguyên. Hồ sơ nghỉ việc quá 24 tháng: nhắc HR một lần, HR bấm Ẩn danh hồ sơ (không khôi phục được, không tiếp nhận lại được). Cả hai thời hạn cấu hình được.
 
 ## 4. Tính năng dùng chung
 

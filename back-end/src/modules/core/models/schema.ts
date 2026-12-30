@@ -134,9 +134,23 @@ export const employees = pgTable(
     resignDate: day('resign_date'),
     resignReason: text('resign_reason'),
     avatarFileId: integer('avatar_file_id'),
+    // Hồ sơ người đã nghỉ việc được HR ẩn danh khi hết thời hạn lưu (chủ dự án chốt 30/12/2026).
+    anonymizedAt: at('anonymized_at'),
     createdAt: at('created_at').notNull(),
   },
   (t) => [index('idx_employees_manager').on(t.managerId), index('idx_employees_department').on(t.departmentId)],
+);
+
+// Đợt tạm nghỉ đã kết thúc; đợt đang nghỉ hoặc đã hẹn nằm ở employees.leaveFrom, leaveTo.
+export const employeeSuspensions = pgTable(
+  'employee_suspensions',
+  {
+    id: serial('id').primaryKey(),
+    employeeId: integer('employee_id').notNull().references(() => employees.id),
+    fromDate: day('from_date').notNull(),
+    toDate: day('to_date').notNull(),
+  },
+  (t) => [index('idx_suspensions_employee').on(t.employeeId)],
 );
 
 export const employeeHistory = pgTable(
@@ -168,6 +182,8 @@ export const contracts = pgTable(
     endDate: day('end_date'),
     terminatedDate: day('terminated_date'),
     terminationReason: text('termination_reason'),
+    // Lý do HR ghi khi hợp đồng vượt giới hạn của Bộ luật Lao động (chủ dự án chốt 30/12/2026).
+    limitReason: text('limit_reason'),
     note: text('note'),
     fileId: integer('file_id'),
     noticeSent: boolean('notice_sent').notNull().default(false),

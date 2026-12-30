@@ -69,6 +69,7 @@ defineSettings('att', [
   { key: 'att.source_gps', label: 'Bật chấm công GPS khi đi công tác', type: 'bool', group: SOURCE, default: true },
   { key: 'att.ip_allow', label: 'Giới hạn IP cho chấm công trên web', type: 'list', group: SOURCE, default: [], help: 'Chỉ áp dụng khi chấm công trên hệ thống. Mỗi dòng một IP hoặc dải IP, để trống là không giới hạn' },
   { key: 'att.dedupe_minutes', label: 'Khoảng thời gian bỏ lượt chấm trùng', type: 'number', group: SOURCE, min: 1, max: 10, default: 2, unit: 'phút' },
+  { key: 'att.retention_months', label: 'Thời gian giữ ảnh và vị trí chấm công', type: 'number', group: SOURCE, min: 1, max: 60, default: 12, unit: 'tháng', help: 'Quá hạn thì ảnh và tọa độ tự xóa, giờ vào ra và công vẫn giữ' },
   { key: 'att.adjust_deadline', label: 'Hạn tạo yêu cầu điều chỉnh', type: 'number', group: ADJUST, min: 0, max: 30, default: 3, unit: 'ngày' },
   { key: 'att.adjust_max', label: 'Số lần điều chỉnh tối đa mỗi kỳ', type: 'number', group: ADJUST, min: 0, max: 31, default: 3, help: '0 là không giới hạn' },
   { key: 'att.shift_change_deadline', label: 'Hạn tạo yêu cầu đổi ca', type: 'number', group: ADJUST, min: 0, max: 30, default: 1, unit: 'ngày trước' },
@@ -136,7 +137,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
   const overview = createOverviewService({ core, periods });
   const devices = createDeviceService({ punchService });
 
-  events.on('employee.changed', ({ employeeId }) => scheduleService.onEmployeeChanged(employeeId));
+  events.on('employee.changed', ({ employeeId, from }) => scheduleService.onEmployeeChanged(employeeId, from));
   events.on('calendar.changed', ({ dates }) => scheduleService.onCalendarChanged(dates));
   events.on('leave.changed', ({ employeeId, dates }) => processing.processDays(employeeId, dates));
   events.on('onsite.changed', async ({ employeeIds, dates }) => {
@@ -150,6 +151,8 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     await lateEarly.cancelAfterResignation(employeeId, date);
   });
 
+  events.on('employee.anonymized', ({ employeeId }) => punchService.purgeLocations(employeeId));
+
   // Ảnh chấm công là của nhân viên, chỉ người xem được lượt chấm của họ mới mở được.
   guardFiles('att-punch', (actor, employeeId) => inScope(actor, 'att.punch', employeeId));
   // File chấm công của cả công ty: chỉ người được nhập file đọc được.
@@ -160,6 +163,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
     { name: 'att.schedule', run: scheduleService.runDailyJobs },
     // Tạo kết quả cho ca hôm nay ngay khi sang ngày hoặc bật server, để Tổng quan không trống tới nhịp 5 phút đầu tiên.
     { name: 'att.today', run: processing.finalizeDue },
+    { name: 'att.retention', run: punchService.purgeLocations },
     { name: 'att.finalize', everyMinutes: 5, run: processing.finalizeDue },
   ];
 
@@ -209,6 +213,7 @@ export function createAttModule({ core, absence, location, events, notifier }: D
       alwaysOnline: online.alwaysOnline,
       dayTypeResolver: calendar.resolver,
       effectiveShifts: schedule.effectiveShifts,
+      lastScheduledDay: schedule.lastScheduledDay,
       isOnlineDay: schedule.isOnlineDay,
       effectiveInRange: schedule.effectiveInRange,
       withoutSchedule: schedule.withoutSchedule,

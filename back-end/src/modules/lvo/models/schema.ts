@@ -55,9 +55,6 @@ export const leaveBalances = pgTable(
     yearTotal: doublePrecision('year_total').notNull().default(0),
     granted: doublePrecision('granted').notNull().default(0),
     accruedMonth: integer('accrued_month').notNull().default(0),
-    // Tháng cuối cùng còn là bán thời gian trong năm (0 là chưa từng) và số đã cấp trước đó: chuyển lại toàn thời gian thì cấp từ tháng sau như người mới vào.
-    partTimeUntil: integer('part_time_until').notNull().default(0),
-    grantBase: doublePrecision('grant_base').notNull().default(0),
     carry: doublePrecision('carry').notNull().default(0),
     carryExpiry: day('carry_expiry'),
     carryUsed: doublePrecision('carry_used').notNull().default(0),
@@ -179,8 +176,9 @@ export const gpsEvidence = pgTable(
     onsiteId: integer('onsite_id').references(() => onsiteRequests.id),
     type: text('type').$type<'IN' | 'OUT'>().notNull(),
     at: at('at').notNull(),
-    lat: doublePrecision('lat').notNull(),
-    lng: doublePrecision('lng').notNull(),
+    // Tọa độ tự xóa sau thời hạn lưu (att.retention_months).
+    lat: doublePrecision('lat'),
+    lng: doublePrecision('lng'),
     accuracy: doublePrecision('accuracy').notNull(),
     distance: doublePrecision('distance'),
     valid: boolean('valid').notNull(),

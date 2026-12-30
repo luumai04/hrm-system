@@ -157,9 +157,9 @@ test('BR-ATT-08: giới hạn IP theo địa chỉ đơn và dải', () => {
   assert.equal(ipAllowed('10.0.0.1', ['10.0.0.1']), true);
 });
 
-test('Bộ ngày lễ mặc định có đủ 5 kỳ và Tết năm 2027', () => {
+test('Bộ ngày lễ mặc định có đủ 6 kỳ và Tết năm 2027', () => {
   const holidays = defaultHolidays(2027);
-  assert.equal(holidays.length, 5);
+  assert.equal(holidays.length, 6);
   assert.ok(holidays.some((h) => h.name === 'Tết Nguyên đán' && h.fromDate === '2027-02-05'));
 });
 

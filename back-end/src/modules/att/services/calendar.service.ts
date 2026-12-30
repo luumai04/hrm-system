@@ -68,13 +68,20 @@ export function createCalendarService({ events }: { events: EventBus }) {
     });
   }
 
-  // BR-ATT-01: mỗi năm chỉ khởi tạo bộ ngày lễ mặc định một lần.
+  // Ngày lễ mặc định chưa có trong lịch của năm; ngày đã có kỳ nghỉ nào khác thì coi như HR đã sắp xếp.
+  async function missingHolidays(year: number) {
+    const existing = await repo.periodsOverlapping(`${year}-01-01`, `${year}-12-31`);
+    return defaultHolidays(year).filter((h) => !existing.some((p) => p.fromDate <= h.toDate && p.toDate >= h.fromDate));
+  }
+
+  // BR-ATT-01, sửa 30/12/2026: năm đã khởi tạo thì tạo lại được, chỉ thêm ngày còn thiếu (vd. ngày lễ luật mới bổ sung).
   function initYear(actor: Actor, year: number) {
     return tx(async () => {
       const done = setting<number[]>('att.holiday_years') ?? [];
-      if (done.includes(year)) fail('VALIDATION', t('Năm {year} đã khởi tạo bộ ngày lễ.', { year }));
-      for (const holiday of defaultHolidays(year)) await createPeriod(actor, { ...holiday, type: 'HOLIDAY', note: null });
-      await saveSetting('att.holiday_years', [...done, year]);
+      const missing = await missingHolidays(year);
+      if (done.includes(year) && !missing.length) fail('VALIDATION', t('Năm {year} đã có đủ bộ ngày lễ.', { year }));
+      for (const holiday of missing) await createPeriod(actor, { ...holiday, type: 'HOLIDAY', note: null });
+      if (!done.includes(year)) await saveSetting('att.holiday_years', [...done, year]);
       return repo.periodsOverlapping(`${year}-01-01`, `${year}-12-31`);
     });
   }
@@ -84,6 +91,7 @@ export function createCalendarService({ events }: { events: EventBus }) {
       weeklyOff: weeklyOff(),
       initialized: (setting<number[]>('att.holiday_years') ?? []).includes(year),
       periods: await repo.periodsOverlapping(`${year}-01-01`, `${year}-12-31`),
+      missing: (await missingHolidays(year)).map((h) => h.name),
     };
   }
 

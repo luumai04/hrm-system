@@ -1,7 +1,7 @@
 import { t } from '../../../shared/i18n/index.ts';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
-import { dmy, today } from '../../../shared/clock.ts';
+import { addDays, addMonths, dmy, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import type { EventBus } from '../../../shared/events.ts';
@@ -58,7 +58,9 @@ export type StatusChange =
   | { action: 'SUSPEND'; from: string; to: string; reason: string }
   | { action: 'RESUME'; reason?: string }
   | { action: 'RESIGN'; date: string; reason: string; headReplacementId: number | null; managerReplacementId: number | null }
-  | { action: 'REHIRE'; reason: string };
+  | { action: 'CANCEL_SUSPEND'; reason?: string }
+  | { action: 'CANCEL_RESIGN'; reason: string }
+  | { action: 'REHIRE'; joinDate: string; reason: string };
 
 // CORE mục 6.6.
 const statusMachine = createStateMachine<EmployeeStatus, StatusChange['action']>(
@@ -67,6 +69,9 @@ const statusMachine = createStateMachine<EmployeeStatus, StatusChange['action']>
     SUSPEND: { from: ['ACTIVE'], to: 'ON_LEAVE' },
     RESUME: { from: ['ON_LEAVE'], to: 'ACTIVE' },
     RESIGN: { from: ['ACTIVE', 'ON_LEAVE'], to: 'RESIGNED' },
+    // Hai thao tác hủy lịch hẹn không đổi trạng thái hiện tại.
+    CANCEL_SUSPEND: { from: ['ACTIVE'], to: 'ACTIVE' },
+    CANCEL_RESIGN: { from: ['ACTIVE', 'ON_LEAVE'], to: 'ACTIVE' },
     REHIRE: { from: ['RESIGNED'], to: 'ACTIVE' },
   },
   STATUS_LABELS,
@@ -111,7 +116,9 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     return {
       ...visible,
       seniority: full ? seniority(row.joinDate, row.resignDate && row.resignDate < today() ? row.resignDate : today()) : null,
-      profileGaps: actsAsHr(actor) ? profileGaps(row) : null,
+      profileGaps: actsAsHr(actor) && !row.anonymizedAt ? profileGaps(row) : null,
+      // Hồ sơ đã nghỉ quá thời hạn lưu: HR thấy nút ẩn danh.
+      retentionExpired: actsAsHr(actor) && row.status === 'RESIGNED' && !row.anonymizedAt && row.resignDate! < addMonths(today(), -setting<number>('core.retention_months')),
       account: has(actor, 'core.account') && account ? { id: account.id, status: account.status } : null,
       pendingTransfers: has(actor, 'core.assignment') ? (await repo.listTransfers(id)).filter((item) => item.status === 'PENDING') : [],
     };
@@ -314,6 +321,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
   }
 
   async function finishResignation(actor: Actor, employee: Employee, date: string, reason: string | null) {
+    await closeSuspension(employee, date);
     await repo.updateEmployee(employee.id, { status: 'RESIGNED' });
     await logHistory(actor, employee.id, 'Trạng thái', STATUS_LABELS[employee.status], STATUS_LABELS.RESIGNED, date, reason);
     const user = await accounts.findUserByEmployee(employee.id);
@@ -323,6 +331,15 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     }
     await endContracts(actor, employee.id, date);
     await events.emit('employee.resigned', { employeeId: employee.id, date });
+  }
+
+  // Kết thúc đợt tạm nghỉ và giữ lại thời gian đã nghỉ, để công và phép của những ngày đó không đổi.
+  async function closeSuspension(employee: Employee, lastDay: string) {
+    const { leaveFrom, leaveTo } = employee;
+    if (!leaveFrom || !leaveTo) return;
+    const to = lastDay < leaveTo ? lastDay : leaveTo;
+    if (leaveFrom <= to) await repo.insertSuspension(employee.id, leaveFrom, to);
+    await repo.updateEmployee(employee.id, { leaveFrom: null, leaveTo: null });
   }
 
   // Hợp đồng đang hiệu lực kết thúc đúng ngày nghỉ việc; hợp đồng tự hết hạn đúng ngày đó thì không cần.
@@ -352,13 +369,30 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
 
   // Mỗi hành động một xử lý; thêm hành động mới là thêm một mục.
   const STATUS_ACTIONS: { [A in StatusChange['action']]: (actor: Actor, employee: Employee, data: Extract<StatusChange, { action: A }>) => Promise<void> } = {
+    // Chưa tới ngày bắt đầu thì chỉ hẹn lịch, đúng ngày mới thành Tạm nghỉ (chủ dự án chốt 30/12/2026).
     async SUSPEND(actor, employee, data) {
-      await repo.updateEmployee(employee.id, { status: 'ON_LEAVE', leaveFrom: data.from, leaveTo: data.to });
+      if (data.from > data.to) fail('VALIDATION', 'Từ ngày phải trước hoặc bằng Đến ngày.');
+      if (data.to < today()) fail('VALIDATION', 'Ngày kết thúc tạm nghỉ phải từ hôm nay trở đi.');
+      if (employee.leaveFrom) fail('VALIDATION', t('Nhân viên đã có lịch tạm nghỉ từ {date}. Hãy hủy lịch đó trước.', { date: dmy(employee.leaveFrom) }));
+      await assertEffectiveDate(employee, data.from);
+      await repo.updateEmployee(employee.id, { ...(data.from <= today() ? { status: 'ON_LEAVE' as const } : {}), leaveFrom: data.from, leaveTo: data.to });
       await logHistory(actor, employee.id, 'Trạng thái', STATUS_LABELS.ACTIVE, STATUS_LABELS.ON_LEAVE, data.from, data.reason);
     },
     async RESUME(actor, employee, data) {
-      await repo.updateEmployee(employee.id, { status: 'ACTIVE', leaveFrom: null, leaveTo: null });
+      await closeSuspension(employee, addDays(today(), -1));
+      await repo.updateEmployee(employee.id, { status: 'ACTIVE' });
       await logHistory(actor, employee.id, 'Trạng thái', STATUS_LABELS.ON_LEAVE, STATUS_LABELS.ACTIVE, today(), data.reason);
+    },
+    async CANCEL_SUSPEND(actor, employee, data) {
+      if (!employee.leaveFrom) fail('VALIDATION', 'Nhân viên không có lịch tạm nghỉ để hủy.');
+      await repo.updateEmployee(employee.id, { leaveFrom: null, leaveTo: null });
+      await logHistory(actor, employee.id, 'Lịch tạm nghỉ', dmy(employee.leaveFrom), 'Đã hủy', null, data.reason);
+    },
+    // Rút lại trước ngày nghỉ. Cấp dưới và vai trò Trưởng phòng đã bàn giao thì giữ nguyên người thay.
+    async CANCEL_RESIGN(actor, employee, data) {
+      if (!employee.resignDate) fail('VALIDATION', 'Nhân viên không có ngày nghỉ việc để hủy.');
+      await repo.updateEmployee(employee.id, { resignDate: null, resignReason: null });
+      await logHistory(actor, employee.id, 'Ngày nghỉ việc', dmy(employee.resignDate), 'Đã hủy', null, data.reason);
     },
     async RESIGN(actor, employee, data) {
       if (data.date < employee.joinDate) fail('VALIDATION', 'Ngày nghỉ việc phải từ ngày vào làm trở đi.');
@@ -369,8 +403,24 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
       if (data.date < today()) await finishResignation(actor, employee, data.date, data.reason);
     },
     async REHIRE(actor, employee, data) {
-      await repo.updateEmployee(employee.id, { status: 'ACTIVE', resignDate: null, resignReason: null });
-      await logHistory(actor, employee.id, 'Trạng thái', STATUS_LABELS.RESIGNED, STATUS_LABELS.ACTIVE, today(), data.reason);
+      if (employee.anonymizedAt) fail('VALIDATION', 'Hồ sơ này đã ẩn danh nên không tiếp nhận lại được. Hãy tạo hồ sơ mới.');
+      if (data.joinDate <= employee.resignDate!) fail('VALIDATION', t('Ngày vào làm mới phải sau ngày nghỉ việc {date}.', { date: dmy(employee.resignDate!) }));
+      await assertEffectiveDate(employee, data.joinDate);
+      const manager = employee.managerId ? await repo.findLite(employee.managerId) : undefined;
+      await repo.updateEmployee(employee.id, {
+        status: 'ACTIVE',
+        joinDate: data.joinDate,
+        officialDate: employee.employeeType === 'OFFICIAL' ? data.joinDate : null,
+        resignDate: null,
+        resignReason: null,
+        ...(manager && manager.status === 'RESIGNED' ? { managerId: null } : {}),
+      });
+      await logHistory(actor, employee.id, 'Trạng thái', STATUS_LABELS.RESIGNED, STATUS_LABELS.ACTIVE, data.joinDate, data.reason);
+      await logHistory(actor, employee.id, 'Ngày vào làm', employee.joinDate, data.joinDate, data.joinDate, `Lần làm trước đến ${dmy(employee.resignDate!)}`);
+      // Tài khoản bị khóa lúc nghỉ việc được mở lại; phân quyền giữ như cũ.
+      const user = await accounts.findUserByEmployee(employee.id);
+      if (user?.status === 'LOCKED') await accounts.setUserStatus(user.id, 'ACTIVE');
+      await events.emit('employee.rehired', { employeeId: employee.id });
     },
   };
 
@@ -380,7 +430,7 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     return tx(async () => {
       await (STATUS_ACTIONS[data.action] as (a: Actor, e: Employee, d: StatusChange) => Promise<void>)(actor, employee, data);
       await audit(actor, 'Đổi trạng thái nhân viên', 'employee', id, employee.status, data);
-      await events.emit('employee.changed', { employeeId: id });
+      await events.emit('employee.changed', { employeeId: id, from: data.action === 'SUSPEND' ? data.from : undefined });
       return repo.findEmployeeView(id);
     });
   }
@@ -415,8 +465,10 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
         await events.emit('employee.changed', { employeeId: employee.id });
       });
     }
+    for (const employee of await repo.dueSuspensions(today())) await repo.updateEmployee(employee.id, { status: 'ON_LEAVE' });
     for (const employee of await repo.endedSuspensions(today())) {
-      await repo.updateEmployee(employee.id, { status: 'ACTIVE', leaveFrom: null, leaveTo: null });
+      await closeSuspension(employee, employee.leaveTo!);
+      await repo.updateEmployee(employee.id, { status: 'ACTIVE' });
       await logHistory(SYSTEM, employee.id, 'Trạng thái', STATUS_LABELS.ON_LEAVE, STATUS_LABELS.ACTIVE, today(), 'Hết thời gian tạm nghỉ');
     }
   }

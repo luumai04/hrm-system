@@ -1,6 +1,8 @@
 import type { Dictionary } from '../index.ts';
 
 export default {
+  'Năm {year}: nghỉ {days} ngày, phép còn {left} ngày.': '{year}: {days} {days?day|days} off, {left} {left?day|days} of leave left.',
+  'Lịch làm việc mới có đến {date}, các ngày sau được tính thêm khi có lịch.': 'Schedules are only available up to {date}. Later days are added once they are scheduled.',
   ' (chờ duyệt)': ' (pending)',
   'Công tác, làm việc ngoài văn phòng': 'Business trip, work outside the office',
   'Đơn đang chờ duyệt': 'Pending request',

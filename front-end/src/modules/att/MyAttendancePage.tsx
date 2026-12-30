@@ -81,7 +81,7 @@ export function MyAttendancePage() {
               ...(row.workType === 'PART_TIME'
                 ? [
                     { label: t('Ca chuẩn'), value: row.standardShifts, note: t('bán thời gian'), icon: CalendarCheck, tone: 'info' as const },
-                    { label: t('Ca thực tế'), value: row.workedShifts, note: t('ca có chấm công'), icon: UserCheck, tone: 'good' as const },
+                    { label: t('Ca thực tế'), value: row.workedShifts, note: t('gồm ca lễ, nghỉ có lương'), icon: UserCheck, tone: 'good' as const },
                   ]
                 : [
                     { label: t('Công chuẩn'), value: row.standard, icon: CalendarCheck, tone: 'info' as const },

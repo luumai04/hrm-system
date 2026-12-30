@@ -126,7 +126,7 @@ test('Nhân sự: đầu kỳ, cuối kỳ, vào, nghỉ, điều chuyển và t
 
 test('Nhân sự: hợp đồng và thử việc sắp hết hạn trong 90 ngày, kể cả hợp đồng đã hết hạn chưa ký tiếp', async () => {
   const person = await f.person('probation@test.vn', 'EMPLOYEE', { joinDate: '2026-10-01', employeeType: 'PROBATION' });
-  await core().contracts.create(await hr(), { employeeId: person.id, number: 'HD-TV', type: 'PROBATION', signedDate: '2026-10-01', startDate: '2026-10-01', endDate: '2026-12-01', note: null });
+  await core().contracts.create(await hr(), { employeeId: person.id, number: 'HD-TV', type: 'PROBATION', signedDate: '2026-10-01', startDate: '2026-10-01', endDate: '2026-12-01', note: null, limitReason: 'Vị trí quản lý' });
   await core().contracts.create(await hr(), { employeeId: f.hr.id, number: 'HD-HET', type: 'FIXED_TERM', signedDate: '2026-01-01', startDate: '2026-01-01', endDate: '2026-10-15', note: null });
   await core().contracts.create(await hr(), { employeeId: f.manager.id, number: 'HD-XA', type: 'FIXED_TERM', signedDate: '2026-01-01', startDate: '2026-01-01', endDate: '2027-06-30', note: null });
 

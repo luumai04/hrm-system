@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import { employees, type ActiveStatus, type Decision, type RequestStatus } from '../../core/models/schema.ts';
@@ -141,6 +141,8 @@ export const approvedMembersInYear = (year: number, employeeIds: number[] | null
 
 export const approvedEnded = (date: string) => db().select().from(onsiteRequests).where(and(eq(onsiteRequests.status, 'APPROVED'), lte(onsiteRequests.toDate, date)));
 
+export const clearLocations = (before: string, employeeId?: number) =>
+  db().update(gpsEvidence).set({ lat: null, lng: null }).where(and(lt(gpsEvidence.at, before), isNotNull(gpsEvidence.lat), employeeId ? eq(gpsEvidence.employeeId, employeeId) : undefined));
 export async function insertEvidence(values: Omit<typeof gpsEvidence.$inferInsert, 'id'>) {
   const [row] = await db().insert(gpsEvidence).values(values).returning();
   return row;

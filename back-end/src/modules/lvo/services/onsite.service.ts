@@ -3,7 +3,7 @@ import { runInLanguage } from '../../../shared/language.ts';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
-import { addDays, dm, dmy, eachDay, fromMin, nowStr, nowTime, toMin, today } from '../../../shared/clock.ts';
+import { addDays, addMonths, dm, dmy, eachDay, fromMin, nowStr, nowTime, toMin, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { AppError, fail, forbidden, notFound } from '../../../shared/errors.ts';
 import type { EventBus } from '../../../shared/events.ts';
@@ -352,5 +352,10 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
     }
   }
 
-  return { ...flow, runCheckinReminders, create, createDefault, editForm, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, leaveAfterResignation, runDailyJobs };
+  // Cùng thời hạn với vị trí chấm công (att.retention_months); giờ vào, ra và khoảng cách tới địa điểm vẫn giữ.
+  const purgeLocations = async (employeeId?: number) => {
+    await repo.clearLocations(employeeId ? nowStr() : `${addMonths(today(), -setting<number>('att.retention_months'))} 00:00:00`, employeeId);
+  };
+
+  return { ...flow, purgeLocations, runCheckinReminders, create, createDefault, editForm, update, changeMember, gpsCheck, myToday, tracking, exportTracking, evidence, list, leaveAfterResignation, runDailyJobs };
 }

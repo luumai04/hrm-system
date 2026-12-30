@@ -92,6 +92,8 @@ export function createScheduleService({ core, absence, calendar, periods, proces
         }
       }
       await repo.insertEntries(rows);
+      // Đơn nghỉ dài hơn phần lịch đã sinh được tính tiếp số ngày theo lịch vừa sinh thêm.
+      if (rows.length) await events.emit('schedule.changed', { employeeId: employee.id, dates: [rows[0].date, rows.at(-1)!.date] });
     }
   }
 
@@ -137,13 +139,16 @@ export function createScheduleService({ core, absence, calendar, periods, proces
     });
   }
 
-  async function onEmployeeChanged(employeeId: number) {
+  async function onEmployeeChanged(employeeId: number, changedFrom?: string) {
     const employee = await core.employee(employeeId);
     if (!employee) return;
     if (employee.resignDate) await repo.deleteAutoFrom([employeeId], addDays(employee.resignDate, 1));
     const { start } = periods.rangeOf(today());
     await generateFixed([employeeId], employee.joinDate > start ? employee.joinDate : start, horizon());
-    await processing.processDays(employeeId, eachDay(employee.joinDate > start ? employee.joinDate : start, today()));
+    // Có hoặc hủy ngày nghỉ việc thì đơn nghỉ kéo dài qua ngày đó cũng bỏ hoặc thêm lại phần sau.
+    await events.emit('schedule.changed', { employeeId, dates: [start, '9999-12-31'] });
+    const from = [changedFrom && changedFrom < start ? changedFrom : start, employee.joinDate].toSorted().at(-1)!;
+    await processing.processDays(employeeId, eachDay(from, today()));
   }
 
   // F01.4: sửa lịch thì sinh lại ca tự động và tính lại các ngày chưa chốt.
@@ -340,11 +345,8 @@ export function createScheduleService({ core, absence, calendar, periods, proces
   // F05.4: ma trận lịch. Nhân viên thường không thấy bản Nháp.
   async function matrix(actor: Actor, { from, to, departmentId }: { from: string; to: string; departmentId?: number }) {
     const scope = await scopeIds(actor, 'att.schedule');
-    let ids = scope ?? (await core.activeEmployees()).map((e) => e.id);
-    if (departmentId) {
-      const inDepartment = await core.activeIdsInDepartments(await departmentTree(departmentId));
-      ids = ids.filter((id) => inDepartment.includes(id));
-    }
+    const employed = await core.employedSince(from, departmentId ? await departmentTree(departmentId) : undefined);
+    const ids = employed.filter((id) => !scope || scope.includes(id));
     const seeDraft = actor.perms['att.assign']?.view;
     const people = await core.employeesByIds(ids);
     const modes = await shifts.employeeModes();

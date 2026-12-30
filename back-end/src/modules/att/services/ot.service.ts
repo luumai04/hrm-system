@@ -84,6 +84,8 @@ export function createOtService({ core, calendar, periods, processing, notifier 
       return late ? { code: 'VALIDATION', message: t('Đơn làm thêm giờ phải tạo trước giờ bắt đầu hoặc tối đa {n} ngày sau.', { n: setting('att.ot_late_days') }) } : null;
     },
     async (c) => {
+      // Ngày lễ không phải đi làm nên giờ làm trong ca vẫn là làm thêm giờ ngày lễ.
+      if ((await calendar.dayType(c.date)) === 'HOLIDAY') return null;
       const overlaps = (s: { startTime: string; endTime: string }) => c.startTime < s.endTime && s.startTime < c.endTime;
       const shift = (await schedule.effectiveShifts(c.employeeId, c.date)).find(overlaps);
       return shift ? { code: 'MSG-ATT-04', message: t('Thời gian làm thêm trùng ca {code} ({startTime}–{endTime}).', { code: shift.code, startTime: shift.startTime, endTime: shift.endTime }) } : null;

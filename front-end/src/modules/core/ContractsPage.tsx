@@ -28,6 +28,7 @@ interface ContractRow {
   terminatedDate: string | null;
   terminationReason: string | null;
   note: string | null;
+  limitReason?: string | null;
   fileId: number | null;
   status: string;
   daysLeft: number | null;
@@ -44,7 +45,7 @@ function remaining(r: ContractRow) {
   return r.daysLeft < 0 ? t('Quá hạn {x} ngày', { x: -r.daysLeft }) : t('Còn {daysLeft} ngày', { daysLeft: r.daysLeft });
 }
 
-const noteOf = (r: ContractRow) => (r.terminatedDate ? t('Chấm dứt {terminatedDate}: {terminationReason}', { terminatedDate: fmtDate(r.terminatedDate), terminationReason: r.terminationReason }) : r.note);
+const noteOf = (r: ContractRow) => (r.terminatedDate ? t('Chấm dứt {terminatedDate}: {terminationReason}', { terminatedDate: fmtDate(r.terminatedDate), terminationReason: r.terminationReason }) : [r.limitReason && t('Vượt giới hạn: {reason}', { reason: r.limitReason }), r.note].filter(Boolean).join('. ') || null);
 
 // Bảng và các hộp thoại dùng chung cho trang Hợp đồng và tab Hợp đồng trong hồ sơ.
 // Chỉ HR có nút thao tác; nhân viên xem của mình thì bảng chỉ đọc.
@@ -59,17 +60,29 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
   const initial: Partial<ContractRow> = editing ?? { employeeId: fixedEmployeeId, type: 'FIXED_TERM', signedDate: todayText(), startDate: todayText() };
   const editingId = editing?.id;
 
+  // Hợp đồng vượt giới hạn của luật: server báo thì hiện ô lý do ngay trên form.
+  const [warning, setWarning] = useState<string | null>(null);
   const close = () => {
+    setWarning(null);
     setEditing(null);
     addSignal.stop();
   };
   const refresh = ['/contracts', '/employees'];
   const save = useAction(
     (v: FormValues) => {
-      const form = toFormData({ employeeId: v.employeeId, number: v.number, type: v.type, signedDate: v.signedDate, startDate: v.startDate, endDate: v.type === 'INDEFINITE' ? '' : v.endDate, note: v.note, file: v.file });
+      const form = toFormData({ employeeId: v.employeeId, number: v.number, type: v.type, signedDate: v.signedDate, startDate: v.startDate, endDate: v.type === 'INDEFINITE' ? '' : v.endDate, note: v.note, limitReason: v.limitReason, file: v.file });
       return editingId ? api.put(`/contracts/${editingId}`, form) : api.post('/contracts', form);
     },
-    { refresh, success: t('Đã lưu hợp đồng.'), onDone: close },
+    {
+      refresh,
+      success: t('Đã lưu hợp đồng.'),
+      onDone: close,
+      onError: (error) => {
+        if (error.code !== 'CONTRACT_LIMIT') return false;
+        setWarning(error.message);
+        return true;
+      },
+    },
   );
   const terminate = useAction((v: FormValues) => api.post(`/contracts/${ending?.id}/terminate`, v), { refresh, success: t('Đã chấm dứt hợp đồng.'), onDone: () => setEnding(null) });
   const remove = useAction(() => api.delete(`/contracts/${removing?.id}`), { refresh, success: t('Đã xóa hợp đồng.'), onDone: () => setRemoving(null) });
@@ -86,6 +99,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
     { name: 'startDate', label: t('Ngày hiệu lực'), type: 'date', required: true },
     { name: 'endDate', label: t('Ngày hết hạn'), type: 'date', required: true, when: (v) => v.type !== 'INDEFINITE' },
     { name: 'note', label: t('Ghi chú'), type: 'textarea', full: true, help: t('Nội bộ HR, nhân viên không thấy') },
+    { name: 'limitReason', label: t('Lý do vượt giới hạn'), type: 'textarea', full: true, required: true, when: () => Boolean(warning ?? editing?.limitReason) },
     { name: 'file', label: t('Bản scan hợp đồng'), type: 'file', accept: 'image/jpeg,image/png,application/pdf', full: true, help: editing?.fileId ? t('Chọn tệp mới sẽ thay tệp đang có. JPG, PNG, PDF, tối đa 10 MB.') : t('JPG, PNG, PDF, tối đa 10 MB.') },
   ];
 
@@ -160,7 +174,9 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
         initial={initial as FormValues}
         fields={fields}
         onSubmit={(v) => save.mutate({ ...v, employeeId: v.employeeId ?? initial.employeeId })}
-      />
+      >
+        {warning ? <p role="alert" className="tone-warn rounded-lg px-3 py-2 text-sm">{warning}</p> : null}
+      </FormDialog>
       <FormDialog
         open={Boolean(ending)}
         onOpenChange={() => setEnding(null)}

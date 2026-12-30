@@ -87,7 +87,9 @@ export function dedupePunches<P extends PunchLike>(punches: P[], gapMinutes: num
 
 export interface ShiftContext {
   holiday: boolean;
-  // Bán thời gian (chốt 13/12/2026): ngày lễ không được phủ công, có chấm thì tính như ngày thường; không trừ công đi muộn, về sớm.
+  // Đang tạm nghỉ: ghi nghỉ không lương, kể cả ngày lễ (chủ dự án chốt 30/12/2026).
+  suspended?: boolean;
+  // Bán thời gian không trừ công đi muộn, về sớm; ngày lễ, nghỉ có lương tính như toàn thời gian (chốt 30/12/2026).
   partTime?: boolean;
   absences: Absence[];
   onsite: boolean;
@@ -140,6 +142,9 @@ function missingSide(shift: ShiftTimes, checkIn: number | null, checkOut: number
 
 const timeStatus = (late: number, early: number): ResultStatus => (late && early ? 'LATE_EARLY' : late ? 'LATE' : early ? 'EARLY' : 'FULL');
 
+// Mã loại nghỉ không lương có sẵn, dùng cho ngày tạm nghỉ.
+const UNPAID_CODE = 'KL';
+
 // BR-ATT-12, BR-ATT-13.
 export function evaluateShift(shift: ShiftTimes, punches: PunchLike[], ctx: ShiftContext): ShiftEvaluation {
   const norm = shift.workValue;
@@ -147,7 +152,8 @@ export function evaluateShift(shift: ShiftTimes, punches: PunchLike[], ctx: Shif
   // Đơn làm từ xa phải chấm công: xét lượt chấm như ngày thường, chỉ ghi kèm mã đơn.
   const punchedCode = absence?.work && absence.requirePunch ? absence.code : null;
   const base = { checkIn: null, checkOut: null, lateMinutes: 0, earlyMinutes: 0, normValue: norm, leaveCode: punchedCode, onsite: ctx.onsite, adjusted: false };
-  if (ctx.holiday && !ctx.partTime) return { ...base, leaveCode: null, workValue: norm, status: 'HOLIDAY' };
+  if (ctx.suspended) return { ...base, leaveCode: UNPAID_CODE, workValue: 0, status: 'UNPAID' };
+  if (ctx.holiday) return { ...base, leaveCode: null, workValue: norm, status: 'HOLIDAY' };
 
   if (absence && !punchedCode) {
     if (absence.work) return { ...base, workValue: norm, status: 'FULL', leaveCode: absence.code };
@@ -156,7 +162,7 @@ export function evaluateShift(shift: ShiftTimes, punches: PunchLike[], ctx: Shif
 
   const { checkIn, checkOut, adjusted, missing } = resolveInOut(shift, punches, ctx.onsite);
   const shown = { checkIn: checkIn === null ? null : fromMin(checkIn), checkOut: checkOut === null ? null : fromMin(checkOut), adjusted };
-  if (checkIn === null && checkOut === null) return ctx.holiday ? { ...base, normValue: 0, workValue: 0, status: 'HOLIDAY' } : { ...base, ...shown, workValue: 0, status: 'ABSENT' };
+  if (checkIn === null && checkOut === null) return { ...base, ...shown, workValue: 0, status: 'ABSENT' };
   if (missing) return { ...base, ...shown, workValue: 0, status: missing };
 
   // Đơn đi muộn, về sớm phủ đúng số phút đăng ký; phần vượt vẫn xét như thường, kể cả số phút linh hoạt của ca.
@@ -195,10 +201,9 @@ export function presenceOf(rows: PresenceRow[]): Presence | null {
   return 'onTime';
 }
 
-// Bán thời gian tính theo ca: chỉ ca thực sự đi làm (chấm đủ hoặc được điều chỉnh) mới là 1 ca; mọi loại nghỉ, kể cả có lương, là 0 ca.
-type ShiftDone = { status: ResultStatus; leaveCode: string | null; checkIn: string | null; checkOut: string | null };
-export const workedShift = (r: ShiftDone) => PRESENT.includes(r.status) && (!r.leaveCode || Boolean(r.checkIn || r.checkOut));
-export const shiftCount = (results: ShiftDone[]) => results.filter(workedShift).length;
+// Bán thời gian tính theo ca: ca đi làm, ca ngày lễ và ca nghỉ có lương đều là 1 ca (chủ dự án chốt 30/12/2026).
+export const paidShift = (r: { status: ResultStatus }) => PRESENT.includes(r.status) || r.status === 'HOLIDAY' || r.status === 'LEAVE';
+export const shiftCount = (results: { status: ResultStatus }[]) => results.filter(paidShift).length;
 
 // Màu ngày trên Calendar View (F17.2): good xanh, warn vàng, bad đỏ, off tím, none xám.
 export type DayTone = 'good' | 'warn' | 'bad' | 'off' | 'none';
@@ -327,6 +332,8 @@ export function defaultHolidays(year: number) {
     { name: 'Tết Dương lịch', fromDate: `${year}-01-01`, toDate: `${year}-01-01` },
     { name: 'Giải phóng miền Nam, Quốc tế Lao động', fromDate: `${year}-04-30`, toDate: `${year}-05-01` },
     { name: 'Quốc khánh', fromDate: `${year}-09-02`, toDate: `${year}-09-03` },
+    // Nghị quyết 28/2026/QH16: nghỉ hưởng lương từ năm 2026.
+    ...(year >= 2026 ? [{ name: 'Ngày Văn hóa Việt Nam', fromDate: `${year}-11-24`, toDate: `${year}-11-24` }] : []),
   ];
   const lunar = LUNAR[year];
   if (!lunar) return fixed;

@@ -101,7 +101,7 @@ test('Ký tiếp: không trùng thời gian với hợp đồng cũ; chấm dứ
 test('Hồ sơ: hợp đồng thử việc giữ nguyên; hợp đồng khác có hiệu lực thì thành Chính thức, ghi lịch sử', async () => {
   const actor = await hr();
   const person = await f.person('probation@test.vn', 'EMPLOYEE', { employeeType: 'PROBATION', joinDate: '2026-09-01' });
-  await contracts().create(actor, fixed(person.id, '2026-09-01', '2026-10-31', { type: 'PROBATION' }));
+  await contracts().create(actor, fixed(person.id, '2026-09-01', '2026-10-30', { type: 'PROBATION' }));
   assert.equal((await employeeOf(person.id)).employeeType, 'PROBATION');
   await contracts().create(actor, fixed(person.id, '2026-11-01', '2027-10-31'));
   const promoted = await c.modules.core.services.employees.detail(actor, person.id);

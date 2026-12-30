@@ -10,7 +10,7 @@ import { setting } from '../../../shared/settings.ts';
 import { assertInScope, inScope, scopeWhere } from './access.ts';
 import * as repo from '../models/contract.repo.ts';
 import * as employees from '../models/employee.repo.ts';
-import { contractsOverlap, contractStatus } from '../models/policy.ts';
+import { contractsOverlap, contractStatus, contractWarnings } from '../models/policy.ts';
 import { employees as employeesTable, type Contract, type ContractType } from '../models/schema.ts';
 
 export interface ContractInput {
@@ -21,6 +21,7 @@ export interface ContractInput {
   startDate: string;
   endDate: string | null;
   note: string | null;
+  limitReason?: string | null;
 }
 
 type ContractRow = Awaited<ReturnType<typeof repo.listContracts>>[number];
@@ -42,8 +43,8 @@ export function createContractService({ notifier }: { notifier: Notifier }) {
     });
   }
 
-  // Ghi chú chỉ HR và Ban giám đốc thấy; nhân viên không nhận được, kể cả trên hợp đồng của mình.
-  const forViewer = (actor: Actor, rows: ContractRow[]) => withStatus(rows).map((r) => (actor.perms['core.contract']?.scope === 'ALL' ? r : { ...r, note: null }));
+  // Ghi chú, lý do vượt giới hạn chỉ HR và Ban giám đốc thấy; nhân viên không nhận được, kể cả trên hợp đồng của mình.
+  const forViewer = (actor: Actor, rows: ContractRow[]) => withStatus(rows).map((r) => (actor.perms['core.contract']?.scope === 'ALL' ? r : { ...r, note: null, limitReason: null }));
 
   const list = async (actor: Actor) => forViewer(actor, await repo.listContracts(await scopeWhere(actor, 'core.contract', employeesTable.id)));
 
@@ -62,6 +63,11 @@ export function createContractService({ notifier }: { notifier: Notifier }) {
     const others = (await repo.contractsOf(input.employeeId)).filter((c) => c.id !== current?.id);
     const clash = others.find((c) => contractsOverlap(c, { ...input, terminatedDate: current?.terminatedDate ?? null }));
     if (clash) fail('VALIDATION', t('Trùng thời gian với hợp đồng {number} ({clash}).', { number: clash.number, clash: period(clash) }));
+    // Vượt giới hạn của Bộ luật Lao động thì HR ghi lý do mới lưu được (chủ dự án chốt 30/12/2026). Hợp đồng của lần làm trước khi tuyển lại không tính.
+    const earlier = others.filter((c) => c.startDate >= employee.joinDate && c.startDate < input.startDate);
+    const warnings = contractWarnings(input, earlier, setting('contract.probation_days'));
+    if (warnings.length && !input.limitReason) fail('CONTRACT_LIMIT', t('{warnings} Hãy ghi lý do để lưu.', { warnings: warnings.join(' ') }));
+    return warnings.length ? input : { ...input, limitReason: null };
   }
 
   // Hợp đồng không phải thử việc có hiệu lực thì hồ sơ thành Chính thức (quyết định của chủ dự án), vì Loại nhân viên quyết định quyền dùng phép năm.
@@ -78,9 +84,9 @@ export function createContractService({ notifier }: { notifier: Notifier }) {
     return saveFile(actor, file, 'contract', employeeId);
   }
 
-  async function create(actor: Actor, input: ContractInput, file?: UploadedFile) {
+  async function create(actor: Actor, form: ContractInput, file?: UploadedFile) {
     if (file) checkFiles([file], CONTRACT_FILE);
-    await assertValid(input);
+    const input = await assertValid(form);
     return tx(async () => {
       const row = await repo.insertContract({ ...input, fileId: await storeFile(actor, input.employeeId, file), createdBy: actor.name });
       await promote(actor, row);
@@ -89,10 +95,10 @@ export function createContractService({ notifier }: { notifier: Notifier }) {
     });
   }
 
-  async function update(actor: Actor, id: number, input: ContractInput, file?: UploadedFile) {
+  async function update(actor: Actor, id: number, form: ContractInput, file?: UploadedFile) {
     const current = (await repo.findContract(id)) ?? notFound('Hợp đồng');
     if (file) checkFiles([file], CONTRACT_FILE);
-    await assertValid(input, current);
+    const input = await assertValid(form, current);
     return tx(async () => {
       const fileId = (await storeFile(actor, input.employeeId, file)) ?? current.fileId;
       // Đổi ngày hết hạn là mốc mới nên phải nhắc lại từ đầu.

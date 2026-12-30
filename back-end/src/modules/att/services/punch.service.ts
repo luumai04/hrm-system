@@ -2,10 +2,10 @@ import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { buildCsv, readRows } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
-import { nowStr, today } from '../../../shared/clock.ts';
+import { addMonths, nowStr, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
-import { checkFiles, readStoredFile, saveFile, type UploadedFile } from '../../../shared/files.ts';
+import { checkFiles, deleteFile, readStoredFile, saveFile, type UploadedFile } from '../../../shared/files.ts';
 import { setting } from '../../../shared/settings.ts';
 import { assertInScope, employeeIdOf, scopeIds, type CoreApi } from '../../core/index.ts';
 import type { OnlineService } from './online.service.ts';
@@ -74,6 +74,13 @@ export function createPunchService({ core, absence, location, periods, processin
       await processing.processDay(employeeId, today());
       return { at, time: at.slice(11, 16), place: name, distance, photoFileId };
     });
+  }
+
+  // Ảnh và vị trí chỉ giữ đến thời hạn cấu hình (chủ dự án chốt 30/12/2026); ẩn danh hồ sơ thì xóa hết của người đó. Giờ vào, ra giữ nguyên.
+  async function purgeLocations(employeeId?: number) {
+    const before = employeeId ? nowStr() : `${addMonths(today(), -setting<number>('att.retention_months'))} 00:00:00`;
+    const photos = await tx(() => repo.clearLocations(before, employeeId));
+    for (const id of photos) await deleteFile(id);
   }
 
   async function addGpsPunch(input: { employeeId: number; at: string; lat: number; lng: number; evidenceId: number }) {
@@ -182,5 +189,5 @@ export function createPunchService({ core, absence, location, periods, processin
     return { app, alwaysOnline: await online.alwaysOnline(employeeId), otMakeup: setting<boolean>('att.ot_makeup') };
   }
 
-  return { profile, webPunch, addGpsPunch, previewImport, confirmImport, receiveFromDevice, list, listImports: imports.listImports, hasAttendanceData: repo.hasPunches };
+  return { profile, webPunch, addGpsPunch, purgeLocations, previewImport, confirmImport, receiveFromDevice, list, listImports: imports.listImports, hasAttendanceData: repo.hasPunches };
 }

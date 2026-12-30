@@ -11,7 +11,7 @@ import * as periodRepo from '../models/period.repo.ts';
 import type { OnlineService } from './online.service.ts';
 import type { PeriodService } from './period.service.ts';
 import type { WorkType } from '../../core/models/schema.ts';
-import { dayToneOf, dedupePunches, liveLateMinutes, NEEDS_ATTENTION, PRESENT, requiredPunches, shiftCount, webPunchOn, workedShift, type OtType } from '../models/policy.ts';
+import { dayToneOf, dedupePunches, liveLateMinutes, NEEDS_ATTENTION, PRESENT, requiredPunches, shiftCount, webPunchOn, paidShift, type OtType } from '../models/policy.ts';
 import type { AbsencePort } from '../ports.ts';
 import * as punches from '../models/punch.repo.ts';
 import * as lateEarly from '../models/late-early.repo.ts';
@@ -48,7 +48,7 @@ const blankRow = () => ({
   missing: 0,
   absent: 0,
   absentValue: 0,
-  // Bán thời gian tính theo ca (chốt 13/12/2026): ca chuẩn theo lịch trừ ngày lễ, ca thực tế là ca có chấm công.
+  // Bán thời gian tính theo ca: ca chuẩn theo lịch, ca thực tế gồm ca đi làm, ca ngày lễ và ca nghỉ có lương (chốt 30/12/2026).
   standardShifts: 0,
   workedShifts: 0,
   leaveByCode: {} as Record<string, number>,
@@ -70,16 +70,15 @@ export type TimesheetService = ReturnType<typeof createTimesheetService>;
 
 export function createTimesheetService({ core, absence, calendar, periods, online: onlineRule }: Deps) {
   // Báo cáo chấm công dùng chung công thức bảng công nhưng phạm vi theo quyền att.report.
-  async function targetIds(actor: Actor, departmentId?: number, perm = 'att.timesheet') {
+  // Người đã nghỉ việc vẫn có trong kỳ họ còn làm, để tính công tháng cuối (chủ dự án chốt 30/12/2026).
+  async function targetIds(actor: Actor, from: string, departmentId?: number, perm = 'att.timesheet') {
     const scope = await scopeIds(actor, perm);
-    const ids = scope ?? (await core.activeEmployees()).map((e) => e.id);
-    if (!departmentId) return ids;
-    const inDepartment = await core.activeIdsInDepartments(await departmentTree(departmentId));
-    return ids.filter((id) => inDepartment.includes(id));
+    const employed = await core.employedSince(from, departmentId ? await departmentTree(departmentId) : undefined);
+    return scope ? employed.filter((id) => scope.includes(id)) : employed;
   }
 
   async function visibleEmployees(actor: Actor, filter: TimesheetFilter, perm?: string) {
-    const employees = await core.employeesByIds(await targetIds(actor, filter.departmentId, perm));
+    const employees = await core.employeesByIds(await targetIds(actor, filter.from, filter.departmentId, perm));
     return employees.filter((e) => (!filter.q || `${e.code} ${e.fullName}`.toLowerCase().includes(filter.q.toLowerCase())) && (!filter.workType || e.workType === filter.workType));
   }
 
@@ -88,20 +87,19 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
     const employees = await visibleEmployees(actor, filter, perm);
     const ids = employees.map((e) => e.id);
     const rows = new Map(employees.map((e) => [e.id, { employeeId: e.id, code: e.code, fullName: e.fullName, departmentName: e.departmentName, workType: e.workType, ...blankRow() }]));
-    const typeOf = await calendar.resolver(filter.from, filter.to);
 
     for (const entry of await schedule.effectiveInRange(ids, filter.from, filter.to)) {
       const row = rows.get(entry.employeeId);
       if (!row) continue;
       row.standard += entry.shift.workValue;
-      if (typeOf(entry.date) !== 'HOLIDAY') row.standardShifts += 1;
+      row.standardShifts += 1;
     }
 
     for (const { result: r } of await punches.resultsInRange(ids, filter.from, filter.to)) {
       const row = rows.get(r.employeeId);
       if (!row) continue;
       if (PRESENT.includes(r.status)) row.worked += r.workValue;
-      if (workedShift(r)) row.workedShifts += 1;
+      if (paidShift(r)) row.workedShifts += 1;
       if (r.status === 'HOLIDAY') row.holiday += r.normValue;
       if (r.status === 'LEAVE') row.paidLeave += r.normValue;
       if (r.status === 'UNPAID') row.unpaidLeave += r.normValue;

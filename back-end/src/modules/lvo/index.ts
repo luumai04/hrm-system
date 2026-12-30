@@ -5,7 +5,7 @@ import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings } from '../../shared/settings.ts';
 import type { AbsencePort, AttApi, LocationPort } from '../att/index.ts';
-import { createApprovalController, defaultWorkflowId, inScope, requestTypeWorkflowIds, separateWorkflows, type ApprovalType, type CoreApi } from '../core/index.ts';
+import { createApprovalController, defaultWorkflowId, inScope, requestTypeWorkflowIds, separateWorkflows, type ApprovalType, type CoreApi, type LeavePort } from '../core/index.ts';
 import { lvoEffects } from './effects/index.ts';
 import { createLvoTools } from './controllers/agent-tools.ts';
 import { createBalanceController } from './controllers/balance.controller.ts';
@@ -87,12 +87,16 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   const leaveReport = createLeaveReportService({ core, att, balance });
   const requestCenter = createRequestCenterService([createAbsenceRequests({ leaves }), createLocationRequests({ onsite }), createAttendanceRequests(att.requestLists), createHrRequests(core.requestLists), createProposalRequests(core.requestLists)], core.customTypeNames);
 
-  events.on('calendar.changed', ({ dates }) => leaves.recalcApproved(dates));
-  events.on('schedule.changed', ({ employeeId, dates }) => leaves.recalcApproved(dates, employeeId));
+  events.on('calendar.changed', ({ dates }) => leaves.recalcDays(dates));
+  events.on('schedule.changed', ({ employeeId, dates }) => leaves.recalcDays(dates, employeeId));
   events.on('employee.resigned', async ({ employeeId, date }) => {
     await leaves.cancelAfterResignation(employeeId, date);
     await onsite.leaveAfterResignation(employeeId, date);
   });
+
+  events.on('employee.rehired', ({ employeeId }) => balance.restart(employeeId));
+  events.on('employee.anonymized', ({ employeeId }) => leaves.anonymize(employeeId));
+  events.on('employee.anonymized', ({ employeeId }) => onsite.purgeLocations(employeeId));
 
   guardFiles('leave', async (actor, requestId) => {
     const request = await leaveRepo.findRequest(requestId);
@@ -114,6 +118,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     },
   };
 
+  const leave: LeavePort = { leftOnResign: balance.leftOnResign };
   const location: LocationPort = { matchSite: locations.matchSite, placeOf: locations.placeOf };
   // REC-04: container.ts nối vào AvailabilityPort của REC.
   const availability = { workingWindows: staffing.workingWindows };
@@ -121,6 +126,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   const jobs: Job[] = [
     { name: 'lvo.balance', run: balance.runDailyJobs },
     { name: 'lvo.onsite', run: onsite.runDailyJobs },
+    { name: 'lvo.retention', run: () => onsite.purgeLocations() },
     { name: 'lvo.checkin-reminder', everyMinutes: 5, run: onsite.runCheckinReminders },
   ];
 
@@ -149,6 +155,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
     }),
     jobs,
     absence,
+    leave,
     location,
     availability,
     // LVO mục 9.1: tool cho AI HR Agent.

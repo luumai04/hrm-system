@@ -25,7 +25,7 @@ interface SheetRow {
   fullName: string;
   departmentName: string;
   workType: 'FULL_TIME' | 'PART_TIME';
-  // Bán thời gian tính theo ca: ca chuẩn theo lịch trừ ngày lễ, ca thực tế là ca có chấm công. Các cột công của họ bằng 0.
+  // Bán thời gian tính theo ca: ca chuẩn theo lịch, ca thực tế gồm ca đi làm, ca lễ, ca nghỉ có lương. Các cột công của họ bằng 0.
   standardShifts: number;
   workedShifts: number;
   standard: number;
@@ -153,7 +153,7 @@ function SummaryTable({ rows, onPick }: { rows: SheetRow[]; onPick: (row: SheetR
               {r.workType === 'PART_TIME' ? (
                 <>
                   <td className="num p-2 text-right">{t('{standardShifts} ca', { standardShifts: r.standardShifts })}</td>
-                  <td colSpan={4} className="text-muted-foreground p-2 text-center text-xs">{t('Tính theo ca có chấm công')}</td>
+                  <td colSpan={4} className="text-muted-foreground p-2 text-center text-xs">{t('Tính theo ca, gồm ca lễ và nghỉ có lương')}</td>
                   <td className="num p-2 text-right font-medium">{t('{workedShifts} ca', { workedShifts: r.workedShifts })}</td>
                 </>
               ) : (

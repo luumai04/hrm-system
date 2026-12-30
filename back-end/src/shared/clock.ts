@@ -43,5 +43,12 @@ export const dmy = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/$
 export const my = (date: string) => `${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
 export const lastDayOfMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+// Cùng ngày của n tháng sau; tháng ngắn hơn thì lấy ngày cuối tháng.
+export function addMonths(date: string, n: number) {
+  const index = Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1 + n;
+  const [year, month] = [Math.floor(index / 12), (index % 12) + 1];
+  const pad = (v: number) => String(v).padStart(2, '0');
+  return `${year}-${pad(month)}-${pad(Math.min(Number(date.slice(8, 10)), lastDayOfMonth(year, month)))}`;
+}
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const roundHalf = (n: number) => Math.round(n * 2) / 2;

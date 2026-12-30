@@ -1,6 +1,23 @@
 import type { Dictionary } from '../index.ts';
 
 export default {
+  'Hợp đồng xác định thời hạn dài quá {n} tháng.': 'The fixed-term contract is longer than {n} months.',
+  'Đã ký {n} hợp đồng xác định thời hạn, hợp đồng tiếp theo phải là không xác định thời hạn.': '{n} fixed-term contracts have already been signed. The next one must be indefinite.',
+  'Thời gian thử việc dài quá {n} ngày.': 'The probation period is longer than {n} days.',
+  '{warnings} Hãy ghi lý do để lưu.': '{warnings} Enter a reason to save.',
+  'Thời gian thử việc tối đa': 'Maximum probation period',
+  'Dài hơn thì HR phải ghi lý do khi lưu hợp đồng': 'HR must enter a reason to save a longer one',
+  'Nhắc ẩn danh hồ sơ sau khi nghỉ việc': 'Remind to anonymize profiles after resignation',
+  'Ngày kết thúc tạm nghỉ phải từ hôm nay trở đi.': 'The end of the extended leave must be today or later.',
+  'Nhân viên đã có lịch tạm nghỉ từ {date}. Hãy hủy lịch đó trước.': 'The employee already has extended leave from {date}. Cancel it first.',
+  'Nhân viên không có lịch tạm nghỉ để hủy.': 'The employee has no scheduled extended leave to cancel.',
+  'Nhân viên không có ngày nghỉ việc để hủy.': 'The employee has no resignation date to cancel.',
+  'Hồ sơ này đã ẩn danh nên không tiếp nhận lại được. Hãy tạo hồ sơ mới.': 'This profile has been anonymized and cannot be rehired. Create a new profile.',
+  'Ngày vào làm mới phải sau ngày nghỉ việc {date}.': 'The new join date must be after the resignation date {date}.',
+  'Hồ sơ này đã ẩn danh.': 'This profile has already been anonymized.',
+  'Chỉ ẩn danh hồ sơ của người đã nghỉ việc quá {n} tháng.': 'Only profiles of people who resigned more than {n} {n?month|months} ago can be anonymized.',
+  '{n} hồ sơ đã hết thời hạn lưu': '{n} {n?profile is|profiles are} past the retention period',
+  'Lịch tạm nghỉ': 'Extended leave schedule',
   'Vui lòng nhập tiêu đề.': 'Please enter a title.',
   'Tiêu đề tối đa 200 ký tự.': 'The title can have at most 200 characters.',
   'Vui lòng nhập nội dung.': 'Please enter the content.',

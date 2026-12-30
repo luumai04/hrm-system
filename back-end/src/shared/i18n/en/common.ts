@@ -1,6 +1,7 @@
 import type { Dictionary } from '../index.ts';
 
 export default {
+  'Tạo đơn nghỉ': 'Create leave request',
   'useAuth phải nằm trong AuthProvider': 'useAuth must be used inside AuthProvider',
   'Hãy cho phép trình duyệt dùng camera rồi thử lại.': 'Please allow the browser to use the camera, then try again.',
   'Thiết bị này không có camera.': 'This device has no camera.',
@@ -388,7 +389,7 @@ export default {
   'Gần chạm giới hạn giờ làm thêm': 'Near the overtime limit',
   'từ {percent}% giới hạn {month} giờ/tháng, {year} giờ/năm': 'from {percent}% of the limit of {month} hours/month, {year} hours/year',
   'Chi tiết theo phòng ban và từng người': 'Details by department and person',
-  'Công tính theo ngày cho nhân viên toàn thời gian; bán thời gian tính theo ca có chấm công, ca định mức theo lịch trừ ngày lễ, có giới hạn giờ làm thêm tháng, năm riêng. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. Làm thêm đã duyệt và làm thêm thực tế tính theo giờ trong kỳ; làm thêm giờ tháng {month} và làm thêm năm là giờ làm thêm thực tế cộng dồn đến {end} so với giới hạn trong Cấu hình chung, ô tô màu khi đạt {percent}% giới hạn trở lên.': 'Workdays are counted by day for full-time employees; part-time employees are counted by shifts with punches, with standard shifts from the schedule minus public holidays, and have their own monthly and yearly overtime limits. Late, early and missing punches are counted by shift. Absence is the workday value of unexcused shifts already closed. Request type columns show workdays for each type, including types counted as working. Approved and actual overtime are hours in the period; overtime in month {month} and overtime this year are actual overtime hours accumulated through {end} against the limits in Settings, and cells are highlighted from {percent}% of the limit.',
+  'Công tính theo ngày cho nhân viên toàn thời gian; bán thời gian tính theo ca, gồm ca lễ và nghỉ có lương, có giới hạn giờ làm thêm tháng, năm riêng. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. Làm thêm đã duyệt và làm thêm thực tế tính theo giờ trong kỳ; làm thêm giờ tháng {month} và làm thêm năm là giờ làm thêm thực tế cộng dồn đến {end} so với giới hạn trong Cấu hình chung, ô tô màu khi đạt {percent}% giới hạn trở lên.': 'Workdays are counted by day for full-time employees; part-time employees are counted by shift, including holiday and paid leave shifts, and have their own monthly and yearly overtime limits. Late, early and missing punches are counted by shift. Absence is the workday value of unexcused shifts already closed. Request type columns show workdays for each type, including types counted as working. Approved and actual overtime are hours in the period; overtime in month {month} and overtime this year are actual overtime hours accumulated through {end} against the limits in Settings, and cells are highlighted from {percent}% of the limit.',
   'Số ngày nghỉ': 'Leave days',
   ngày: 'days',
   'Số người nghỉ': 'People on leave',

@@ -7,7 +7,7 @@ import { createNotifier } from './shared/notifier.ts';
 import { createAgtModule } from './modules/agt/index.ts';
 import { createAieModule } from './modules/aie/index.ts';
 import { createAttModule, type AbsencePort, type LocationPort } from './modules/att/index.ts';
-import { createCoreModule, directory, type AttendancePort, type PunchProfilePort } from './modules/core/index.ts';
+import { createCoreModule, directory, type AttendancePort, type LeavePort, type PunchProfilePort } from './modules/core/index.ts';
 import { createHomeModule } from './modules/home/index.ts';
 import { createLvoModule } from './modules/lvo/index.ts';
 import { createRecModule, type AvailabilityPort, type InterviewQuestionPort, type JdAssistPort } from './modules/rec/index.ts';
@@ -26,13 +26,14 @@ export function createContainer() {
   // Port được cấp trước, cài đặt thật gán vào sau khi module tầng trên đã dựng xong.
   const attendance = {} as AttendancePort;
   const punching = {} as PunchProfilePort;
+  const leave = {} as LeavePort;
   const absence = {} as AbsencePort;
   const location = {} as LocationPort;
   const availability = {} as AvailabilityPort;
   const questions = {} as InterviewQuestionPort;
   const jdAssist = {} as JdAssistPort;
 
-  const core = createCoreModule({ attendance, punching, events, notifier });
+  const core = createCoreModule({ attendance, punching, leave, events, notifier });
   const att = createAttModule({ core: core.api, absence, location, events, notifier });
   const lvo = createLvoModule({ core: core.api, att: att.api, events, notifier, geocoder: createNominatimGeocoder() });
 
@@ -45,6 +46,7 @@ export function createContainer() {
   Object.assign(attendance, att.attendance);
   Object.assign(punching, att.punching);
   Object.assign(absence, lvo.absence);
+  Object.assign(leave, lvo.leave);
   Object.assign(location, lvo.location);
   Object.assign(availability, lvo.availability);
   Object.assign(questions, aie.questions);

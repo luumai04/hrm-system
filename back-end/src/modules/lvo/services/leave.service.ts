@@ -4,12 +4,12 @@ import { audit } from '../../../shared/audit.ts';
 import { addDays, dm, dmy, eachDay, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, forbidden, notFound } from '../../../shared/errors.ts';
-import { filesOf } from '../../../shared/files.ts';
+import { deleteFile, filesOf } from '../../../shared/files.ts';
 import type { EventBus } from '../../../shared/events.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { setting } from '../../../shared/settings.ts';
-import { sessionOf, type AttApi } from '../../att/index.ts';
+import { sessionOf, type AttApi, type DayType } from '../../att/index.ts';
 import { answersOf, assertInScope, createApprovalFlow, defaultWorkflowId, submissionOf, pendingPick, employeeIdOf, has, actsAsHr, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import type { BalanceService } from './balance.service.ts';
@@ -68,12 +68,13 @@ export type LeaveService = ReturnType<typeof createLeaveService>;
 
 export function createLeaveService({ core, att, balance, events, notifier }: Deps) {
   // BR-LVO-05: chỉ tính ngày Làm việc, Làm bù có ca theo lịch hiệu lực.
+  // Bán thời gian: mỗi ngày nghỉ là một ngày có ca của họ, kể cả ca rơi vào ngày nghỉ hằng tuần (chủ dự án chốt 30/12/2026).
   async function computeDays(employeeId: number, input: Pick<LeaveInput, 'fromDate' | 'toDate' | 'firstSession' | 'lastSession'>) {
     const typeOf = await att.dayTypeResolver(input.fromDate, input.toDate);
     const days: LeaveContext['days'] = [];
+    const counted: DayType[] = (await core.employee(employeeId))?.workType === 'PART_TIME' ? ['WORK', 'MAKEUP', 'WEEKLY_OFF'] : ['WORK', 'MAKEUP'];
     for (const date of eachDay(input.fromDate, input.toDate)) {
-      const type = typeOf(date);
-      if (type !== 'WORK' && type !== 'MAKEUP') continue;
+      if (!counted.includes(typeOf(date))) continue;
       if (!(await att.effectiveShifts(employeeId, date)).length) continue;
       const session: DaySession = date === input.fromDate ? input.firstSession : date === input.toDate ? input.lastSession : 'ALL';
       days.push({ date, session, value: session === 'ALL' ? 1 : 0.5 });
@@ -100,7 +101,11 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
   // BR-LVO-04, 05, 06: thứ tự theo mục 6.1, dừng ở lỗi đầu tiên.
   const rules: Rule<LeaveContext>[] = [
     (c) => (c.fromDate > c.toDate ? violation('VALIDATION', t('Từ ngày phải trước hoặc bằng Đến ngày.')) : null),
-    (c) => (!c.days.length ? violation('MSG-LVO-04', t('Khoảng ngày đã chọn không có ngày làm việc nào.')) : null),
+    async (c) => {
+      if (c.days.length) return null;
+      const last = await att.lastScheduledDay(c.employeeId);
+      return violation('MSG-LVO-04', last && c.fromDate > last ? t('Lịch làm việc mới có đến {date}, chưa tạo được đơn nghỉ sau ngày này.', { date: dmy(last) }) : t('Khoảng ngày đã chọn không có ngày làm việc nào.'));
+    },
     (c) => (c.type.status !== 'ACTIVE' ? violation('VALIDATION', t('Loại nghỉ không còn hoạt động.')) : null),
     (c) => (!c.type.allowHalfDay && c.days.some((d) => d.value < 1) ? violation('VALIDATION', t('Loại nghỉ {name} không cho nghỉ nửa ngày.', { name: c.type.name })) : null),
     // Buổi nghỉ phủ trọn ca theo giờ vào (LVO mục 1.4), nên ca cả ngày không chia được và phải có ca đúng buổi đã chọn.
@@ -163,12 +168,14 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     async (c) => {
       if (!c.type.deductAnnual) return null;
       const employee = (await core.employee(c.employeeId))!;
-      // Bán thời gian không có phép năm; số dư còn từ lúc toàn thời gian bị khóa (chốt 13/12/2026).
-      if (employee.workType === 'PART_TIME') return violation('VALIDATION', t('Nhân viên bán thời gian không có phép năm. Hãy chọn loại nghỉ khác.'));
       if (employee.employeeType === 'PROBATION' && !setting<boolean>('lvo.probation_use')) return violation('MSG-LVO-08', t('Bạn chưa được dùng phép năm trong thời gian thử việc.'));
       if (setting<boolean>('lvo.allow_overdraw')) return null;
-      const free = await balance.available(await balance.ensureBalance(c.employeeId, Number(c.fromDate.slice(0, 4))));
-      return c.total > free ? violation('MSG-LVO-01', t('Số dư phép năm không đủ (còn lại {free} ngày, đơn cần {total} ngày).', { free, total: c.total })) : null;
+      const parts = await balance.quote(c.employeeId, c.days);
+      const short = parts.find((p) => p.days > p.available);
+      if (!short) return null;
+      return violation('MSG-LVO-01', parts.length > 1
+        ? t('Số dư phép năm {year} không đủ (còn lại {free} ngày, đơn cần {total} ngày của năm này).', { year: short.year, free: short.available, total: short.days })
+        : t('Số dư phép năm không đủ (còn lại {free} ngày, đơn cần {total} ngày).', { free: short.available, total: short.days }));
     },
   ];
 
@@ -189,12 +196,13 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
   async function preview(actor: Actor, input: LeaveInput, forEmployeeId?: number | null) {
     const employeeId = await subjectOf(actor, forEmployeeId);
     const context = await buildContext(employeeId, input, 0, employeeId !== actor.employeeId);
-    const year = Number(input.fromDate.slice(0, 4));
-    const free = await balance.available(await balance.ensureBalance(employeeId, year));
+    const parts = context.type.deductAnnual ? await balance.quote(employeeId, context.days) : [];
+    const free = parts[0]?.available ?? (await balance.available(await balance.ensureBalance(employeeId, Number(input.fromDate.slice(0, 4)))));
+    const last = await att.lastScheduledDay(employeeId);
     const workflowId = context.type.workflowId ?? (await defaultWorkflowId('leave'));
     const quota = await remoteQuotaOf(employeeId, context.type);
     const remoteQuota = quota ? { ...quota, periods: usedByPeriod(await remoteDays(employeeId, quota.period, input.fromDate, input.toDate), context.days, quota.period) } : null;
-    return { days: context.days, total: context.total, available: free, afterLeave: context.type.deductAnnual ? free - context.total : free, remoteQuota, approvers: await core.approverNames(workflowId, employeeId, undefined, { days: context.total }) };
+    return { days: context.days, total: context.total, available: free, afterLeave: parts[0]?.afterLeave ?? free, byYear: parts.length > 1 ? parts : [], scheduledUntil: last && last < input.toDate ? last : null, remoteQuota, approvers: await core.approverNames(workflowId, employeeId, undefined, { days: context.total }) };
   }
 
   // AGT-02: kiểm tra đủ BR trước khi trợ lý hiện thẻ xác nhận. Trợ lý không đính kèm được file,
@@ -236,7 +244,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     pendingInRange: repo.pendingInRange,
     async afterApprove(r, actor) {
       const type = (await repo.findType(r.typeId))!;
-      if (type.deductAnnual) await repo.setRequestCarry(r.id, await balance.consume(r.employeeId, r.fromDate, r.days, r.code));
+      if (type.deductAnnual) await repo.setRequestCarry(r.id, await balance.consume(r.employeeId, await repo.requestDays(r.id), r.code));
       await repo.addHistory(r.id, actor.name, 'Duyệt');
       await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
       await notifier.toEmployees([r.employeeId], () => ({ code: 'NTF-LVO-02', title: t('Đơn nghỉ {code} đã được duyệt', { code: r.code }), link: '/don-tu', email: true }));
@@ -247,7 +255,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     },
     async afterCancel(r, actor, reason) {
       const type = (await repo.findType(r.typeId))!;
-      if (r.status === 'APPROVED' && type.deductAnnual) await balance.refund(r.employeeId, r.fromDate, r.days, r.carryDays, r.code);
+      if (r.status === 'APPROVED' && type.deductAnnual) await balance.refund(r.employeeId, await repo.requestDays(r.id), { year: Number((r.decidedAt ?? r.fromDate).slice(0, 4)), days: r.carryDays }, r.code);
       await repo.addHistory(r.id, actor.name, 'Hủy', reason);
       if (r.status !== 'APPROVED') return;
       await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
@@ -333,17 +341,29 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     return repo.calendarRows(from, to, [...new Set([...scope, ...department])]);
   }
 
-  // BR-LVO-09: lịch hoặc ngày lễ đổi sau khi đơn đã duyệt thì tính lại và hoàn, trừ phần chênh lệch.
-  async function recalcApproved(touched: string[], employeeId?: number) {
+  // BR-LVO-09: lịch hoặc ngày lễ đổi, hay lịch sinh thêm (đơn nghỉ dài) thì tính lại số ngày; đơn đã duyệt hoàn, trừ phần chênh lệch
+  // và tính lại công. Ngày thuộc kỳ công đã chốt giữ nguyên, ngày sau khi nghỉ việc không tính.
+  async function recalcDays(touched: string[], employeeId?: number) {
     if (!touched.length) return;
-    for (const { request: r } of await repo.approvedTouching(touched, employeeId)) {
-      const type = (await repo.findType(r.typeId))!;
-      const { days, total } = await computeDays(r.employeeId, r);
-      if (total === r.days) continue;
+    for (const { request: r } of await repo.activeTouching(touched, employeeId)) {
+      const before = await repo.requestDays(r.id);
+      const resignDate = (await core.employee(r.employeeId))?.resignDate;
+      const next = (await computeDays(r.employeeId, r)).days.filter((d) => !resignDate || d.date <= resignDate);
+      const added: LeaveContext['days'] = [];
+      for (const d of next) if (!before.some((b) => b.date === d.date) && !(await att.isDateClosed(d.date))) added.push(d);
+      const removed: typeof before = [];
+      for (const b of before) if (!next.some((d) => d.date === b.date) && !(await att.isDateClosed(b.date))) removed.push(b);
+      if (!added.length && !removed.length) continue;
+      const days = [...before.filter((b) => !removed.includes(b)), ...added].map(({ date, session, value }) => ({ date, session, value }));
+      const total = days.reduce((sum, d) => sum + d.value, 0);
       await repo.replaceRequestDays(r.id, days, total);
-      if (type.deductAnnual && total < r.days) await balance.refund(r.employeeId, r.fromDate, r.days - total, 0, r.code);
-      if (type.deductAnnual && total > r.days) await balance.consume(r.employeeId, r.fromDate, total - r.days, r.code);
-      await repo.addHistory(r.id, 'Hệ thống', 'Tính lại số ngày', `${r.days} ngày thành ${total} ngày`);
+      if (total !== r.days) await repo.addHistory(r.id, 'Hệ thống', 'Tính lại số ngày', `${r.days} ngày thành ${total} ngày`);
+      if (r.status !== 'APPROVED') continue;
+      if ((await repo.findType(r.typeId))!.deductAnnual) {
+        if (removed.length) await balance.refund(r.employeeId, removed, null, r.code);
+        if (added.length) await repo.setRequestCarry(r.id, r.carryDays + (await balance.consume(r.employeeId, added, r.code)));
+      }
+      await events.emit('leave.changed', { employeeId: r.employeeId, dates: [...removed, ...added].map((d) => d.date) });
     }
   }
 
@@ -351,8 +371,17 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     for (const r of await repo.toCancelAfterResignation(employeeId, resignDate)) await flow.cancelForResignation(r);
   }
 
+  // Hồ sơ được ẩn danh: bỏ lý do nghỉ và minh chứng (có thể là giấy tờ y tế), giữ ngày nghỉ để số liệu không đổi.
+  async function anonymize(employeeId: number) {
+    const ids = await repo.eraseReasons(employeeId, 'Đã ẩn danh');
+    const files = await core.eraseRequestValues('leave', ids);
+    for (const id of ids) files.push(...(await filesOf('leave', id)).map((f) => f.id));
+    for (const id of files) await deleteFile(id);
+  }
+
   return {
     ...flow,
+    anonymize,
     preview,
     check,
     create,
@@ -360,7 +389,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     detail,
     list,
     calendar,
-    recalcApproved,
+    recalcDays,
     cancelAfterResignation,
     types: repo.listTypes,
   };

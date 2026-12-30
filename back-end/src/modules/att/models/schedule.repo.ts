@@ -1,4 +1,4 @@
-import { and, asc, between, eq, gte, inArray, lte } from 'drizzle-orm';
+import { and, asc, between, eq, gte, inArray, lte, max } from 'drizzle-orm';
 import { db } from '../../../shared/db.ts';
 import { attOnlineDays, attOverrides, attSchedule, attShifts, type Shift } from './schema.ts';
 
@@ -26,6 +26,10 @@ export async function effectiveShifts(employeeId: number, date: string, includeD
     .orderBy(asc(attShifts.startTime));
   return rows.map((r) => r.shift);
 }
+
+// Ngày cuối cùng đã có lịch; đơn nghỉ dài quá ngày này thì phần sau được tính khi lịch sinh thêm.
+export const lastScheduledDay = async (employeeId: number) =>
+  (await db().select({ date: max(attSchedule.date) }).from(attSchedule).where(and(eq(attSchedule.employeeId, employeeId), eq(attSchedule.status, 'PUBLISHED'))))[0].date;
 
 // Người không có ca đã xuất bản nào từ ngày đó trở đi.
 export async function withoutSchedule(employeeIds: number[], from: string) {

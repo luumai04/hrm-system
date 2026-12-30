@@ -388,7 +388,7 @@ export function AttendanceReportPage() {
                     <Panel title={t('Chi tiết theo phòng ban và từng người')}>
                       <ReportTable key={data.departments.map((d) => d.name).join()} data={data} />
                       <p className="text-muted-foreground mt-3 text-xs">
-                        {t('Công tính theo ngày cho nhân viên toàn thời gian; bán thời gian tính theo ca có chấm công, ca định mức theo lịch trừ ngày lễ, có giới hạn giờ làm thêm tháng, năm riêng. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. Làm thêm đã duyệt và làm thêm thực tế tính theo giờ trong kỳ; làm thêm giờ tháng {month} và làm thêm năm là giờ làm thêm thực tế cộng dồn đến {end} so với giới hạn trong Cấu hình chung, ô tô màu khi đạt {percent}% giới hạn trở lên.', { month: data.month.slice(5), end: fmtDate(data.end), percent: data.limits.percent })}
+                        {t('Công tính theo ngày cho nhân viên toàn thời gian; bán thời gian tính theo ca, gồm ca lễ và nghỉ có lương, có giới hạn giờ làm thêm tháng, năm riêng. Muộn, sớm, thiếu chấm công đếm theo ca. Vắng là công của ca vắng không phép đã chốt. Cột theo loại đơn là công của từng loại, gồm cả loại tính là đi làm. Làm thêm đã duyệt và làm thêm thực tế tính theo giờ trong kỳ; làm thêm giờ tháng {month} và làm thêm năm là giờ làm thêm thực tế cộng dồn đến {end} so với giới hạn trong Cấu hình chung, ô tô màu khi đạt {percent}% giới hạn trở lên.', { month: data.month.slice(5), end: fmtDate(data.end), percent: data.limits.percent })}
                       </p>
                     </Panel>
                   </div>

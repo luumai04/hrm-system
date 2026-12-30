@@ -11,7 +11,7 @@ interface MatrixCell {
   shifts: { code: string; name: string; startTime: string; endTime: string }[];
   leaveCode: string | null;
   workValue: number;
-  // Bán thời gian: ô là số ca có chấm công thay vì số công.
+  // Bán thời gian: ô là số ca thay vì số công.
   unit: 'WORK' | 'SHIFT';
   edited: boolean;
   tone: DayTone;

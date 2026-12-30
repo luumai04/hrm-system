@@ -1,4 +1,4 @@
-import { and, asc, between, desc, eq, gte, inArray, isNull, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, between, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import { attOtActuals, attPunches, attResults, attSchedule, attShifts } from './schema.ts';
@@ -30,6 +30,14 @@ export const punchesOfDay = (employeeId: number, date: string) =>
     .from(attPunches)
     .where(and(eq(attPunches.employeeId, employeeId), between(attPunches.at, `${date} 00:00:00`, `${date} 23:59:59`)))
     .orderBy(asc(attPunches.at));
+
+// Xóa tọa độ, ảnh và địa chỉ tra từ tọa độ (lượt chấm Online không có địa điểm công ty nên distance trống); trả về id ảnh để xóa file.
+export async function clearLocations(before: string, employeeId?: number) {
+  const due = and(lt(attPunches.at, before), employeeId ? eq(attPunches.employeeId, employeeId) : undefined, or(isNotNull(attPunches.lat), isNotNull(attPunches.photoFileId)));
+  const photos = await db().select({ id: attPunches.photoFileId }).from(attPunches).where(and(due, isNotNull(attPunches.photoFileId)));
+  await db().update(attPunches).set({ lat: null, lng: null, photoFileId: null, place: sql`case when ${attPunches.distance} is null then null else ${attPunches.place} end` }).where(due);
+  return photos.map((p) => p.id!);
+}
 
 export const punchExists = async (employeeId: number, at: string) =>
   Boolean(await first(db().select({ id: attPunches.id }).from(attPunches).where(and(eq(attPunches.employeeId, employeeId), sql`date_trunc('minute', ${attPunches.at}) = date_trunc('minute', ${at}::timestamp)`))));

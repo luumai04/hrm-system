@@ -29,7 +29,7 @@ import { defaultGrant, fullGrant, FUNCTIONS, ROLES } from './models/catalog.ts';
 import * as employeesRepo from './models/employee.repo.ts';
 import { newEmployeeSchema } from './models/employee.validation.ts';
 import * as orgRepo from './models/org.repo.ts';
-import type { AttendancePort, PunchProfilePort } from './ports.ts';
+import type { AttendancePort, LeavePort, PunchProfilePort } from './ports.ts';
 import { createAuthRoutes, createCoreRoutes } from './routes.ts';
 import { createAccountService, createUser } from './services/account.service.ts';
 import { createAnnouncementService } from './services/announcement.service.ts';
@@ -47,6 +47,9 @@ import { createContractService } from './services/contract.service.ts';
 import { createWorkforceReportService } from './services/workforce-report.service.ts';
 import { createEmployeeImportService } from './services/employee-import.service.ts';
 import { createEmployeeService } from './services/employee.service.ts';
+import { createOffboardingService } from './services/offboarding.service.ts';
+import { eraseRequestValues } from './models/retention.repo.ts';
+import { fullySuspendedMonths } from './models/policy.ts';
 import { createOrgService } from './services/org.service.ts';
 import { createProfileRequestService } from './services/profile-request.service.ts';
 import { createHrServiceService, createProposalService } from './services/simple-request.service.ts';
@@ -81,7 +84,7 @@ export type { ApprovalRequest, RequestStatus } from './services/approval.ts';
 export { createApprovalController, type ApprovalController } from './controllers/approval.controller.ts';
 export { levelsSchema } from './controllers/workflow.controller.ts';
 export { directory, findUserByEmail } from './models/account.repo.ts';
-export type { AttendancePort, PunchProfilePort } from './ports.ts';
+export type { AttendancePort, LeavePort, PunchProfilePort } from './ports.ts';
 export type { ApprovalType } from './models/schema.ts';
 export { identityTemplate, options, templateField, type EffectDef, type FormTemplate } from './effects/types.ts';
 export { expiringContracts, headcountOf, turnoverRate } from './models/workforce.ts';
@@ -96,6 +99,7 @@ defineSettings('core', [
   { key: 'core.login_attempts', label: 'Số lần đăng nhập sai trước khi khóa', type: 'number', min: 3, max: 10, default: 5 },
   { key: 'core.lock_minutes', label: 'Thời gian tự mở khóa', type: 'number', min: 5, max: 1440, default: 30, unit: 'phút' },
   { key: 'core.session_idle', label: 'Thời gian hết phiên khi không thao tác', type: 'number', min: 15, max: 480, default: 60, unit: 'phút' },
+  { key: 'core.retention_months', label: 'Nhắc ẩn danh hồ sơ sau khi nghỉ việc', type: 'number', min: 1, max: 120, default: 24, unit: 'tháng' },
   { key: 'core.reset_minutes', label: 'Thời hạn đường dẫn đặt lại mật khẩu', type: 'number', min: 15, max: 1440, default: 30, unit: 'phút' },
   // Admin chọn (quyết định của chủ dự án, thay att.source_web và att.source_file của HR). Máy / thiết bị: hệ thống chỉ quản lý
   // thông tin chấm công, dữ liệu vào bằng File Import hoặc API thiết bị. Trên hệ thống: có trang và menu Chấm công, không import.
@@ -121,6 +125,7 @@ defineSettings('document', [
 
 defineSettings('contract', [
   { key: 'contract.notice_days', label: 'Nhắc HR trước khi hợp đồng hết hạn', type: 'number', min: 1, max: 180, default: 30, unit: 'ngày' },
+  { key: 'contract.probation_days', label: 'Thời gian thử việc tối đa', type: 'number', min: 6, max: 180, default: 60, unit: 'ngày', help: 'Dài hơn thì HR phải ghi lý do khi lưu hợp đồng' },
 ]);
 
 // Chạy mỗi lần khởi động; không đè quyền Admin đã sửa ở các vai trò khác.
@@ -150,6 +155,7 @@ async function seedDefaults() {
 interface Deps {
   attendance: AttendancePort;
   punching: PunchProfilePort;
+  leave: LeavePort;
   events: EventBus;
   notifier: Notifier;
 }
@@ -157,7 +163,7 @@ interface Deps {
 export type CoreApi = ReturnType<typeof createCoreModule>['api'];
 
 // Facade của module: bên ngoài chỉ thấy routers, jobs và api.
-export function createCoreModule({ attendance, punching, events, notifier }: Deps) {
+export function createCoreModule({ attendance, punching, leave, events, notifier }: Deps) {
   const auth = createAuthService({ notifier });
   const formVersions = createFormVersionService();
   const workflows = createWorkflowService({ formVersions });
@@ -165,6 +171,7 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
   const org = createOrgService();
   const employees = createEmployeeService({ attendance, events, notifier });
   const accounts = createAccountService({ notifier, auth });
+  const offboarding = createOffboardingService({ leave, events, notifier });
   const contracts = createContractService({ notifier });
   const workforceReport = createWorkforceReportService({ contracts });
   const profileRequests = createProfileRequestService({ employeeService: employees, notifier });
@@ -187,7 +194,7 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
   // MVC: controller nhận service, routes.ts nối URL vào controller.
   const router = createCoreRoutes({
     org: createOrgController({ org }),
-    employee: createEmployeeController({ employees, imports }),
+    employee: createEmployeeController({ employees, imports, offboarding }),
     profileRequest: createProfileRequestController({ requests: profileRequests }),
     resignation: createResignationController({ resignations }),
     proposal: createSimpleRequestController(proposals),
@@ -207,6 +214,7 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
   const jobs: Job[] = [
     { name: 'core.daily', run: employees.runDailyJobs },
     { name: 'core.contracts', run: contracts.runDailyJobs },
+    { name: 'core.retention', run: offboarding.remindExpired },
   ];
 
   return {
@@ -219,7 +227,7 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
     jobs,
     // CORE mục 9.1: tool cho AI HR Agent.
     tools: createCoreTools({ employees, org, workforceReport }),
-    services: { formSubmit: { prepare: prepareSubmission }, requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, formVersions, employees, accounts, contracts, profileRequests, resignations, proposals, hrServices, imports, announcements, documents, workforceReport },
+    services: { formSubmit: { prepare: prepareSubmission }, requestForms: { upload: uploadRequestFiles, people: requestPeople }, auth, org, workflows, formVersions, employees, offboarding, accounts, contracts, profileRequests, resignations, proposals, hrServices, imports, announcements, documents, workforceReport },
     api: {
       // Module sở hữu đơn gốc đăng ký tham số effect của mình để form biết trường nào gắn vào đâu.
       registerEffect: formVersions.registerEffect,
@@ -231,6 +239,7 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
       formSpec: formVersions.specFor,
       // Giá trị đã gửi theo form của một đơn (gồm cả trường gốc), cho module sở hữu đơn đọc lại.
       requestValues: requestValues.valuesOf,
+      eraseRequestValues,
       // LVO gom đơn nhân sự cho màn Đơn từ.
       requestLists: { resignations: resignations.list, profiles: profileRequests.list, proposals: proposals.list, hrServices: hrServices.list },
       // AGT-03 đọc văn bản đang áp dụng để tách đoạn, tạo vector.
@@ -254,6 +263,9 @@ export function createCoreModule({ attendance, punching, events, notifier }: Dep
       employeeNames: employeesRepo.namesByIds,
       activeEmployees: employeesRepo.listActive,
       activeIdsInDepartments: employeesRepo.activeIdsInDepartments,
+      employedSince: employeesRepo.employedSince,
+      isSuspended: async (employeeId: number, date: string) => (await employeesRepo.suspensionsOf(employeeId)).some((s) => s.from <= date && date <= s.to),
+      suspendedMonths: async (employeeId: number, year: number, fromMonth: number, toMonth: number) => fullySuspendedMonths(await employeesRepo.suspensionsOf(employeeId), year, fromMonth, toMonth),
       companyName: async () => (await orgRepo.getCompany()).name,
       departmentName: async (id: number) => (await orgRepo.findDepartment(id))?.name ?? null,
       departmentHead: async (id: number) => (await orgRepo.findDepartment(id))?.headEmployeeId ?? null,

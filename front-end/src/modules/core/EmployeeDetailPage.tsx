@@ -16,6 +16,7 @@ import { EmployeeContracts } from './ContractsPage';
 import { employeeFields } from './EmployeesPage';
 import { ProfileRequestDialog, ProfileRequestPanel, type ProfileRequest } from './ProfileRequests';
 import { EmployeeStatus } from './EmployeeStatus';
+import { LeaveLeft, OffboardingNotices, ResignationSummary } from './OffboardingNotices';
 
 // Trường có dấu ? chỉ có khi người xem được xem đầy đủ (CORE mục 2.3).
 interface EmployeeDetail {
@@ -57,6 +58,10 @@ interface EmployeeDetail {
   managerName?: string | null;
   status: string;
   resignDate?: string | null;
+  leaveFrom?: string | null;
+  leaveTo?: string | null;
+  retentionExpired?: boolean | null;
+  anonymizedAt?: string | null;
   account: { id: number; status: string } | null;
   pendingTransfers: { id: number; effectiveDate: string; reason: string; departmentName: string | null; positionName: string | null; managerName: string | null }[];
 }
@@ -90,6 +95,7 @@ function ActionDialogs({ employee, dialog, setDialog, resignation }: { employee:
   const transfer = useAction((values: FormValues) => api.post(`/employees/${employee.id}/transfers`, { ...values, changeManager: Boolean(values.managerId) }), { refresh, success: t('Đã ghi nhận điều chuyển.'), onDone: close });
   const changeStatus = useAction((values: FormValues) => api.post(`/employees/${employee.id}/status`, values), { refresh, success: t('Đã đổi trạng thái.'), onDone: close });
   const [temp, setTemp] = useState<string | null>(null);
+  const [resignOn, setResignOn] = useState<string>();
   const createAccount = useAction((values: FormValues) => api.post<{ tempPassword?: string }>('/accounts', { employeeId: employee.id, roleIds: (values.roleIds as string[]).map(Number) }), {
     refresh,
     success: t('Đã tạo tài khoản.'),
@@ -119,8 +125,10 @@ function ActionDialogs({ employee, dialog, setDialog, resignation }: { employee:
       <FormDialog open={dialog === 'edit'} onOpenChange={close} title={t('Sửa hồ sơ')} wide fields={profileFields} initial={employee as unknown as FormValues} busy={update.isPending} onSubmit={(v) => update.mutate(v)} />
       <FormDialog open={dialog === 'transfer'} onOpenChange={close} title={t('Điều chuyển')} description={t('Ngày hiệu lực trong tương lai sẽ được áp dụng tự động.')} fields={transferFields} initial={{ effectiveDate: todayText() }} busy={transfer.isPending} onSubmit={(v) => transfer.mutate(v)} />
       <FormDialog open={dialog === 'suspend'} onOpenChange={close} title={t('Tạm nghỉ@@nút')} fields={[{ name: 'from', label: t('Từ ngày'), type: 'date', required: true }, { name: 'to', label: t('Đến ngày'), type: 'date', required: true }, { name: 'reason', label: t('Lý do'), type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'SUSPEND' })} />
-      <FormDialog open={dialog === 'resign'} onOpenChange={close} title={t('Xác nhận nghỉ việc')} description={t('Tài khoản sẽ bị khóa sau ngày nghỉ việc.')} fields={resignFields} initial={resignation ? { date: resignation.lastDate, reason: resignation.reason } : undefined} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} submitLabel={t('Xác nhận nghỉ việc')} />
-      <FormDialog open={dialog === 'rehire'} onOpenChange={close} title={t('Tiếp nhận lại')} description={t('Giữ nguyên mã nhân viên cũ.')} fields={[{ name: 'reason', label: t('Lý do'), type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'REHIRE' })} />
+      <FormDialog open={dialog === 'resign'} onOpenChange={close} title={t('Xác nhận nghỉ việc')} description={t('Tài khoản sẽ bị khóa sau ngày nghỉ việc.')} fields={resignFields} initial={resignation ? { date: resignation.lastDate, reason: resignation.reason } : undefined} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} onChange={(v) => setResignOn(v.date as string | undefined)} submitLabel={t('Xác nhận nghỉ việc')}>
+        <ResignationSummary employeeId={employee.id} date={dialog === 'resign' ? (resignOn ?? resignation?.lastDate) : undefined} />
+      </FormDialog>
+      <FormDialog open={dialog === 'rehire'} onOpenChange={close} title={t('Tiếp nhận lại')} description={t('Giữ nguyên mã nhân viên cũ, mở lại tài khoản. Thâm niên và phép tính lại từ ngày vào làm mới.')} initial={{ joinDate: todayText() }} fields={[{ name: 'joinDate', label: t('Ngày vào làm mới'), type: 'date', required: true }, { name: 'reason', label: t('Lý do'), type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'REHIRE' })} />
       <FormDialog open={dialog === 'account'} onOpenChange={close} title={t('Tạo tài khoản')} description={t('Tên đăng nhập: {workEmail}', { workEmail: employee.workEmail })} fields={[{ name: 'roleIds', label: t('Vai trò'), type: 'multi', required: true, options: (roles ?? []).filter((r) => r.code !== 'ADMIN' && r.code !== 'BOARD').map((r) => ({ value: String(r.id), label: r.name })) }]} initial={{ roleIds: (roles ?? []).filter((r) => r.code === 'EMPLOYEE').map((r) => String(r.id)) }} busy={createAccount.isPending} onSubmit={(v) => createAccount.mutate(v)} />
       <FormDialog open={Boolean(temp)} onOpenChange={() => setTemp(null)} title={t('Mật khẩu tạm')} description={t('Chưa cấu hình email nên hãy chuyển mật khẩu này cho nhân viên. Mật khẩu chỉ hiện một lần.')} fields={[]} submitLabel={t('Đã ghi lại')} onSubmit={() => setTemp(null)}>
         <p className="code rounded bg-muted p-2 text-center text-base">{temp}</p>
@@ -182,8 +190,8 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
                 <>
                   {e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('edit')}>{t('Sửa hồ sơ')}</Button> : null}
                   {can('core.assignment', 'update') && e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('transfer')}>{t('Điều chuyển')}</Button> : null}
-                  {e.status === 'ACTIVE' ? <Button variant="outline" size="sm" onClick={() => setDialog('suspend')}>{t('Tạm nghỉ@@nút')}</Button> : null}
-                  {e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('resign')}>{t('Nghỉ việc@@nút')}</Button> : <Button variant="outline" size="sm" onClick={() => setDialog('rehire')}>{t('Tiếp nhận lại')}</Button>}
+                  {e.status === 'ACTIVE' && !e.leaveFrom ? <Button variant="outline" size="sm" onClick={() => setDialog('suspend')}>{t('Tạm nghỉ@@nút')}</Button> : null}
+                  {e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('resign')}>{t('Nghỉ việc@@nút')}</Button> : e.anonymizedAt ? null : <Button variant="outline" size="sm" onClick={() => setDialog('rehire')}>{t('Tiếp nhận lại')}</Button>}
                   {can('core.account', 'create') && !e.account && e.status !== 'RESIGNED' ? <Button size="sm" onClick={() => setDialog('account')}>{t('Tạo tài khoản')}</Button> : null}
                 </>
               ) : mine && can('core.profile_request', 'create') && e.status !== 'RESIGNED' ? (
@@ -193,6 +201,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               ) : null
             }
           />
+          {manage ? <OffboardingNotices employee={e} /> : null}
           {manage && resignation && e.status !== 'RESIGNED' && !e.resignDate ? (
             <div className="tone-info mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3">
               <p>
@@ -225,7 +234,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
               <Panel
                 title={t('Công việc')}
                 actions={
-                  changesAvatar ? (
+                  changesAvatar && !e.anonymizedAt ? (
                     <label className="text-primary cursor-pointer text-xs font-medium hover:underline">
                       {t('Đổi ảnh đại diện')}
                       <input type="file" accept="image/jpeg,image/png" className="sr-only" onChange={(event) => event.target.files?.[0] && avatar.mutate(event.target.files[0])} />
@@ -250,6 +259,7 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
                               { label: t('Loại hình làm việc'), value: e.workType ? WORK_TYPES[e.workType] : null },
                               { label: t('Hình thức làm việc'), value: e.workMode ? WORK_PLACES[e.workMode] : null },
                               { label: t('Ngày nghỉ việc'), value: fmtDate(e.resignDate) },
+                              ...(manage && e.resignDate ? [{ label: t('Phép khi nghỉ việc'), value: <LeaveLeft employeeId={e.id} date={e.resignDate} /> }] : []),
                             ]
                           : []),
                       ]}

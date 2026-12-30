@@ -44,6 +44,7 @@ export function fullYearGrant(joinDate: string, year: number, base: number, seni
 // Vào làm trước ngày 15 tính đủ tháng; năm trước đó tính từ tháng 1.
 export function firstGrantMonth(joinDate: string, year: number) {
   if (Number(joinDate.slice(0, 4)) < year) return 1;
+  if (Number(joinDate.slice(0, 4)) > year) return 13;
   const month = Number(joinDate.slice(5, 7));
   return Number(joinDate.slice(8, 10)) < 15 ? month : month + 1;
 }

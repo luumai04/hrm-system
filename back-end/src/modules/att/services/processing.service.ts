@@ -33,7 +33,7 @@ export function createProcessingService({ core, absence, calendar, notifier }: D
     const absences = await absence.absencesOn(employeeId, date);
     const onsite = await absence.hasOnsite(employeeId, date);
     const partTime = (await core.employee(employeeId))?.workType === 'PART_TIME';
-    const context = { holiday: dayType === 'HOLIDAY', partTime, absences, onsite, deductByMinutes: setting<boolean>('att.deduct_minutes') };
+    const context = { holiday: dayType === 'HOLIDAY', suspended: await core.isSuspended(employeeId, date), partTime, absences, onsite, deductByMinutes: setting<boolean>('att.deduct_minutes') };
     const excuses = await lateEarly.approvedOfDay(employeeId, date);
     const excused = (shiftId: number, kind: 'LATE' | 'EARLY') => excuses.filter((x) => x.shiftId === shiftId && x.kind === kind).reduce((sum, x) => sum + x.minutes, 0);
 
@@ -64,7 +64,8 @@ export function createProcessingService({ core, absence, calendar, notifier }: D
     const { shifts, dayType, dayPunches } = await evaluateDay(employeeId, date, 0);
     const approved = await requests.approvedOtOfDay(employeeId, date);
     const strategy = OT_STRATEGIES[setting<boolean>('att.ot_pre_approval') ? 'PRE_APPROVED' : 'PRESENCE'];
-    const gross = strategy({ punches: dayPunches, shifts, approved, roundStep: setting('att.ot_round'), minMinutes: setting('att.ot_min') });
+    // Ngày lễ công đã tính đủ mà không cần chấm, nên giờ đi làm trong ca cũng là làm thêm (chủ dự án chốt 30/12/2026).
+    const gross = strategy({ punches: dayPunches, shifts: dayType === 'HOLIDAY' ? [] : shifts, approved, roundStep: setting('att.ot_round'), minMinutes: setting('att.ot_min') });
     // OT làm bù: phần bù không quá số phút đi muộn, về sớm còn lại của ngày được bù; phần còn lại mới tính OT.
     const left = new Map<string, number>();
     const actuals = [];

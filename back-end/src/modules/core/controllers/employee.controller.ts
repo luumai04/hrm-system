@@ -7,6 +7,7 @@ import { newEmployeeSchema, profileSchema } from '../models/employee.validation.
 import type { EmployeeStatus, EmployeeType, WorkType } from '../models/schema.ts';
 import type { EmployeeImportService } from '../services/employee-import.service.ts';
 import type { EmployeeService } from '../services/employee.service.ts';
+import type { OffboardingService } from '../services/offboarding.service.ts';
 
 const transferSchema = z.object({
   departmentId: optionalId,
@@ -21,7 +22,9 @@ const statusChangeSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('SUSPEND'), from: dateStr, to: dateStr, reason }),
   z.object({ action: z.literal('RESUME'), reason: reason.optional() }),
   z.object({ action: z.literal('RESIGN'), date: dateStr, reason, headReplacementId: optionalId, managerReplacementId: optionalId }),
-  z.object({ action: z.literal('REHIRE'), reason }),
+  z.object({ action: z.literal('CANCEL_SUSPEND'), reason: reason.optional() }),
+  z.object({ action: z.literal('CANCEL_RESIGN'), reason }),
+  z.object({ action: z.literal('REHIRE'), joinDate: dateStr, reason }),
 ]);
 
 const bulkManagerSchema = z.object({
@@ -42,8 +45,16 @@ function checkImportFile(file: Express.Multer.File | undefined) {
 }
 
 // Hồ sơ nhân viên, điều chuyển, đổi trạng thái; CORE-06 nhập hồ sơ từ Excel.
-export function createEmployeeController({ employees, imports }: { employees: EmployeeService; imports: EmployeeImportService }) {
+export function createEmployeeController({ employees, imports, offboarding }: { employees: EmployeeService; imports: EmployeeImportService; offboarding: OffboardingService }) {
   return controller({
+    async resignationSummary(req, res) {
+      res.json(await offboarding.resignationSummary(idParam(req), parse(dateStr, queryOf(req).date)));
+    },
+    async anonymize(req, res) {
+      await offboarding.anonymize(req.user, idParam(req));
+      res.json({ ok: true });
+    },
+
     async importTemplate(_req, res) {
       sendExcel(res, 'mau-nhap-nhan-vien.xlsx', await imports.template());
     },

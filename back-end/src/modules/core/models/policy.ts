@@ -1,6 +1,6 @@
 import { t } from '../../../shared/i18n/index.ts';
-import { addDays } from '../../../shared/clock.ts';
-import type { ApprovalAction, ApprovalStep, ApprovalType, ApproverKind, ApproverRef, LevelMode, RequestValues, WorkflowLevel } from './schema.ts';
+import { addDays, addMonths, diffDays, eachDay, lastDayOfMonth } from '../../../shared/clock.ts';
+import type { ApprovalAction, ApprovalStep, ApprovalType, ApproverKind, ApproverRef, ContractType, LevelMode, RequestValues, WorkflowLevel } from './schema.ts';
 
 export type ContractStatus = 'UPCOMING' | 'ACTIVE' | 'EXPIRING' | 'EXPIRED' | 'ENDED' | 'TERMINATED';
 
@@ -147,6 +147,42 @@ export function seniority(joinDate: string, endDate: string) {
   const [y2, m2, d2] = endDate.split('-').map(Number);
   const months = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
   return { years: Math.floor(months / 12), months: months % 12 };
+}
+
+// Số tháng nằm trọn trong thời gian tạm nghỉ, tính từ tháng fromMonth đến toMonth của năm.
+export function fullySuspendedMonths(periods: { from: string; to: string }[], year: number, fromMonth: number, toMonth: number) {
+  let count = 0;
+  for (let month = fromMonth; month <= toMonth; month += 1) {
+    const prefix = `${year}-${String(month).padStart(2, '0')}`;
+    const days = eachDay(`${prefix}-01`, `${prefix}-${lastDayOfMonth(year, month)}`);
+    if (days.every((d) => periods.some((p) => p.from <= d && d <= p.to))) count += 1;
+  }
+  return count;
+}
+
+type ContractTerm = Pick<ContractPeriod, 'startDate' | 'endDate'> & { type: ContractType };
+const FIXED_TERM_MONTHS = 36;
+const FIXED_TERM_TIMES = 2;
+
+// Giới hạn hợp đồng theo Bộ luật Lao động 2019: Điều 20 (xác định thời hạn tối đa 36 tháng, tối đa 2 lần), Điều 24, 25 (thử việc).
+// Chỉ cảnh báo: HR ghi lý do thì vẫn lưu được (chủ dự án chốt 30/12/2026). earlier là các hợp đồng trước của cùng lần làm việc.
+export function contractWarnings(contract: ContractTerm, earlier: ContractTerm[], probationDays: number): string[] {
+  const { type, startDate, endDate } = contract;
+  const warnings: string[] = [];
+  if (type === 'FIXED_TERM' && endDate! >= addMonths(startDate, FIXED_TERM_MONTHS)) warnings.push(t('Hợp đồng xác định thời hạn dài quá {n} tháng.', { n: FIXED_TERM_MONTHS }));
+  if (type === 'FIXED_TERM' && earlier.filter((c) => c.type === 'FIXED_TERM').length >= FIXED_TERM_TIMES) {
+    warnings.push(t('Đã ký {n} hợp đồng xác định thời hạn, hợp đồng tiếp theo phải là không xác định thời hạn.', { n: FIXED_TERM_TIMES }));
+  }
+  if (type === 'PROBATION' && diffDays(startDate, endDate!) + 1 > probationDays) warnings.push(t('Thời gian thử việc dài quá {n} ngày.', { n: probationDays }));
+  return warnings;
+}
+
+// Số ngày người lao động phải báo trước khi nghỉ việc (Điều 35 khoản 1): 45 ngày với hợp đồng không xác định thời hạn,
+// 30 ngày với hợp đồng từ 12 tháng, 3 ngày làm việc với hợp đồng ngắn hơn; thử việc không phải báo trước.
+export function resignNoticeDays({ type, startDate, endDate }: ContractTerm) {
+  if (type === 'PROBATION') return 0;
+  if (type === 'INDEFINITE' || !endDate) return 45;
+  return addDays(endDate, 1) >= addMonths(startDate, 12) ? 30 : 3;
 }
 
 // CORE-05 (chủ dự án chốt): nhân viên đề nghị sửa được mọi trường Cá nhân, Liên hệ, Học vấn; trường Công việc vẫn chỉ HR sửa.
