@@ -93,7 +93,7 @@ export function MyMonthPanel({ employeeId }: { employeeId: number }) {
           const figures = [
             { label: partTime ? t('Ca đã làm') : t('Ngày công'), value: row ? fmtNumber(partTime ? row.workedShifts : row.actual) : '–', of: row ? fmtNumber(partTime ? row.standardShifts : row.standard) : null },
             { label: t('Ngày đi muộn, về sớm'), value: days.filter((d) => d.tone === 'warn').length },
-            { label: t('Ngày thiếu chấm công'), value: days.filter((d) => d.tone === 'bad').length },
+            { label: t('Ngày thiếu chấm công, vắng'), value: days.filter((d) => d.tone === 'bad').length },
             { label: t('Giờ làm thêm'), value: fmtNumber(days.reduce((sum, d) => sum + d.otHours, 0), 1) },
           ];
           return (
@@ -120,7 +120,7 @@ export function MyMonthPanel({ employeeId }: { employeeId: number }) {
                       ))}
                     </ul>
                   </div>
-                  <DayColumns days={recent.map(hourColumn)} top={[8, 12, 16, 20].find((item) => item >= peak) ?? 24} />
+                  <DayColumns days={recent.map(hourColumn)} ticks={[0, 1, 2, 3, 4].map((i) => (([8, 12, 16, 20].find((item) => item >= peak) ?? 24) / 4) * i)} />
                 </div>
               ) : null}
             </>

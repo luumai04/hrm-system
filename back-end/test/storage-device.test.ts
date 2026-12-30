@@ -106,7 +106,7 @@ test('Máy chấm công: không chấm trên hệ thống; khóa API do Admin t�
   ]);
   assert.equal(result.accepted, 1);
   assert.deepEqual(result.rejected.map((r) => [r.index, r.error]), [[1, 'Trùng lượt chấm'], [2, 'Mã NV không tồn tại'], [3, 'Sai định dạng thời điểm']]);
-  const punches = await att().punchService.list(await actorOf('hr@test.vn'), { employeeId: f.staff.id, from: '2026-11-18', to: '2026-11-18' });
+  const { rows: punches } = await att().punchService.list(await actorOf('hr@test.vn'), { employeeId: f.staff.id, from: '2026-11-18', to: '2026-11-18', limit: 50, offset: 0 });
   assert.ok(punches.some((p) => p.source === 'DEVICE' && p.device === 'Máy cổng chính'));
 
   await expectCode('UNAUTHENTICATED', () => att().devices.receive('hrm_sai', [{ employeeCode: f.staff.code, time: '2026-11-18 12:00' }]));

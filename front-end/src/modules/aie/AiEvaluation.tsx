@@ -7,7 +7,7 @@ import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, type ApiError } from '@/lib/api';
-import { fmtDateTime } from '@/lib/format';
+import { fmtDateTime, fmtNumber } from '@/lib/format';
 import { useAction, useFetch, useRefreshWhile } from '@/lib/hooks';
 import { EDUCATION_LEVELS, MATCH_LEVELS } from '@/lib/labels';
 import { AiStatus, isBusy } from './AiRanking';
@@ -220,8 +220,8 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
               <div className="flex flex-wrap items-center gap-3">
                 {finished && evaluation ? (
                   <span className="flex items-baseline gap-1.5">
-                    <span className="num text-[28px] leading-none font-semibold">{evaluation.finalScore}</span>
-                    <span className="text-muted-foreground text-xs">/100{adjusted ? t(', AI gốc {aiScore}', { aiScore: evaluation.aiScore }) : ''}</span>
+                    <span className="num text-[28px] leading-none font-semibold">{fmtNumber(evaluation.finalScore, 1)}</span>
+                    <span className="text-muted-foreground text-xs">/100{adjusted ? t(', AI gốc {aiScore}', { aiScore: fmtNumber(evaluation.aiScore, 1) }) : ''}</span>
                   </span>
                 ) : null}
                 <AiStatus status={status} />
@@ -271,7 +271,7 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
                               </span>
                             ),
                           },
-                          { header: t('Điểm'), cell: (r) => r.score, align: 'right' },
+                          { header: t('Điểm'), cell: (r) => fmtNumber(r.score, 1), align: 'right' },
                           {
                             header: t('Lý do và dẫn chứng'),
                             wrap: true,
@@ -309,8 +309,8 @@ export function AiEvaluation({ applicationId, jobId }: { applicationId: number; 
                           { header: 'CV', cell: (h) => t('Bản {cvVersion}', { cvVersion: h.cvVersion }) },
                           { header: t('Bộ tiêu chí'), cell: (h) => (h.criteriaVersion ? t('Bản {criteriaVersion}', { criteriaVersion: h.criteriaVersion }) : <Dash />) },
                           { header: t('Mô hình'), cell: (h) => h.llmModel ?? <Dash />, wrap: true },
-                          { header: t('Điểm AI'), cell: (h) => h.aiScore ?? <Dash />, align: 'right' },
-                          { header: t('Sau điều chỉnh'), cell: (h) => h.finalScore ?? <Dash />, align: 'right' },
+                          { header: t('Điểm AI'), cell: (h) => fmtNumber(h.aiScore, 1) || <Dash />, align: 'right' },
+                          { header: t('Sau điều chỉnh'), cell: (h) => fmtNumber(h.finalScore, 1) || <Dash />, align: 'right' },
                         ]}
                       />
                     </TabsContent>

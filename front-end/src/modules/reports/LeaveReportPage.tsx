@@ -1,7 +1,7 @@
 import { CalendarCheck, CalendarOff, Hourglass, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { t } from '@i18n';
-import { FilterSelect } from '@/components/data/form';
+import { FilterBar, FilterSelect } from '@/components/data/form';
 import { toOptions, WORK_TYPES } from '@/lib/labels';
 import { DataBlock, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { Count } from '@/components/data/bars';
@@ -10,7 +10,6 @@ import { distinctOf, sumOf, type Dimension, type Measure } from '@/components/re
 import { ReportExplorer } from '@/components/report/ReportExplorer';
 import { fmtDate, fmtNumber, todayText } from '@/lib/format';
 import { useFetch, useOptions } from '@/lib/hooks';
-import { FilterBar } from './PeriodSelect';
 
 interface BalanceRow {
   employeeId: number;
@@ -138,7 +137,7 @@ export function LeaveReportPage() {
   );
   return (
     <>
-      <PageHeader title={t('Báo cáo phép và vắng mặt')} note={t('Số ngày nghỉ đã duyệt theo tháng và số dư phép từng người. Làm từ xa, đào tạo, công tác xem ở mục Làm việc ngoài văn phòng.')} />
+      <PageHeader title={t('Báo cáo phép và vắng mặt')} />
       <FilterBar>
         <FilterSelect value={year} onChange={setYear} options={years} placeholder={t('Năm')} className="w-full sm:w-36" />
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} className="w-full sm:w-60" />
@@ -161,13 +160,12 @@ export function LeaveReportPage() {
               facts={data.facts}
               dimensions={dimensions}
               measures={MEASURES}
-              defaults={{ mode: 'chart', rows: 'month', cols: 'type', measure: 'days', agg: 'sum', kind: 'bar' }}
+              defaults={{ rows: 'month', cols: 'type', measure: 'days', agg: 'sum', kind: 'bar' }}
               colorOf={(dimension, value) => (dimension === 'type' ? (SLOTS[value] ? `var(--series-${SLOTS[value]})` : 'var(--series-other)') : null)}
               table={<BalanceTable rows={data.balances} />}
             />
             <section className="space-y-2" aria-labelledby="away-title">
               <h2 id="away-title" className="font-semibold">{t('Làm việc ngoài văn phòng')}</h2>
-              <p className="text-muted-foreground text-sm">{t('Ngày làm từ xa, đào tạo, hội nghị và công tác đã duyệt; công tác tính theo ngày làm việc của từng người.')}</p>
               <ReportExplorer
                 id="ngoai-van-phong"
                 title={t('Làm việc ngoài văn phòng')}

@@ -38,6 +38,13 @@ test('Chức danh: chưa dùng thì xóa được; đã có nhân viên thì ch�
   await expectCode('IN_USE', () => core().org.removePosition(SYSTEM_HR, f.position.id));
 });
 
+test('Chức danh: số nhân viên đếm đúng theo từng chức danh', async () => {
+  const empty = (await core().org.createPosition(SYSTEM_HR, { name: 'Chức danh chưa có người', description: null }))!;
+  const rows = await core().org.listPositions();
+  assert.equal(rows.find((p) => p.id === f.position.id)!.employeeCount, 3);
+  assert.equal(rows.find((p) => p.id === empty.id)!.employeeCount, 0);
+});
+
 const att = () => c.modules.att.services;
 const shiftInput = (code: string) => ({ code, name: `Ca ${code}`, startTime: '18:00', endTime: '21:00', breakStart: null, breakEnd: null, workValue: 0.5, flexMinutes: 5, earlyWindow: 30, lateWindow: 30, color: null });
 

@@ -74,7 +74,7 @@ export function Evaluations({ id }: { id: number }) {
           <>
             {data.blind ? <p className="tone-info mb-2 rounded-md px-3 py-2 text-sm">{t('Bạn còn phiếu đánh giá phỏng vấn chưa nộp ở hồ sơ này. Điểm AI, điểm phỏng vấn và phiếu của người khác hiện sau khi bạn nộp phiếu.')}</p> : null}
             <p className="mb-2">
-              {t('Điểm phỏng vấn:')} <b className="num">{data.interviewScore ?? '–'}</b>
+              {t('Điểm phỏng vấn:')} <b className="num">{fmtNumber(data.interviewScore, 1) || '–'}</b>
               {data.requiredWarning ? <span className="ml-2"><StatusBadge tone="bad" label={t('Chưa đạt tiêu chí bắt buộc')} /></span> : null}
             </p>
             <DataTable
@@ -84,7 +84,7 @@ export function Evaluations({ id }: { id: number }) {
               columns={[
                 { header: t('Vòng'), cell: (c) => c.round, width: '60px' },
                 { header: t('Người phỏng vấn'), cell: (c) => c.interviewerName, primary: true },
-                { header: t('Điểm'), cell: (c) => c.scorecard.score, align: 'right' },
+                { header: t('Điểm'), cell: (c) => fmtNumber(c.scorecard.score, 1) || '–', align: 'right' },
                 {
                   header: t('Đã đánh giá'),
                   cell: (c) => (
@@ -95,7 +95,7 @@ export function Evaluations({ id }: { id: number }) {
                   ),
                 },
                 { header: t('Đề xuất'), cell: (c) => RECOMMENDATIONS[c.scorecard.recommendation] },
-                { header: t('Nhận xét'), cell: (c) => c.scorecard.comment },
+                { header: t('Nhận xét'), cell: (c) => c.scorecard.comment, wrap: true },
               ]}
               onRowClick={setViewing}
               actions={(c) => (

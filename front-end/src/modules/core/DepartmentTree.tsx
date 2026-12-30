@@ -42,6 +42,8 @@ export function DepartmentTree({ tree, value, onChange }: { tree: DepartmentNode
     if (!value) return;
     setExpanded((set) => new Set([...set, ...pathTo(tree, Number(value)).map((n) => n.id)]));
   }, [value, tree]);
+  // Mở sẵn tầng đầu: công ty thường chỉ có một gốc, thu gọn thì cột lọc gần như trống.
+  useEffect(() => setExpanded((set) => new Set([...set, ...tree.map((n) => n.id)])), [tree]);
   const toggle = (id: number) =>
     setExpanded((set) => {
       const next = new Set(set);

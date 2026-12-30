@@ -1,11 +1,10 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '@i18n';
+import { EventCalendar, MonthNav } from '@/components/data/calendar';
 import { FilterSelect } from '@/components/data/form';
-import { DataBlock, EmptyBlock, PageHeader, Panel } from '@/components/data/page';
-import { Button } from '@/components/ui/button';
+import { DataBlock, PageHeader, Panel } from '@/components/data/page';
 import { useAuth } from '@/lib/auth';
-import { daysBetween, fmtDay, fmtMonth, isWeekend, monthRange, shiftDate, shiftMonth, todayText, weekdayOf } from '@/lib/format';
+import { daysBetween, fmtDay, monthRange, todayText } from '@/lib/format';
 import { useFetch, useOptions } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 
@@ -16,10 +15,8 @@ interface AbsenceData {
 }
 type Item = AbsenceData['items'][number] & { name: string };
 
-const WEEK_HEADERS = [t('T2'), t('T3'), t('T4'), t('T5'), t('T6'), t('T7'), t('CN')];
 const MAX_DAYS = 62;
 
-const daysOf = (from: string, to: string) => Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => shiftDate(from, i));
 function byDay(data: AbsenceData) {
   const names = new Map(data.employees.map((e) => [e.id, e.fullName]));
   const groups = new Map<string, Item[]>();
@@ -49,44 +46,16 @@ function Legend() {
   );
 }
 
-function MonthGrid({ from, to, data }: { from: string; to: string; data: AbsenceData }) {
+function AbsenceCalendar({ month, data }: { month: string; data: AbsenceData }) {
   const groups = byDay(data);
-  const days = daysOf(from, to);
-  const offset = (new Date(`${from}T00:00:00`).getDay() + 6) % 7;
   return (
-    <>
-      <div className="hidden grid-cols-7 gap-px sm:grid">
-        {WEEK_HEADERS.map((d) => (
-          <div key={d} className="text-muted-foreground pb-1 text-center text-xs">{d}</div>
-        ))}
-        {Array.from({ length: offset }, (_, i) => <div key={`blank-${i}`} />)}
-        {days.map((date) => {
-          const items = groups.get(date) ?? [];
-          return (
-            <div key={date} className={cn('min-h-24 space-y-1 rounded border p-1.5', isWeekend(date) && 'bg-muted/50', date === todayText() && 'border-primary')}>
-              <div className="num flex justify-between text-xs font-medium">
-                {Number(date.slice(8, 10))}
-                {items.length ? <span className="text-muted-foreground">{t('{n} vắng', { n: items.length })}</span> : null}
-              </div>
-              {items.slice(0, 4).map((i) => <Chip key={`${i.employeeId}-${i.label}`} item={i} compact />)}
-              {items.length > 4 ? <span className="text-muted-foreground block text-xs">{t('và {n} người khác', { n: items.length - 4 })}</span> : null}
-            </div>
-          );
-        })}
-      </div>
-      {/* Điện thoại: danh sách theo ngày, chỉ những ngày có người vắng. */}
-      <ul className="divide-rule divide-y sm:hidden">
-        {days
-          .filter((date) => groups.has(date))
-          .map((date) => (
-            <li key={date} className="space-y-1.5 py-2">
-              <p className="num font-medium">{weekdayOf(date)} {fmtDay(date)}</p>
-              {groups.get(date)!.map((i) => <Chip key={`${i.employeeId}-${i.label}`} item={i} />)}
-            </li>
-          ))}
-      </ul>
-      {!data.items.length ? <EmptyBlock>{t('Không ai vắng trong tháng này.')}</EmptyBlock> : null}
-    </>
+    <EventCalendar
+      month={month}
+      itemsOf={(date) => groups.get(date) ?? []}
+      render={(item, compact) => <Chip key={`${item.employeeId}-${item.label}`} item={item} compact={compact} />}
+      moreLabel={(n) => t('và {n} người khác', { n })}
+      empty={t('Không ai vắng trong tháng này.')}
+    />
   );
 }
 
@@ -105,16 +74,14 @@ export function AbsenceCalendarPage() {
         actions={
           <>
             {companyWide ? <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} /> : null}
-            <Button variant="outline" size="icon" aria-label={t('Tháng trước')} onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
-            <span className="num w-28 text-center font-medium">{fmtMonth(month)}</span>
-            <Button variant="outline" size="icon" aria-label={t('Tháng sau')} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
+            <MonthNav month={month} onChange={setMonth} />
           </>
         }
       />
       <Panel>
         <div className="space-y-3">
           <Legend />
-          <DataBlock query={query} rows={6}>{(data) => <MonthGrid from={range.from} to={range.to} data={data} />}</DataBlock>
+          <DataBlock query={query} rows={6}>{(data) => <AbsenceCalendar month={month} data={data} />}</DataBlock>
         </div>
       </Panel>
     </>

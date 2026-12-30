@@ -31,7 +31,7 @@ const manager = () => actorOf('manager@test.vn');
 const webPunch = async (position = OFFICE) => att().punchService.webPunch(await staff(), '10.0.0.5', position);
 const shifts = async (date: string) => (await att().scheduleService.effectiveShifts(f.staff.id, date)).map((s) => s.code);
 const dayResults = async (date: string) => (await att().timesheet.dayDetail(await hr(), f.staff.id, date)).shifts;
-const punchedOn = async (date: string) => att().punchService.list(await hr(), { employeeId: f.staff.id, from: date, to: date });
+const punchedOn = async (date: string) => (await att().punchService.list(await hr(), { employeeId: f.staff.id, from: date, to: date, limit: 50, offset: 0 })).rows;
 
 async function punchAt(date: string, times: string[]) {
   for (const time of times) {

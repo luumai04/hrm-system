@@ -58,7 +58,8 @@ function Delta({ value, before, better, unit }: { value: number | null; before: 
 // Tám chỉ số trong một khung, ngăn bằng kẻ mảnh; hàng dưới gồm OT bình quân và ba số tình trạng hiện tại.
 function Indicators({ data }: { data: BoardData }) {
   const { company: c } = data;
-  const b = c.before;
+  // Kỳ trước không có công nào nghĩa là chưa có dữ liệu chấm công, so với 0 sẽ ra mức tăng giả.
+  const b = c.before.workRate ? c.before : { ...c.before, workRate: null, absenceRate: null, otPerPerson: null };
   const items: { label: string; value: string | number; note: ReactNode }[] = [
     { label: t('Tổng nhân sự'), value: c.headcount, note: <Delta value={c.headcount} before={b.headcount} better="none" unit="" /> },
     { label: t('Tỷ lệ nghỉ việc'), value: pct(c.turnoverRate), note: <Delta value={c.turnoverRate} before={b.turnoverRate} better="down" unit="%" /> },
@@ -215,7 +216,8 @@ function BoardDetails({ data }: { data: BoardData }) {
             ? data.through
               ? t('Kỳ đang chạy: công và làm thêm giờ tính từ đầu kỳ đến hết {through}, so với cùng số ngày đầu kỳ trước ({from} – {to}).', { through: fmtDate(data.through), from: fmtDate(data.previous.from), to: fmtDate(data.previous.to) })
               : t('Kỳ vừa bắt đầu, chưa có số công. Công và làm thêm giờ sẽ có từ ngày mai.')
-            : t('So với kỳ trước ({from} – {to}).', { from: fmtDate(data.previous.from), to: fmtDate(data.previous.to) })}{t('Vắng gồm vắng không phép, nghỉ không lương và nghỉ phép có lương; loại đơn tính là đi làm (làm việc từ xa, đào tạo, hội nghị) không tính là vắng. Vị trí đang mở, hợp đồng và đơn quá hạn là tình trạng hiện tại nên không có số kỳ trước.')}
+            : t('So với kỳ trước ({from} – {to}).', { from: fmtDate(data.previous.from), to: fmtDate(data.previous.to) })}{' '}
+          {t('Vắng gồm vắng không phép, nghỉ không lương và nghỉ phép có lương; loại đơn tính là đi làm (làm việc từ xa, đào tạo, hội nghị) không tính là vắng. Vị trí đang mở, hợp đồng và đơn quá hạn là tình trạng hiện tại nên không có số kỳ trước.')}
         </span>
       </p>
     </div>

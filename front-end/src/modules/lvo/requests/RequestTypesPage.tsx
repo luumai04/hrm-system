@@ -2,7 +2,7 @@ import { Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { t } from '@i18n';
-import { FilterSelect, FormDialog, type FormValues, type Option } from '@/components/data/form';
+import { FilterBar, FilterSelect, FormDialog, type FormValues, type Option } from '@/components/data/form';
 import { DataBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +21,7 @@ const STATUSES: Option[] = [
 ];
 
 export function TypeTag({ row }: { row: Pick<TypeRow, 'isSystem' | 'base'> }) {
-  return <Badge variant={row.isSystem ? 'default' : 'outline'}>{tagOf(row as TypeRow)}</Badge>;
+  return <Badge variant={row.isSystem ? 'secondary' : 'outline'}>{tagOf(row as TypeRow)}</Badge>;
 }
 
 // Danh sách loại đơn cho HR (chủ dự án chốt 22/12/2026): loại gốc và loại theo đơn gốc chung một bảng, bấm dòng để mở chi tiết.
@@ -55,15 +55,15 @@ export function RequestTypesPage() {
         }
       />
       <Panel>
-        <div className="mb-3 flex flex-wrap gap-2">
-          <div className="relative min-w-48 flex-1">
+      <FilterBar>
+          <div className="relative max-sm:col-span-2 sm:min-w-48 sm:flex-1">
             <Search className="text-muted-foreground absolute top-2 left-2.5 size-4" />
             <Input className="h-8 pl-8" placeholder={t('Tìm theo mã, tên loại đơn')} aria-label={t('Tìm loại đơn')} value={filters.q} onChange={(e) => set({ q: e.target.value })} />
           </div>
           <FilterSelect value={filters.group} onChange={(group) => set({ group, base: '' })} options={GROUPS.map((g) => ({ value: g.label, label: g.label }))} placeholder={t('Mọi nhóm')} className="w-full sm:w-44" />
           <FilterSelect value={filters.base} onChange={(base) => set({ base })} options={bases} placeholder={t('Mọi đơn gốc')} className="w-full sm:w-48" />
           <FilterSelect value={filters.status} onChange={(status) => set({ status })} options={STATUSES} placeholder={t('Mọi trạng thái')} className="w-full sm:w-40" />
-        </div>
+        </FilterBar>
         <DataBlock query={query}>
           {(rows) => (
             <DataTable

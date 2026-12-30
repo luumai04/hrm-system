@@ -266,6 +266,7 @@ test('Admin xem nhật ký trợ lý không kèm tham số và nội dung; hết
   const log = await agt().log.list({ from: '2026-11-01', to: '2026-11-30', limit: 200, offset: 0 });
   assert.ok(log.rows.length > 0);
   assert.ok(log.rows.every((r) => !('input' in r)));
+  assert.ok(log.rows.every((r) => !r.functionKey || (r.functionName && !r.functionName.includes('.'))));
   assert.ok(log.rows.some((r) => r.status === 'DENIED' && r.employeeName === f.staff.fullName));
   assert.ok(log.usage.answers > 0 && log.usage.inputTokens > 0);
   assert.equal((await staff()).perms['agt.log'], undefined);

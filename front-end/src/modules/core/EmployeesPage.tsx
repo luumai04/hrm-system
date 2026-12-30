@@ -1,10 +1,10 @@
-import { FileSpreadsheet, LayoutGrid, List, Network, Plus, Search } from 'lucide-react';
+import { LayoutGrid, List, Network, Plus, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
-import { FilterSelect, FormDialog, type Field, type FormValues } from '@/components/data/form';
+import { FilterBar, FilterSelect, FormDialog, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, EmptyBlock, PageHeader, Panel, PersonAvatar, StatusBadge, ViewSwitch } from '@/components/data/page';
-import { DataTable, Pager, type Column } from '@/components/data/table';
+import { DataTable, Pager, RowActions, type Column } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
@@ -222,8 +222,16 @@ export function EmployeesPage() {
           <Dash />
         ),
     },
-    { header: t('Loại'), cell: (r) => (r.employeeType ? <StatusBadge label={EMPLOYEE_TYPES[r.employeeType]} tone={r.employeeType === 'OFFICIAL' ? 'good' : 'warn'} /> : <Dash />), hideOnMobile: true },
-    { header: t('Trạng thái'), cell: (r) => <EmployeeStatus status={r.status} joinDate={r.joinDate} /> },
+    {
+      // Loại nhân viên đi cùng trạng thái để bảng vừa màn 1440px.
+      header: t('Trạng thái'),
+      cell: (r) => (
+        <span className="flex flex-wrap items-center gap-x-2 sm:flex-col sm:items-start sm:gap-0.5">
+          <EmployeeStatus status={r.status} joinDate={r.joinDate} />
+          {r.employeeType ? <span className="text-muted-foreground text-xs">{EMPLOYEE_TYPES[r.employeeType]}</span> : null}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -235,38 +243,37 @@ export function EmployeesPage() {
           can('core.employee', 'create') ? (
             <>
               <Button variant="outline" onClick={() => navigate('/nhan-vien/can-hoan-tat')}>{t('Hồ sơ cần hoàn tất')}{incomplete.data?.length ? ` (${incomplete.data.length})` : ''}</Button>
-              <Button variant="outline" onClick={() => setBulk(true)}>{t('Gán quản lý hàng loạt')}</Button>
-              <Button variant="outline" onClick={() => setImporting(true)}><FileSpreadsheet />{t('Nhập từ Excel')}</Button>
               <Button onClick={() => setCreating(true)}><Plus />{t('Thêm nhân viên')}</Button>
+              <RowActions header label={t('Thao tác khác với danh sách nhân viên')} items={[{ label: t('Nhập từ Excel'), onSelect: () => setImporting(true) }, { label: t('Gán quản lý hàng loạt'), onSelect: () => setBulk(true) }]} />
             </>
           ) : null
         }
       />
       {can('core.profile_request', 'approve') ? <PendingProfileRequests onOpen={(id) => navigate(`/nhan-vien/${id}`)} /> : null}
-      <div className="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6">
-        <aside className="hidden lg:block">
+      <div className="xl:grid xl:grid-cols-[240px_minmax(0,1fr)] xl:gap-6">
+        <aside className="hidden xl:block">
           <Panel>
             <DataBlock query={tree} rows={6}>{(nodes) => <DepartmentTree tree={nodes} value={departmentId} onChange={(id) => set({ departmentId: id })} />}</DataBlock>
           </Panel>
         </aside>
         <div className="min-w-0">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+      <FilterBar>
             {view !== 'chart' ? (
               <>
-                <div className="relative w-full sm:w-64">
+                <div className="relative max-sm:col-span-2 sm:w-64">
                   <Search className="text-muted-foreground absolute top-2 left-2.5 size-4" />
                   <Input className="h-8 pl-8" placeholder={t('Tìm theo mã, họ tên, email')} aria-label={t('Tìm nhân viên')} value={get('q')} onChange={(e) => set({ q: e.target.value })} />
                 </div>
-                <FilterSelect value={departmentId} onChange={(id) => set({ departmentId: id })} options={departments} placeholder={t('Tất cả phòng ban')} className="lg:hidden" />
+                <FilterSelect value={departmentId} onChange={(id) => set({ departmentId: id })} options={departments} placeholder={t('Tất cả phòng ban')} className="xl:hidden" />
                 <FilterSelect value={get('status')} onChange={(status) => set({ status })} options={STATUS_OPTIONS} placeholder={t('Tất cả trạng thái')} />
                 <FilterSelect value={get('employeeType')} onChange={(employeeType) => set({ employeeType })} options={toOptions(EMPLOYEE_TYPES)} placeholder={t('Loại nhân viên')} />
                 <FilterSelect value={get('workType')} onChange={(workType) => set({ workType })} options={toOptions(WORK_TYPES)} placeholder={t('Hình thức')} />
               </>
             ) : null}
-            <div className="ml-auto">
+            <div className="flex justify-end max-sm:col-span-2 sm:ml-auto">
               <ViewSwitch value={view} onChange={(value) => set({ view: value })} options={VIEWS} />
             </div>
-          </div>
+          </FilterBar>
           {view === 'chart' ? (
             <DataBlock query={tree} rows={6}>{(nodes) => <OrgChart tree={nodes} value={departmentId} onChange={(id) => set({ departmentId: id })} people={query.data?.rows} onShowList={() => set({ view: 'list' })} />}</DataBlock>
           ) : (

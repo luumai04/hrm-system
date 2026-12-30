@@ -9,7 +9,7 @@ import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDate } from '@/lib/format';
+import { fmtDate, fmtNumber } from '@/lib/format';
 import { useAction, useFetch, useRefreshWhile } from '@/lib/hooks';
 import { MATCH_LEVELS, stageLabel } from '@/lib/labels';
 
@@ -90,7 +90,7 @@ export function TalentPool({ jobId }: { jobId: number }) {
                 {
                   header: t('Điểm sơ bộ'),
                   align: 'right',
-                  cell: (m) => (m.score !== null ? <b className="num">{m.score}</b> : m.error ? <StatusBadge tone="bad" label={t('Chưa chấm được')} /> : <StatusBadge tone="info" label={t('Đang chấm')} />),
+                  cell: (m) => (m.score !== null ? <b className="num">{fmtNumber(m.score, 1)}</b> : m.error ? <StatusBadge tone="bad" label={t('Chưa chấm được')} /> : <StatusBadge tone="info" label={t('Đang chấm')} />),
                 },
                 {
                   header: t('Tiêu chí'),

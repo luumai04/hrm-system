@@ -1,13 +1,14 @@
-import { CalendarDays, ChevronLeft, ChevronRight, FileText, List, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, FileText, List, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
+import { EventCalendar, MonthNav } from '@/components/data/calendar';
 import { FilterSelect } from '@/components/data/form';
 import { DataBlock, EmptyBlock, PageHeader, Panel, PersonAvatar, StatusBadge, ViewSwitch } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/lib/auth';
-import { fmtDateTime, fmtMonth, fmtNumber, fold, monthRange, shiftDate, shiftMonth, todayText, weekStart } from '@/lib/format';
+import { fmtDateTime, fmtNumber, fold, monthRange, todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { REQUEST_STATUSES, STATUS, toOptions, type StatusCode } from '@/lib/labels';
 import { cn } from '@/lib/utils';
@@ -79,46 +80,22 @@ function ItemCard({ item, inbox, selected, mine, onPick }: { item: RequestItem; 
 }
 
 function RequestCalendar({ items, onOpen }: { items: RequestItem[]; onOpen: (item: RequestItem) => void }) {
-  const [month, setMonth] = useState(`${todayText().slice(0, 7)}-01`);
-  const { from, to } = monthRange(month);
-  const start = weekStart(from);
-  const weeks = Math.ceil((Math.round((Date.parse(`${to}T00:00:00`) - Date.parse(`${start}T00:00:00`)) / 86_400_000) + 1) / 7);
-  const days = Array.from({ length: weeks * 7 }, (_, i) => shiftDate(start, i));
+  const [month, setMonth] = useState(monthRange(todayText()).from);
   return (
-    <Panel
-      title={fmtMonth(month)}
-      actions={
-        <span className="flex items-center gap-1">
-          <Button variant="outline" size="icon" className="size-8" aria-label={t('Tháng trước')} onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
-          <Button variant="outline" size="sm" onClick={() => setMonth(`${todayText().slice(0, 7)}-01`)}>{t('Tháng này')}</Button>
-          <Button variant="outline" size="icon" className="size-8" aria-label={t('Tháng sau')} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
-        </span>
-      }
-    >
-      <div className="overflow-x-auto">
-        <div className="grid min-w-[700px] grid-cols-7 gap-px overflow-hidden rounded-lg border bg-[var(--border)]">
-          {[t('Thứ 2'), t('Thứ 3'), t('Thứ 4'), t('Thứ 5'), t('Thứ 6'), t('Thứ 7'), t('CN')].map((d) => (
-            <div key={d} className="bg-muted py-1.5 text-center text-xs font-semibold">{d}</div>
-          ))}
-          {days.map((date) => {
-            const list = items.filter((i) => i.dates.includes(date));
-            return (
-              <div key={date} className={cn('bg-card min-h-24 p-1.5', (date < from || date > to) && 'bg-muted/50 text-muted-foreground')}>
-                <div className={cn('num mb-1 text-xs font-medium', date === todayText() && 'bg-primary inline-flex size-5 items-center justify-center rounded-full text-white')}>{Number(date.slice(8, 10))}</div>
-                <ul className="space-y-0.5">
-                  {list.slice(0, 3).map((i) => (
-                    <li key={keyOf(i)}>
-                      <button type="button" onClick={() => onOpen(i)} title={`${i.employeeName}: ${i.title}`} className={cn('w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium', `tone-${STATUS[i.status as StatusCode]?.tone ?? 'none'}`)}>
-                        {i.employeeName.split(' ').at(-1)}: {i.title}
-                      </button>
-                    </li>
-                  ))}
-                  {list.length > 3 ? <li className="text-muted-foreground px-1 text-[11px]">{t('+{n} đơn khác', { n: list.length - 3 })}</li> : null}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
+    <Panel>
+      <div className="space-y-3">
+        <MonthNav month={month} onChange={setMonth} />
+        <EventCalendar
+          month={month}
+          itemsOf={(date) => items.filter((i) => i.dates.includes(date))}
+          render={(i, compact) => (
+            <button key={keyOf(i)} type="button" onClick={() => onOpen(i)} title={`${i.employeeName}: ${i.title}`} className={cn('block w-full truncate rounded px-1.5 py-0.5 text-left text-xs max-md:min-h-11 max-md:px-3 max-md:text-sm', `tone-${STATUS[i.status as StatusCode]?.tone ?? 'none'}`)}>
+              <span className="font-medium">{compact ? i.employeeName.split(' ').at(-1) : i.employeeName}</span> · {i.title}
+            </button>
+          )}
+          moreLabel={(n) => t('+{n} đơn khác', { n })}
+          empty={t('Không có đơn nào trong tháng này.')}
+        />
       </div>
     </Panel>
   );
@@ -140,7 +117,8 @@ export function RequestsCenterPage() {
   const seesOthers = ['lvo.leave', 'att.adjustment', 'att.ot', 'lvo.onsite', 'core.resignation'].some((fn) => me?.perms[fn]?.scope && me.perms[fn].scope !== 'SELF');
   const todoCount = inbox.data?.filter(isRequestItem).length ?? 0;
   const tabs = [
-    { value: 'can-duyet', label: t('Cần duyệt'), count: todoCount },
+    // Nhân viên không duyệt đơn của ai thì không có tab này; người được chỉ định trong quy trình thấy khi có đơn chờ.
+    ...(seesOthers || todoCount ? [{ value: 'can-duyet', label: t('Cần duyệt'), count: todoCount }] : []),
     { value: 'cua-toi', label: t('Của tôi@@lọc'), count: 0 },
     ...(seesOthers ? [{ value: 'tat-ca', label: t('Tất cả'), count: 0 }] : []),
   ];
@@ -212,21 +190,23 @@ export function RequestsCenterPage() {
               <section className={cn('bg-card flex flex-col overflow-hidden rounded-xl border shadow-xs lg:sticky lg:top-0 lg:max-h-[calc(100dvh-11rem)]', selected && 'hidden lg:flex')} aria-label={t('Danh sách đơn')}>
                 <div className="space-y-2 border-b p-3">
                   {me?.employeeId && can('lvo.balance') ? <QuotaLine /> : null}
-                  <div className="bg-muted flex rounded-lg p-1" role="tablist" aria-label={t('Lọc theo vai trò')}>
-                    {tabs.map((item) => (
-                      <button
-                        key={item.value}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === item.value}
-                        onClick={() => setParam({ xem: item.value })}
-                        className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors duration-150', tab === item.value ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
-                      >
-                        {item.label}
-                        {item.count ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-[11px] text-white">{item.count}</span> : null}
-                      </button>
-                    ))}
-                  </div>
+                  {tabs.length > 1 ? (
+                    <div className="bg-muted flex rounded-lg p-1" role="tablist" aria-label={t('Lọc theo vai trò')}>
+                      {tabs.map((item) => (
+                        <button
+                          key={item.value}
+                          type="button"
+                          role="tab"
+                          aria-selected={tab === item.value}
+                          onClick={() => setParam({ xem: item.value })}
+                          className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors duration-150', tab === item.value ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+                        >
+                          {item.label}
+                          {item.count ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-[11px] text-white">{item.count}</span> : null}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                   <div className="relative">
                     <Search aria-hidden className="text-muted-foreground absolute top-2 left-2.5 size-4" />
                     <Input className="h-8 pl-8" placeholder={t('Tìm theo mã, loại đơn, người gửi')} aria-label={t('Tìm đơn')} value={q} onChange={(e) => setQ(e.target.value)} />

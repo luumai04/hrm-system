@@ -3,6 +3,7 @@ import { t } from '@i18n';
 import { fmtNumber } from '@/lib/format';
 import { nameOf } from './PivotTable';
 import type { Agg, Dimension, Measure, PivotResult } from './pivot';
+import { axisTicks } from './scale';
 
 export type ChartKind = 'bar' | 'line';
 
@@ -27,13 +28,6 @@ interface Series {
 const MAX_SERIES = 8;
 const MAX_BARS = 20;
 const OTHER_COLOR = 'var(--series-other)';
-
-function niceMax(max: number) {
-  if (max <= 0) return 4;
-  const magnitude = 10 ** Math.floor(Math.log10(max));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s * 4 >= max)!;
-  return step * 4;
-}
 
 // Đo chiều rộng khi phần tử xuất hiện; dùng callback ref vì khung vẽ chỉ có khi trục là thời gian.
 function useWidth() {
@@ -118,7 +112,9 @@ export function PivotChart<F>({ result, rowDim, colDim, measure, agg, kind, colo
   const totals = categories.map((c) => result.value([c], null));
   const stacked = series.length > 1 && additive && kind === 'bar';
   const peak = Math.max(0, ...matrix.map((row, i) => (stacked ? (totals[i] ?? 0) : Math.max(0, ...row.map((v) => v ?? 0)))));
-  const top = niceMax(peak);
+  // Thanh ngang có số ở cuối, không có trục, nên thanh dài nhất chiếm hết chiều rộng.
+  const ticks = axisTicks(peak, digits === 0 && agg === 'sum');
+  const top = rowDim.time ? ticks.at(-1)! : peak || 1;
   const unit = measure.unit;
 
   if (!categories.length) return <p className="text-muted-foreground py-8 text-center text-sm">{t('Không có dữ liệu để vẽ.')}</p>;
@@ -176,7 +172,6 @@ export function PivotChart<F>({ result, rowDim, colDim, measure, agg, kind, colo
   const plotH = height - margin.top - margin.bottom;
   const band = categories.length ? plotW / categories.length : 0;
   const y = (v: number) => margin.top + plotH - (v / top) * plotH;
-  const ticks = [0, 1, 2, 3, 4].map((i) => (top / 4) * i);
   const every = Math.max(1, Math.ceil((categories.length * 44) / Math.max(plotW, 1)));
   const barW = Math.min(stacked || series.length === 1 ? band * 0.6 : (band * 0.8) / series.length, 48);
   const xOf = (i: number) => margin.left + band * i + band / 2;
@@ -268,7 +263,7 @@ export function PivotChart<F>({ result, rowDim, colDim, measure, agg, kind, colo
       </div>
       <figcaption className="text-muted-foreground text-xs">
         {measure.label}
-        {unit ? ` (${unit})` : ''} {t('theo {label}. Rê chuột hoặc dùng phím Tab để xem từng số.', { label: rowDim.label.toLowerCase() })}
+        {unit ? ` (${unit})` : ''} {t('theo {label}', { label: rowDim.label.toLowerCase() })}
       </figcaption>
     </figure>
   );

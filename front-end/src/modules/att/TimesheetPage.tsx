@@ -1,8 +1,8 @@
-import { CalendarCheck, CalendarDays, Clock, Hash, Table2, Timer, UserCheck, UserX } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Clock, Download, Hash, Table2, Timer, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
-import { ConfirmDialog, FilterSelect, FormDialog, ReasonDialog, type FormValues } from '@/components/data/form';
+import { ConfirmDialog, FilterBar, FilterSelect, FormDialog, ReasonDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, KpiStrip, PageHeader, Panel, StatusBadge, ViewSwitch } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -215,11 +215,6 @@ export function TimesheetPage() {
         note={period ? <span className="flex items-center gap-2">{t('{startDate} đến {endDate}', { startDate: fmtDate(period.startDate), endDate: fmtDate(period.endDate) })} <StatusBadge code={period.status} /></span> : undefined}
         actions={
           <>
-            {can('att.export') ? (
-              <Button variant="outline" asChild>
-                <a href={`/api${withQuery('/att/timesheet/export', { ...range, departmentId, workType, q })}`}>{t('Xuất Excel')}</a>
-              </Button>
-            ) : null}
             {can('att.closing', 'update') && period?.status === 'OPEN' && (period.confirmOpenedAt || period.endDate < todayText()) ? (
               <Button variant="outline" onClick={() => setReviewing(true)}>{period.confirmOpenedAt ? t('Theo dõi xác nhận') : t('Mở xác nhận bảng công')}</Button>
             ) : null}
@@ -228,13 +223,21 @@ export function TimesheetPage() {
           </>
         }
       />
-      <div className="mb-3 flex flex-wrap gap-2">
+      <FilterBar>
         <FilterSelect value={periodId} onChange={setPeriodId} options={options} placeholder={t('Kỳ hiện tại')} className="w-60" />
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} />
         <FilterSelect value={workType} onChange={setWorkType} options={toOptions(WORK_TYPES)} placeholder={t('Mọi loại hình')} />
         <Input className="h-8 w-full sm:w-60" placeholder={t('Tìm theo tên, mã')} aria-label={t('Tìm nhân viên')} value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="sm:ml-auto"><ViewSwitch value={view} onChange={(value) => setView(value as View)} options={VIEWS} /></div>
-      </div>
+        <div className="flex flex-wrap items-center gap-2 max-sm:col-span-2 max-sm:justify-between sm:ml-auto">
+          {/* Xuất đúng phần đang lọc nên đứng cùng bộ lọc. */}
+          {can('att.export') ? (
+            <Button variant="outline" asChild>
+              <a href={`/api${withQuery('/att/timesheet/export', { ...range, departmentId, workType, q })}`}><Download />{t('Xuất Excel')}</a>
+            </Button>
+          ) : null}
+          <ViewSwitch value={view} onChange={(value) => setView(value as View)} options={VIEWS} />
+        </div>
+      </FilterBar>
       <div className="space-y-4">
         <KpiStrip
           items={[
@@ -266,7 +269,7 @@ export function TimesheetPage() {
         onConfirm={() => close.mutate()}
         description={
           preview.data ? (
-            <ul className="list-inside list-disc space-y-1">
+            <ul className="list-outside list-disc space-y-1 pl-5 text-left">
               <li>{t('{shiftChanges} yêu cầu đang chờ duyệt sẽ chuyển sang Hết hạn.', { shiftChanges: preview.data.pending.shiftChanges + preview.data.pending.adjustments + preview.data.pending.ot + preview.data.pending.leaveOnsite })}</li>
               <li>{t('{missingShifts} ca còn thiếu chấm công hoặc vắng mặt.', { missingShifts: preview.data.missingShifts })}</li>
               {preview.data.confirmation.opened ? (
@@ -277,7 +280,7 @@ export function TimesheetPage() {
               ) : (
                 <li>{t('Chưa mở xác nhận bảng công cho kỳ này.')}</li>
               )}
-              <li>{t('Sau khi chốt không thể thay đổi dữ liệu trong kỳ.')}</li>
+              <li>{t('Sau khi chốt không sửa được dữ liệu trong kỳ. Muốn sửa phải Mở lại kỳ công và ghi lý do.')}</li>
             </ul>
           ) : (
             t('Đang kiểm tra dữ liệu kỳ công.')

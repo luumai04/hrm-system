@@ -1,9 +1,10 @@
+import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
 import { FormDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, EmptyBlock, KeyValues, PageHeader, Panel, PersonAvatar, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api';
@@ -125,7 +126,7 @@ function ActionDialogs({ employee, dialog, setDialog, resignation }: { employee:
       <FormDialog open={dialog === 'edit'} onOpenChange={close} title={t('Sửa hồ sơ')} wide fields={profileFields} initial={employee as unknown as FormValues} busy={update.isPending} onSubmit={(v) => update.mutate(v)} />
       <FormDialog open={dialog === 'transfer'} onOpenChange={close} title={t('Điều chuyển')} description={t('Ngày hiệu lực trong tương lai sẽ được áp dụng tự động.')} fields={transferFields} initial={{ effectiveDate: todayText() }} busy={transfer.isPending} onSubmit={(v) => transfer.mutate(v)} />
       <FormDialog open={dialog === 'suspend'} onOpenChange={close} title={t('Tạm nghỉ@@nút')} fields={[{ name: 'from', label: t('Từ ngày'), type: 'date', required: true }, { name: 'to', label: t('Đến ngày'), type: 'date', required: true }, { name: 'reason', label: t('Lý do'), type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'SUSPEND' })} />
-      <FormDialog open={dialog === 'resign'} onOpenChange={close} title={t('Xác nhận nghỉ việc')} description={t('Tài khoản sẽ bị khóa sau ngày nghỉ việc.')} fields={resignFields} initial={resignation ? { date: resignation.lastDate, reason: resignation.reason } : undefined} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} onChange={(v) => setResignOn(v.date as string | undefined)} submitLabel={t('Xác nhận nghỉ việc')}>
+      <FormDialog open={dialog === 'resign'} onOpenChange={close} title={t('Xác nhận nghỉ việc')} description={t('Tài khoản sẽ bị khóa sau ngày nghỉ việc.')} fields={resignFields} initial={resignation ? { date: resignation.lastDate, reason: resignation.reason } : undefined} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'RESIGN' })} onChange={(v) => setResignOn(v.date as string | undefined)} submitLabel={t('Xác nhận nghỉ việc')} danger>
         <ResignationSummary employeeId={employee.id} date={dialog === 'resign' ? (resignOn ?? resignation?.lastDate) : undefined} />
       </FormDialog>
       <FormDialog open={dialog === 'rehire'} onOpenChange={close} title={t('Tiếp nhận lại')} description={t('Giữ nguyên mã nhân viên cũ, mở lại tài khoản. Thâm niên và phép tính lại từ ngày vào làm mới.')} initial={{ joinDate: todayText() }} fields={[{ name: 'joinDate', label: t('Ngày vào làm mới'), type: 'date', required: true }, { name: 'reason', label: t('Lý do'), type: 'textarea', required: true }]} busy={changeStatus.isPending} onSubmit={(v) => changeStatus.mutate({ ...v, action: 'REHIRE' })} />
@@ -171,6 +172,8 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
   // HR, Ban giám đốc xem mọi hồ sơ, còn lại chỉ xem hợp đồng của chính mình; Manager mở hồ sơ nhân viên Team thì không có tab này.
   const seesContracts = can('core.contract', 'create') || can('home.board') || id === me?.employeeId;
 
+  const needsAccount = can('core.account', 'create') && Boolean(query.data) && !query.data?.account && query.data?.status !== 'RESIGNED';
+
   return (
     <DataBlock query={query} rows={8}>
       {(e) => (
@@ -188,14 +191,25 @@ function EmployeeView({ id, own }: { id: number; own?: boolean }) {
             actions={
               manage ? (
                 <>
-                  {e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('edit')}>{t('Sửa hồ sơ')}</Button> : null}
-                  {can('core.assignment', 'update') && e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('transfer')}>{t('Điều chuyển')}</Button> : null}
-                  {e.status === 'ACTIVE' && !e.leaveFrom ? <Button variant="outline" size="sm" onClick={() => setDialog('suspend')}>{t('Tạm nghỉ@@nút')}</Button> : null}
-                  {e.status !== 'RESIGNED' ? <Button variant="outline" size="sm" onClick={() => setDialog('resign')}>{t('Nghỉ việc@@nút')}</Button> : e.anonymizedAt ? null : <Button variant="outline" size="sm" onClick={() => setDialog('rehire')}>{t('Tiếp nhận lại')}</Button>}
-                  {can('core.account', 'create') && !e.account && e.status !== 'RESIGNED' ? <Button size="sm" onClick={() => setDialog('account')}>{t('Tạo tài khoản')}</Button> : null}
+                  {e.status !== 'RESIGNED' ? <Button variant={needsAccount ? 'outline' : 'default'} onClick={() => setDialog('edit')}>{t('Sửa hồ sơ')}</Button> : e.anonymizedAt ? null : <Button onClick={() => setDialog('rehire')}>{t('Tiếp nhận lại')}</Button>}
+                  {needsAccount ? <Button onClick={() => setDialog('account')}><Plus />{t('Tạo tài khoản')}</Button> : null}
+                  <RowActions
+                    header
+                    label={t('Thao tác khác với nhân viên')}
+                    items={
+                      e.status === 'RESIGNED'
+                        ? []
+                        : [
+                            can('core.assignment', 'update') && { label: t('Điều chuyển'), onSelect: () => setDialog('transfer') },
+                            // Xin nghỉ của chính mình thì gửi đơn như mọi người, không tự đổi trạng thái.
+                            !mine && e.status === 'ACTIVE' && !e.leaveFrom && { label: t('Tạm nghỉ@@nút'), onSelect: () => setDialog('suspend') },
+                            !mine && { label: t('Nghỉ việc@@nút'), danger: true, onSelect: () => setDialog('resign') },
+                          ]
+                    }
+                  />
                 </>
               ) : mine && can('core.profile_request', 'create') && e.status !== 'RESIGNED' ? (
-                <Button size="sm" disabled={hasPending} title={hasPending ? t('Bạn đang có một đề nghị chờ HR duyệt') : undefined} onClick={() => setRequesting(true)}>
+                <Button disabled={hasPending} title={hasPending ? t('Bạn đang có một đề nghị chờ HR duyệt') : undefined} onClick={() => setRequesting(true)}>
                   {hasPending ? t('Đề nghị đang chờ duyệt') : t('Đề nghị cập nhật')}
                 </Button>
               ) : null

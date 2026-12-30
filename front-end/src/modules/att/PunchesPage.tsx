@@ -1,15 +1,16 @@
 import { Upload } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '@i18n';
-import { FilterSelect, FormDialog, toFormData, type FormValues } from '@/components/data/form';
+import { FilterBar, FilterSelect, FormDialog, toFormData, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, Pager } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
+import { DateRangeFilter } from '@/components/data/pickers';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, monthRange, todayText } from '@/lib/format';
-import { useAction, useEmployeeOptions, useFetch } from '@/lib/hooks';
+import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
 import { PUNCH_SOURCES } from '@/lib/labels';
 import { PunchPhoto } from './shared';
 
@@ -102,29 +103,42 @@ function PunchPlace({ row }: { row: PunchRow }) {
 }
 
 function Punches() {
-  const [employeeId, setEmployeeId] = useState('');
+  const today = todayText();
+  const [filter, setFilter] = useState({ from: monthRange(today).from, to: today, departmentId: '', employeeId: '', page: 1 });
+  const set = (patch: Partial<typeof filter>) => setFilter((f) => ({ ...f, page: 1, ...patch }));
   const people = useEmployeeOptions();
-  const query = useFetch<PunchRow[]>('/att/punches', { ...monthRange(todayText()), employeeId });
+  const departments = useOptions('/departments', { status: 'ACTIVE' });
+  const query = useFetch<{ rows: PunchRow[]; total: number }>(filter.from && filter.to && filter.from <= filter.to ? '/att/punches' : null, filter);
   return (
-    <Panel title={t('Lượt chấm tháng này')} actions={<FilterSelect value={employeeId} onChange={setEmployeeId} options={people} placeholder={t('Tất cả nhân viên')} className="w-56" />}>
-      <DataBlock query={query}>
-        {(rows) => (
-          <DataTable
-            rows={rows}
-            rowKey={(r) => r.id}
-            empty={t('Chưa có lượt chấm.')}
-            columns={[
-              { header: t('Thời điểm'), cell: (r) => <span className="num">{fmtDateTime(r.at)}</span> },
-              { header: t('Nhân viên'), cell: (r) => r.employeeName, primary: true },
-              { header: t('Nguồn'), cell: (r) => PUNCH_SOURCES[r.source] },
-              { header: t('Vị trí, thiết bị'), cell: (r) => <PunchPlace row={r} /> },
-              // Công ty không bật camera thì không có cột ảnh.
-              ...(rows.some((r) => r.photoFileId) ? [{ header: t('Ảnh'), cell: (r: PunchRow) => (r.photoFileId ? <PunchPhoto fileId={r.photoFileId} label={`${r.employeeName}, ${fmtDateTime(r.at)}`} /> : <Dash />) }] : []),
-            ]}
-          />
-        )}
-      </DataBlock>
-    </Panel>
+    <>
+      <FilterBar>
+        <DateRangeFilter from={filter.from} to={filter.to} onFrom={(from) => set({ from })} onTo={(to) => set({ to })} />
+        <FilterSelect value={filter.departmentId} onChange={(departmentId) => set({ departmentId })} options={departments} placeholder={t('Tất cả phòng ban')} />
+        <FilterSelect value={filter.employeeId} onChange={(employeeId) => set({ employeeId })} options={people} placeholder={t('Tất cả nhân viên')} className="w-56" />
+      </FilterBar>
+      <Panel>
+        <DataBlock query={query}>
+          {({ rows, total }) => (
+            <>
+              <DataTable
+                rows={rows}
+                rowKey={(r) => r.id}
+                empty={t('Không có lượt chấm phù hợp với bộ lọc.')}
+                columns={[
+                  { header: t('Thời điểm'), cell: (r) => <span className="num">{fmtDateTime(r.at)}</span> },
+                  { header: t('Nhân viên'), cell: (r) => r.employeeName, primary: true },
+                  { header: t('Nguồn'), cell: (r) => PUNCH_SOURCES[r.source] },
+                  { header: t('Vị trí, thiết bị'), cell: (r) => <PunchPlace row={r} /> },
+                  // Công ty không bật camera thì không có cột ảnh.
+                  ...(rows.some((r) => r.photoFileId) ? [{ header: t('Ảnh'), cell: (r: PunchRow) => (r.photoFileId ? <PunchPhoto fileId={r.photoFileId} label={`${r.employeeName}, ${fmtDateTime(r.at)}`} /> : <Dash />) }] : []),
+                ]}
+              />
+              <Pager page={filter.page} size={50} total={total} onPage={(page) => set({ page })} />
+            </>
+          )}
+        </DataBlock>
+      </Panel>
+    </>
   );
 }
 

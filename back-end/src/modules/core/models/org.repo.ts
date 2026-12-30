@@ -92,7 +92,7 @@ export const listPositions = (status?: ActiveStatus) =>
       name: positions.name,
       description: positions.description,
       status: positions.status,
-      employeeCount: sql<number>`(SELECT count(*)::int FROM ${employees} e WHERE e.position_id = ${positions.id} AND e.status <> 'RESIGNED')`,
+      employeeCount: sql<number>`(SELECT count(*)::int FROM ${employees} e WHERE e.position_id = "positions"."id" AND e.status <> 'RESIGNED')`,
     })
     .from(positions)
     .where(status ? eq(positions.status, status) : undefined)

@@ -1,6 +1,9 @@
 import type { Dictionary } from '../index.ts';
 
 export default {
+  'Thông tin công ty': 'Company information',
+  'Hồ sơ ứng viên': 'Application',
+  'Kho hồ sơ': 'Talent pool',
   'Hợp đồng xác định thời hạn dài quá {n} tháng.': 'The fixed-term contract is longer than {n} months.',
   'Đã ký {n} hợp đồng xác định thời hạn, hợp đồng tiếp theo phải là không xác định thời hạn.': '{n} fixed-term contracts have already been signed. The next one must be indefinite.',
   'Thời gian thử việc dài quá {n} ngày.': 'The probation period is longer than {n} days.',

@@ -2,12 +2,13 @@ import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t } from '@i18n';
 import { FormDialog, useRemoveDialog, type Field, type FormValues } from '@/components/data/form';
-import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
+import { DataBlock, Dash, PageHeader, Panel, StatusBadge, SaveBar } from '@/components/data/page';
 import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { fmtNumber } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { toOptions, WORK_MODES } from '@/lib/labels';
 
@@ -83,7 +84,7 @@ export function ShiftsPage() {
               { header: t('Mã'), cell: (r) => <span className="code">{r.code}</span>, width: '80px' },
               { header: t('Tên ca'), cell: (r) => r.name, primary: true },
               { header: t('Giờ'), cell: (r) => <span className="num">{r.startTime}–{r.endTime}</span> },
-              { header: t('Định mức'), cell: (r) => r.workValue, align: 'right' },
+              { header: t('Định mức'), cell: (r) => fmtNumber(r.workValue), align: 'right' },
               { header: t('Linh hoạt'), cell: (r) => t('{flexMinutes} phút', { flexMinutes: r.flexMinutes }), align: 'right' },
               { header: t('Cửa sổ chấm'), cell: (r) => t('{earlyWindow}/{lateWindow} phút', { earlyWindow: r.earlyWindow, lateWindow: r.lateWindow }), align: 'right' },
               { header: t('Số lần chấm'), cell: (r) => t('{checkInCount} vào, {checkOutCount} ra', { checkInCount: r.checkInCount, checkOutCount: r.checkOutCount }) },
@@ -228,8 +229,7 @@ function EmployeeModes({ modes }: { modes: Record<string, string> }) {
   const people = useFetch<{ id: number; code: string; fullName: string; departmentName: string }[]>('/employees/pick');
   const change = useAction(({ id, mode }: { id: number; mode: string }) => api.put(`/att/work-mode/${id}`, { mode }), { refresh: '/att', success: t('Đã gán cách xếp lịch.') });
   return (
-    <div className="mt-4">
-      <h3 className="mb-1 font-medium">{t('Cách xếp lịch của từng nhân viên')}</h3>
+    <Panel title={t('Cách xếp lịch của từng nhân viên')}>
       <DataBlock query={people}>
         {(rows) => (
           <DataTable
@@ -254,7 +254,7 @@ function EmployeeModes({ modes }: { modes: Record<string, string> }) {
           />
         )}
       </DataBlock>
-    </div>
+    </Panel>
   );
 }
 
@@ -273,27 +273,29 @@ export function WorkModePage() {
   return (
     <>
     <PageHeader title={t('Cách xếp lịch')} />
-    <Panel>
-      <div className="grid max-w-xl gap-3 sm:grid-cols-2">
-        <label className="space-y-1.5">
-          <span className="font-medium">{t('Cách xếp lịch của công ty')}</span>
-          <Select value={mode} onValueChange={setMode}>
-            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent>{toOptions(WORK_MODES).map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
-          </Select>
-        </label>
-        <label className="space-y-1.5">
-          <span className="font-medium">{t('Mẫu lịch làm việc mặc định')}</span>
-          <Select value={scheduleId} onValueChange={setScheduleId}>
-            <SelectTrigger className="w-full"><SelectValue placeholder={t('Chọn mẫu lịch làm việc')} /></SelectTrigger>
-            <SelectContent>{templates.data?.map((item) => <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}</SelectContent>
-          </Select>
-        </label>
-      </div>
-      <p className="text-muted-foreground mt-2">{t('Nhân viên xếp lịch Cố định được sinh lịch tự động theo mẫu lịch làm việc mặc định.')} {query.data ? null : <Dash />}</p>
-      <Button className="mt-3" disabled={save.isPending} onClick={() => save.mutate()}>{t('Lưu')}</Button>
-      {query.data?.companyMode === 'MIXED' ? <EmployeeModes modes={query.data.employeeModes} /> : null}
-    </Panel>
+    <div className="mb-4">
+      <Panel>
+        <div className="grid max-w-xl gap-3 sm:grid-cols-2">
+          <label className="space-y-1.5">
+            <span className="font-medium">{t('Cách xếp lịch của công ty')}</span>
+            <Select value={mode} onValueChange={setMode}>
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>{toOptions(WORK_MODES).map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+            </Select>
+          </label>
+          <label className="space-y-1.5">
+            <span className="font-medium">{t('Mẫu lịch làm việc mặc định')}</span>
+            <Select value={scheduleId} onValueChange={setScheduleId}>
+              <SelectTrigger className="w-full"><SelectValue placeholder={t('Chọn mẫu lịch làm việc')} /></SelectTrigger>
+              <SelectContent>{templates.data?.map((item) => <SelectItem key={item.id} value={String(item.id)}>{item.name}</SelectItem>)}</SelectContent>
+            </Select>
+          </label>
+        </div>
+        <p className="text-muted-foreground mt-2">{t('Nhân viên xếp lịch Cố định được sinh lịch tự động theo mẫu lịch làm việc mặc định.')} {query.data ? null : <Dash />}</p>
+      </Panel>
+      <SaveBar busy={save.isPending} onSave={() => save.mutate()} />
+    </div>
+    {query.data?.companyMode === 'MIXED' ? <EmployeeModes modes={query.data.employeeModes} /> : null}
     </>
   );
 }

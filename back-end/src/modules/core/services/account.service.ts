@@ -18,6 +18,28 @@ export async function createUser(values: { employeeId?: number | null; email: st
   return id;
 }
 
+// Tên hiển thị của chức năng trong bảng phân quyền và các trang nhật ký.
+export const functionName = (key: string) => t(FUNCTIONS.find((fn) => fn.key === key)?.name ?? key);
+
+// Loại đối tượng trong nhật ký thao tác: phần lớn trùng mã chức năng, bảng này cho loại không trùng hoặc cần tên ngắn hơn.
+const objectTypeName = (type: string) =>
+  ({
+    employee: t('Nhân viên'),
+    user: t('Tài khoản'),
+    role: t('Vai trò'),
+    department: t('Phòng ban'),
+    position: t('Chức danh'),
+    company: t('Thông tin công ty'),
+    settings: t('Cấu hình'),
+    'core.contract': t('Hợp đồng'),
+    'rec.candidate': t('Hồ sơ ứng viên'),
+    'rec.pipeline': t('Hồ sơ ứng viên'),
+    'aie.evaluation': t('Đánh giá AI'),
+    'aie.question': t('Câu hỏi phỏng vấn'),
+    'aie.interview_summary': t('Tổng hợp phỏng vấn'),
+    'aie.talent': t('Kho hồ sơ'),
+  })[type] ?? functionName(type);
+
 export interface PermissionInput {
   key: string;
   view: boolean;
@@ -170,6 +192,12 @@ export function createAccountService({ notifier, auth }: { notifier: Notifier; a
   // Danh mục chức năng để màn phân quyền dựng ma trận.
   const functions = () => FUNCTIONS.map(({ key, name, actions }) => ({ key, name: t(name), actions }));
 
+  async function auditLog(filter: Parameters<typeof repo.listAudit>[0]) {
+    const { rows, total } = await repo.listAudit(filter);
+    const names = await repo.auditObjectNames(rows);
+    return { total, rows: rows.map((r) => ({ ...r, objectTypeName: objectTypeName(r.objectType), objectName: names.get(`${r.objectType}:${r.objectId}`) ?? null })) };
+  }
+
   // Thông báo trong ứng dụng của người đang đăng nhập.
   const notifications = (actor: Actor) => repo.notificationsOf(actor.id!);
   const readAllNotifications = (actor: Actor) => repo.markAllNotificationsRead(actor.id!);
@@ -188,7 +216,7 @@ export function createAccountService({ notifier, auth }: { notifier: Notifier; a
     functions,
     permissions,
     setPermissions,
-    audit: repo.listAudit,
+    audit: auditLog,
     notifications,
     readAllNotifications,
     readNotification,

@@ -19,7 +19,8 @@ test.describe('Hồ sơ ứng viên', () => {
     await page.getByRole('button', { name: 'Tạo lịch phỏng vấn' }).click();
     const dialog = page.getByRole('dialog', { name: 'Tạo lịch phỏng vấn' });
     await dialog.getByLabel(/^Tên vòng/).fill('Phỏng vấn trưởng phòng và trao đổi văn hóa công ty');
-    await dialog.getByLabel(/^Ngày giờ bắt đầu/).fill(`${year}-${month}-${day}T${time}`);
+    await dialog.getByLabel(/^Ngày giờ bắt đầu/).fill(`${day}/${month}/${year}`);
+    await dialog.getByLabel('Giờ', { exact: true }).fill(time);
     await dialog.getByLabel('Địa điểm').fill('Phòng họp tầng 3');
     await dialog.getByText('Trần Quốc Bảo').click();
     await noOverflow(page);
@@ -46,7 +47,7 @@ test.describe('Hồ sơ ứng viên', () => {
     const reject = page.getByRole('dialog', { name: 'Đánh dấu không trúng tuyển' });
     await reject.getByRole('combobox', { name: /^Lý do/ }).click();
     await page.getByRole('option', { name: 'Đã tuyển đủ' }).click();
-    await reject.getByRole('button', { name: 'Lưu' }).click();
+    await reject.getByRole('button', { name: 'Không trúng tuyển' }).click();
     await expect(page.getByRole('button', { name: 'Gửi email từ chối' })).toBeVisible();
 
     await menu.click();

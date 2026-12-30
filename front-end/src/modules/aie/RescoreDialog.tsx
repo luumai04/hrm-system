@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
+import { fmtNumber } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { stageLabel } from '@/lib/labels';
 
@@ -45,7 +46,7 @@ export function RescoreDialog({ jobId, open, onClose }: { jobId: number; open: b
                   />
                   <span className="min-w-0 flex-1 font-medium">{r.fullName}</span>
                   <span className="text-muted-foreground text-xs">{stageLabel(r.stage)}</span>
-                  <b className="num w-12 text-right">{r.score}</b>
+                  <b className="num w-12 text-right">{fmtNumber(r.score, 1)}</b>
                 </label>
               </li>
             ))}

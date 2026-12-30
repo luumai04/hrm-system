@@ -2,6 +2,7 @@ import { ArrowLeftRight, Percent, UserMinus, UserPlus, Users } from 'lucide-reac
 import { Link } from 'react-router-dom';
 import { t } from '@i18n';
 import { BarRow, Count } from '@/components/data/bars';
+import { FilterBar } from '@/components/data/form';
 import { DataBlock, Dash, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { ReportExplorer } from '@/components/report/ReportExplorer';
@@ -9,7 +10,7 @@ import { stockOf, sumOf, type Dimension, type Measure } from '@/components/repor
 import { fmtDate, fmtNumber } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { CONTRACT_TYPES } from '@/lib/labels';
-import { FilterBar, usePeriodRange } from './PeriodSelect';
+import { usePeriodRange } from './PeriodSelect';
 
 interface Counted {
   label: string;
@@ -322,7 +323,7 @@ export function WorkforceReportPage() {
                           align: 'right',
                           cell: (d) => (
                             <>
-                              <span className="num font-medium">{d.end}</span>
+                              <span className="num font-medium">{d.end}</span>{' '}
                               <span className="sm:hidden">
                                 {t('người, {joined} vào, {left} nghỉ', { joined: d.joined, left: d.left })}
                               </span>

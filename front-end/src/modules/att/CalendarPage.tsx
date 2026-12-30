@@ -37,7 +37,7 @@ export function CalendarPage() {
   return (
     <>
       <PageHeader
-        title={t('Lịch làm việc')}
+        title={t('Ngày lễ, ngày làm bù')}
         actions={
           <>
             <Button variant="outline" size="icon" aria-label={t('Năm trước')} onClick={() => setYear(year - 1)}><ChevronLeft /></Button>

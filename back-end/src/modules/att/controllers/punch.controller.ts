@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { controller, idParam, parse, queryOf } from '../../../shared/http.ts';
+import { controller, idParam, pageOf, parse, queryOf } from '../../../shared/http.ts';
 import { employeeIdOf } from '../../core/index.ts';
 import type { PunchService } from '../services/punch.service.ts';
 import type { TimesheetService } from '../services/timesheet.service.ts';
@@ -18,7 +18,7 @@ export function createPunchController({ punchService, timesheet }: { punchServic
     },
     async list(req, res) {
       const q = queryOf(req);
-      res.json(await punchService.list(req.user, { ...rangeFrom(q), employeeId: Number(q.employeeId) || undefined }));
+      res.json(await punchService.list(req.user, { ...rangeFrom(q), ...pageOf(q, 50), employeeId: Number(q.employeeId) || undefined, departmentId: Number(q.departmentId) || undefined }));
     },
     async myToday(req, res) {
       employeeIdOf(req.user);

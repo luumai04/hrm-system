@@ -89,7 +89,7 @@ export function AiModelsPage() {
                 columns={[
                   { header: t('Tên mô hình'), cell: (m) => m.name, primary: true },
                   { header: t('Loại'), cell: (m) => MODEL_KINDS[m.kind] },
-                  { header: t('Địa chỉ'), cell: (m) => <span className="break-all">{m.baseUrl}</span>, wrap: true },
+                  { header: t('Địa chỉ'), cell: (m) => <span className="block max-w-44 truncate" title={m.baseUrl}>{m.baseUrl}</span> },
                   { header: t('Nơi chạy'), cell: (m) => (m.external ? <StatusBadge tone="warn" label={t('Bên ngoài')} /> : t('Nội bộ')) },
                   {
                     header: t('Trạng thái'),

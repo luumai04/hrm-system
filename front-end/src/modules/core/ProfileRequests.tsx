@@ -151,7 +151,7 @@ function RequestCard({ request, canCancel }: { request: ProfileRequest; canCance
           ) : null}
         </div>
       ) : null}
-      <ReasonDialog open={rejecting} onOpenChange={setRejecting} title={t('Từ chối đề nghị cập nhật hồ sơ')} label={t('Lý do từ chối')} submitLabel={t('Từ chối')} busy={reject.isPending} onSubmit={(reason) => reject.mutate(reason)} />
+      <ReasonDialog open={rejecting} onOpenChange={setRejecting} title={t('Từ chối đề nghị cập nhật hồ sơ')} label={t('Lý do từ chối')} submitLabel={t('Từ chối')} danger busy={reject.isPending} onSubmit={(reason) => reject.mutate(reason)} />
     </li>
   );
 }

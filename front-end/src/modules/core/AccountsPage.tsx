@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { t } from '@i18n';
 import { ConfirmDialog, FormDialog } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable, Pager } from '@/components/data/table';
-import { Button } from '@/components/ui/button';
+import { DataTable, Pager, RowActions } from '@/components/data/table';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -52,16 +51,19 @@ export function AccountsPage() {
                 columns={[
                   { header: 'Email', cell: (r) => r.email, primary: true },
                   { header: t('Nhân viên'), cell: (r) => r.fullName ?? <Dash /> },
-                  { header: t('Vai trò'), cell: (r) => r.roleNames?.split(', ').map((name) => t(name)).join(', ') ?? <Dash /> },
+                  { header: t('Vai trò'), cell: (r) => r.roleNames?.split(', ').map((name) => t(name)).join(', ') ?? <Dash />, wrap: true },
                   { header: t('Đăng nhập gần nhất'), cell: (r) => (r.lastLoginAt ? <span className="num">{fmtDateTime(r.lastLoginAt)}</span> : <Dash />) },
                   { header: t('Trạng thái'), cell: (r) => <StatusBadge code={r.status} label={r.status === 'ACTIVE' ? t('Hoạt động') : undefined} /> },
                 ]}
                 actions={(r) => (
-                  <>
-                    {can('core.role', 'update') && r.id !== me?.id ? <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>{t('Vai trò')}</Button> : null}
-                    <Button size="sm" variant="ghost" onClick={() => reset.mutate(r.id)}>{t('Đặt lại mật khẩu')}</Button>
-                    {r.id !== me?.id ? <Button size="sm" variant="ghost" onClick={() => setLock.mutate({ id: r.id, lock: r.status !== 'LOCKED' })}>{r.status === 'LOCKED' ? t('Mở khóa') : t('Khóa')}</Button> : null}
-                  </>
+                  <RowActions
+                    label={r.email}
+                    items={[
+                      can('core.role', 'update') && r.id !== me?.id && { label: t('Vai trò'), onSelect: () => setEditing(r) },
+                      { label: t('Đặt lại mật khẩu'), onSelect: () => reset.mutate(r.id) },
+                      r.id !== me?.id && { label: r.status === 'LOCKED' ? t('Mở khóa') : t('Khóa'), onSelect: () => setLock.mutate({ id: r.id, lock: r.status !== 'LOCKED' }) },
+                    ]}
+                  />
                 )}
               />
               <Pager page={page} size={20} total={data.total} onPage={setPage} />

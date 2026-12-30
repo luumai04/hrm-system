@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { t } from '@i18n';
-import { ConfirmDialog, FilterSelect } from '@/components/data/form';
+import { ConfirmDialog, FilterBar, FilterSelect } from '@/components/data/form';
 import { DataBlock, Dash, ErrorBlock, LoadingRows, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
@@ -132,14 +132,14 @@ export function AiRanking({ jobId }: { jobId: number }) {
         ) : null
       }
     >
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <FilterBar>
         <FilterSelect value={stage} onChange={setStage} options={BOARD_STAGES.map((value) => ({ value, label: stageLabel(value) }))} placeholder={t('Mọi giai đoạn')} className="w-44" />
         <FilterSelect value={warning} onChange={setWarning} options={WARNING_OPTIONS} placeholder={t('Mọi cảnh báo')} className="w-44" />
         <Button size="sm" variant="outline" asChild>
           <a href={exportUrl}><Download />{t('Xuất Excel')}</a>
         </Button>
-        {pending ? <span className="text-muted-foreground text-xs">{t('{pending} hồ sơ đang chờ đánh giá, bảng tự cập nhật.', { pending })}</span> : null}
-      </div>
+        {pending ? <span className="text-muted-foreground text-xs max-sm:col-span-2">{t('{pending} hồ sơ đang chờ đánh giá, bảng tự cập nhật.', { pending })}</span> : null}
+      </FilterBar>
       <DataBlock query={query}>
         {() => (
           <DataTable
@@ -153,6 +153,7 @@ export function AiRanking({ jobId }: { jobId: number }) {
                 header: t('Ứng viên'),
                 primary: true,
                 wrap: true,
+                pinned: true,
                 cell: (r) => (
                   <span className="block max-w-md">
                     <Link className="hover:underline" to={`/tuyen-dung/ho-so/${r.applicationId}`} onClick={(e) => e.stopPropagation()}>{r.fullName}</Link>
@@ -161,13 +162,13 @@ export function AiRanking({ jobId }: { jobId: number }) {
                 ),
               },
               { header: t('Giai đoạn'), cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
-              { header: t('Điểm'), cell: (r) => (r.score === null ? <Dash /> : <b className="num">{r.score}</b>), align: 'right' },
+              { header: t('Điểm'), cell: (r) => (r.score === null ? <Dash /> : <b className="num">{fmtNumber(r.score, 1)}</b>), align: 'right' },
               { header: t('Đáp ứng'), cell: (r) => (r.total === null ? <Dash /> : <span className="num">{r.matched}/{r.total}</span>), align: 'right' },
               {
                 header: t('Có dữ liệu'),
                 cell: (r) => (r.total === null ? <Dash /> : <span className="inline-flex items-center gap-1.5"><span className="num">{r.known}/{r.total}</span>{r.needsCheck ? <StatusBadge tone="warn" label={t('Cần xác minh')} /> : null}</span>),
               },
-              { header: t('Cảnh báo'), cell: (r) => (r.warnings.length ? <StatusBadge tone="bad" label={t('Chưa đạt: {warnings}', { warnings: r.warnings.join(', ') })} /> : <Dash />), wrap: true },
+              { header: t('Cảnh báo'), cell: (r) => (r.warnings.length ? <span className="text-destructive text-xs">{t('Chưa đạt: {warnings}', { warnings: r.warnings.join(', ') })}</span> : <Dash />), wrap: true },
               ...criteria.map((name) => ({
                 header: <span className="block max-w-36 whitespace-normal" title={name}>{name}</span>,
                 hideOnMobile: true,

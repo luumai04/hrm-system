@@ -1,5 +1,5 @@
 import { Bell, ChevronDown, ChevronsUpDown, LogOut, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { language, t } from '@i18n';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,7 @@ import { api, fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime, initials } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
+import { useCrumb } from '@/lib/crumb';
 import { cn } from '@/lib/utils';
 import { isRequestItem } from '@/modules/home/inbox';
 import { AccountLanguage, loginLanguage } from './language';
@@ -61,9 +62,20 @@ function SectionTabs({ tree }: { tree: Visible[] }) {
   const { pathname } = useLocation();
   const find = (items: Visible[]): Visible | undefined => items.flatMap((i) => (i.children ? [find(i.children)] : [i])).find((i) => i?.tabs?.some((item) => item.to === pathname));
   const section = find(tree);
+  // Điện thoại không đủ chỗ cho mọi tab: cuộn tới tab đang mở.
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const show = () => {
+      const tab = bar.current?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (tab) bar.current!.scrollLeft = tab.offsetLeft - bar.current!.offsetLeft - (bar.current!.clientWidth - tab.offsetWidth) / 2;
+    };
+    show();
+    // Font tải xong thì tab rộng ra, vị trí vừa cuộn không còn đúng.
+    void document.fonts.ready.then(show);
+  }, [pathname, section?.label]);
   if (!section?.tabs || section.tabs.length < 2) return null;
   return (
-    <nav aria-label={section.label} className="mb-5 flex print:hidden gap-1 overflow-x-auto overflow-y-hidden border-b">
+    <nav ref={bar} aria-label={section.label} className="mb-5 flex print:hidden gap-1 overflow-x-auto overflow-y-hidden border-b">
       {section.tabs.map((item) => (
         <NavLink
           key={item.to}
@@ -403,8 +415,9 @@ function MobileBar() {
 export function AppShell() {
   const [open, setOpen] = useState(false);
   const { collapsed, toggle } = useCollapsed();
-  const { tree } = useVisibleNav();
+  const { tree, mobile } = useVisibleNav();
   const trail = useTrail(tree);
+  const crumb = useCrumb();
   return (
     <div className="md:bg-rail flex h-dvh print:block print:h-auto print:bg-transparent">
       <aside className={cn('hidden flex-none flex-col [--ring:#fff] md:flex print:hidden', collapsed ? 'w-[72px]' : 'w-[224px] xl:w-[256px]')}>
@@ -434,7 +447,7 @@ export function AppShell() {
           <div className="min-w-0 flex-1 truncate text-sm">
             {trail.length ? (
               trail.map((label, index) => (
-                <span key={index} className={index === trail.length - 1 ? 'font-medium' : 'text-muted-foreground'}>
+                <span key={index} className={index < trail.length - 1 ? 'text-muted-foreground' : crumb ? 'max-md:font-medium md:text-muted-foreground' : 'font-medium'}>
                   {index ? <span className="text-muted-foreground"> / </span> : null}
                   {label}
                 </span>
@@ -442,10 +455,12 @@ export function AppShell() {
             ) : (
               <span className="font-semibold md:hidden">Onroll</span>
             )}
+            {/* Điện thoại không đủ chỗ, tên đã có ngay ở tiêu đề trang. */}
+            {crumb ? <span className="font-medium max-md:hidden"><span className="text-muted-foreground font-normal"> / </span>{crumb}</span> : null}
           </div>
           <Notifications />
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto pb-16 md:pb-0 print:overflow-visible print:pb-0">
+        <main className={cn('min-h-0 flex-1 overflow-y-auto md:pb-0 print:overflow-visible print:pb-0', mobile.length > 1 && 'pb-16')}>
           <div className="mx-auto w-full max-w-[1360px] p-4 md:p-6 print:max-w-none print:p-0">
             <SectionTabs tree={tree} />
             <Outlet />

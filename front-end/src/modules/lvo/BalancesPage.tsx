@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { t } from '@i18n';
-import { FormDialog, type FormValues } from '@/components/data/form';
+import { FilterSelect, FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
-import { Button } from '@/components/ui/button';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
@@ -26,33 +25,55 @@ function Balances() {
   const [adjusting, setAdjusting] = useState<BalanceRow | null>(null);
   const [history, setHistory] = useState<BalanceRow | null>(null);
   const [q, setQ] = useState('');
+  const [department, setDepartment] = useState('');
   const query = useFetch<BalanceRow[]>('/lvo/balances', { year });
   const adjust = useAction((v: FormValues) => api.post('/lvo/balance/adjust', { ...v, employeeId: adjusting?.balance.employeeId, year }), { refresh: '/lvo', success: t('Đã điều chỉnh số dư.'), onDone: () => setAdjusting(null) });
+  const departments = [...new Set((query.data ?? []).map((r) => r.departmentName))].sort((a, b) => a.localeCompare(b, 'vi')).map((name) => ({ value: name, label: name }));
   return (
-    <Panel title={t('Số dư phép năm {year}', { year })} actions={<Input className="h-8 w-44 sm:w-60" placeholder={t('Tìm theo tên, mã')} aria-label={t('Tìm nhân viên')} value={q} onChange={(e) => setQ(e.target.value)} />}>
+    <Panel
+      title={t('Số dư phép năm {year}', { year })}
+      actions={
+        <span className="flex flex-wrap justify-end gap-2">
+          <FilterSelect value={department} onChange={setDepartment} options={departments} placeholder={t('Tất cả phòng ban')} />
+          <Input className="h-8 w-44 sm:w-60" placeholder={t('Tìm theo tên, mã')} aria-label={t('Tìm nhân viên')} value={q} onChange={(e) => setQ(e.target.value)} />
+        </span>
+      }
+    >
       <DataBlock query={query}>
         {(rows) => (
           <DataTable
-            rows={rows.filter((r) => fold(`${r.code} ${r.fullName}`).includes(fold(q.trim())))}
+            rows={rows.filter((r) => (!department || r.departmentName === department) && fold(`${r.code} ${r.fullName}`).includes(fold(q.trim())))}
             rowKey={(r) => r.balance.employeeId}
+            pageSize={20}
             empty={t('Chưa có số dư. Hệ thống tạo khi cấp phép đầu tháng.')}
             columns={[
-              { header: t('Mã NV'), cell: (r) => <span className="code">{r.code}</span>, width: '96px' },
-              { header: t('Nhân viên'), cell: (r) => r.fullName, primary: true },
+              {
+                header: t('Nhân viên'),
+                primary: true,
+                cell: (r) => (
+                  <>
+                    <span className="block">{r.fullName}</span>
+                    <span className="code text-muted-foreground block text-xs font-normal">{r.code}</span>
+                  </>
+                ),
+              },
               { header: t('Phòng ban'), cell: (r) => r.departmentName },
               { header: t('Thâm niên'), cell: (r) => seniorityText(r.joinDate) },
               { header: t('Được cấp'), cell: (r) => fmtNumber(r.balance.granted, 1), align: 'right' },
-              { header: t('Phép năm trước chuyển sang'), cell: (r) => fmtNumber(r.balance.carryValid, 1), align: 'right' },
+              { header: t('Phép chuyển sang'), cell: (r) => fmtNumber(r.balance.carryValid, 1), align: 'right' },
               { header: t('Điều chỉnh'), cell: (r) => fmtNumber(r.balance.adjusted, 1), align: 'right' },
               { header: t('Đã dùng'), cell: (r) => fmtNumber(r.balance.used, 1), align: 'right' },
               { header: t('Chờ duyệt'), cell: (r) => fmtNumber(r.balance.held, 1), align: 'right' },
               { header: t('Còn lại'), cell: (r) => <b>{fmtNumber(r.balance.available, 1)}</b>, align: 'right' },
             ]}
             actions={(r) => (
-              <>
-                <Button size="sm" variant="ghost" onClick={() => setHistory(r)}>{t('Lịch sử')}</Button>
-                {can('lvo.balance', 'update') ? <Button size="sm" variant="ghost" onClick={() => setAdjusting(r)}>{t('Điều chỉnh')}</Button> : null}
-              </>
+              <RowActions
+                label={r.fullName}
+                items={[
+                  { label: t('Lịch sử'), onSelect: () => setHistory(r) },
+                  can('lvo.balance', 'update') && { label: t('Điều chỉnh'), onSelect: () => setAdjusting(r) },
+                ]}
+              />
             )}
           />
         )}

@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, Hourglass } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, Hourglass, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { t } from '@i18n';
@@ -49,15 +49,13 @@ export function MyBalancePage() {
     <>
       <PageHeader
         title={t('Quỹ phép của tôi')}
-        actions={
-          <>
-            <Button variant="outline" size="icon" aria-label={t('Năm trước')} disabled={year < thisYear} onClick={() => setYear(year - 1)}><ChevronLeft /></Button>
-            <span className="num w-14 text-center font-medium">{year}</span>
-            <Button variant="outline" size="icon" aria-label={t('Năm sau')} disabled={year >= thisYear} onClick={() => setYear(year + 1)}><ChevronRight /></Button>
-            <Button asChild><Link to="/don-tu?tao=1">{t('Tạo đơn từ')}</Link></Button>
-          </>
-        }
+        actions={<Button asChild><Link to="/don-tu?tao=1"><Plus />{t('Tạo đơn từ')}</Link></Button>}
       />
+      <div className="mb-4 flex items-center gap-1">
+        <Button variant="outline" size="icon" className="size-8" aria-label={t('Năm trước')} disabled={year < thisYear} onClick={() => setYear(year - 1)}><ChevronLeft /></Button>
+        <span className="num w-14 text-center font-medium">{year}</span>
+        <Button variant="outline" size="icon" className="size-8" aria-label={t('Năm sau')} disabled={year >= thisYear} onClick={() => setYear(year + 1)}><ChevronRight /></Button>
+      </div>
       <div className="space-y-4">
         <DataBlock query={balance} rows={2}>{(b) => <Figures balance={b} />}</DataBlock>
         <Panel title={t('Lịch sử biến động')}><Ledger year={year} /></Panel>

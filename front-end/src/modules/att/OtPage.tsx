@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
 import { t } from '@i18n';
-import { FilterSelect } from '@/components/data/form';
+import { FilterBar, FilterSelect } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
@@ -37,11 +37,11 @@ export function OtPage() {
     rows.filter((r) => (owner === 'mine' ? r.request.employeeId === me?.employeeId : owner === 'team' ? r.request.employeeId !== me?.employeeId : true) && (!status || r.request.status === status));
   return (
     <>
-      <PageHeader title={t('Làm thêm giờ')} note={t('Làm thêm giờ 90 ngày gần đây và 60 ngày tới.')} actions={me?.employeeId || canTeam ? <Button onClick={() => setCreating(true)}><Plus />{t('Tạo đơn làm thêm giờ')}</Button> : null} />
-      <div className="mb-3 flex flex-wrap gap-2">
+      <PageHeader title={t('Làm thêm giờ')} note={t('90 ngày gần đây và 60 ngày tới')} actions={me?.employeeId || canTeam ? <Button onClick={() => setCreating(true)}><Plus />{t('Tạo đơn làm thêm giờ')}</Button> : null} />
+      <FilterBar>
         {canTeam ? <FilterSelect value={owner} onChange={setOwner} options={[{ value: 'mine', label: t('Của tôi@@lọc') }, { value: 'team', label: t('Của nhân viên') }]} placeholder={t('Tất cả')} /> : null}
         <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder={t('Mọi trạng thái')} />
-      </div>
+      </FilterBar>
       <Panel>
         <DataBlock query={query}>
           {(rows) => (

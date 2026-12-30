@@ -418,7 +418,7 @@ test('F10.2: nhập tệp, dòng lỗi và trùng bị bỏ qua, dòng hợp l�
   const done = (await att().punchService.confirmImport(await hr(), preview.id))!;
   assert.equal(done.status, 'DONE');
   await expectCode('VALIDATION', async () => att().punchService.confirmImport(await hr(), preview.id));
-  assert.equal((await att().punchService.list(await hr(), { employeeId: f.staff.id, from: '2026-11-24', to: '2026-11-24' })).length, 1);
+  assert.equal((await att().punchService.list(await hr(), { employeeId: f.staff.id, from: '2026-11-24', to: '2026-11-24', limit: 50, offset: 0 })).total, 1);
   await saveSetting('core.attendance_mode', 'SYSTEM');
 });
 

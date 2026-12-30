@@ -1,13 +1,13 @@
 import { ArrowDownToLine, ArrowUpFromLine, CircleCheck, MessageSquareText } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '@i18n';
-import { FilterSelect } from '@/components/data/form';
+import { FilterBar, FilterSelect } from '@/components/data/form';
 import { Dash, DataBlock, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { DataTable, Pager } from '@/components/data/table';
-import { Input } from '@/components/ui/input';
+import { DateRangeFilter } from '@/components/data/pickers';
 import { fmtDateTime, fmtNumber, shiftDate, todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
-import { AGT_CALL_STATUSES, SCOPES } from '@/lib/labels';
+import { AGT_CALL_STATUSES, AGT_TOOLS, SCOPES } from '@/lib/labels';
 
 interface LogRow {
   id: number;
@@ -16,7 +16,7 @@ interface LogRow {
   employeeName: string | null;
   tool: string;
   kind: 'READ' | 'WRITE';
-  functionKey: string | null;
+  functionName: string | null;
   action: string | null;
   scope: string | null;
   status: string;
@@ -46,15 +46,8 @@ export function AssistantLogPage() {
   return (
     <>
       <PageHeader title={t('Nhật ký trợ lý AI')} note={t('Nội dung hội thoại không hiển thị ở đây.')} />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-sm">
-          {t('Từ')}
-          <Input type="date" className="h-8 w-40" value={from} max={to} onChange={(e) => resetPage(setFrom)(e.target.value)} />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          {t('đến')}
-          <Input type="date" className="h-8 w-40" value={to} min={from} onChange={(e) => resetPage(setTo)(e.target.value)} />
-        </label>
+      <FilterBar>
+        <DateRangeFilter from={from} to={to} onFrom={resetPage(setFrom)} onTo={resetPage(setTo)} />
         <FilterSelect
           value={status}
           onChange={resetPage(setStatus)}
@@ -62,7 +55,7 @@ export function AssistantLogPage() {
           placeholder={t('Mọi trạng thái')}
           className="w-48"
         />
-      </div>
+      </FilterBar>
       <DataBlock query={query} rows={6}>
         {(data) => {
           const n = (code: string) => data.statuses.find((s) => s.status === code)?.n ?? 0;
@@ -84,20 +77,19 @@ export function AssistantLogPage() {
                   columns={[
                     { header: t('Thời điểm'), cell: (r) => <span className="num">{fmtDateTime(r.createdAt)}</span>, width: '140px' },
                     { header: t('Người dùng'), cell: (r) => r.employeeName ?? r.userEmail, primary: true },
-                    { header: t('Công cụ'), cell: (r) => <span className="font-mono text-xs">{r.tool}</span> },
-                    { header: t('Loại'), cell: (r) => (r.kind === 'WRITE' ? t('Ghi') : t('Đọc')) },
                     {
-                      header: t('Quyền'),
-                      cell: (r) =>
-                        r.functionKey ? (
-                          <span>
-                            <span className="font-mono text-xs">{r.functionKey}</span>
-                            {r.scope ? <span className="text-muted-foreground"> · {SCOPES[r.scope] ?? r.scope}</span> : null}
-                          </span>
-                        ) : (
-                          <Dash />
-                        ),
-                      hideOnMobile: true,
+                      header: t('Công cụ, quyền'),
+                      wrap: true,
+                      cell: (r) => (
+                        <>
+                          <span className="block" title={r.tool}>{AGT_TOOLS[r.tool] ?? r.tool}</span>
+                          {r.functionName ? (
+                            <span className="text-muted-foreground block text-xs">
+                              {r.functionName}: {(r.kind === 'WRITE' ? t('Ghi') : t('Đọc')).toLowerCase()}{r.scope ? `, ${(SCOPES[r.scope] ?? r.scope).toLowerCase()}` : ''}
+                            </span>
+                          ) : null}
+                        </>
+                      ),
                     },
                     { header: t('Trạng thái'), cell: (r) => <StatusBadge tone={AGT_CALL_STATUSES[r.status]?.tone} label={AGT_CALL_STATUSES[r.status]?.label ?? r.status} /> },
                     { header: t('Kết quả'), cell: (r) => (r.resultRef ? <span className="font-mono">{r.resultRef}</span> : r.error ?? <Dash />), wrap: true },

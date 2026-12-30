@@ -1,6 +1,7 @@
 import type { Dictionary } from '../index.ts';
 
 export default {
+  'từ {date}': 'since {date}',
   'Ngôn ngữ thư': 'Letter language',
   'Nhận việc@@thu-moi': 'Accept offer',
   'Từ chối@@thu-moi': 'Decline',
@@ -185,8 +186,6 @@ export default {
   'Bộ tiêu chí có tổng trọng số 100% (đang {total}%)': 'Criteria weights add up to 100% (now {total}%)',
   'Trước khi mở tuyển': 'Before opening the job',
   'Mở tuyển': 'Open job',
-  'Đã lưu câu hỏi chung.': 'Common questions saved.',
-  'Lưu câu hỏi': 'Save questions',
   'Câu hỏi được chép vào phiếu đánh giá phỏng vấn khi HR giao phiếu; người phỏng vấn vẫn sửa được trên phiếu của mình.': 'These questions are copied into interview scorecards when HR assigns them; interviewers can still edit them on their own scorecard.',
   'Câu hỏi': 'Question',
   'Ý cần nghe': 'What to listen for',
@@ -323,7 +322,6 @@ export default {
   'Chuyển sang {next}': 'Move to {next}',
   'Lùi về {prev}': 'Move back to {prev}',
   'Mở hồ sơ để xác nhận': 'Open the application to confirm',
-  'Bỏ sắp xếp': 'Clear sorting',
   'Sắp xếp theo điểm AI': 'Sort by AI score',
   'Vào giai đoạn': 'Entered stage',
   'Xác nhận lần lượt': 'Confirm one by one',
@@ -334,7 +332,6 @@ export default {
   Lùi: 'Move back',
   'Không trúng tuyển hoặc rút hồ sơ': 'Not selected or withdrawn',
   'Báo cáo tuyển dụng': 'Recruitment report',
-  'Tính theo hồ sơ nộp trong khoảng ngày đã chọn, kể cả hồ sơ không trúng tuyển hoặc đã rút.': 'Based on applications received in the selected date range, including those not selected or withdrawn.',
   Từ: 'From',
   'Không có hồ sơ nào nộp trong khoảng ngày này.': 'No applications received in this date range.',
   'Hồ sơ nộp': 'Applications',
@@ -553,7 +550,6 @@ export default {
   'Sửa mô hình': 'Edit model',
   'Sửa xong cần kiểm tra lại kết nối.': 'Test the connection again after editing.',
   'Tiêu chí đã chấm': 'Criteria scored',
-  'Tính theo các lượt AI chấm xong trong khoảng ngày, kể cả lượt đã được chạy lại.': 'Based on completed AI runs in the date range, including those that were run again.',
   'Chưa có kết quả AI trong khoảng này.': 'No AI results in this range.',
   '{adjusted} tiêu chí HR đổi mức': '{adjusted} {adjusted?criterion|criteria} adjusted by HR',
   '{unknown} tiêu chí CV thiếu thông tin': '{unknown} {unknown?criterion|criteria} missing CV information',
@@ -712,4 +708,5 @@ export default {
   'Nhập câu hỏi cho trợ lý': 'Type a question for the assistant',
   'Gửi câu hỏi': 'Send question',
   'Trợ lý có thể nhầm. Hãy kiểm tra thẻ xác nhận trước khi gửi đơn.': 'The assistant can make mistakes. Check the confirmation card before sending a request.',
+  'Đã lưu thiết lập vị trí.': 'Position setup saved.',
 } satisfies Dictionary;

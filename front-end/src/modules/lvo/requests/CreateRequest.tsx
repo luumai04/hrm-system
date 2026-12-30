@@ -73,7 +73,7 @@ export function CreateRequest({ open, onOpenChange, title = t('Tạo đơn từ'
       fields={fields}
       onSubmit={(v) => selected && create.mutate(v)}
     >
-      {selected?.note ? <p className="tone-good rounded-lg px-3 py-2 text-sm">{selected.note}</p> : null}
+      {selected?.note ? <p className="tone-info rounded-lg px-3 py-2 text-sm">{selected.note}</p> : null}
       {selected?.extra}
     </FormDialog>
   );

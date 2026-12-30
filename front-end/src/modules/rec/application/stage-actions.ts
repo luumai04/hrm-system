@@ -4,7 +4,7 @@ import { needsConsiderWarning } from '../PipelineBoard';
 import { NEXT, OPEN_STAGES, type ApplicationDetail } from './types';
 import type { ApplicationDialog } from './useApplicationActions';
 
-type StageAction = { label: string; run: () => void };
+type StageAction = { label: string; run: () => void; danger?: boolean };
 
 interface Handlers {
   open: (dialog: ApplicationDialog) => void;
@@ -46,6 +46,6 @@ export function stageActions(app: ApplicationDetail, { open, moveTo: go, canMail
   if (app.stage === 'SCREENING') more.push({ label: t('Kết quả sàng lọc'), run: () => open({ kind: 'tag' }) });
   if (app.stage !== 'ANONYMIZED' && app.stage !== 'CONFIRMING') more.push({ label: t('Sửa thông tin'), run: () => open({ kind: 'edit' }) });
   if (['SCREENING', 'INTERVIEW', 'OFFER'].includes(app.stage)) more.push({ label: t('Lùi giai đoạn'), run: () => open({ kind: 'back' }) });
-  if (canEnd(app)) more.push({ label: t('Ứng viên rút hồ sơ'), run: () => open({ kind: 'withdraw' }) });
+  if (canEnd(app)) more.push({ label: t('Ứng viên rút hồ sơ'), danger: true, run: () => open({ kind: 'withdraw' }) });
   return { primary, more };
 }

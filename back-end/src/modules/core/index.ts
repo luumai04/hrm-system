@@ -55,6 +55,7 @@ import { createProfileRequestService } from './services/profile-request.service.
 import { createHrServiceService, createProposalService } from './services/simple-request.service.ts';
 import { createResignationService } from './services/resignation.service.ts';
 
+export { functionName } from './services/account.service.ts';
 // Phần ổn định dùng cho mọi module: middleware HTTP, phân quyền và khung duyệt yêu cầu.
 export { can, requireLogin, session } from './controllers/middleware.ts';
 export {

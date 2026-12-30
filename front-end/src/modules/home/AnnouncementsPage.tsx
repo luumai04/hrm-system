@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { t } from '@i18n';
 import { ConfirmDialog, FormDialog, toFormData, type FormValues } from '@/components/data/form';
 import { DataBlock, EmptyBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { api } from '@/lib/api';
@@ -81,11 +81,10 @@ export function AnnouncementsPage() {
                     actions={
                       manage ? (
                         <>
-                          <Button size="sm" variant="ghost" onClick={() => setReaders(a)}>
+                          <Button size="sm" variant="outline" onClick={() => setReaders(a)}>
                             {t('Đã đọc')} {a.readCount ?? 0}/{a.recipientCount ?? 0}
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setEditing(a)}>{t('Sửa')}</Button>
-                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setRemoving(a)}>{t('Gỡ')}</Button>
+                          <RowActions label={a.title} items={[{ label: t('Sửa'), onSelect: () => setEditing(a) }, { label: t('Gỡ'), danger: true, onSelect: () => setRemoving(a) }]} />
                         </>
                       ) : undefined
                     }
@@ -116,7 +115,7 @@ export function AnnouncementsPage() {
         ]}
         onSubmit={(v) => save.mutate(v)}
       />
-      <ConfirmDialog open={Boolean(removing)} onOpenChange={(open) => !open && setRemoving(null)} title={t('Gỡ tin')} description={t('Gỡ "{title}"? Người nhận sẽ không còn thấy tin này.', { title: removing?.title ?? '' })} confirmLabel={t('Gỡ tin')} busy={remove.isPending} onConfirm={() => remove.mutate()} />
+      <ConfirmDialog open={Boolean(removing)} onOpenChange={(open) => !open && setRemoving(null)} title={t('Gỡ tin')} description={t('Gỡ "{title}"? Người nhận sẽ không còn thấy tin này.', { title: removing?.title ?? '' })} confirmLabel={t('Gỡ tin')} danger busy={remove.isPending} onConfirm={() => remove.mutate()} />
       {readers ? <Readers item={readers} onClose={() => setReaders(null)} /> : null}
     </>
   );

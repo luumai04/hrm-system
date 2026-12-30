@@ -1,9 +1,8 @@
-import { MoreHorizontal } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { t } from '@i18n';
 import { DataBlock, PageHeader, Panel, StatusBadge } from '@/components/data/page';
+import { RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { fileUrl } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtDateTime } from '@/lib/format';
@@ -45,17 +44,10 @@ export function ApplicationPage() {
               actions={
                 isHr ? (
                   <>
-                    {canEnd(app) ? <Button variant="outline" size="sm" onClick={() => open({ kind: 'reject' })}>{t('Không trúng tuyển')}</Button> : null}
-                    {primary ? <Button size="sm" disabled={move.isPending} onClick={primary.run}>{primary.label}</Button> : null}
+                    {canEnd(app) ? <Button variant="outline" onClick={() => open({ kind: 'reject' })}>{t('Không trúng tuyển')}</Button> : null}
+                    {primary ? <Button disabled={move.isPending} onClick={primary.run}>{primary.label}</Button> : null}
                     {more.length ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="outline" size="icon" className="size-8" aria-label={t('Thao tác khác với hồ sơ')}><MoreHorizontal /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          {more.map((item) => <DropdownMenuItem key={item.label} onSelect={item.run}>{item.label}</DropdownMenuItem>)}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <RowActions header label={t('Thao tác khác với hồ sơ')} items={more.map((item) => ({ label: item.label, danger: item.danger, onSelect: item.run }))} />
                     ) : null}
                   </>
                 ) : null

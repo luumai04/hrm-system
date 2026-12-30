@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { t } from '@i18n';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,6 +11,7 @@ import { api } from '@/lib/api';
 import { fmtDate } from '@/lib/format';
 import { useAction } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
+import { CheckList, DateInput, DateTimeInput, FileInput, ListInput, SEARCH_FROM, SearchSelect, TimeInput } from './pickers';
 
 export type FormValues = Record<string, unknown>;
 export interface Option {
@@ -24,7 +24,7 @@ export interface Option {
 export interface Field {
   name: string;
   label: string;
-  type?: 'text' | 'email' | 'number' | 'date' | 'dates' | 'time' | 'datetime-local' | 'password' | 'textarea' | 'select' | 'bool' | 'multi' | 'file' | 'files' | 'daterange';
+  type?: 'text' | 'email' | 'number' | 'date' | 'dates' | 'time' | 'datetime-local' | 'password' | 'textarea' | 'select' | 'bool' | 'multi' | 'file' | 'files' | 'daterange' | 'list';
   options?: Option[];
   required?: boolean;
   help?: string;
@@ -56,11 +56,25 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
       </div>
     );
   }
+  if (field.type === 'select' && (field.options?.length ?? 0) > SEARCH_FROM) {
+    return (
+      <SearchSelect
+        id={id}
+        aria-describedby={describedBy}
+        value={value === null || value === undefined ? '' : String(value)}
+        onChange={(v) => onChange(v || null)}
+        options={field.options!}
+        placeholder={field.placeholder ?? t('Chọn')}
+        none={field.required ? undefined : (field.noneLabel ?? t('Không chọn'))}
+      />
+    );
+  }
   if (field.type === 'select') {
+    // Danh sách chưa tải xong thì chưa mở được: mở sớm sẽ bị đóng lại khi dữ liệu về và đổi sang ô có tìm kiếm.
     // Ô bắt buộc chưa chọn thì để trống để hiện gợi ý (placeholder); ô không bắt buộc có mục Không chọn.
     return (
       <Select value={value === null || value === undefined || value === '' ? (field.required ? '' : NONE) : String(value)} onValueChange={(v) => onChange(v === NONE ? null : v)}>
-        <SelectTrigger id={id} aria-describedby={describedBy} className="w-full">
+        <SelectTrigger id={id} disabled={!field.options?.length} aria-describedby={describedBy} className="w-full">
           <SelectValue placeholder={field.placeholder ?? t('Chọn')} />
         </SelectTrigger>
         <SelectContent>
@@ -96,7 +110,7 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(option.value, !on)}
-                className={cn('h-9 rounded-md border px-3 text-sm transition-colors duration-150', on ? 'border-primary bg-primary-soft text-primary font-medium' : 'hover:bg-muted')}
+                className={cn('h-9 rounded-md border px-3 text-sm transition-colors duration-150 max-md:h-11', on ? 'border-primary bg-primary-soft text-primary font-medium' : 'hover:bg-muted')}
               >
                 {option.label}
               </button>
@@ -105,25 +119,17 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
         </div>
       );
     }
-    return (
-      <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-md border p-2">
-        {field.options?.map((option) => (
-          <label key={option.value} className="flex items-center gap-2">
-            <Checkbox checked={selected.includes(option.value)} onCheckedChange={(on) => toggle(option.value, Boolean(on))} />
-            {option.label}
-          </label>
-        ))}
-      </div>
-    );
+    return <CheckList label={field.label} value={selected} onToggle={toggle} options={field.options ?? []} />;
   }
   if (field.type === 'dates') {
     const dates = (value as string[] | undefined) ?? [];
     return (
       <div className="space-y-1.5">
-        <Input id={id} aria-describedby={describedBy} type="date" value="" onChange={(e) => e.target.value && !dates.includes(e.target.value) && onChange([...dates, e.target.value].sort())} />
+        {/* Đổi key để ô trống lại sau mỗi ngày được thêm. */}
+        <DateInput key={dates.join()} id={id} aria-describedby={describedBy} value="" onChange={(date) => date && !dates.includes(date) && onChange([...dates, date].sort())} />
         <div className="flex flex-wrap gap-1">
           {dates.map((date) => (
-            <button key={date} type="button" aria-label={t('Bỏ ngày {date}', { date: fmtDate(date) })} className="num rounded bg-[var(--muted)] px-1.5 py-0.5 text-xs" onClick={() => onChange(dates.filter((d) => d !== date))}>
+            <button key={date} type="button" aria-label={t('Bỏ ngày {date}', { date: fmtDate(date) })} className="num rounded bg-[var(--muted)] px-1.5 py-0.5 text-xs max-md:min-h-11 max-md:px-3" onClick={() => onChange(dates.filter((d) => d !== date))}>
               {t('{date} ×', { date: fmtDate(date) })}
             </button>
           ))}
@@ -137,21 +143,25 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
       <div className="grid grid-cols-2 gap-2" role="group" aria-labelledby={`${id}-label`}>
         <label className="text-muted-foreground space-y-1 text-xs">
           {t('Từ ngày')}
-          <Input id={id} aria-describedby={describedBy} type="date" value={range.from ?? ''} max={range.to || undefined} onChange={(e) => onChange({ ...range, from: e.target.value })} />
+          <DateInput id={id} aria-describedby={describedBy} value={range.from ?? ''} max={range.to || undefined} onChange={(from) => onChange({ ...range, from })} />
         </label>
         <label className="text-muted-foreground space-y-1 text-xs">
           {t('Đến ngày')}
-          <Input type="date" value={range.to ?? ''} min={range.from || undefined} onChange={(e) => onChange({ ...range, to: e.target.value })} />
+          <DateInput value={range.to ?? ''} min={range.from || undefined} onChange={(to) => onChange({ ...range, to })} />
         </label>
       </div>
     );
   }
+  if (field.type === 'list') return <ListInput id={id} aria-describedby={describedBy} label={field.label} value={(value as string[] | undefined) ?? []} onChange={onChange} />;
   if (field.type === 'textarea') {
     return <Textarea id={id} aria-describedby={describedBy} value={String(value ?? '')} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} rows={field.rows ?? 3} />;
   }
   if (field.type === 'file' || field.type === 'files') {
-    return <Input id={id} aria-describedby={describedBy} type="file" accept={field.accept} multiple={field.type === 'files'} onChange={(e) => onChange(field.type === 'files' ? [...(e.target.files ?? [])] : e.target.files?.[0])} />;
+    return <FileInput id={id} aria-describedby={describedBy} accept={field.accept} multiple={field.type === 'files'} onChange={(files) => onChange(field.type === 'files' ? files : files[0])} />;
   }
+  if (field.type === 'date') return <DateInput id={id} aria-describedby={describedBy} value={String(value ?? '')} onChange={onChange} />;
+  if (field.type === 'time') return <TimeInput id={id} aria-describedby={describedBy} value={String(value ?? '')} onChange={onChange} />;
+  if (field.type === 'datetime-local') return <DateTimeInput id={id} aria-describedby={describedBy} value={String(value ?? '')} onChange={onChange} />;
   return (
     <Input id={id} aria-describedby={describedBy} type={field.type ?? 'text'} step={field.step} value={String(value ?? '')} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} />
   );
@@ -159,7 +169,7 @@ export function FieldControl({ field, value, onChange }: { field: Field; value: 
 
 export function FieldRow({ field, value, onChange, error }: { field: Field; value: unknown; onChange: (value: unknown) => void; error?: string }) {
   return (
-    <div className={cn('space-y-1.5', field.full && 'sm:col-span-2')}>
+    <div className={cn('min-w-0 space-y-1.5', field.full && 'sm:col-span-2')}>
       <Label id={`field-${field.name}-label`} htmlFor={`field-${field.name}`} className="font-medium">
         {field.label}
         {field.required ? <span className="text-destructive"> *</span> : null}
@@ -192,13 +202,15 @@ interface FormDialogProps {
   // Form cha cần phản ứng theo giá trị đang nhập, ví dụ tính thử số ngày nghỉ.
   onChange?: (values: FormValues) => void;
   wide?: boolean;
+  // Việc khó hoàn tác (nghỉ việc, loại hồ sơ, hủy đơn...): nút xác nhận màu đỏ.
+  danger?: boolean;
   children?: ReactNode;
   // Ghi đè vài giá trị đang nhập từ bên ngoài, vd. chọn một khung giờ gợi ý.
   patch?: FormValues | null;
 }
 
 // Form chung của toàn hệ thống: khai báo mảng fields, thêm kiểu trường mới ở FieldControl.
-export function FormDialog({ open, onOpenChange, title, description, fields, initial, submitLabel = t('Lưu'), busy, onSubmit, onChange, wide, children, patch }: FormDialogProps) {
+export function FormDialog({ open, onOpenChange, title, description, fields, initial, submitLabel = t('Lưu'), busy, onSubmit, onChange, wide, danger, children, patch }: FormDialogProps) {
   const [values, setValues] = useState<FormValues>({});
 
   // Chỉ nạp giá trị đầu khi vừa mở, để không đè dữ liệu người dùng đang nhập.
@@ -221,26 +233,29 @@ export function FormDialog({ open, onOpenChange, title, description, fields, ini
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn('max-h-[90dvh] overflow-y-auto', wide ? 'sm:max-w-2xl' : 'sm:max-w-md')}>
-        <form onSubmit={submit} className="min-w-0 space-y-4">
+      <DialogContent className={cn('flex max-h-[90dvh] flex-col overflow-hidden', wide ? 'sm:max-w-2xl' : 'sm:max-w-md')}>
+        <form onSubmit={submit} className="flex min-h-0 min-w-0 flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : <DialogDescription className="sr-only">{title}</DialogDescription>}
           </DialogHeader>
-          <div className={cn('grid gap-3', wide && 'sm:grid-cols-2')}>
-            {visible.map((field, index) => (
-              <Fragment key={field.name}>
-                {field.section && field.section !== visible[index - 1]?.section ? <h3 className={cn('font-semibold', wide && 'sm:col-span-2', index > 0 && 'mt-2 border-t pt-3')}>{field.section}</h3> : null}
-                <FieldRow field={field} value={values[field.name]} onChange={(value) => setValues((v) => ({ ...v, [field.name]: value }))} />
-              </Fragment>
-            ))}
+          {/* Chỉ phần giữa cuộn; lề âm để viền sáng của ô nhập không bị cắt. */}
+          <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6 pb-1">
+            <div className={cn('grid gap-3', wide && 'sm:grid-cols-2')}>
+              {visible.map((field, index) => (
+                <Fragment key={field.name}>
+                  {field.section && field.section !== visible[index - 1]?.section ? <h3 className={cn('font-semibold', wide && 'sm:col-span-2', index > 0 && 'mt-2 border-t pt-3')}>{field.section}</h3> : null}
+                  <FieldRow field={field} value={values[field.name]} onChange={(value) => setValues((v) => ({ ...v, [field.name]: value }))} />
+                </Fragment>
+              ))}
+            </div>
+            {children}
           </div>
-          {children}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t('Hủy')}
             </Button>
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" variant={danger ? 'destructive' : 'default'} disabled={busy}>
               {submitLabel}
             </Button>
           </DialogFooter>
@@ -251,9 +266,9 @@ export function FormDialog({ open, onOpenChange, title, description, fields, ini
 }
 
 // Hộp nhập lý do dùng cho từ chối, hủy, mở chốt.
-export function ReasonDialog({ open, onOpenChange, title, label = t('Lý do'), submitLabel = t('Xác nhận'), busy, onSubmit }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; label?: string; submitLabel?: string; busy?: boolean; onSubmit: (reason: string) => void }) {
+export function ReasonDialog({ open, onOpenChange, title, label = t('Lý do'), submitLabel = t('Xác nhận'), danger, busy, onSubmit }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; label?: string; submitLabel?: string; danger?: boolean; busy?: boolean; onSubmit: (reason: string) => void }) {
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} title={title} submitLabel={submitLabel} busy={busy} fields={[{ name: 'reason', label, type: 'textarea', required: true }]} onSubmit={(v) => onSubmit(String(v.reason ?? ''))} />
+    <FormDialog open={open} onOpenChange={onOpenChange} title={title} submitLabel={submitLabel} danger={danger} busy={busy} fields={[{ name: 'reason', label, type: 'textarea', required: true }]} onSubmit={(v) => onSubmit(String(v.reason ?? ''))} />
   );
 }
 
@@ -281,10 +296,16 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
 }
 
 // Ô lọc nhỏ trên thanh công cụ.
+// Hàng lọc của trang danh sách và báo cáo: điện thoại xếp hai cột để không đẩy dữ liệu xuống dưới màn hình.
+export function FilterBar({ children }: { children: ReactNode }) {
+  return <div className="mb-4 grid grid-cols-2 items-center gap-2 max-sm:[&>*]:w-full max-sm:[&>*]:min-w-0 sm:flex sm:flex-wrap">{children}</div>;
+}
+
 export function FilterSelect({ value, onChange, options, placeholder, className }: { value: string; onChange: (value: string) => void; options: Option[]; placeholder: string; className?: string }) {
+  if (options.length > SEARCH_FROM) return <SearchSelect value={value} onChange={onChange} options={options} placeholder={placeholder} none={placeholder} className={cn('h-8 w-44', className)} aria-label={placeholder} />;
   return (
     <Select value={value || NONE} onValueChange={(v) => onChange(v === NONE ? '' : v)}>
-      <SelectTrigger className={cn('h-8 w-44', className)} aria-label={placeholder}>
+      <SelectTrigger disabled={!options.length} className={cn('h-8 w-44', className)} aria-label={placeholder}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

@@ -12,6 +12,8 @@ export default {
   'Số người tối thiểu là số nguyên.': 'The minimum number of people must be a whole number.',
   'Số người tối thiểu từ 1 đến 500.': 'The minimum number of people must be from 1 to 500.',
   'Cả ngày': 'Full day',
+  'Nghỉ sáng': 'Morning off',
+  'Nghỉ chiều': 'Afternoon off',
   'Buổi sáng': 'Morning',
   'Buổi chiều': 'Afternoon',
   'Thời gian nghỉ': 'Leave dates',

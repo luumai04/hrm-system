@@ -157,6 +157,7 @@ export function AssistantPage() {
         title={t('Xóa hội thoại?')}
         description={t('Hội thoại bị xóa khỏi danh sách của bạn. Đơn đã gửi qua trợ lý vẫn giữ nguyên.')}
         confirmLabel={t('Xóa')}
+        danger
         busy={remove.isPending}
         onConfirm={() => removing && remove.mutate(removing)}
       />

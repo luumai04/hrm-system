@@ -19,6 +19,7 @@ Khi thêm màn hình hoặc câu thông báo mới, dùng từ ở cột "Dùng"
 | Nghỉ hằng tuần | Weekly day off | Ngày nghỉ cố định trong tuần | Nghỉ tuần, hàng tuần |
 | Mẫu ca trong ngày | Daily shift template | Các ca của một ngày làm việc | Mẫu khung giờ |
 | Mẫu lịch làm việc | Work schedule template | Lịch lặp lại theo tuần hoặc chu kỳ | Lịch mẫu |
+| Ngày lễ, ngày làm bù | Holidays, make-up workdays | Trang cấu hình ngày lễ, nghỉ đặc biệt và ngày làm bù trong năm | Lịch làm việc (tên trang) |
 | Công bố lịch | Publish the schedule | Báo lịch làm việc chính thức cho nhân viên | Xuất bản lịch |
 
 ## Nhân sự, nghỉ phép

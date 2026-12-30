@@ -58,13 +58,14 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
     await expect(page.getByRole('cell', { name: 'Kiểm thử công tác' }).first()).toBeVisible();
 
     // Sửa yêu cầu đang chờ bằng form của đơn, giá trị cũ điền sẵn.
-    await page.getByRole('row').filter({ hasText: 'Kiểm thử công tác' }).getByRole('button', { name: 'Sửa' }).click();
+    await page.getByRole('row').filter({ hasText: 'Kiểm thử công tác' }).getByRole('button', { name: /^Thao tác/ }).click();
+    await page.getByRole('menuitem', { name: 'Sửa' }).click();
     const edit = page.getByRole('dialog', { name: 'Sửa đơn công tác' });
     await expect(edit.getByLabel(/^Mục đích/)).toHaveValue('Gặp khách hàng');
     await edit.getByLabel(/^Tiêu đề/).fill('Kiểm thử công tác đã sửa');
     await edit.getByRole('button', { name: 'Lưu' }).click();
     await toast(page, 'Đã lưu yêu cầu.');
-    await expect(page.getByRole('cell', { name: 'Kiểm thử công tác đã sửa' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Kiểm thử công tác đã sửa' }).first()).toBeVisible();
 
     await openMine(page, 'Kiểm thử công tác đã sửa');
     await page.getByRole('button', { name: 'Hủy đơn' }).click();
@@ -123,7 +124,7 @@ test.describe('Đơn từ: hành vi của từng nhóm đơn', () => {
     while (day.getDay() === 0 || day.getDay() === 6);
     await page.goto('/cham-cong/cua-toi');
     if (day.getMonth() !== new Date().getMonth()) await page.getByRole('button', { name: 'Tháng trước' }).click();
-    await page.locator('div.min-w-\\[600px\\] button').nth(day.getDate() - 1).click();
+    await page.locator('div.grid-cols-7 button').nth(day.getDate() - 1).click();
     await page.getByRole('button', { name: 'Đề xuất điều chỉnh' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Đề xuất điều chỉnh chấm công' })).toBeVisible();

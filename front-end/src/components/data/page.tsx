@@ -1,10 +1,11 @@
 import { AlertCircle, ArrowLeft, Inbox, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { t } from '@i18n';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fileUrl } from '@/lib/api';
+import { setCrumb } from '@/lib/crumb';
 import { initials } from '@/lib/format';
 import { STATUS, type StatusCode, type Tone } from '@/lib/labels';
 import { cn } from '@/lib/utils';
@@ -21,6 +22,12 @@ export function BackButton({ to, className }: { to: string; className?: string }
 
 // back: danh sách gốc của trang chi tiết; có thì hiện mũi tên quay lại bên trái tiêu đề.
 export function PageHeader({ title, note, actions, back }: { title: string; note?: ReactNode; actions?: ReactNode; back?: string }) {
+  // Trang chi tiết đưa tên đang xem lên cấp cuối của đường dẫn trên top bar.
+  const crumb = back ? title : null;
+  useEffect(() => {
+    setCrumb(crumb);
+    return () => setCrumb(null);
+  }, [crumb]);
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div className="flex min-w-0 items-start gap-1.5">
@@ -32,6 +39,16 @@ export function PageHeader({ title, note, actions, back }: { title: string; note
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
+  );
+}
+
+// Nút Lưu của trang: góc phải dưới, trang dài thì ghim ở đáy màn hình. Mỗi trang (hoặc mỗi thẻ) chỉ có một.
+export function SaveBar({ busy, disabled, onSave, children }: { busy: boolean; disabled?: boolean; onSave: () => void; children?: ReactNode }) {
+  return (
+    <div className="bg-card sticky bottom-0 z-10 mt-4 flex items-center justify-end gap-3 rounded-xl border px-4 py-2.5 shadow-sm">
+      {children ? <div className="text-muted-foreground mr-auto min-w-0 text-sm">{children}</div> : null}
+      <Button disabled={busy || disabled} onClick={onSave}>{t('Lưu')}</Button>
+    </div>
   );
 }
 
@@ -66,7 +83,7 @@ export function ErrorBlock({ message, onRetry }: { message: string; onRetry?: ()
 
 export function EmptyBlock({ children, icon: Icon = Inbox }: { children: ReactNode; icon?: LucideIcon }) {
   return (
-    <div className="text-muted-foreground flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center">
+    <div className="text-muted-foreground flex flex-col items-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center in-data-card:border-0">
       <span className="bg-muted flex size-10 items-center justify-center rounded-full">
         <Icon aria-hidden className="size-5" />
       </span>
@@ -94,7 +111,7 @@ export function DataBlock<T>({ query, rows, children }: { query: { data: T | und
 
 export function Panel({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn('bg-card rounded-xl border p-4 shadow-xs', className)}>
+    <section data-card="" className={cn('bg-card rounded-xl border p-4 shadow-xs', className)}>
       {title || actions ? (
         <div className="-mx-4 -mt-4 mb-4 flex min-h-12 items-center justify-between gap-2 border-b px-4 py-2">
           <h2>{title}</h2>
@@ -156,7 +173,7 @@ export function KeyValues({ items }: { items: { label: string; value: ReactNode 
 // Chuyển kiểu hiển thị (Kanban, danh sách, lịch...). Dưới 640px chỉ còn icon.
 export function ViewSwitch({ value, onChange, options }: { value: string; onChange: (value: string) => void; options: { value: string; label: string; icon: LucideIcon }[] }) {
   return (
-    <div className="bg-muted inline-flex h-9 flex-none rounded-lg p-1" role="group" aria-label={t('Kiểu hiển thị')}>
+    <div className="bg-muted inline-flex h-9 max-md:h-[52px] flex-none rounded-lg p-1" role="group" aria-label={t('Kiểu hiển thị')}>
       {options.map(({ value: option, label, icon: Icon }) => (
         <button
           key={option}
@@ -165,7 +182,7 @@ export function ViewSwitch({ value, onChange, options }: { value: string; onChan
           aria-label={label}
           aria-pressed={value === option}
           onClick={() => onChange(option)}
-          className={cn('inline-flex items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-150', value === option ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+          className={cn('inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 max-md:min-w-11 text-sm font-medium transition-colors duration-150', value === option ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
         >
           <Icon aria-hidden className="size-4" />
           <span className="hidden sm:inline">{label}</span>

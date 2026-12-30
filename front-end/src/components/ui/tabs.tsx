@@ -12,7 +12,9 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-end justify-start gap-1 overflow-x-auto overflow-y-hidden border-b text-muted-foreground",
+      "flex h-10 max-md:h-11 w-full items-end justify-start gap-1 overflow-x-auto overflow-y-hidden border-b text-muted-foreground",
+      // Chỉ có một tab thì thanh tab không giúp gì.
+      "has-[>:only-child]:hidden",
       className
     )}
     {...props}
@@ -23,11 +25,15 @@ TabsList.displayName = TabsPrimitive.List.displayName
 const TabsTrigger = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
->(({ className, ...props }, ref) => (
+>(({ className, onMouseDown, onKeyDown, onBlur, ...props }, ref) => (
+  // Radix tự gọi focus() khi nhấn chuột nên trình duyệt vẽ viền như đang dùng bàn phím: đánh dấu để chỉ hiện viền khi dùng bàn phím.
   <TabsPrimitive.Trigger
     ref={ref}
+    onMouseDown={(event) => { event.currentTarget.dataset.mouse = ""; onMouseDown?.(event) }}
+    onKeyDown={(event) => { delete event.currentTarget.dataset.mouse; onKeyDown?.(event) }}
+    onBlur={(event) => { delete event.currentTarget.dataset.mouse; onBlur?.(event) }}
     className={cn(
-      "-mb-px inline-flex h-10 cursor-pointer items-center justify-center whitespace-nowrap border-b-2 border-transparent px-3 text-sm font-medium transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-primary",
+      "-mb-px inline-flex h-10 max-md:h-11 cursor-pointer items-center justify-center whitespace-nowrap border-b-2 border-transparent px-3 text-sm font-medium transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-[mouse]:focus-visible:ring-0 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-primary",
       className
     )}
     {...props}

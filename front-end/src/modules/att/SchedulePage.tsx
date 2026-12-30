@@ -1,14 +1,16 @@
-import { ChevronLeft, ChevronRight, Clock3, GripVertical, House, Search, Trash2 } from 'lucide-react';
-import { useState, type DragEvent } from 'react';
+import { Clock3, GripVertical, House, PanelRight, Search, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { toast } from 'sonner';
 import { t } from '@i18n';
+import { MonthNav } from '@/components/data/calendar';
 import { FilterSelect, FormDialog, type FormValues } from '@/components/data/form';
 import { DataBlock, PageHeader, PersonAvatar, StatusBadge } from '@/components/data/page';
+import { RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtDay, fmtMonth, fmtNumber, LONG_WEEKDAYS, monthRange, shiftMonth, todayText, weekdayOf } from '@/lib/format';
+import { fmtDay, fmtNumber, LONG_WEEKDAYS, monthRange, todayText, weekdayOf } from '@/lib/format';
 import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
 
@@ -85,6 +87,7 @@ interface BulkSummary {
 }
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value: String(value), label: LONG_WEEKDAYS[value % 7] }));
+const PANEL_KEY = 'hrm.schedule.templates';
 const firstOfMonth = (date: string) => `${date.slice(0, 7)}-01`;
 const timeOf = (s: { startTime: string; endTime: string }) => `${s.startTime}–${s.endTime}`;
 
@@ -195,6 +198,23 @@ export function SchedulePage() {
   const [overCell, setOverCell] = useState<string | null>(null);
   const { from, to } = monthRange(month);
   const query = useFetch<Matrix>('/att/schedule', { from, to, departmentId });
+  // Ca mẫu chỉ cần khi kéo thả; mặc định mở ở màn hình rộng, sau đó nhớ lựa chọn của người dùng.
+  const [panelOpen, setPanelOpen] = useState(() => (localStorage.getItem(PANEL_KEY) ?? (window.innerWidth >= 1536 ? '1' : '0')) === '1');
+  const togglePanel = () => {
+    localStorage.setItem(PANEL_KEY, panelOpen ? '0' : '1');
+    setPanelOpen(!panelOpen);
+  };
+  const showPanel = canAssign && panelOpen;
+  // Mở trang là thấy hôm nay. Chỉ cuộn khi đổi tháng hoặc bề rộng lịch đổi, không cuộn khi lưu một ô.
+  const frame = useRef<HTMLDivElement>(null);
+  const shownMonth = query.data?.days[0]?.date;
+  useEffect(() => {
+    const box = frame.current;
+    const column = box?.querySelector<HTMLElement>('[data-today]');
+    if (!box) return;
+    const pinned = box.querySelector('th')?.clientWidth ?? 0;
+    box.scrollLeft = column ? column.offsetLeft - pinned - (box.clientWidth - pinned) / 3 : 0;
+  }, [shownMonth, showPanel]);
   const templates = useFetch<DayTemplate[]>('/att/day-templates');
   const shifts = useFetch<ShiftOption[]>(canAssign ? '/att/shifts' : null);
   const departments = useOptions('/departments', { status: 'ACTIVE' });
@@ -289,19 +309,14 @@ export function SchedulePage() {
           canAssign ? (
             <>
               <Button variant="outline" onClick={() => setBulkOpen(true)}>{t('Phân ca hàng loạt')}</Button>
-              {canEditDay ? <Button variant="outline" onClick={() => setPunchModeOpen(true)}>{t('Đặt hình thức chấm')}</Button> : null}
               <Button disabled={publish.isPending} onClick={() => publish.mutate()}>{t('Công bố tháng này')}</Button>
+              {canEditDay ? <RowActions header label={t('Thao tác khác với lịch')} items={[{ label: t('Đặt hình thức chấm'), onSelect: () => setPunchModeOpen(true) }]} /> : null}
             </>
           ) : null
         }
       />
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="bg-card flex h-9 items-center rounded-lg border shadow-xs">
-          <Button variant="ghost" size="icon" className="size-9" aria-label={t('Tháng trước')} onClick={() => setMonth(shiftMonth(month, -1))}><ChevronLeft /></Button>
-          <span className="w-32 text-center font-medium">{fmtMonth(month)}</span>
-          <Button variant="ghost" size="icon" className="size-9" aria-label={t('Tháng sau')} onClick={() => setMonth(shiftMonth(month, 1))}><ChevronRight /></Button>
-        </div>
-        <Button variant="outline" size="sm" disabled={month === firstOfMonth(todayText())} onClick={() => setMonth(firstOfMonth(todayText()))}>{t('Tháng này')}</Button>
+        <MonthNav month={month} onChange={setMonth} />
         <FilterSelect value={departmentId} onChange={setDepartmentId} options={departments} placeholder={t('Tất cả phòng ban')} />
         <div className="text-muted-foreground ml-auto flex flex-wrap items-center gap-3 text-xs">
           <span className="inline-flex items-center gap-1.5"><span className="border-primary/60 inline-block h-3 w-5 rounded-sm border border-dashed" />{t('Bản nháp')}</span>
@@ -309,21 +324,24 @@ export function SchedulePage() {
           <span className="inline-flex items-center gap-1.5"><span className="tone-warn inline-block h-3 w-5 rounded-sm" />{t('Đã sửa riêng')}</span>
           <span className="inline-flex items-center gap-1.5"><House aria-hidden className="size-3.5" />{t('Chấm Online')}</span>
         </div>
+        {canAssign ? (
+          <Button variant="outline" size="sm" aria-pressed={panelOpen} onClick={togglePanel} className={cn('hidden lg:inline-flex', panelOpen && 'border-primary bg-primary-soft text-primary')}><PanelRight />{t('Ca mẫu')}</Button>
+        ) : null}
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+      <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-4', showPanel && 'lg:grid-cols-[minmax(0,1fr)_280px]')}>
         <DataBlock query={query} rows={8}>
           {(matrix) => {
             const groups = [...new Set(matrix.employees.map((e) => e.departmentName))].map((name) => ({ name, people: matrix.employees.filter((e) => e.departmentName === name) }));
             return (
-              <div className="bg-card max-h-[calc(100dvh-13rem)] overflow-auto md:max-h-[calc(100dvh-14.5rem)] rounded-xl border shadow-xs">
+              <div ref={frame} className="bg-card max-h-[calc(100dvh-13rem)] overflow-auto md:max-h-[calc(100dvh-14.5rem)] rounded-xl border shadow-xs">
                 <table className="w-full border-separate border-spacing-0 text-sm">
                   <thead>
                     <tr>
-                      <th className="bg-muted sticky top-0 left-0 z-30 min-w-56 border-r border-b px-3 py-2 text-left text-xs font-semibold">{t('Nhân viên')}</th>
+                      <th className="bg-muted sticky top-0 left-0 z-30 min-w-40 md:min-w-56 border-r border-b px-3 py-2 text-left text-xs font-semibold">{t('Nhân viên')}</th>
                       {matrix.days.map((d) => {
                         const today = d.date === todayText();
                         return (
-                          <th key={d.date} className={cn('sticky top-0 z-20 min-w-[92px] border-b px-1 py-1.5 text-center text-xs font-medium', today ? 'bg-primary-soft text-primary' : d.type === 'WORK' ? 'bg-muted' : 'bg-muted text-destructive/80')}>
+                          <th key={d.date} data-today={today || undefined} className={cn('sticky top-0 z-20 min-w-[84px] border-b px-1 py-1.5 text-center text-xs font-medium', today ? 'bg-primary-soft text-primary' : d.type === 'WORK' ? 'bg-muted' : 'bg-muted text-destructive/80')}>
                             <div className="num text-sm font-semibold">{Number(d.date.slice(8, 10))}</div>
                             <div>{weekdayOf(d.date)}</div>
                           </th>
@@ -354,7 +372,7 @@ export function SchedulePage() {
             );
           }}
         </DataBlock>
-        {canAssign ? <TemplatePanel templates={templates.data ?? []} shifts={shifts.data ?? []} onDragStart={dragStart} onTrash={trash} /> : null}
+        {showPanel ? <TemplatePanel templates={templates.data ?? []} shifts={shifts.data ?? []} onDragStart={dragStart} onTrash={trash} /> : null}
       </div>
 
       <FormDialog
@@ -394,7 +412,6 @@ export function SchedulePage() {
         open={bulkOpen}
         onOpenChange={setBulkOpen}
         title={t('Phân ca hàng loạt')}
-        description={t('Hệ thống cho xem trước số ca trước khi lưu.')}
         wide
         submitLabel={t('Xem trước')}
         busy={bulkPreview.isPending}
@@ -422,7 +439,7 @@ export function SchedulePage() {
         open={punchModeOpen}
         onOpenChange={setPunchModeOpen}
         title={t('Đặt hình thức chấm')}
-        description={t('Áp cho cả người theo lịch cố định; ca của các ngày giữ nguyên. Ngày đã chốt công hoặc ngoài thời gian làm việc được bỏ qua.')}
+        description={t('Ngày đã chốt công hoặc ngoài thời gian làm việc được bỏ qua.')}
         wide
         submitLabel={t('Áp dụng')}
         busy={bulkPunchMode.isPending}
@@ -491,9 +508,9 @@ function GroupRows({ name, people, matrix, overCell, canDrop, isDraftCell, onOve
         const shiftDays = matrix.days.filter((d) => (matrix.cells[`${employee.id}:${d.date}`] ?? []).length).length;
         return (
           <tr key={employee.id} className="group/row">
-            <td className="bg-card sticky left-0 z-10 border-r border-b px-3 py-2">
+            <td className="bg-card sticky left-0 z-10 border-r border-b px-3 py-2 max-md:max-w-40">
               <div className="flex items-center gap-2.5">
-                <PersonAvatar name={employee.fullName} className="size-8 text-xs" />
+                <PersonAvatar name={employee.fullName} className="size-8 text-xs max-md:hidden" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{employee.fullName}</div>
                   <div className="text-muted-foreground truncate text-xs">

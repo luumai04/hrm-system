@@ -28,7 +28,7 @@ export const SETTINGS_NAV: { label: string; items: SettingsLink[] }[] = [
       { label: t('Mẫu ca trong ngày'), to: '/cau-hinh/khung-gio', access: [['att.setup', 'create']] },
       { label: t('Mẫu lịch làm việc'), to: '/cau-hinh/lich-mau', access: [['att.setup', 'create']] },
       { label: t('Cách xếp lịch'), to: '/cau-hinh/cach-xep-lich', access: [['att.setup', 'update']] },
-      { label: t('Lịch làm việc'), to: '/cau-hinh/lich-lam-viec', access: [['att.calendar', 'update']] },
+      { label: t('Ngày lễ, ngày làm bù'), to: '/cau-hinh/lich-lam-viec', access: [['att.calendar', 'update']] },
       { label: t('Thiết bị chấm công'), to: '/cau-hinh/thiet-bi', access: [['att.device']] },
       { label: t('Tham số chấm công'), to: '/cau-hinh/cham-cong', access: [['att.settings', 'update'], ['core.settings', 'update']] },
       { label: t('Cảnh báo quá tải'), to: '/cau-hinh/canh-bao', access: [['alerts.settings', 'update']] },
@@ -47,6 +47,7 @@ export const SETTINGS_NAV: { label: string; items: SettingsLink[] }[] = [
     label: t('Tuyển dụng'),
     items: [
       { label: t('Tham số tuyển dụng'), to: '/cau-hinh/tuyen-dung', access: [['rec.settings', 'update'], ['core.approval', 'update']] },
+      { label: t('Mẫu thư ứng viên'), to: '/cau-hinh/mau-thu', access: [['rec.settings', 'update']] },
       { label: t('Đánh giá AI'), to: '/cau-hinh/danh-gia-ai', access: [['aie.settings', 'update']] },
     ],
   },

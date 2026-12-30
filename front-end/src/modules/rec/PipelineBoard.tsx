@@ -1,4 +1,4 @@
-import { ChevronDown, MoreHorizontal } from 'lucide-react';
+import { ArrowDownWideNarrow, ChevronDown, MoreHorizontal } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { t } from '@i18n';
@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { daysBetween, fmtDate, initials, todayText } from '@/lib/format';
+import { daysBetween, fmtDate, fmtNumber, initials, todayText } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
 import { BOARD_STAGES, ENDED_STAGES, OUTCOMES, stageLabel } from '@/lib/labels';
 import { cn } from '@/lib/utils';
@@ -55,7 +55,7 @@ export function AiScore({ score, stale, empty }: { score: number | null; stale: 
   if (score === null) return empty ?? <Dash />;
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="num">{score}</span>
+      <span className="num">{fmtNumber(score, 1)}</span>
       {stale ? <StatusBadge tone="warn" label={t('Cần đánh giá lại')} /> : null}
     </span>
   );
@@ -64,7 +64,7 @@ export function AiScore({ score, stale, empty }: { score: number | null; stale: 
 function Score({ label, value }: { label: string; value: number | null }) {
   return (
     <span className="num">
-      {label} {value ?? <Dash />}
+      {label} {value === null ? <Dash /> : fmtNumber(value, 1)}
     </span>
   );
 }
@@ -141,7 +141,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
   return (
     <>
       <div className="mb-2 flex items-center justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={() => setSortAi(!sortAi)}>{sortAi ? t('Bỏ sắp xếp') : t('Sắp xếp theo điểm AI')}</Button>
+        <Button variant="outline" size="sm" aria-pressed={sortAi} className={sortAi ? 'border-primary bg-primary-soft text-primary' : undefined} onClick={() => setSortAi(!sortAi)}><ArrowDownWideNarrow />{t('Sắp xếp theo điểm AI')}</Button>
       </div>
       {!has ? <EmptyBlock>{empty}</EmptyBlock> : null}
       {has && view === 'table' ? (
@@ -155,7 +155,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
             { header: t('Giai đoạn'), cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
             { header: t('Kết quả'), cell: (r) => <OutcomeTag outcome={r.outcome} /> },
             { header: t('Điểm AI'), cell: (r) => <AiScore score={r.aiScore} stale={r.aiStale} />, align: 'right' },
-            { header: t('Điểm PV'), cell: (r) => r.interviewScore ?? <Dash />, align: 'right' },
+            { header: t('Điểm PV'), cell: (r) => (r.interviewScore === null ? <Dash /> : fmtNumber(r.interviewScore, 1)), align: 'right' },
             { header: t('Vào giai đoạn'), cell: (r) => <span className="num">{fmtDate(r.stageAt.slice(0, 10))}</span> },
           ]}
           actions={canMove ? menu : undefined}
@@ -173,15 +173,15 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
                   onDragOver={canMove ? (e) => { e.preventDefault(); setOver(stage); } : undefined}
                   onDragLeave={() => setOver(null)}
                   onDrop={canMove ? (e) => drop(e, stage) : undefined}
-                  className={cn('bg-muted min-h-48 w-60 flex-none rounded-lg p-2 transition-colors duration-150', over === stage && 'bg-primary-soft ring-primary/40 ring-2')}
+                  className={cn('bg-muted flex max-h-[max(20rem,calc(100dvh-20.5rem))] min-h-48 flex-col rounded-lg p-2 transition-colors duration-150', cards.length ? 'min-w-60 max-w-80 flex-1 md:min-w-52' : 'w-28 flex-none', over === stage && 'bg-primary-soft ring-primary/40 ring-2')}
                 >
-                  <h3 className="mb-2 flex justify-between px-1 text-xs font-medium">
+                  <h3 className="mb-2 flex flex-none justify-between gap-1 px-1 text-xs font-medium">
                     {stageLabel(stage)} <span className="num text-muted-foreground">{cards.length}</span>
                   </h3>
                   {stage === 'CONFIRMING' && canConfirm ? (
-                    <Button size="sm" className="mb-2 w-full" onClick={() => setConfirming(cards.map((c) => c.id))}>{t('Xác nhận lần lượt')}</Button>
+                    <Button size="sm" className="mb-2 w-full flex-none" onClick={() => setConfirming(cards.map((c) => c.id))}>{t('Xác nhận lần lượt')}</Button>
                   ) : null}
-                  <ul className="space-y-1.5">
+                  <ul className="-mx-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1">
                     {cards.map((card) => (
                       <li
                         key={card.id}
@@ -194,7 +194,7 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
                           <span className="bg-muted text-muted-foreground flex size-7 flex-none items-center justify-center rounded-full text-xs font-medium">{initials(card.fullName)}</span>
                           <div className="min-w-0 flex-1">
                             <div className="truncate font-medium">{card.fullName}</div>
-                            {showJob ? <div className="text-muted-foreground truncate text-xs">{card.jobTitle}</div> : null}
+                            {showJob ? <div className="text-muted-foreground line-clamp-2 text-xs">{card.jobTitle}</div> : null}
                           </div>
                           {menu(card)}
                         </div>
@@ -253,11 +253,13 @@ export function PipelineBoard({ applications, showJob, view = 'kanban', empty }:
         open={pending?.kind === 'REJECTED'}
         onOpenChange={close}
         title={t('Đánh dấu không trúng tuyển')}
+        submitLabel={t('Không trúng tuyển')}
+        danger
         busy={conclude.isPending}
         fields={[{ name: 'reason', label: t('Lý do'), type: 'select', required: true, options: rejectReasons }, { name: 'note', label: t('Ghi chú'), type: 'textarea' }]}
         onSubmit={(v) => pending && conclude.mutate({ id: pending.id, stage: 'REJECTED', reason: v.reason, note: v.note })}
       />
-      <ReasonDialog open={pending?.kind === 'WITHDRAWN'} onOpenChange={close} title={t('Ứng viên rút hồ sơ')} busy={conclude.isPending} onSubmit={(reason) => pending && conclude.mutate({ id: pending.id, stage: 'WITHDRAWN', reason })} />
+      <ReasonDialog open={pending?.kind === 'WITHDRAWN'} onOpenChange={close} title={t('Ứng viên rút hồ sơ')} danger busy={conclude.isPending} onSubmit={(reason) => pending && conclude.mutate({ id: pending.id, stage: 'WITHDRAWN', reason })} />
     </>
   );
 }

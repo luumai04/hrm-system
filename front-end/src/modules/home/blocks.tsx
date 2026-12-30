@@ -48,7 +48,7 @@ export function AnnouncementItem({ item, actions, compact }: { item: Announcemen
   };
   return (
     <li className="py-2.5 first:pt-0 last:pb-0">
-      <button type="button" onClick={toggle} className="flex w-full items-start gap-2 text-left" aria-expanded={open}>
+      <button type="button" onClick={toggle} className="flex w-full items-start gap-2 text-left max-md:min-h-11" aria-expanded={open}>
         {item.pinned && !item.expired ? <Pin aria-label={t('Tin ghim')} className="text-primary mt-1 size-3.5 flex-none" /> : <span aria-hidden className={cn('mt-2 size-2 flex-none rounded-full', unread ? 'bg-primary' : 'bg-transparent')} />}
         <span className="min-w-0 flex-1">
           <span className={cn('block', unread && 'font-semibold')}>{item.title}</span>

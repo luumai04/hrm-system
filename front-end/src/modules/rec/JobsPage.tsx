@@ -2,7 +2,7 @@ import { LayoutGrid, List, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
-import { FilterSelect, FormDialog, type Field, type FormValues } from '@/components/data/form';
+import { FilterBar, FilterSelect, FormDialog, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, EmptyBlock, PageHeader, Panel, StatusBadge, ViewSwitch } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
@@ -170,18 +170,18 @@ export function JobsPage() {
     <>
       <PageHeader title={t('Vị trí tuyển dụng')} note={query.data ? t('{n} vị trí', { n: visible(query.data).length }) : undefined} actions={can('rec.job', 'create') ? <Button onClick={() => setCreating(NEW_JOB)}><Plus />{t('Mở vị trí')}</Button> : null} />
       {can('rec.request') ? <RequestsPanel onOpenJob={(r) => setCreating(fromRequest(r))} /> : null}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <FilterBar>
         <FilterSelect value={status} onChange={(value) => set('status', value)} options={toOptions(JOB_STATUSES)} placeholder={t('Chưa đóng')} />
-        <div className="ml-auto">
+        <div className="flex justify-end sm:ml-auto">
           <ViewSwitch value={view} onChange={(value) => set('view', value === 'cards' ? '' : value)} options={VIEWS} />
         </div>
-      </div>
+      </FilterBar>
       <DataBlock query={query} rows={6}>
         {(all) => {
           const rows = visible(all);
           if (view === 'cards') {
             return rows.length ? (
-              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {rows.map((job) => <li key={job.id}><JobCard job={job} onOpen={() => open(job)} /></li>)}
               </ul>
             ) : (

@@ -184,10 +184,10 @@ export function RequestPane({ item, onBack, onDecided }: { item: RequestItem; on
         ) : null}
       </div>
 
-      <ReasonDialog open={mode === 'reject'} onOpenChange={() => setMode(null)} title={t('Từ chối đơn')} submitLabel={t('Từ chối')} busy={reject.isPending} onSubmit={(v) => reject.mutate(v)} />
+      <ReasonDialog open={mode === 'reject'} onOpenChange={() => setMode(null)} title={t('Từ chối đơn')} submitLabel={t('Từ chối')} danger busy={reject.isPending} onSubmit={(v) => reject.mutate(v)} />
       <ReasonDialog open={mode === 'info'} onOpenChange={() => setMode(null)} title={t('Yêu cầu bổ sung')} label={t('Nội dung cần người gửi bổ sung')} submitLabel={t('Gửi yêu cầu')} busy={requestInfo.isPending} onSubmit={(v) => requestInfo.mutate(v)} />
       <ReasonDialog open={mode === 'supplement'} onOpenChange={() => setMode(null)} title={t('Bổ sung thông tin')} label={t('Nội dung bổ sung')} submitLabel={t('Gửi')} busy={supplement.isPending} onSubmit={(v) => supplement.mutate(v)} />
-      <ReasonDialog open={mode === 'cancel'} onOpenChange={() => setMode(null)} title={t('Hủy đơn')} submitLabel={t('Hủy đơn')} busy={cancel.isPending} onSubmit={(v) => cancel.mutate(v)} />
+      <ReasonDialog open={mode === 'cancel'} onOpenChange={() => setMode(null)} title={t('Hủy đơn')} submitLabel={t('Hủy đơn')} danger busy={cancel.isPending} onSubmit={(v) => cancel.mutate(v)} />
     </article>
       )}
     </Detail>

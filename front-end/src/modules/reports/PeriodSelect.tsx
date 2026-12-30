@@ -10,11 +10,6 @@ interface Period {
   endDate: string;
 }
 
-// Hàng lọc của trang báo cáo: trên điện thoại xếp hai cột để không đẩy số liệu xuống dưới màn hình.
-export function FilterBar({ children }: { children: ReactNode }) {
-  return <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">{children}</div>;
-}
-
 // Chọn từ kỳ đến kỳ (tối đa 12 kỳ) để pivot, biểu đồ có chiều thời gian; mặc định là kỳ đang chạy.
 export function usePeriodRange(): { range: { from: string; to: string }; running: boolean; select: ReactNode } {
   const [fromId, setFromId] = useState('');

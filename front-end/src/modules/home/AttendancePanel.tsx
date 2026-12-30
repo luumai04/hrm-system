@@ -1,5 +1,6 @@
 import { t } from '@i18n';
 import { DataBlock, Panel } from '@/components/data/page';
+import { axisTicks } from '@/components/report/scale';
 import { useAuth } from '@/lib/auth';
 import { useFetch } from '@/lib/hooks';
 import { cn } from '@/lib/utils';
@@ -18,12 +19,6 @@ const GROUPS: { key: Presence; label: string; color: string }[] = [
   { key: 'notIn', label: t('Chưa chấm'), color: 'var(--series-8)' },
 ];
 const totalOf = (day: PresenceDay) => GROUPS.reduce((sum, g) => sum + day[g.key], 0);
-
-// Đỉnh trục là số chẵn chia hết cho 4 vạch, để nhãn trục luôn là số người nguyên.
-function axisTop(peak: number) {
-  const unit = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(peak, 1) / 4)));
-  return ([1, 2, 5, 10].map((m) => m * unit).find((step) => step * 4 >= peak) ?? unit * 10) * 4;
-}
 
 function dayColumn(day: PresenceDay): DayColumn {
   const shown = GROUPS.filter((g) => day[g.key]);
@@ -74,7 +69,7 @@ export function AttendancePanel() {
             <p className="mb-3 text-sm">{today && totalOf(today) ? t('Hôm nay {today} người có lịch', { today: totalOf(today) }) : t('Hôm nay không có ca làm việc')}</p>
             <TodayFigures day={days.at(-1)!} />
             <p className="text-muted-foreground mb-3 text-xs">{t('Số người theo ngày, 14 ngày gần nhất')}</p>
-            <DayColumns days={days.map(dayColumn)} top={axisTop(Math.max(...days.map(totalOf)))} />
+            <DayColumns days={days.map(dayColumn)} ticks={axisTicks(Math.max(...days.map(totalOf)), true)} />
           </>
         )}
       </DataBlock>

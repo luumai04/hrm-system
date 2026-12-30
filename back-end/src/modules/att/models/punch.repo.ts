@@ -44,13 +44,15 @@ export const punchExists = async (employeeId: number, at: string) =>
 
 export const hasPunches = async (employeeId: number) => Boolean(await first(db().select({ id: attPunches.id }).from(attPunches).where(eq(attPunches.employeeId, employeeId))));
 
-export const listPunches = (employeeIds: number[] | null, from: string, to: string, limit = 500) =>
+// Chỉ lấy cột đủ để bỏ lượt trùng; trang nào xem mới đọc đủ bằng punchesByIds.
+export const punchKeys = (employeeIds: number[] | null, from: string, to: string) =>
   db()
-    .select()
+    .select({ id: attPunches.id, employeeId: attPunches.employeeId, at: attPunches.at, source: attPunches.source, kind: attPunches.kind })
     .from(attPunches)
-    .where(and(employeeIds ? inArray(attPunches.employeeId, employeeIds) : undefined, between(attPunches.at, `${from} 00:00:00`, `${to} 23:59:59`)))
-    .orderBy(desc(attPunches.at))
-    .limit(limit);
+    .where(and(employeeIds ? inArray(attPunches.employeeId, employeeIds) : undefined, between(attPunches.at, `${from} 00:00:00`, `${to} 23:59:59`)));
+
+export const punchesByIds = (ids: number[]) =>
+  db().select().from(attPunches).where(inArray(attPunches.id, ids)).orderBy(desc(attPunches.at), desc(attPunches.id));
 
 // Log thô từ máy, web, GPS để đối chiếu; lượt Điều chỉnh là giờ do người sửa nên không tính.
 export const rawPunchesInRange = (employeeIds: number[], from: string, to: string) =>

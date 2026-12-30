@@ -7,7 +7,7 @@ import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import { checkFiles, deleteFile, readStoredFile, saveFile, type UploadedFile } from '../../../shared/files.ts';
 import { setting } from '../../../shared/settings.ts';
-import { assertInScope, employeeIdOf, scopeIds, type CoreApi } from '../../core/index.ts';
+import { assertInScope, departmentTree, employeeIdOf, scopeIds, type CoreApi } from '../../core/index.ts';
 import type { OnlineService } from './online.service.ts';
 import type { PeriodService } from './period.service.ts';
 import * as imports from '../models/period.repo.ts';
@@ -20,6 +20,15 @@ const MAX_ROWS = 50_000;
 const MAX_MB = 10;
 const TIME_FORMAT = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})(?::(\d{2}))?$/;
 const PUNCH_PHOTO = { types: ['image/jpeg'], maxMb: 2 };
+
+interface PunchFilter {
+  employeeId?: number;
+  departmentId?: number;
+  from: string;
+  to: string;
+  limit: number;
+  offset: number;
+}
 
 // Ảnh chỉ để đối chiếu, không nhận diện khuôn mặt (ATT mục 1.3). Camera tắt thì không giữ ảnh của nhân viên.
 function requiredPhoto(photo?: UploadedFile) {
@@ -172,14 +181,23 @@ export function createPunchService({ core, absence, location, periods, processin
   }
 
   // F10.3: màn xem hiển thị log đã khử trùng.
-  async function list(actor: Actor, { employeeId, from, to }: { employeeId?: number; from: string; to: string }) {
+  async function visibleIds(actor: Actor, { employeeId, departmentId, from }: PunchFilter) {
     if (employeeId) await assertInScope(actor, 'att.punch', employeeId);
     const scope = employeeId ? [employeeId] : await scopeIds(actor, 'att.punch');
-    const rows = await repo.listPunches(scope, from, to);
-    const groups = Map.groupBy(rows, (r) => r.employeeId);
-    const kept = [...groups.values()].flatMap((g) => dedupePunches(g, setting('att.dedupe_minutes')));
-    const names = await core.employeeNames([...groups.keys()]);
-    return kept.sort((a, b) => b.at.localeCompare(a.at)).map((p) => ({ ...p, employeeName: names.get(p.employeeId) }));
+    if (!departmentId) return scope;
+    const members = await core.employedSince(from, await departmentTree(departmentId));
+    return scope ? members.filter((id) => scope.includes(id)) : members;
+  }
+
+  // Bỏ lượt trùng trước rồi mới chia trang, để tổng số và từng trang khớp nhau.
+  async function list(actor: Actor, filter: PunchFilter) {
+    const keys = await repo.punchKeys(await visibleIds(actor, filter), filter.from, filter.to);
+    const kept = [...Map.groupBy(keys, (r) => r.employeeId).values()]
+      .flatMap((g) => dedupePunches(g, setting('att.dedupe_minutes')))
+      .sort((a, b) => b.at.localeCompare(a.at) || b.id - a.id);
+    const rows = await repo.punchesByIds(kept.slice(filter.offset, filter.offset + filter.limit).map((r) => r.id));
+    const names = await core.employeeNames([...new Set(rows.map((r) => r.employeeId))]);
+    return { rows: rows.map((p) => ({ ...p, employeeName: names.get(p.employeeId) })), total: kept.length };
   }
 
   // Cho menu và màn Đơn từ: hôm nay có gì để chấm trên ứng dụng không, có phải người luôn chấm Online không.

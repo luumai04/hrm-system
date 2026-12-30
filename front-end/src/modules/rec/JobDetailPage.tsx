@@ -1,13 +1,13 @@
-import { Circle, CircleCheck, List, MoreHorizontal, Plus, Search, SquareKanban, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Circle, CircleCheck, List, Plus, Search, SquareKanban, Trash2 } from 'lucide-react';
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
 import { ConfirmDialog, FilterSelect, FormDialog, type FormValues } from '@/components/data/form';
-import { DataBlock, Dash, EmptyBlock, KeyValues, PageHeader, Panel, StatusBadge, ViewSwitch } from '@/components/data/page';
+import { DataBlock, Dash, EmptyBlock, KeyValues, PageHeader, Panel, SaveBar, StatusBadge, ViewSwitch } from '@/components/data/page';
+import { RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -92,15 +92,10 @@ function OpenChecklist({ job, canOpen, opening, onOpen }: { job: JobDetail; canO
 }
 
 // Câu hỏi chung: mọi ứng viên của vị trí được hỏi như nhau, chép vào phiếu khi HR giao phiếu (chốt 13/12/2026).
-function JobQuestions({ job }: { job: JobDetail }) {
-  const { can } = useAuth();
-  const canEdit = can('rec.criteria', 'update');
-  const [rows, setRows] = useState<JobQuestion[]>(job.questions);
-  useEffect(() => setRows(job.questions), [job.questions]);
-  const save = useAction(() => api.put(`/rec/jobs/${job.id}/questions`, rows.map((r) => ({ question: r.question, expected: r.expected || null }))), { refresh: `/rec/jobs/${job.id}`, success: t('Đã lưu câu hỏi chung.') });
+function JobQuestions({ rows, setRows, canEdit }: { rows: JobQuestion[]; setRows: Dispatch<SetStateAction<JobQuestion[]>>; canEdit: boolean }) {
   const change = (index: number, patch: Partial<JobQuestion>) => setRows((list) => list.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   return (
-    <Panel title={t('Câu hỏi chung')} actions={canEdit ? <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>{t('Lưu câu hỏi')}</Button> : null}>
+    <Panel title={t('Câu hỏi chung')}>
       <p className="text-muted-foreground mb-2 text-xs">{t('Câu hỏi được chép vào phiếu đánh giá phỏng vấn khi HR giao phiếu; người phỏng vấn vẫn sửa được trên phiếu của mình.')}</p>
       <ol className="space-y-2">
         {rows.map((row, index) => (
@@ -118,22 +113,14 @@ function JobQuestions({ job }: { job: JobDetail }) {
   );
 }
 
-function CriteriaEditor({ job }: { job: JobDetail }) {
+function CriteriaEditor({ job, rows, setRows, canEdit }: { job: JobDetail; rows: Criterion[]; setRows: Dispatch<SetStateAction<Criterion[]>>; canEdit: boolean }) {
   const { can } = useAuth();
-  const canEdit = can('rec.criteria', 'update');
-  const [rows, setRows] = useState<Criterion[]>(job.criteria);
   const { data: jobs } = useFetch<JobRow[]>('/rec/jobs');
   const [copyFrom, setCopyFrom] = useState('');
-  const [rescoring, setRescoring] = useState(false);
-  useEffect(() => setRows(job.criteria), [job.criteria]);
-  const save = useAction(() => api.put(`/rec/jobs/${job.id}/criteria`, rows), { refresh: [`/rec/jobs/${job.id}`, '/aie'], success: t('Đã lưu bộ tiêu chí.'), onDone: () => setRescoring(can('aie.result', 'update')) });
   const copy = useAction(() => api.post(`/rec/jobs/${job.id}/criteria/copy`, { fromJobId: Number(copyFrom) }), { refresh: `/rec/jobs/${job.id}`, success: t('Đã sao chép bộ tiêu chí.') });
   const total = totalWeight(rows);
   return (
-    <Panel
-      title={<span>{t('Bộ tiêu chí')} <span className={cn('num text-sm font-normal', total === 100 ? 'text-muted-foreground' : 'text-destructive')}>{t('tổng {total}%', { total })}</span></span>}
-      actions={canEdit ? <Button size="sm" disabled={save.isPending} onClick={() => save.mutate()}>{t('Lưu bộ tiêu chí')}</Button> : null}
-    >
+    <Panel title={<span>{t('Bộ tiêu chí')} <span className={cn('num text-sm font-normal', total === 100 ? 'text-muted-foreground' : 'text-destructive')}>{t('tổng {total}%', { total })}</span></span>}>
       {!rows.length && canEdit ? (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <FilterSelect value={copyFrom} onChange={setCopyFrom} options={(jobs ?? []).filter((j) => j.id !== job.id).map((j) => ({ value: String(j.id), label: j.title }))} placeholder={t('Sao chép từ vị trí khác')} className="w-64" />
@@ -147,8 +134,36 @@ function CriteriaEditor({ job }: { job: JobDetail }) {
         actions={canEdit && can('aie.result', 'update') ? <SuggestCriteria url={`/aie/jobs/${job.id}/suggest-criteria`} onPick={(picked) => setRows((list) => [...list, ...fromSuggestion(picked)])} /> : null}
       />
       {!rows.length && !canEdit ? <EmptyBlock>{t('Chưa có bộ tiêu chí.')}</EmptyBlock> : null}
-      <RescoreDialog jobId={job.id} open={rescoring} onClose={() => setRescoring(false)} />
     </Panel>
+  );
+}
+
+// Bộ tiêu chí và câu hỏi chung cùng nằm ở thẻ Thiết lập nên lưu chung một nút; chỉ gửi phần đã sửa.
+function JobSetup({ job }: { job: JobDetail }) {
+  const { can } = useAuth();
+  const canEdit = can('rec.criteria', 'update');
+  const [criteria, setCriteria] = useState<Criterion[]>(job.criteria);
+  const [questions, setQuestions] = useState<JobQuestion[]>(job.questions);
+  const [rescoring, setRescoring] = useState(false);
+  useEffect(() => setCriteria(job.criteria), [job.criteria]);
+  useEffect(() => setQuestions(job.questions), [job.questions]);
+  const changed = (now: unknown, saved: unknown) => JSON.stringify(now) !== JSON.stringify(saved);
+  const criteriaChanged = changed(criteria, job.criteria);
+  const questionsChanged = changed(questions, job.questions);
+  const save = useAction(
+    async () => {
+      if (criteriaChanged) await api.put(`/rec/jobs/${job.id}/criteria`, criteria);
+      if (questionsChanged) await api.put(`/rec/jobs/${job.id}/questions`, questions.map((q) => ({ question: q.question, expected: q.expected || null })));
+    },
+    { refresh: [`/rec/jobs/${job.id}`, '/aie'], success: t('Đã lưu thiết lập vị trí.'), onDone: () => setRescoring(criteriaChanged && can('aie.result', 'update')) },
+  );
+  return (
+    <>
+      <CriteriaEditor job={job} rows={criteria} setRows={setCriteria} canEdit={canEdit} />
+      <JobQuestions rows={questions} setRows={setQuestions} canEdit={canEdit} />
+      {canEdit ? <SaveBar busy={save.isPending} disabled={!criteriaChanged && !questionsChanged} onSave={() => save.mutate()} /> : null}
+      <RescoreDialog jobId={job.id} open={rescoring} onClose={() => setRescoring(false)} />
+    </>
   );
 }
 
@@ -195,19 +210,18 @@ export function JobDetailPage() {
               actions={
                 manage ? (
                   <>
-                    {job.status === 'OPEN' && can('rec.candidate', 'create') ? <Button size="sm" onClick={() => setAdding(true)}><Plus />{t('Thêm ứng viên')}</Button> : null}
-                    {canOpen ? <Button size="sm" disabled={status.isPending} onClick={() => status.mutate('OPEN')}>{t('Mở tuyển')}</Button> : null}
+                    {job.status === 'OPEN' && can('rec.candidate', 'create') ? <Button onClick={() => setAdding(true)}><Plus />{t('Thêm ứng viên')}</Button> : null}
+                    {canOpen ? <Button disabled={status.isPending} onClick={() => status.mutate('OPEN')}>{t('Mở tuyển')}</Button> : null}
                     {job.status !== 'CLOSED' ? (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="outline" size="icon" className="size-8" aria-label={t('Thao tác khác với vị trí')}><MoreHorizontal /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setEditing(true)}>{t('Sửa thông tin và JD')}</DropdownMenuItem>
-                          {job.status === 'OPEN' ? <DropdownMenuItem onSelect={() => status.mutate('PAUSE')}>{t('Tạm dừng tuyển')}</DropdownMenuItem> : null}
-                          <DropdownMenuItem onSelect={() => setClosing(true)}>{t('Đóng vị trí')}</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <RowActions
+                        header
+                        label={t('Thao tác khác với vị trí')}
+                        items={[
+                          { label: t('Sửa thông tin và JD'), onSelect: () => setEditing(true) },
+                          job.status === 'OPEN' && { label: t('Tạm dừng tuyển'), onSelect: () => status.mutate('PAUSE') },
+                          { label: t('Đóng vị trí'), danger: true, onSelect: () => setClosing(true) },
+                        ]}
+                      />
                     ) : null}
                   </>
                 ) : null
@@ -247,13 +261,12 @@ export function JobDetailPage() {
                     ))}
                   </dl>
                 </Panel>
-                <CriteriaEditor job={job} />
-                <JobQuestions job={job} />
+                <JobSetup job={job} />
               </TabsContent>
             </Tabs>
             <FormDialog open={editing} onOpenChange={setEditing} title={t('Sửa vị trí')} wide busy={save.isPending} initial={job as unknown as FormValues} fields={fields} onSubmit={(v) => save.mutate(v)} />
             <AddCandidate jobId={jobId} open={adding} onOpenChange={setAdding} />
-            <ConfirmDialog open={closing} onOpenChange={setClosing} title={t('Đóng vị trí')} description={t('Hồ sơ chưa kết thúc sẽ tự chuyển Không trúng tuyển với lý do Vị trí đã đóng, các vòng đã lên lịch bị hủy.')} confirmLabel={t('Đóng vị trí')} busy={status.isPending} onConfirm={() => status.mutate('CLOSE')} />
+            <ConfirmDialog open={closing} onOpenChange={setClosing} title={t('Đóng vị trí')} description={t('Hồ sơ chưa kết thúc sẽ tự chuyển Không trúng tuyển với lý do Vị trí đã đóng, các vòng đã lên lịch bị hủy.')} confirmLabel={t('Đóng vị trí')} danger busy={status.isPending} onConfirm={() => status.mutate('CLOSE')} />
           </>
         );
       }}

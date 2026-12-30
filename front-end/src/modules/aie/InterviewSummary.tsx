@@ -96,7 +96,7 @@ export function InterviewSummary({ applicationId, interviews }: { applicationId:
                   rowKey={(r) => r.criterionName}
                   columns={[
                     { header: t('Tiêu chí'), cell: (r) => <span>{r.criterionName}<span className="text-muted-foreground font-normal"> {r.weight}%</span></span>, primary: true, wrap: true },
-                    { header: t('AI chấm CV'), cell: (r) => (r.ai ? <StatusBadge tone={MATCH_LEVELS[r.ai.level].tone} label={`${r.ai.score} · ${MATCH_LEVELS[r.ai.level].label}`} /> : <Dash />) },
+                    { header: t('AI chấm CV'), cell: (r) => (r.ai ? <StatusBadge tone={MATCH_LEVELS[r.ai.level].tone} label={`${fmtNumber(r.ai.score, 1)} · ${MATCH_LEVELS[r.ai.level].label}`} /> : <Dash />) },
                     { header: t('Phỏng vấn'), align: 'right', cell: (r) => (r.interview ? <span className="num">{fmtNumber(r.interview.average, 1)}/5 <span className="text-muted-foreground text-xs">{t('({count} phiếu)', { count: r.interview.count })}</span></span> : <Dash />) },
                   ]}
                 />

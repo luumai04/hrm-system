@@ -56,7 +56,7 @@ export function IncompleteProfilesPage() {
   const query = useFetch<Row[]>('/home/incomplete-profiles');
   return (
     <>
-      <PageHeader title={t('Hồ sơ cần hoàn tất')} back="/nhan-vien" note={t('Nhân viên đang làm việc nhưng chưa đủ tài khoản, hợp đồng, lịch làm việc hoặc quản lý trực tiếp.')} />
+      <PageHeader title={t('Hồ sơ cần hoàn tất')} back="/nhan-vien" />
       <DataBlock query={query} rows={6}>
         {(all) => {
           const rows = all.filter((r) => !missing || r.missing.includes(missing));

@@ -22,22 +22,23 @@ function DayTooltip({ day, index, count }: { day: DayColumn; index: number; coun
   );
 }
 
-// Biểu đồ cột theo ngày của trang Tổng quan, ngày cuối là hôm nay. top: đỉnh trục, chia đều 4 vạch.
+// Biểu đồ cột theo ngày của trang Tổng quan, ngày cuối là hôm nay. ticks: các vạch chia cách đều, vạch cuối là đỉnh trục.
 // Vùng vẽ cao ít nhất 13rem và tự cao thêm để lấp khung khi cột bên cạnh dài hơn; bottom-9 là chỗ của nhãn ngày.
-export function DayColumns({ days, top }: { days: DayColumn[]; top: number }) {
+export function DayColumns({ days, ticks }: { days: DayColumn[]; ticks: number[] }) {
+  const top = ticks.at(-1)!;
   const [active, setActive] = useState<string | null>(null);
   const activeIndex = days.findIndex((d) => d.date === active && d.parts.length);
   return (
     <figure className="flex flex-1 flex-col">
       <div className="flex flex-1 gap-2">
         <div aria-hidden className="num text-muted-foreground relative mb-9 w-7 flex-none text-right text-[11px]">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <span key={i} className="absolute right-0 translate-y-1/2 leading-none" style={{ bottom: `${i * 25}%` }}>{(top / 4) * i}</span>
+          {ticks.map((v) => (
+            <span key={v} className="absolute right-0 translate-y-1/2 leading-none" style={{ bottom: `${(v / top) * 100}%` }}>{v}</span>
           ))}
         </div>
         <div className="relative flex min-w-0 flex-1 flex-col">
           <div aria-hidden className="absolute inset-x-0 top-0 bottom-9">
-            {[0, 1, 2, 3, 4].map((i) => <span key={i} className="border-rule absolute inset-x-0 border-t" style={{ bottom: `${i * 25}%` }} />)}
+            {ticks.map((v) => <span key={v} className="border-rule absolute inset-x-0 border-t" style={{ bottom: `${(v / top) * 100}%` }} />)}
           </div>
           <ol className="relative flex flex-1">
             {days.map((day, index) => {

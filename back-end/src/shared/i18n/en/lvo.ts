@@ -1,12 +1,13 @@
 import type { Dictionary } from '../index.ts';
 
 export default {
+  'Phép chuyển sang': 'Carried over',
+  '{names} và {n} người khác': '{names} and {n} others',
   'Năm {year}: nghỉ {days} ngày, phép còn {left} ngày.': '{year}: {days} {days?day|days} off, {left} {left?day|days} of leave left.',
   'Lịch làm việc mới có đến {date}, các ngày sau được tính thêm khi có lịch.': 'Schedules are only available up to {date}. Later days are added once they are scheduled.',
   ' (chờ duyệt)': ' (pending)',
   'Công tác, làm việc ngoài văn phòng': 'Business trip, work outside the office',
   'Đơn đang chờ duyệt': 'Pending request',
-  '{n} vắng': '{n} absent',
   'Không ai vắng trong tháng này.': 'No one is absent this month.',
   'Những ngày này đã có người vắng:': 'People already absent on these days:',
   ', chờ duyệt': ', pending',
@@ -251,6 +252,7 @@ export default {
   'Tìm theo mã, loại đơn, người gửi': 'Search by code, request type or sender',
   'Tìm đơn': 'Search requests',
   'Mọi nhóm đơn': 'All request groups',
+  'Không có đơn nào trong tháng này.': 'No requests this month.',
   'Không có đơn nào chờ bạn duyệt.': 'No requests are waiting for your approval.',
   'Không có đơn phù hợp.': 'No matching requests.',
   'Chưa chọn đơn.': 'No request selected.',
@@ -341,7 +343,6 @@ export default {
   'Thêm cấp duyệt': 'Add approval level',
   'Cấp có nhiều người duyệt: Tất cả là lần lượt từng người theo thứ tự xếp; Hoặc là một người duyệt là đủ; Song song là mọi người nhận đơn cùng lúc và phải duyệt đủ. Ở Tất cả và Song song, một người từ chối là đơn bị từ chối. Chọn vai trò thì bất kỳ ai có vai trò đó duyệt cũng được. Người duyệt là chính người gửi thì được bỏ qua; quản lý hay trưởng phòng không có, người cụ thể đã nghỉ việc thì HR duyệt thay.': 'For a level with several approvers: All means one after another in the listed order; Any means one approval is enough; Parallel means everyone receives the request at the same time and all must approve. With All and Parallel, one rejection rejects the request. If you choose a role, anyone with that role can approve. An approver who is also the sender is skipped; if there is no manager or department head, or the specific person has resigned, HR approves instead.',
   'Đã lưu quy trình duyệt.': 'Approval workflow saved.',
-  'Lưu quy trình': 'Save workflow',
   'Đã lưu ngưỡng nhân sự.': 'Staffing limit saved.',
   'ngưỡng nhân sự': 'staffing limit',
   'mọi ca': 'all shifts',

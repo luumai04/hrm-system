@@ -132,6 +132,40 @@ export const MODEL_STATUSES: Record<string, { label: string; tone: Tone }> = {
 export const LEDGER_KINDS: Record<string, string> = { GRANT: t('Cấp tháng'), CARRY: t('Phép năm trước chuyển sang'), EXPIRE: t('Hết hạn'), APPROVE: t('Duyệt đơn@@quỹ phép'), CANCEL: t('Hủy đơn@@quỹ phép'), ADJUST: t('HR điều chỉnh') };
 
 // AGT: trạng thái lượt gọi công cụ của trợ lý (bảng 54).
+// Tên công cụ của trợ lý trong nhật ký; công cụ mới chưa có tên thì hiện mã.
+export const AGT_TOOLS: Record<string, string> = {
+  search_company_documents: t('Tìm trong tài liệu công ty'),
+  get_my_profile: t('Xem hồ sơ của mình'),
+  search_employees: t('Tìm nhân viên'),
+  get_celebrations: t('Xem sinh nhật, thâm niên'),
+  get_employee_detail: t('Xem hồ sơ nhân viên'),
+  get_org_structure: t('Xem cây tổ chức'),
+  get_employee_history: t('Xem lịch sử nhân viên'),
+  get_workforce_report: t('Xem báo cáo nhân sự'),
+  get_work_schedule: t('Xem lịch làm việc'),
+  get_attendance_results: t('Xem kết quả chấm công'),
+  get_timesheet: t('Xem bảng công'),
+  get_attendance_report: t('Xem báo cáo chấm công'),
+  get_ot_summary: t('Xem tổng hợp làm thêm giờ'),
+  get_pending_requests: t('Xem đơn chờ duyệt'),
+  create_attendance_adjustment: t('Tạo đơn điều chỉnh chấm công'),
+  create_ot_request: t('Tạo đơn làm thêm giờ'),
+  get_leave_balance: t('Xem số dư phép'),
+  get_leave_types: t('Xem loại nghỉ'),
+  get_leave_requests: t('Xem đơn nghỉ'),
+  get_leave_report: t('Xem báo cáo phép'),
+  get_absences: t('Xem người vắng mặt'),
+  get_onsite_list: t('Xem lịch công tác'),
+  create_leave_request: t('Tạo đơn nghỉ'),
+  list_job_openings: t('Xem vị trí đang tuyển'),
+  get_recruitment_report: t('Xem báo cáo tuyển dụng'),
+  get_pipeline_summary: t('Xem tiến độ tuyển dụng'),
+  search_candidates: t('Tìm ứng viên'),
+  get_candidate_summary: t('Xem tóm tắt ứng viên'),
+  get_my_interviews: t('Xem lịch phỏng vấn của mình'),
+  get_ranking: t('Xem bảng tổng hợp ứng viên'),
+  get_evaluation_explanation: t('Xem giải thích đánh giá AI'),
+};
 export const AGT_CALL_STATUSES: Record<string, { label: string; tone: Tone }> = {
   PROPOSED: pair(t('Chờ xác nhận'), 'warn'),
   CONFIRMED: pair(t('Đã xác nhận'), 'info'),

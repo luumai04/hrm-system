@@ -1,14 +1,13 @@
 import { BriefcaseBusiness, Clock, MailCheck, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '@i18n';
-import { FilterSelect } from '@/components/data/form';
+import { FilterBar, FilterSelect } from '@/components/data/form';
 import { BarRow, Count } from '@/components/data/bars';
 import { DataBlock, Dash, EmptyBlock, KpiStrip, PageHeader, Panel } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
-import { Input } from '@/components/ui/input';
+import { DateRangeFilter } from '@/components/data/pickers';
 import { fmtNumber, shiftDate, todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
-import { FilterBar } from '../reports/PeriodSelect';
 
 // REC-07: báo cáo hiệu quả tuyển dụng theo hồ sơ nộp trong khoảng ngày. Một chuỗi số liệu mỗi khối nên dùng một màu.
 interface Report {
@@ -35,16 +34,9 @@ export function RecruitmentReportPage() {
 
   return (
     <>
-      <PageHeader title={t('Báo cáo tuyển dụng')} note={t('Tính theo hồ sơ nộp trong khoảng ngày đã chọn, kể cả hồ sơ không trúng tuyển hoặc đã rút.')} />
+      <PageHeader title={t('Báo cáo tuyển dụng')} />
       <FilterBar>
-        <label className="flex items-center gap-2 text-sm">
-          {t('Từ')}
-          <Input type="date" className="h-8 min-w-0 flex-1 sm:w-40 sm:flex-none" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          {t('đến')}
-          <Input type="date" className="h-8 min-w-0 flex-1 sm:w-40 sm:flex-none" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-        </label>
+        <DateRangeFilter from={from} to={to} onFrom={setFrom} onTo={setTo} />
         <FilterSelect value={jobId} onChange={setJobId} options={(jobs.data ?? []).map((j) => ({ value: String(j.id), label: j.title }))} placeholder={t('Tất cả vị trí')} className="col-span-2 w-full sm:w-60" />
       </FilterBar>
       <DataBlock query={query} rows={6}>

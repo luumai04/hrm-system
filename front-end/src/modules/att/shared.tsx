@@ -4,7 +4,7 @@ import { FormDialog, type Field, type FormValues } from '@/components/data/form'
 import { Dash, StatusBadge } from '@/components/data/page';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { fileUrl } from '@/lib/api';
-import { fmtDate, fmtDateTime, fmtTime, weekdayOf } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtNumber, fmtTime, weekdayOf } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { DAY_TYPES, PUNCH_SOURCES, statusLabel, type Tone } from '@/lib/labels';
 import { cn } from '@/lib/utils';
@@ -123,7 +123,7 @@ export function DayDetailDialog({ employeeId, date, onClose, actions }: { employ
                         <StatusBadge code={s.status} label={s.final || s.status === 'HOLIDAY' ? undefined : t('Tạm tính: {status}', { status: statusLabel(s.status) })} />
                       </div>
                       <div className="text-muted-foreground num mt-0.5 text-xs">
-                        {t('Vào')} {s.checkIn ?? '–'}{t(', ra')} {s.checkOut ?? '–'}{t(', công {workValue}', { workValue: s.workValue })}
+                        {t('Vào')} {s.checkIn ?? '–'}{t(', ra')} {s.checkOut ?? '–'}{t(', công {workValue}', { workValue: fmtNumber(s.workValue) })}
                         {s.lateMinutes ? t(', muộn {lateMinutes} phút', { lateMinutes: s.lateMinutes }) : ''}
                         {s.earlyMinutes ? t(', sớm {earlyMinutes} phút', { earlyMinutes: s.earlyMinutes }) : ''}
                         {s.onsite ? t(', công tác') : ''}
@@ -185,7 +185,7 @@ export function DayDetailDialog({ employeeId, date, onClose, actions }: { employ
                 <h3 className="mb-1 font-medium">{t('HR đã sửa')}</h3>
                 {data.edits.map((e) => (
                   <p key={e.field} className="text-muted-foreground">
-                    {e.field === 'WORK' ? t('Công ngày') : t('Làm thêm giờ')}{t(': {systemValue} thành {value}, {actorName}. {reason}', { systemValue: e.systemValue, value: e.value, actorName: e.actorName, reason: e.reason })}
+                    {e.field === 'WORK' ? t('Công ngày') : t('Làm thêm giờ')}{t(': {systemValue} thành {value}, {actorName}. {reason}', { systemValue: fmtNumber(e.systemValue), value: fmtNumber(e.value), actorName: e.actorName, reason: e.reason })}
                     {e.needsReview ? t(' Cần xem lại vì dữ liệu gốc đã đổi.') : ''}
                   </p>
                 ))}

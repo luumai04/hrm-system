@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { t } from '@i18n';
 import { ReasonDialog } from '@/components/data/form';
-import { BackButton, StatusBadge } from '@/components/data/page';
+import { BackButton, ErrorBlock, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { api } from '@/lib/api';
@@ -143,7 +143,7 @@ export function ScorecardPage() {
         <BackButton to="/tuyen-dung/phong-van" className="-ml-2" />
         {card ? <Button variant="outline" onClick={() => window.print()}><Printer />{t('In phiếu')}</Button> : null}
       </div>
-      {error ? <p className="text-destructive">{error.message}</p> : null}
+      {error ? <ErrorBlock message={error.message} /> : null}
       {isLoading ? <p className="text-muted-foreground">{t('Đang tải phiếu...')}</p> : null}
       {data && interview ? (
         <article className="bg-card space-y-6 rounded-xl border p-4 shadow-xs md:p-8 print:rounded-none print:border-0 print:p-0 print:shadow-none">

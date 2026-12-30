@@ -1,10 +1,10 @@
 import { CircleHelp, ListChecks, PencilLine } from 'lucide-react';
 import { useState } from 'react';
 import { t } from '@i18n';
-import { FilterSelect } from '@/components/data/form';
+import { FilterBar, FilterSelect } from '@/components/data/form';
 import { DataBlock, EmptyBlock, KpiStrip, PageHeader, Panel } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
-import { Input } from '@/components/ui/input';
+import { DateRangeFilter } from '@/components/data/pickers';
 import { fmtNumber, shiftDate, todayText } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 
@@ -39,18 +39,11 @@ export function AiQualityPage() {
 
   return (
     <>
-      <PageHeader title={t('Chất lượng AI')} note={t('Tính theo các lượt AI chấm xong trong khoảng ngày, kể cả lượt đã được chạy lại.')} />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-2 text-sm">
-          {t('Từ')}
-          <Input type="date" className="h-8 w-40" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          {t('đến')}
-          <Input type="date" className="h-8 w-40" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-        </label>
+      <PageHeader title={t('Chất lượng AI')} />
+      <FilterBar>
+        <DateRangeFilter from={from} to={to} onFrom={setFrom} onTo={setTo} />
         <FilterSelect value={jobId} onChange={setJobId} options={(jobs.data ?? []).map((j) => ({ value: String(j.id), label: j.title }))} placeholder={t('Tất cả vị trí')} className="w-60" />
-      </div>
+      </FilterBar>
       <DataBlock query={query} rows={6}>
         {(r) =>
           !r.total ? (
@@ -64,7 +57,7 @@ export function AiQualityPage() {
                   { label: t('Không đủ thông tin'), value: pct(r.unknownRate), note: t('{unknown} tiêu chí CV thiếu thông tin', { unknown: r.unknown }), icon: CircleHelp, tone: 'off' },
                 ]}
               />
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid items-start gap-4 lg:grid-cols-2">
                 <Panel title={t('Theo vị trí')}>
                   <DataTable rows={r.byJob} rowKey={(j) => j.jobId} columns={[{ header: t('Vị trí'), cell: (j) => j.title, primary: true, wrap: true }, ...columns]} />
                 </Panel>

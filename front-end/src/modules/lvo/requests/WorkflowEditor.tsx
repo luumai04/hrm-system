@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2, X } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { t } from '@i18n';
 import { FilterSelect, type Option } from '@/components/data/form';
-import { DataBlock } from '@/components/data/page';
+import { DataBlock, Panel, SaveBar } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
@@ -42,7 +42,7 @@ export function LevelsEditor({ levels, onChange: save, roles, people }: { levels
   };
   return (
     <div className="space-y-3">
-      <h3 className="font-semibold">{t('Các cấp duyệt')}</h3>
+      <h3 className="sr-only">{t('Các cấp duyệt')}</h3>
       <ol className="space-y-3">
         {levels.map((level, index) => {
           const setApprover = (at: number, patch: Partial<Approver>) => setLevel(index, { ...level, approvers: level.approvers.map((a, i) => (i === at ? { ...a, ...patch } : a)) });
@@ -105,27 +105,38 @@ export function LevelsEditor({ levels, onChange: save, roles, people }: { levels
 }
 
 // Quy trình duyệt của một loại đơn, loại nghỉ hoặc quy trình tuyển dụng (chủ dự án chốt 24/12/2026): đọc và lưu theo `path`.
-export function WorkflowPanel({ path, canEdit, refresh = [], warnings }: { path: string; canEdit: boolean; refresh?: string[]; warnings?: (levels: Level[]) => ReactNode }) {
-  const query = useFetch<{ levels: Level[] }>(path);
-  return <DataBlock query={query} rows={3}>{(data) => <WorkflowForm key={path} path={path} initial={data.levels} canEdit={canEdit} refresh={[path, ...refresh]} warnings={warnings} />}</DataBlock>;
+// `onDraft`: trang có nút Lưu chung thì nhận bản đang sửa thay vì hiện nút Lưu riêng.
+interface WorkflowProps {
+  path: string;
+  title?: string;
+  canEdit: boolean;
+  warnings?: (levels: Level[]) => ReactNode;
+  onDraft?: (levels: Level[]) => void;
 }
 
-function WorkflowForm({ path, initial, canEdit, refresh, warnings }: { path: string; initial: Level[]; canEdit: boolean; refresh: string[]; warnings?: (levels: Level[]) => ReactNode }) {
+export function WorkflowPanel(props: WorkflowProps) {
+  const query = useFetch<{ levels: Level[] }>(props.path);
+  return <DataBlock query={query} rows={3}>{(data) => <WorkflowForm key={props.path} {...props} initial={data.levels} />}</DataBlock>;
+}
+
+function WorkflowForm({ path, title, initial, canEdit, warnings, onDraft }: WorkflowProps & { initial: Level[] }) {
   const [levels, setLevels] = useState<Level[]>(initial);
   const roles = (useFetch<{ id: number; name: string }[]>('/approval-workflows/roles').data ?? []).map((r) => ({ value: String(r.id), label: r.name }));
   const people = useEmployeeOptions('ACTIVE');
-  const save = useAction(() => api.put(path, { levels }), { refresh, success: t('Đã lưu quy trình duyệt.') });
+  const save = useAction(() => api.put(path, { levels }), { refresh: path, success: t('Đã lưu quy trình duyệt.') });
+  const change = (next: Level[]) => {
+    setLevels(next);
+    onDraft?.(next);
+  };
   return (
-    <div className="space-y-3">
-      <fieldset disabled={!canEdit} className="min-w-0">
-        <LevelsEditor levels={levels} onChange={setLevels} roles={roles} people={people} />
-      </fieldset>
-      {warnings?.(levels)}
-      {canEdit ? (
-        <div className="flex justify-end">
-          <Button disabled={save.isPending} onClick={() => save.mutate()}>{t('Lưu quy trình')}</Button>
-        </div>
-      ) : null}
+    <div>
+      <Panel title={title}>
+        <fieldset disabled={!canEdit} className="min-w-0">
+          <LevelsEditor levels={levels} onChange={change} roles={roles} people={people} />
+        </fieldset>
+        {warnings ? <div className="mt-3 space-y-3 empty:hidden">{warnings(levels)}</div> : null}
+      </Panel>
+      {canEdit && !onDraft ? <SaveBar busy={save.isPending} onSave={() => save.mutate()} /> : null}
     </div>
   );
 }

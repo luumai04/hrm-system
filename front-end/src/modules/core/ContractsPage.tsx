@@ -143,6 +143,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
       <DataTable
         rows={rows}
         rowKey={(r) => r.id}
+        pageSize={20}
         columns={columns}
         empty={manage ? t('Chưa có hợp đồng phù hợp.') : t('Chưa có hợp đồng nào.')}
         actions={
@@ -190,7 +191,7 @@ function ContractTable({ rows, showEmployee, fixedEmployeeId, addSignal }: { row
         ]}
         onSubmit={(v) => terminate.mutate(v)}
       />
-      <ConfirmDialog open={Boolean(removing)} onOpenChange={() => setRemoving(null)} title={t('Xóa hợp đồng')} description={t('Xóa hợp đồng {number} và tệp đính kèm. Chỉ dùng khi nhập nhầm, hợp đồng kết thúc sớm thì chọn Chấm dứt trước hạn.', { number: removing?.number ?? '' })} confirmLabel={t('Xóa')} busy={remove.isPending} onConfirm={() => remove.mutate()} />
+      <ConfirmDialog danger open={Boolean(removing)} onOpenChange={() => setRemoving(null)} title={t('Xóa hợp đồng')} description={t('Xóa hợp đồng {number} và tệp đính kèm. Chỉ dùng khi nhập nhầm, hợp đồng kết thúc sớm thì chọn Chấm dứt trước hạn.', { number: removing?.number ?? '' })} confirmLabel={t('Xóa')} busy={remove.isPending} onConfirm={() => remove.mutate()} />
     </>
   );
 }

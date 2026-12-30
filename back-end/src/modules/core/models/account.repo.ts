@@ -5,7 +5,7 @@ import { db, first } from '../../../shared/db.ts';
 import type { Language } from '../../../shared/i18n/index.ts';
 import type { Directory, Recipient } from '../../../shared/notifier.ts';
 import { auditLogs, notifications } from '../../../shared/schema.ts';
-import { employees, passwordHistory, passwordResets, rolePermissions, roles, sessions, userRoles, users, type AccountStatus } from './schema.ts';
+import { contracts, departments, employees, passwordHistory, passwordResets, positions, rolePermissions, roles, sessions, userRoles, users, type AccountStatus } from './schema.ts';
 
 export const findUser = (id: number) => first(db().select().from(users).where(eq(users.id, id)));
 export const findUserByEmail = (email: string) => first(db().select().from(users).where(eq(users.email, email.toLowerCase())));
@@ -169,6 +169,24 @@ export async function listAudit({ q, limit, offset }: { q?: string; limit: numbe
   const where: SQL | undefined = q ? or(ilike(auditLogs.action, `%${q}%`), ilike(auditLogs.actorName, `%${q}%`), ilike(auditLogs.objectType, `%${q}%`)) : undefined;
   const [{ total }] = await db().select({ total: count() }).from(auditLogs).where(where);
   return { total, rows: await db().select().from(auditLogs).where(where).orderBy(desc(auditLogs.id)).limit(limit).offset(offset) };
+}
+
+// Tên đối tượng trong nhật ký, chỉ với bảng của CORE; đối tượng đã xóa hoặc của module khác thì không có tên.
+const AUDIT_NAMES: Record<string, (ids: number[]) => Promise<{ id: number; name: string }[]>> = {
+  employee: (ids) => db().select({ id: employees.id, name: employees.fullName }).from(employees).where(inArray(employees.id, ids)),
+  user: (ids) => db().select({ id: users.id, name: users.email }).from(users).where(inArray(users.id, ids)),
+  role: (ids) => db().select({ id: roles.id, name: roles.name }).from(roles).where(inArray(roles.id, ids)),
+  department: (ids) => db().select({ id: departments.id, name: departments.name }).from(departments).where(inArray(departments.id, ids)),
+  position: (ids) => db().select({ id: positions.id, name: positions.name }).from(positions).where(inArray(positions.id, ids)),
+  'core.contract': (ids) => db().select({ id: contracts.id, name: contracts.number }).from(contracts).where(inArray(contracts.id, ids)),
+};
+export async function auditObjectNames(rows: { objectType: string; objectId: string | null }[]) {
+  const names = new Map<string, string>();
+  for (const [type, find] of Object.entries(AUDIT_NAMES)) {
+    const ids = [...new Set(rows.filter((r) => r.objectType === type).map((r) => Number(r.objectId)).filter(Number.isInteger))].filter(Boolean);
+    if (ids.length) for (const { id, name } of await find(ids)) names.set(`${type}:${id}`, name);
+  }
+  return names;
 }
 
 export async function notificationsOf(userId: number) {

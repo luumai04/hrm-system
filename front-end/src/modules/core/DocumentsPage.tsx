@@ -1,10 +1,10 @@
-import { FilePlus2, FileText, Plus } from 'lucide-react';
+import { FileText, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
-import { ConfirmDialog, FilterSelect, FormDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
+import { ConfirmDialog, FilterBar, FilterSelect, FormDialog, toFormData, type Field, type FormValues } from '@/components/data/form';
 import { DataBlock, Dash, EmptyBlock, KeyValues, LoadingRows, PageHeader, Panel, StatusBadge } from '@/components/data/page';
-import { DataTable } from '@/components/data/table';
+import { DataTable, RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -140,10 +140,10 @@ export function DocumentsPage() {
         title={t('Tài liệu công ty')}
         actions={manage ? <Button onClick={() => setDialog({ kind: 'create' })}><Plus />{t('Đăng văn bản')}</Button> : null}
       />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <FilterBar>
         <Input className="h-8 w-full sm:w-64" placeholder={t('Tìm theo tên, số hiệu')} aria-label={t('Tìm văn bản')} value={q} onChange={(e) => setQ(e.target.value)} />
         <FilterSelect value={category} onChange={setCategory} options={categoryOptions} placeholder={t('Mọi loại văn bản')} className="w-52" />
-      </div>
+      </FilterBar>
       <Panel>
         <DataBlock query={query} rows={5}>
           {(rows) =>
@@ -183,15 +183,18 @@ export function DocumentsPage() {
                   },
                 ]}
                 actions={(d) => (
-                  <span className="flex flex-wrap gap-1 lg:flex-nowrap" onClick={(e) => e.stopPropagation()}>
+                  <span className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                     <OpenFile version={d.current ?? d.upcoming} />
                     {manage ? (
-                      <>
-                        {d.status === 'ACTIVE' ? <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'version', doc: d })}><FilePlus2 />{t('Phiên bản mới')}</Button> : null}
-                        <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'edit', doc: d })}>{t('Sửa')}</Button>
-                        <Button size="sm" variant="ghost" onClick={() => setStatus.mutate({ id: d.id, status: d.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' })}>{d.status === 'ACTIVE' ? t('Ngừng áp dụng') : t('Áp dụng lại')}</Button>
-                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDialog({ kind: 'remove', doc: d })}>{t('Xóa')}</Button>
-                      </>
+                      <RowActions
+                        label={d.title}
+                        items={[
+                          d.status === 'ACTIVE' && { label: t('Phiên bản mới'), onSelect: () => setDialog({ kind: 'version', doc: d }) },
+                          { label: t('Sửa'), onSelect: () => setDialog({ kind: 'edit', doc: d }) },
+                          { label: d.status === 'ACTIVE' ? t('Ngừng áp dụng') : t('Áp dụng lại'), onSelect: () => setStatus.mutate({ id: d.id, status: d.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }) },
+                          { label: t('Xóa'), danger: true, onSelect: () => setDialog({ kind: 'remove', doc: d }) },
+                        ]}
+                      />
                     ) : null}
                   </span>
                 )}
@@ -241,6 +244,7 @@ export function DocumentsPage() {
         title={t('Xóa văn bản')}
         description={t('Xóa "{title}" cùng mọi phiên bản và tệp? Nếu văn bản chỉ không còn áp dụng, hãy chọn Ngừng áp dụng để giữ lịch sử.', { title: current?.title ?? '' })}
         confirmLabel={t('Xóa')}
+        danger
         busy={remove.isPending}
         onConfirm={() => remove.mutate()}
       />

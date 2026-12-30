@@ -1,8 +1,9 @@
 import { Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { t } from '@i18n';
-import { FormDialog, type FormValues } from '@/components/data/form';
-import { DataBlock, PageHeader, Panel } from '@/components/data/page';
+import { FormDialog, useRemoveDialog, type FormValues } from '@/components/data/form';
+import { DataBlock, PageHeader, Panel, SaveBar } from '@/components/data/page';
+import { RowActions } from '@/components/data/table';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -43,7 +44,7 @@ const ACTIONS = [
 
 const MODULES: Record<string, string> = { core: t('Nhân sự và tổ chức'), att: t('Chấm công'), lvo: t('Nghỉ phép, công tác'), rec: t('Tuyển dụng') };
 
-function PermissionMatrix({ role }: { role: RoleRow }) {
+function PermissionMatrix({ role, actions }: { role: RoleRow; actions?: ReactNode }) {
   const { hasRole } = useAuth();
   const query = useFetch<PermissionRow[]>(`/roles/${role.id}/permissions`);
   const [rows, setRows] = useState<PermissionRow[]>([]);
@@ -65,86 +66,87 @@ function PermissionMatrix({ role }: { role: RoleRow }) {
   // System Admin luôn toàn quyền, không sửa được (chủ dự án chốt 13/12/2026).
   const fixed = role.code === 'ADMIN';
   return (
-    <Panel
-      title={t('Quyền của {name}', { name: t(role.name) })}
-      actions={fixed ? null : <Button size="sm" disabled={ownRole || save.isPending} onClick={() => save.mutate()}>{t('Lưu quyền')}</Button>}
-    >
-      {fixed ? (
-        <p className="text-muted-foreground mb-2">{t('System Admin luôn có toàn quyền hệ thống trên toàn công ty, không sửa được.')}</p>
-      ) : ownRole ? (
-        <p className="text-muted-foreground mb-2">{t('Bạn đang giữ vai trò này nên không tự sửa được quyền của nó.')}</p>
-      ) : null}
-      <DataBlock query={query}>
-        {() => (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px]">
-              <thead>
-                <tr className="text-muted-foreground text-xs">
-                  <th className="py-2 text-left font-normal">{t('Chức năng')}</th>
-                  {ACTIONS.map(([, , label]) => (
-                    <th key={label} className="w-14 text-center font-normal">{label}</th>
-                  ))}
-                  <th className="w-40 text-left font-normal">{t('Phạm vi dữ liệu')}</th>
-                </tr>
-              </thead>
-              {Object.entries(MODULES).map(([prefix, title]) => (
-                <tbody key={prefix}>
-                  <tr>
-                    <th colSpan={7} className="pt-4 pb-1 text-left font-medium">{title}</th>
-                  </tr>
-                  {rows
-                    .filter((r) => r.key.startsWith(`${prefix}.`))
-                    .map((row) => (
-                      <tr key={row.key} className="border-rule border-t">
-                        <td className="py-1.5">{row.name}</td>
-                        {ACTIONS.map(([action, letter, label]) => (
-                          <td key={action} className="text-center">
-                            {row.actions.includes(letter) ? <Checkbox aria-label={`${label}: ${row.name}`} disabled={fixed} checked={row[action]} onCheckedChange={(on) => change(row.key, { [action]: Boolean(on) })} /> : null}
-                          </td>
-                        ))}
-                        <td>
-                          <Select value={row.scope} disabled={fixed || !row.view}onValueChange={(scope) => change(row.key, { scope })}>
-                            <SelectTrigger className="h-8 w-36" aria-label={t('Phạm vi: {name}', { name: row.name })}>
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {toOptions(SCOPES).map((option) => (
-                                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </td>
-                      </tr>
+    <div>
+      <Panel title={t('Quyền của {name}', { name: t(role.name) })} actions={actions}>
+        {fixed ? (
+          <p className="text-muted-foreground mb-2">{t('System Admin luôn có toàn quyền hệ thống trên toàn công ty, không sửa được.')}</p>
+        ) : ownRole ? (
+          <p className="text-muted-foreground mb-2">{t('Bạn đang giữ vai trò này nên không tự sửa được quyền của nó.')}</p>
+        ) : null}
+        <DataBlock query={query}>
+          {() => (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[540px]">
+                <thead>
+                  <tr className="text-muted-foreground text-xs">
+                    <th className="py-2 text-left font-normal">{t('Chức năng')}</th>
+                    {ACTIONS.map(([, , label]) => (
+                      <th key={label} className="w-12 text-center font-normal">{label}</th>
                     ))}
-                </tbody>
-              ))}
-            </table>
-          </div>
-        )}
-      </DataBlock>
-    </Panel>
+                    <th className="w-36 text-left font-normal">{t('Phạm vi dữ liệu')}</th>
+                  </tr>
+                </thead>
+                {Object.entries(MODULES).map(([prefix, title]) => (
+                  <tbody key={prefix}>
+                    <tr>
+                      <th colSpan={7} className="pt-4 pb-1 text-left font-medium">{title}</th>
+                    </tr>
+                    {rows
+                      .filter((r) => r.key.startsWith(`${prefix}.`))
+                      .map((row) => (
+                        <tr key={row.key} className="border-rule border-t max-md:h-11">
+                          <td className="py-1.5 pr-2">{row.name}</td>
+                          {ACTIONS.map(([action, letter, label]) => (
+                            <td key={action} className="text-center">
+                              {row.actions.includes(letter) ? <Checkbox className="mx-auto block" aria-label={`${label}: ${row.name}`} disabled={fixed} checked={row[action]} onCheckedChange={(on) => change(row.key, { [action]: Boolean(on) })} /> : null}
+                            </td>
+                          ))}
+                          <td>
+                            <Select value={row.scope} disabled={fixed || !row.view} onValueChange={(scope) => change(row.key, { scope })}>
+                              <SelectTrigger className="h-8 w-36" aria-label={t('Phạm vi: {name}', { name: row.name })}>
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {toOptions(SCOPES).map((option) => (
+                                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                ))}
+              </table>
+            </div>
+          )}
+        </DataBlock>
+      </Panel>
+      {fixed || ownRole ? null : <SaveBar busy={save.isPending} onSave={() => save.mutate()} />}
+    </div>
   );
 }
 
 export function RolesPage() {
   const { can } = useAuth();
-  const [selected, setSelected] = useState<RoleRow | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const query = useFetch<RoleRow[]>('/roles');
   const create = useAction((values: FormValues) => api.post('/roles', values), { refresh: '/roles', success: t('Đã tạo vai trò.'), onDone: () => setCreating(false) });
-  const remove = useAction((id: number) => api.delete(`/roles/${id}`), { refresh: '/roles', success: t('Đã xóa vai trò.'), onDone: () => setSelected(null) });
+  const removing = useRemoveDialog<RoleRow>({ noun: t('vai trò'), name: (r) => r.name, path: (r) => `/roles/${r.id}`, refresh: '/roles' });
+  const selected = query.data?.find((r) => r.id === selectedId) ?? query.data?.[0];
   const roleOptions = (query.data ?? []).map((r) => ({ value: String(r.id), label: t(r.name) }));
   return (
     <>
       <PageHeader title={t('Vai trò, phân quyền')} actions={can('core.role', 'create') ? <Button onClick={() => setCreating(true)}><Plus />{t('Tạo vai trò')}</Button> : null} />
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
         <Panel>
           <DataBlock query={query}>
             {(roles) => (
               <ul className="space-y-0.5">
                 {roles.map((role) => (
                   <li key={role.id}>
-                    <button type="button" onClick={() => setSelected(role)} className={cn('hover:bg-accent w-full rounded-md px-2 py-1.5 text-left', selected?.id === role.id && 'bg-primary-soft text-primary font-medium')}>
+                    <button type="button" onClick={() => setSelectedId(role.id)} className={cn('hover:bg-accent w-full rounded-md px-2 py-1.5 text-left', selected?.id === role.id && 'bg-primary-soft text-primary font-medium')}>
                       <span className="block font-medium">{t(role.name)}</span>
                       <span className="text-muted-foreground text-xs">{t('{accountCount} tài khoản', { accountCount: role.accountCount })}</span>
                     </button>
@@ -155,14 +157,10 @@ export function RolesPage() {
           </DataBlock>
         </Panel>
         {selected ? (
-          <div className="space-y-2">
-            <PermissionMatrix key={selected.id} role={selected} />
-            {!selected.isSystem ? <Button variant="ghost" size="sm" className="text-destructive" onClick={() => remove.mutate(selected.id)}>{t('Xóa vai trò {name}', { name: selected.name })}</Button> : null}
-          </div>
-        ) : (
-          <Panel><p className="text-muted-foreground">{t('Chưa chọn vai trò.')}</p></Panel>
-        )}
+          <PermissionMatrix key={selected.id} role={selected} actions={selected.isSystem ? null : <RowActions label={selected.name} items={[{ label: t('Xóa'), danger: true, onSelect: () => removing.ask(selected) }]} />} />
+        ) : null}
       </div>
+      {removing.dialog}
       <FormDialog
         open={creating}
         onOpenChange={setCreating}

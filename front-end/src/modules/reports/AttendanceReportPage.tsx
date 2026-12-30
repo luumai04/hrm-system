@@ -4,7 +4,7 @@ import { t } from '@i18n';
 import { distinctOf, ratioOf, sumOf, type Dimension, type Measure } from '@/components/report/pivot';
 import { ReportExplorer } from '@/components/report/ReportExplorer';
 import { BarRow } from '@/components/data/bars';
-import { FilterSelect } from '@/components/data/form';
+import { FilterBar, FilterSelect } from '@/components/data/form';
 import { DataBlock, EmptyBlock, KpiStrip, PageHeader, Panel, StatusBadge } from '@/components/data/page';
 import { Button } from '@/components/ui/button';
 import { withQuery } from '@/lib/api';
@@ -12,7 +12,7 @@ import { fmtDate, fmtNumber } from '@/lib/format';
 import { useFetch, useOptions } from '@/lib/hooks';
 import { toOptions, WORK_TYPES } from '@/lib/labels';
 import { cn } from '@/lib/utils';
-import { FilterBar, usePeriodRange } from './PeriodSelect';
+import { usePeriodRange } from './PeriodSelect';
 
 type Level = 'OK' | 'NEAR' | 'OVER';
 
@@ -378,7 +378,7 @@ export function AttendanceReportPage() {
                 defaults={{
                   rows: 'department',
                   cols: 'period',
-                  measure: 'otActual',
+                  measure: 'actual',
                   agg: 'sum',
                   kind: 'bar',
                 }}

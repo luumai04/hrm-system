@@ -29,7 +29,7 @@ test('HR sửa quy trình ngay trong loại nghỉ: cấp chỉ áp dụng khi n
   await page.screenshot({ path: 'e2e/results/workflow-tab-390.png', fullPage: true });
   await second.getByRole('combobox', { name: 'Chọn vai trò' }).last().click();
   await page.getByRole('option', { name: 'Ban giám đốc', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Lưu quy trình' }).click();
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
   await toast(page, 'Đã lưu quy trình duyệt.');
 
   await page.reload();

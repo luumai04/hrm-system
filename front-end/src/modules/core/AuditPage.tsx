@@ -12,7 +12,8 @@ interface AuditRow {
   actorName: string;
   ip: string | null;
   action: string;
-  objectType: string;
+  objectTypeName: string;
+  objectName: string | null;
   objectId: string | null;
 }
 
@@ -33,9 +34,9 @@ export function AuditPage() {
                 rowKey={(r) => r.id}
                 columns={[
                   { header: t('Thời điểm'), cell: (r) => <span className="num">{fmtDateTime(r.at)}</span>, width: '150px' },
-                  { header: t('Thao tác'), cell: (r) => r.action, primary: true },
+                  { header: t('Thao tác'), cell: (r) => r.action, primary: true, wrap: true },
                   { header: t('Người thực hiện'), cell: (r) => r.actorName },
-                  { header: t('Đối tượng'), cell: (r) => `${r.objectType}${r.objectId ? ` #${r.objectId}` : ''}` },
+                  { header: t('Đối tượng'), wrap: true, cell: (r) => (r.objectName ? `${r.objectTypeName}: ${r.objectName}` : /^\d+$/.test(r.objectId ?? '') ? t('{type} số {id}', { type: r.objectTypeName, id: r.objectId }) : r.objectTypeName) },
                   { header: 'IP', cell: (r) => r.ip ?? <Dash /> },
                 ]}
               />

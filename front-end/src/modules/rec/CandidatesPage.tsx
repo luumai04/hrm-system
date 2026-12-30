@@ -1,12 +1,12 @@
 import { List, SquareKanban } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
-import { FilterSelect } from '@/components/data/form';
+import { FilterBar, FilterSelect } from '@/components/data/form';
 import { DataBlock, Dash, PageHeader, Panel, StatusBadge, ViewSwitch } from '@/components/data/page';
 import { DataTable } from '@/components/data/table';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/lib/auth';
-import { fmtDate } from '@/lib/format';
+import { fmtDate, fmtNumber } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { BOARD_STAGES, ENDED_STAGES, OUTCOMES, stageLabel } from '@/lib/labels';
 import { AiScore, OutcomeTag, PipelineBoard } from './PipelineBoard';
@@ -50,19 +50,32 @@ function ApplicationList({ rows, group }: { rows: ApplicationRow[]; group: strin
   return (
     <DataTable
       rows={sorted}
+      pageSize={20}
       rowKey={(r) => r.id}
       onRowClick={(r) => navigate(`/tuyen-dung/ho-so/${r.id}`)}
       groupBy={grouping?.of}
       empty={t('Không có hồ sơ phù hợp với bộ lọc.')}
       columns={[
-        { header: t('Họ tên'), cell: (r) => r.fullName, primary: true },
-        { header: t('Vị trí'), cell: (r) => r.jobTitle },
-        { header: t('Liên hệ'), cell: (r) => r.email ?? r.phone ?? <Dash />, hideOnMobile: true },
+        {
+          header: t('Họ tên'),
+          primary: true,
+          cell: (r) => (
+            <>
+              <span className="block">{r.fullName}</span>
+              {r.email ?? r.phone ? <span className="text-muted-foreground block text-xs font-normal">{r.email ?? r.phone}</span> : null}
+            </>
+          ),
+        },
+        { header: t('Vị trí'), cell: (r) => r.jobTitle, wrap: true },
         { header: t('Điểm AI'), cell: (r) => <AiScore score={r.aiScore} stale={r.aiStale} />, align: 'right' },
-        { header: t('Điểm PV'), cell: (r) => r.interviewScore ?? <Dash />, align: 'right' },
+        { header: t('Điểm PV'), cell: (r) => (r.interviewScore === null ? <Dash /> : fmtNumber(r.interviewScore, 1)), align: 'right' },
         { header: t('Ngày nộp'), cell: (r) => <span className="num">{fmtDate(r.createdAt.slice(0, 10))}</span>, hideOnMobile: true },
-        { header: t('Ở giai đoạn từ'), cell: (r) => <span className="num">{fmtDate(r.stageAt.slice(0, 10))}</span>, hideOnMobile: true },
-        { header: t('Giai đoạn'), cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
+        { header: t('Giai đoạn'), cell: (r) => (
+            <span className="flex flex-wrap items-center gap-x-2 sm:flex-col sm:items-start sm:gap-0.5">
+              <StatusBadge code={r.stage} label={stageLabel(r.stage)} />
+              <span className="num text-muted-foreground text-xs">{t('từ {date}', { date: fmtDate(r.stageAt.slice(0, 10)) })}</span>
+            </span>
+          ) },
         { header: t('Kết quả'), cell: (r) => <OutcomeTag outcome={r.outcome} /> },
       ]}
     />
@@ -98,8 +111,8 @@ export function CandidatesPage() {
   return (
     <>
       <PageHeader title={t('Ứng viên@@menu')} note={count} />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Input className="h-8 w-full sm:w-72" placeholder={t('Tìm theo tên, email, số điện thoại')} aria-label={t('Tìm ứng viên')} value={get('q')} onChange={(e) => set({ q: e.target.value })} />
+      <FilterBar>
+        <Input className="h-8 max-sm:col-span-2 sm:w-72" placeholder={t('Tìm theo tên, email, số điện thoại')} aria-label={t('Tìm ứng viên')} value={get('q')} onChange={(e) => set({ q: e.target.value })} />
         <FilterSelect value={get('jobId')} onChange={(jobId) => set({ jobId })} options={(jobs ?? []).map((j) => ({ value: String(j.id), label: j.title }))} placeholder={t('Tất cả vị trí')} />
         {isHr ? <FilterSelect value={get('source')} onChange={(source) => set({ source })} options={sources} placeholder={t('Tất cả nguồn')} /> : null}
         {/* Tag kết quả tách khỏi giai đoạn: lọc được, chẳng hạn, người đã Đạt mà chưa gửi offer (chốt 13/12/2026). */}
@@ -111,11 +124,11 @@ export function CandidatesPage() {
           </>
         ) : null}
         {views.length > 1 ? (
-          <div className="ml-auto">
+          <div className="flex justify-end sm:ml-auto">
             <ViewSwitch value={view} onChange={(value) => set({ view: value })} options={views} />
           </div>
         ) : null}
-      </div>
+      </FilterBar>
       <DataBlock query={query} rows={8}>
         {(rows) => {
           if (view === 'kanban') return <PipelineBoard applications={rows} showJob={!get('jobId')} empty={t('Không có hồ sơ phù hợp với bộ lọc.')} />;

@@ -2,6 +2,7 @@ import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 
+import { t } from "@i18n"
 import { cn } from "@/lib/utils"
 
 const Dialog = DialogPrimitive.Root
@@ -42,9 +43,9 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+      <DialogPrimitive.Close className="absolute right-2.5 top-2.5 z-20 flex size-8 items-center justify-center rounded-md max-md:right-1 max-md:top-1 max-md:size-11 opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
         <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
+        <span className="sr-only">{t('Đóng')}</span>
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
@@ -71,7 +72,8 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
+      // Luôn thấy nút khi nội dung dài: ghim ở đáy, trừ đi phần lề p-6 của hộp thoại.
+      "bg-card sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t px-6 py-3 sm:flex-row sm:justify-end sm:rounded-b-xl",
       className
     )}
     {...props}
