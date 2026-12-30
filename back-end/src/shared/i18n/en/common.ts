@@ -529,4 +529,5 @@ export default {
   'Không có mục phù hợp.': 'No matching items.',
   'Đã chọn {n}': '{n} selected',
   'theo {label}': 'by {label}',
+  'Lọc': 'Filter',
 } satisfies Dictionary;

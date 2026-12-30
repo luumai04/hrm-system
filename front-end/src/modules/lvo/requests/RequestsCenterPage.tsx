@@ -1,4 +1,4 @@
-import { CalendarDays, FileText, List, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { CalendarDays, FileText, List, ListFilter, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
@@ -48,7 +48,8 @@ function QuotaLine() {
 }
 
 // Một đơn trong danh sách trái; đơn của mình đang chờ thì hỏi thêm quy trình để hiện nhãn Chờ bổ sung.
-function ItemCard({ item, inbox, selected, mine, onPick }: { item: RequestItem; inbox?: InboxItem; selected: boolean; mine: boolean; onPick: () => void }) {
+// hideStatus: tab Cần duyệt chỉ có đơn chờ mình duyệt nên nhãn trạng thái là thừa.
+function ItemCard({ item, inbox, selected, mine, hideStatus, onPick }: { item: RequestItem; inbox?: InboxItem; selected: boolean; mine: boolean; hideStatus: boolean; onPick: () => void }) {
   const trail = useTrail(mine && item.status === 'PENDING' && !inbox ? item : null);
   const needsInfo = inbox?.needsInfo ?? trail.data?.needsInfo;
   const level = inbox?.level ?? trail.data?.level;
@@ -64,12 +65,11 @@ function ItemCard({ item, inbox, selected, mine, onPick }: { item: RequestItem; 
       <span className="min-w-0 flex-1">
         <span className="flex items-start justify-between gap-2">
           <span className="truncate font-medium">{item.title}</span>
-          <StatusBadge code={item.status} />
+          {hideStatus ? null : inbox ? <StatusBadge tone="info" label={t('Chờ bạn duyệt')} /> : <StatusBadge code={item.status} />}
         </span>
         <span className="text-muted-foreground block truncate text-xs">{item.employeeName}, {item.when}</span>
         <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
           <span className="code text-muted-foreground">{item.code}</span>
-          {inbox ? <span className="tone-info rounded-full px-2 py-0.5 font-medium">{t('Chờ bạn duyệt')}</span> : null}
           {needsInfo ? <span className="tone-warn rounded-full px-2 py-0.5 font-medium">{t('Chờ bổ sung')}</span> : null}
           {levels && levels > 1 && item.status === 'PENDING' ? <span className="text-muted-foreground">{t('Cấp {level}/{levels}', { level, levels })}</span> : null}
           <span className="text-muted-foreground ml-auto">{fmtDateTime(item.createdAt).slice(0, 10)}</span>
@@ -110,6 +110,7 @@ export function RequestsCenterPage() {
   const [status, setStatus] = useState(params.get('trang-thai') ?? '');
   const [group, setGroup] = useState('');
   const [view, setView] = useState('list');
+  const [filtering, setFiltering] = useState(false);
   const query = useRequests();
   const inbox = useFetch<InboxItem[]>('/home/inbox');
   const inboxOf = new Map((inbox.data ?? []).map((i) => [`${i.type}-${i.id}`, i]));
@@ -140,10 +141,11 @@ export function RequestsCenterPage() {
     items.filter(
       (i) =>
         (tab === 'can-duyet' ? Boolean(findInbox(i)) : tab === 'cua-toi' ? i.employeeId === me?.employeeId : true) &&
-        (!status || i.status === status) &&
+        (tab === 'can-duyet' || !status || i.status === status) &&
         (!group || i.group === group) &&
         (!needle || fold(`${i.code} ${i.title} ${i.employeeName}`).includes(needle)),
     );
+  const filterCount = [q.trim(), tab === 'can-duyet' ? '' : status, group].filter(Boolean).length;
   const openCreate = (open: boolean) => {
     setCreating(open);
     if (!open && params.get('tao')) setParam({ tao: null });
@@ -170,8 +172,9 @@ export function RequestsCenterPage() {
           // Chưa chọn đơn thì máy tính mở sẵn đơn trên cùng; điện thoại vẫn thấy danh sách trước.
           const opened = selected ?? rows[0] ?? null;
           const openNext = () => {
+            // Đơn kế tiếp còn chờ mình duyệt; tới cuối danh sách thì quay lại các đơn phía trên, hết thì về danh sách.
             const at = rows.findIndex((i) => keyOf(i) === keyOf(opened!));
-            const next = rows[at + 1] ?? rows[at - 1];
+            const next = [...rows.slice(at + 1), ...rows.slice(0, Math.max(at, 0))].find(findInbox);
             setParam({ don: next ? keyOf(next) : null });
           };
           if (view === 'calendar') {
@@ -189,36 +192,42 @@ export function RequestsCenterPage() {
             <div className="grid items-start gap-4 lg:grid-cols-[380px_minmax(0,1fr)]">
               <section className={cn('bg-card flex flex-col overflow-hidden rounded-xl border shadow-xs lg:sticky lg:top-0 lg:max-h-[calc(100dvh-11rem)]', selected && 'hidden lg:flex')} aria-label={t('Danh sách đơn')}>
                 <div className="space-y-2 border-b p-3">
-                  {me?.employeeId && can('lvo.balance') ? <QuotaLine /> : null}
-                  {tabs.length > 1 ? (
-                    <div className="bg-muted flex rounded-lg p-1" role="tablist" aria-label={t('Lọc theo vai trò')}>
-                      {tabs.map((item) => (
-                        <button
-                          key={item.value}
-                          type="button"
-                          role="tab"
-                          aria-selected={tab === item.value}
-                          onClick={() => setParam({ xem: item.value })}
-                          className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium transition-colors duration-150', tab === item.value ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
-                        >
-                          {item.label}
-                          {item.count ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-[11px] text-white">{item.count}</span> : null}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                  <div className="relative">
-                    <Search aria-hidden className="text-muted-foreground absolute top-2 left-2.5 size-4" />
-                    <Input className="h-8 pl-8" placeholder={t('Tìm theo mã, loại đơn, người gửi')} aria-label={t('Tìm đơn')} value={q} onChange={(e) => setQ(e.target.value)} />
-                  </div>
+                  {tab === 'cua-toi' && me?.employeeId && can('lvo.balance') ? <QuotaLine /> : null}
                   <div className="flex gap-2">
-                    <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder={t('Mọi trạng thái')} className="w-full flex-1" />
-                    <FilterSelect value={group} onChange={setGroup} options={GROUP_FILTER} placeholder={t('Mọi nhóm đơn')} className="w-full flex-1" />
+                    {tabs.length > 1 ? (
+                      <div className="bg-muted flex min-w-0 flex-1 rounded-lg p-1" role="tablist" aria-label={t('Lọc theo vai trò')}>
+                        {tabs.map((item) => (
+                          <button
+                            key={item.value}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === item.value}
+                            onClick={() => setParam({ xem: item.value })}
+                            className={cn('flex flex-auto items-center justify-center gap-1.5 rounded-md px-1.5 py-1.5 text-sm whitespace-nowrap font-medium transition-colors duration-150', tab === item.value ? 'bg-card text-primary shadow-xs' : 'text-muted-foreground hover:text-foreground')}
+                          >
+                            {item.label}
+                            {item.count ? <span className="num bg-destructive min-w-5 rounded-full px-1.5 text-[11px] text-white">{item.count}</span> : null}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    {/* Điện thoại: ô tìm và bộ lọc gập sau nút Lọc để thấy ngay đơn đầu tiên. */}
+                    <Button variant="outline" aria-expanded={filtering} onClick={() => setFiltering(!filtering)} className="max-md:h-11 md:hidden"><ListFilter />{t('Lọc')}{filterCount ? <span className="num">({filterCount})</span> : null}</Button>
+                  </div>
+                  <div className={cn('space-y-2', !filtering && 'max-md:hidden')}>
+                    <div className="relative">
+                      <Search aria-hidden className="text-muted-foreground absolute top-2 left-2.5 size-4" />
+                      <Input className="h-8 pl-8" placeholder={t('Tìm theo mã, loại đơn, người gửi')} aria-label={t('Tìm đơn')} value={q} onChange={(e) => setQ(e.target.value)} />
+                    </div>
+                    <div className="flex gap-2">
+                      {tab === 'can-duyet' ? null : <FilterSelect value={status} onChange={setStatus} options={toOptions(REQUEST_STATUSES)} placeholder={t('Mọi trạng thái')} className="w-full flex-1" />}
+                      <FilterSelect value={group} onChange={setGroup} options={GROUP_FILTER} placeholder={t('Mọi nhóm đơn')} className="w-full flex-1" />
+                    </div>
                   </div>
                 </div>
                 <div className="min-h-40 flex-1 overflow-y-auto">
                   {rows.length ? (
-                    rows.map((i) => <ItemCard key={keyOf(i)} item={i} inbox={findInbox(i)} mine={i.employeeId === me?.employeeId} selected={opened !== null && keyOf(i) === keyOf(opened)} onPick={() => setParam({ don: keyOf(i) })} />)
+                    rows.map((i) => <ItemCard key={keyOf(i)} item={i} inbox={findInbox(i)} mine={i.employeeId === me?.employeeId} hideStatus={tab === 'can-duyet'} selected={opened !== null && keyOf(i) === keyOf(opened)} onPick={() => setParam({ don: keyOf(i) })} />)
                   ) : (
                     <p className="text-muted-foreground p-6 text-center text-sm">{tab === 'can-duyet' ? t('Không có đơn nào chờ bạn duyệt.') : t('Không có đơn phù hợp.')}</p>
                   )}
