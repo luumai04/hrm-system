@@ -22,7 +22,7 @@ export interface Preset {
 // Một nút Tạo đơn từ cho mọi loại: mỗi nhóm đơn đưa vào loại đơn, ô nhập và cách gửi của mình.
 export function CreateRequest({ open, onOpenChange, title = t('Tạo đơn từ'), preset }: { open: boolean; onOpenChange: (open: boolean) => void; title?: string; preset?: Preset }) {
   const [draft, setDraft] = useState<FormValues>({});
-  const { data } = useFetch<ActiveType[]>(open ? '/request-types/active' : null);
+  const { data, isLoading } = useFetch<ActiveType[]>(open ? '/request-types/active' : null);
   const context = { open, draft, types: data ?? [] };
   // Gọi hook của từng nhóm theo thứ tự cố định.
   const forms = [absenceGroup.useCreate(context), locationGroup.useCreate(context), attendanceGroup.useCreate(context), hrGroup.useCreate(context), proposalGroup.useCreate(context)];
@@ -54,8 +54,11 @@ export function CreateRequest({ open, onOpenChange, title = t('Tạo đơn từ'
     onDone: () => onOpenChange(false),
   });
 
+  // Chờ đủ loại đơn của mọi nhóm mới cho mở: danh sách dài thêm lúc đang mở thì ô chọn bị đóng lại.
+  const loading = isLoading || forms.some((f) => f.loading);
+  const types = loading ? [] : forms.flatMap((f) => f.options).filter((o) => !allowed || allowed.has(o.value));
   const fields: Field[] = [
-    { name: 'type', label: t('Loại đơn'), type: 'select', required: true, options: forms.flatMap((f) => f.options).filter((o) => !allowed || allowed.has(o.value)), placeholder: t('Chọn loại đơn') },
+    { name: 'type', label: t('Loại đơn'), type: 'select', required: true, options: types, placeholder: t('Chọn loại đơn') },
     ...forms.flatMap((f) => f.fields),
     ...(selected ? formFields(selected.form, lookups) : []),
   ];

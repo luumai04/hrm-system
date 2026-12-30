@@ -95,7 +95,7 @@ function leaveForm(type: LeaveType, single: boolean): FormSchema {
 function useCreate({ open, draft }: CreateContext): CreateForm {
   const { me, can } = useAuth();
   const [computed, setComputed] = useState<Preview | null>(null);
-  const { data: leaveTypes } = useFetch<LeaveType[]>(open && can('lvo.leave', 'create') ? '/lvo/types' : null);
+  const { data: leaveTypes, isLoading: loading } = useFetch<LeaveType[]>(open && can('lvo.leave', 'create') ? '/lvo/types' : null);
   // HR tạo hộ cho nhân viên không tự gửi được; chỉ áp dụng cho đơn nghỉ.
   const canProxy = can('lvo.leave', 'update');
   const staff = useFetch<EmployeePick[]>(open && canProxy ? '/employees/pick' : null, { status: 'ACTIVE' });
@@ -168,6 +168,7 @@ function useCreate({ open, draft }: CreateContext): CreateForm {
   }
 
   return {
+    loading,
     options: [
       // Người đã chấm Online không cần đơn làm từ xa; HR vẫn thấy để tạo hộ người khác, tạo cho mình thì API chặn.
       ...(leaveTypes ?? []).filter((item) => item.status === 'ACTIVE' && item.form && !(item.remoteWork && me?.punch.alwaysOnline && !canProxy)).map((item) => ({ value: `leave:${item.id}`, label: t(item.name), group: t('Đơn vắng mặt') })),

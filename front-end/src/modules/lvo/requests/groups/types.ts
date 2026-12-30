@@ -81,6 +81,8 @@ export interface Selection {
 
 export interface CreateForm {
   options: Option[];
+  // Nhóm còn đang tải loại đơn riêng của mình.
+  loading?: boolean;
   initial?: FormValues;
   // Ô riêng của nhóm đứng trước form của loại đơn (ví dụ người nghỉ khi tạo hộ); mỗi ô tự ẩn hiện theo loại đang chọn.
   fields: Field[];

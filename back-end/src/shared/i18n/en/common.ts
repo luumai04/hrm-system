@@ -534,7 +534,7 @@ export default {
   'Nếu rời đi, phần đang sửa sẽ mất.': 'If you leave, your edits will be lost.',
   'Ở lại': 'Stay',
   'Bỏ thay đổi và rời đi': 'Discard and leave',
-  '{n} thay đổi chưa lưu': '{n} unsaved changes',
+  '{n} thay đổi chưa lưu': '{n} unsaved {n?change|changes}',
   'Có thay đổi chưa lưu': 'Unsaved changes',
   'Bỏ thay đổi': 'Discard changes',
   'Kéo tệp vào hoặc bấm để chọn': 'Drag a file here or click to choose',
