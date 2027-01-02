@@ -537,9 +537,6 @@ export function divergences(cards: ScorecardView[], minSpread = 2) {
 
 export const average1 = (values: number[]) => (values.length ? round1(values.reduce((sum, v) => sum + v, 0) / values.length) : null);
 
-// AC-06.9: phần trăm làm tròn 1 chữ số, 0 khi không có mẫu.
-export const percent = (part: number, total: number) => (total ? round1((part * 100) / total) : 0);
-
 // AC-01.11: tóm tắt ứng viên không nhận họ tên, email, SĐT.
 export function withoutContacts<T extends { fullName: string | null; email: string | null; phone: string | null }>(profile: T) {
   const { fullName: _name, email: _email, phone: _phone, ...rest } = profile;
@@ -569,13 +566,6 @@ export function cosine(a: number[], b: number[]) {
     normB += b[i] * b[i];
   }
   return normA && normB ? dot / Math.sqrt(normA * normB) : null;
-}
-
-// AC-06.9: "bị điều chỉnh" là HR đổi sang mức khác mức AI; "không đủ thông tin" tính theo mức AI gốc.
-export function qualityStats(rows: { aiLevel: MatchLevel; finalLevel: MatchLevel }[]) {
-  const adjusted = rows.filter((r) => r.finalLevel !== r.aiLevel).length;
-  const unknown = rows.filter((r) => r.aiLevel === 'UNKNOWN').length;
-  return { total: rows.length, adjusted, adjustedRate: percent(adjusted, rows.length), unknown, unknownRate: percent(unknown, rows.length) };
 }
 
 // BR-AIE-16 (chốt 16/12/2026): câu lệnh trong CV vẫn bị bỏ qua khi chấm, nhưng HR cần biết để xem lại CV gốc,

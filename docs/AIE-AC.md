@@ -225,9 +225,7 @@ AC-02.1 đến 02.17 đã có test (`aie.test.ts`, `aie-policy.test.ts`), dùng 
 | AC-06.5 | Cấu hình `aie.*` đúng miền giá trị mục 4 spec; Admin sửa nhóm vận hành, HR sửa nhóm bảng điểm và ẩn danh; mọi sửa ghi audit | ✅ |
 | AC-06.6 | Nhật ký kỹ thuật của Admin: số lượt theo trạng thái, thời gian trung bình, lỗi theo loại, vài lượt gần nhất; không có nội dung CV hay kết quả chấm | ✅ |
 | AC-06.7 | Hàng đợi bền: khởi động lại thì lượt `PROCESSING` quay về `QUEUED` | ✅ |
-| **AC-06.8** | **Báo cáo Chất lượng AI: `GET /aie/quality?jobId=&from=&to=`. Quyền `aie.result` + `seesEverything` (HR, Ban giám đốc); Manager 403. Phạm vi: lượt có kết quả (đã tới `REVIEW`) với `finishedAt` trong khoảng, mọi trạng thái hiện tại kể cả `SUPERSEDED`** | ❌ |
-| **AC-06.9** | **Trả `{ total, adjusted, adjustedRate, unknown, unknownRate, byJob: [{ jobId, title, total, adjusted, adjustedRate, unknownRate }], byCriterion: [{ name, total, adjusted, adjustedRate, unknown, unknownRate }] }`. "Bị điều chỉnh" = `finalLevel ≠ aiLevel`; "Không đủ thông tin" = `aiLevel = UNKNOWN`; tỷ lệ là phần trăm làm tròn 1 chữ số, 0 khi `total = 0`. `byCriterion` chỉ gồm tiêu chí có ≥ 5 mẫu 🔶, sắp theo `adjustedRate` giảm dần** | ❌ |
-| **AC-06.10** | **Giao diện: trang "Chất lượng AI" trong Tuyển dụng / Báo cáo cho HR, Ban giám đốc: 4 ô số (tổng tiêu chí, % bị điều chỉnh, % không đủ thông tin), bảng theo vị trí, bảng theo tiêu chí, lọc vị trí và khoảng ngày. Trạng thái rỗng "Chưa có kết quả AI trong khoảng này"** | ❌ |
+| AC-06.8 đến 06.10 | Báo cáo Chất lượng AI: đã bỏ khỏi hệ thống (chốt 02/01/2027) | Bỏ |
 
 Ngoài phạm vi đợt này: tool `get_ranking`, `get_evaluation_explanation` của AGT (mục 9.4 spec) làm cùng AGT; kiểm thử chất lượng AI trên 50 CV (mục 9.3) cần bộ dữ liệu thật.
 
@@ -252,7 +250,6 @@ Gửi tự động không qua bước xem trước **không** làm: bạn chọn
 | `aie-questions.test.ts` | AC-03.1–03.11: chỉ tiêu chí chưa đạt sinh câu; không gửi CV/họ tên cho LLM; sinh lại giữ câu đã chọn; thay lượt ẩn câu SUGGESTED; interviewer chỉ thấy `{ criterionName, question, expected }`; Manager 403 |
 | `aie-talent.test.ts` | AC-04.1–04.14: bộ lọc kho (loại người đang xử lý, đã ở vị trí, đã ẩn danh); chỉ giữ top 5; hậu xử lý bằng chứng và điểm; lỗi một dòng không chặn dòng khác; tìm lại không gợi ý lại ADDED/DISMISSED; add thiếu consent bị chặn, add tạo hồ sơ NEW và chạy đánh giá; ẩn danh xóa dòng |
 | `aie-interview-summary.test.ts` | AC-05.1–05.9: không phiếu thì chặn; lệch ≥ 2 điểm; LLM không nhận tên; `stale` sau khi nộp và mở lại phiếu; ghép AI với phỏng vấn; quyền |
-| `aie-quality.test.ts` | AC-06.8–06.9: tỷ lệ điều chỉnh và không đủ thông tin; lọc ngày, lọc vị trí; ngưỡng 5 mẫu; Manager 403 |
 | `aie-policy.test.ts` (thêm) | hàm thuần mới: `divergences(items, minSpread)`, `cosine` hoặc xếp hạng gần nhất, tính tỷ lệ |
 
 ## 9. Thứ tự code đề xuất
@@ -262,7 +259,6 @@ Gửi tự động không qua bước xem trước **không** làm: bạn chọn
 3. AIE-03 (nhỏ, độc lập, chạm REC ít nhất).
 4. AIE-05 (thêm event phía REC).
 5. AIE-04 (lớn nhất: worker, REC api tạo hồ sơ).
-6. AC-06.8–06.10.
 
 ## 10. Điểm 🔶 tôi tự quyết, cần bạn gật hoặc sửa
 
@@ -293,7 +289,6 @@ Gửi tự động không qua bước xem trước **không** làm: bạn chọn
 | Câu hỏi phỏng vấn (AIE-03) | – | W | R | – | Chỉ câu hỏi trong phiếu vòng mình | – |
 | Kho hồ sơ (AIE-04) | – | W | R | – | – | – |
 | Tổng hợp phiếu (AIE-05) | – | W | R | – | – | – |
-| Báo cáo Chất lượng AI | – | R | R | – | – | – |
 | Cấu hình điểm, ẩn danh, tự động (nhóm `aie.settings`) | – | W | – | – | – | – |
 | Mô hình, giới hạn xử lý, nhật ký kỹ thuật (`aie.model`) | W | – | – | – | – | – |
 

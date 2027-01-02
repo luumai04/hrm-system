@@ -16,7 +16,6 @@ import { DayTemplatesPage, ScheduleTemplatesPage, ShiftsPage, WorkModePage } fro
 import { TimesheetPage } from '@/modules/att/TimesheetPage';
 import { AccountsPage } from '@/modules/core/AccountsPage';
 import { AiModelsPage } from '@/modules/aie/AiModelsPage';
-import { AiQualityPage } from '@/modules/aie/AiQualityPage';
 import { DocumentsPage } from '@/modules/core/DocumentsPage';
 import { AssistantLogPage } from '@/modules/agt/AssistantLogPage';
 import { AssistantPage } from '@/modules/agt/AssistantPage';
@@ -123,8 +122,6 @@ export function App() {
         <Route path="bao-cao/cham-cong" element={<AttendanceReportPage />} />
         <Route path="bao-cao/phep" element={<LeaveReportPage />} />
         <Route path="bao-cao/tuyen-dung" element={<RecruitmentReportPage />} />
-        <Route path="bao-cao/chat-luong-ai" element={<AiQualityPage />} />
-        <Route path="tuyen-dung/chat-luong-ai" element={<Moved to="/bao-cao/chat-luong-ai" />} />
         <Route path="cau-hinh" element={<SettingsLayout />}>
           <Route index element={null} />
           <Route path="cong-ty" element={<CompanyPage />} />

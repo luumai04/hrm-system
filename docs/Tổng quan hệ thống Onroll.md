@@ -130,7 +130,7 @@ Một ứng dụng TypeScript, một cơ sở dữ liệu PostgreSQL. Back-end E
 
 Trạng thái và quyền duyệt đi qua một bộ duyệt chung. Phép, công và làm thêm giờ cùng đọc một lịch, một kỳ công. Điều chuyển, tạm nghỉ, nghỉ việc đều kéo theo đơn, lịch và hợp đồng. Các quyết định nghiệp vụ gần nhất (HR duyệt thay, hạn phép theo ngày nghỉ, điều kiện Đã tuyển) khớp với mã nguồn.
 
-Kiểm tra tự động: back-end 598/598, front-end 89/89, kiểm thử giao diện 59/59 đều đạt. Đã đi thử kịch bản demo trên bản sao dữ liệu thật với Gemini: hỏi trợ lý AI, tạo đơn nghỉ qua trợ lý, duyệt đơn, chấm lại một CV.
+Kiểm tra tự động: back-end 597/597, front-end 89/89, kiểm thử giao diện 59/59 đều đạt. Đã đi thử kịch bản demo trên bản sao dữ liệu thật với Gemini: hỏi trợ lý AI, tạo đơn nghỉ qua trợ lý, duyệt đơn, chấm lại một CV.
 
 ### Đã sửa trong đợt này
 

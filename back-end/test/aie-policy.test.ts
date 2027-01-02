@@ -32,9 +32,7 @@ import {
   evidenceOf,
   findName,
   normalizeWeights,
-  percent,
   profileText,
-  qualityStats,
   questionTargets,
   rankRows,
   requiredScore,
@@ -312,16 +310,10 @@ test('AIE-05: tiêu chí lệch khi có từ 2 phiếu và chênh từ 2 điểm
   assert.deepEqual(divergences([card('X', [1, 1, 1])]), []);
 });
 
-test('AIE-04, AC-06.9: độ giống cosine, tỷ lệ phần trăm', () => {
+test('AIE-04: độ giống cosine', () => {
   assert.equal(cosine([1, 0], [1, 0]), 1);
   assert.equal(cosine([1, 0], [0, 1]), 0);
   assert.equal(cosine([1, 0], [1, 0, 0]), null);
-  assert.deepEqual(qualityStats([
-    { aiLevel: 'UNKNOWN', finalLevel: 'MEETS' },
-    { aiLevel: 'MEETS', finalLevel: 'MEETS' },
-    { aiLevel: 'UNKNOWN', finalLevel: 'UNKNOWN' },
-  ]), { total: 3, adjusted: 1, adjustedRate: 33.3, unknown: 2, unknownRate: 66.7 });
-  assert.equal(percent(1, 0), 0);
 });
 
 test('AC-01.9, 01.11: văn bản đại diện hồ sơ và đầu vào tóm tắt không có thông tin liên hệ', () => {

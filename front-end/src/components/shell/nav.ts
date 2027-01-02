@@ -113,7 +113,7 @@ export const NAV: NavItem[] = [
     ],
   },
   {
-    // Báo cáo theo kỳ: Nhân sự, Tuyển dụng, Chất lượng AI (HR, Ban giám đốc); Chấm công và OT, Phép và vắng mặt (thêm Manager, phạm vi team).
+    // Báo cáo theo kỳ: Nhân sự, Tuyển dụng (HR, Ban giám đốc); Chấm công và OT, Phép và vắng mặt (thêm Manager, phạm vi team).
     label: t('Báo cáo'),
     group: t('Quản lý'),
     icon: BarChart3,
@@ -123,8 +123,6 @@ export const NAV: NavItem[] = [
       { label: t('Chấm công và làm thêm giờ'), to: '/bao-cao/cham-cong', access: [['att.report']] },
       { label: t('Phép và vắng mặt'), to: '/bao-cao/phep', access: [['lvo.report']] },
       { label: t('Tuyển dụng'), to: '/bao-cao/tuyen-dung', access: [['rec.report']] },
-      // AC-06.10: HR, Ban giám đốc (cùng nhóm quyền báo cáo tuyển dụng); Manager không xem.
-      { label: t('Chất lượng AI'), to: '/bao-cao/chat-luong-ai', access: [['rec.report']] },
     ],
   },
   // Mọi danh mục và tham số nằm trong một trang có menu trái riêng (chủ dự án chốt 25/12/2026).

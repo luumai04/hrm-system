@@ -343,27 +343,6 @@ test('AC-04.1–04.14: kho hồ sơ lọc top theo vector, chấm nhanh nền, t
   assert.ok(!(await aie().talent.list(actor, second.id)).items.some((i) => i.id === other.id));
 });
 
-test('AC-06.8, 06.9: tỷ lệ bị HR điều chỉnh và không đủ thông tin; Manager không xem được', async () => {
-  const actor = await hr();
-  for (let i = 0; i < 2; i += 1) await analyzed();
-  const before = await aie().review.quality(actor, { jobId, from: '2026-11-02', to: '2026-11-02' });
-  const english = before.byCriterion.find((c) => c.name === 'Tiếng Anh')!;
-  // Mọi lượt trong file này đều để Tiếng Anh ở "Không đủ thông tin" trừ một lượt (AC-03.4).
-  assert.ok(english.unknownRate > 80);
-  assert.equal(before.byJob.find((j) => j.jobId === jobId)!.title, 'Lập trình viên Backend');
-
-  const row = await analyzed();
-  const detail = await aie().review.detail(actor, row.id);
-  const result = detail.results.find((r) => r.name === 'Tiếng Anh')!;
-  await aie().review.adjust(actor, result.id, 'MEETS', 'Phỏng vấn sơ bộ bằng tiếng Anh tốt');
-  const after = await aie().review.quality(actor, { jobId, from: null, to: null });
-  assert.equal(after.adjusted, before.adjusted + 1);
-  assert.equal(after.adjustedRate, Math.round((after.adjusted * 1000) / after.total) / 10);
-
-  assert.equal((await aie().review.quality(actor, { jobId, from: '2027-01-01', to: null })).total, 0);
-  await expectCode('FORBIDDEN', async () => aie().review.quality(await actorOf('manager@test.vn'), { jobId: null, from: null, to: null }));
-});
-
 const evaluationOf = async (applicationId: number) => (await db().select().from(aieEvaluations).where(eq(aieEvaluations.applicationId, applicationId))).at(-1)!;
 
 test('AC-M.11, BR-AIE-16: câu lệnh trong CV chỉ là dữ liệu; mức không có dẫn chứng bị hạ', async () => {

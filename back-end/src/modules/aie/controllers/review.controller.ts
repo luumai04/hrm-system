@@ -4,8 +4,6 @@ import type { Pipeline } from '../services/pipeline.service.ts';
 import type { createReviewService } from '../services/review.service.ts';
 
 const adjustSchema = z.object({ level: z.enum(['EXCEEDS', 'MEETS', 'PARTIAL', 'NOT_MET', 'UNKNOWN']), reason: z.string().max(500, 'Lý do tối đa 500 ký tự.').optional() });
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Ngày không hợp lệ.');
-const qualitySchema = z.object({ jobId: id.nullish().transform((v) => v ?? null), from: day.nullish().transform((v) => v ?? null), to: day.nullish().transform((v) => v ?? null) });
 const tableSchema = z.object({ stage: z.string().optional(), warning: z.enum(['yes', 'no']).optional() });
 
 interface Deps {
@@ -27,9 +25,6 @@ export function createReviewController({ pipeline, review }: Deps) {
     },
     async suggestCriteria(req, res) {
       res.json(await pipeline.suggestCriteria(idParam(req)));
-    },
-    async quality(req, res) {
-      res.json(await review.quality(req.user, parse(qualitySchema, queryOf(req))));
     },
     async detail(req, res) {
       res.json(await review.detail(req.user, idParam(req)));

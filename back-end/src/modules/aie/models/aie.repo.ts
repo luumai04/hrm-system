@@ -1,4 +1,4 @@
-import { and, asc, avg, count, desc, eq, gte, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm';
+import { and, asc, avg, count, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { nowStr } from '../../../shared/clock.ts';
 import { db, first } from '../../../shared/db.ts';
 import type { EvaluationStatus, ModelKind } from './policy.ts';
@@ -100,18 +100,3 @@ export const recentRuns = () =>
     .from(aieEvaluations)
     .orderBy(desc(aieEvaluations.id))
     .limit(30);
-
-// AC-06.8: kết quả từng tiêu chí của các lượt đã chấm xong trong khoảng ngày, kể cả lượt đã bị thay thế.
-export function qualityRows(filter: { jobId: number | null; from: string | null; to: string | null }) {
-  const conditions = [
-    isNotNull(aieEvaluations.finishedAt),
-    filter.jobId ? eq(aieEvaluations.jobId, filter.jobId) : undefined,
-    filter.from ? gte(aieEvaluations.finishedAt, `${filter.from} 00:00:00`) : undefined,
-    filter.to ? lte(aieEvaluations.finishedAt, `${filter.to} 23:59:59`) : undefined,
-  ];
-  return db()
-    .select({ jobId: aieEvaluations.jobId, name: aieResults.name, aiLevel: aieResults.aiLevel, finalLevel: aieResults.finalLevel })
-    .from(aieResults)
-    .innerJoin(aieEvaluations, eq(aieEvaluations.id, aieResults.evaluationId))
-    .where(and(...conditions));
-}

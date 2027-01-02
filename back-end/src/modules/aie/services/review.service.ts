@@ -9,7 +9,7 @@ import { has, seesEverything } from '../../core/index.ts';
 import type { RecApi } from '../../rec/index.ts';
 import { STAGE_LABELS as STAGE_TEXT } from '../../rec/models/policy.ts';
 import * as repo from '../models/aie.repo.ts';
-import { EVALUATION_ERRORS, STATUS_LABELS, coverage, evaluationMachine, explain, maskPersonal, MET_LEVELS, qualityStats, rankRows, requiredScore, requiredWarnings, totalScore, type MatchLevel, type ScoreMap } from '../models/policy.ts';
+import { EVALUATION_ERRORS, STATUS_LABELS, coverage, evaluationMachine, explain, maskPersonal, MET_LEVELS, rankRows, requiredScore, requiredWarnings, totalScore, type MatchLevel, type ScoreMap } from '../models/policy.ts';
 import type { AieEvaluation, AieResult } from '../models/schema.ts';
 
 export const REFERENCE_NOTE = 'Kết quả AI chỉ mang tính tham khảo'; // BR-AIE-12
@@ -17,7 +17,6 @@ export const REFERENCE_NOTE = 'Kết quả AI chỉ mang tính tham khảo'; // 
 const NOT_RANKED = ['REJECTED', 'WITHDRAWN', 'ANONYMIZED'];
 const HAS_RESULT = ['REVIEW', 'CONFIRMED'];
 
-const MIN_CRITERION_SAMPLES = 5; // AC-06.9: ít mẫu quá thì tỷ lệ không có ý nghĩa.
 
 const LEVEL_TEXT: Record<MatchLevel, string> = { EXCEEDS: 'Vượt yêu cầu', MEETS: 'Đạt', PARTIAL: 'Đạt một phần', NOT_MET: 'Chưa đạt', UNKNOWN: 'Không rõ' };
 const EDUCATION_TEXT: Record<string, string> = { HIGH_SCHOOL: 'THPT', VOCATIONAL: 'Trung cấp', COLLEGE: 'Cao đẳng', BACHELOR: 'Đại học', MASTER: 'Thạc sĩ', DOCTOR: 'Tiến sĩ', OTHER: 'Khác' };
@@ -198,19 +197,5 @@ export function createReviewService({ rec, modelProblem }: { rec: RecApi; modelP
     });
   }
 
-  // AC-06.8, 06.9: báo cáo Chất lượng AI cho HR, Ban giám đốc.
-  async function quality(actor: Actor, filter: { jobId: number | null; from: string | null; to: string | null }) {
-    if (!seesEverything(actor)) forbidden();
-    const rows = await repo.qualityRows(filter);
-    const byJob = await Promise.all(
-      [...Map.groupBy(rows, (r) => r.jobId)].map(async ([jobId, list]) => ({ jobId, title: (await rec.findJob(jobId))?.title ?? '', ...qualityStats(list) })),
-    );
-    const byCriterion = [...Map.groupBy(rows, (r) => r.name)]
-      .map(([name, list]) => ({ name, ...qualityStats(list) }))
-      .filter((c) => c.total >= MIN_CRITERION_SAMPLES)
-      .toSorted((a, b) => b.adjustedRate - a.adjustedRate || b.total - a.total);
-    return { ...qualityStats(rows), byJob: byJob.toSorted((a, b) => b.total - a.total), byCriterion };
-  }
-
-  return { ranking, table, exportExcel, detail, adjust, confirm, reopen, quality };
+  return { ranking, table, exportExcel, detail, adjust, confirm, reopen };
 }

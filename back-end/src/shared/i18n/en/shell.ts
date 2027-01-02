@@ -64,7 +64,6 @@ export default {
   'Báo cáo': 'Reports',
   'Chấm công và làm thêm giờ': 'Attendance and overtime',
   'Phép và vắng mặt': 'Leave and absence',
-  'Chất lượng AI': 'AI quality',
   'Cấu hình': 'Settings',
   'Hệ thống': 'System',
   'Tổ chức': 'Organization',
