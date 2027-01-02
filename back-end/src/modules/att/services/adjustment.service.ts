@@ -44,6 +44,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
     setStatus: repo.setAdjustmentStatus,
     assertOpen: (r) => periods.assertOpen(r.date),
     // Đơn đã duyệt: người duyệt hoặc HR hủy khi kỳ công chưa chốt (assertOpen), bắt buộc lý do (chủ dự án chốt 22/12/2026).
+    hrCancelsApproved: true,
     canCancel: (actor, r) => (r.status === 'PENDING' ? actor.employeeId === r.employeeId : actsAsHr(actor) || (actor.employeeId !== null && actor.employeeId === r.deciderId)),
     pending: async (ids) =>
       (await repo.pendingAdjustmentsFor(ids)).map((r) => ({

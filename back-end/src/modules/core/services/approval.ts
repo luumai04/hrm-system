@@ -3,12 +3,12 @@ import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
 import { nowStr } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
-import { fail, forbidden, notFound } from '../../../shared/errors.ts';
+import { AppError, fail, forbidden, notFound } from '../../../shared/errors.ts';
 import type { Notice, Notifier } from '../../../shared/notifier.ts';
 import { REQUEST_BASES } from '../../../shared/request-bases.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { createStateMachine } from '../../../shared/state-machine.ts';
-import { inScope } from './access.ts';
+import { actsAsHr, inScope } from './access.ts';
 import * as repo from '../models/approval.repo.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as org from '../models/org.repo.ts';
@@ -102,6 +102,8 @@ export interface ApprovalSpec<R extends ApprovalRequest> {
   setStatus(id: number, status: RequestStatus, decision: Decision): Promise<unknown>;
   assertOpen(request: R): Promise<void>;
   canCancel(actor: Actor, request: R): boolean | Promise<boolean>;
+  // HR hủy được đơn đã duyệt của người khác khi thực tế đã đổi, bắt buộc lý do (chủ dự án chốt 02/01/2027).
+  hrCancelsApproved?: boolean;
   // Đơn chờ duyệt của các nhân viên, cho hộp duyệt và nhắc đơn quá hạn.
   pending(employeeIds: number[]): Promise<PendingRow[]>;
   // Đơn còn chờ có ngày trong kỳ công: chốt kỳ thì hết hạn. Loại không gắn với kỳ công (xin nghỉ việc) bỏ trống.
@@ -180,16 +182,13 @@ export async function requestTypeFor(type: ApprovalType, requestTypeId?: number 
 
 // --- Người duyệt từng cấp ---------------------------------------------------------
 
-async function chainOf(workflowId: number, employeeId: number, departmentId?: number, values?: RequestValues, once = createOnce()): Promise<ApprovalLevel[]> {
+async function chainOf(workflowId: number, employeeId: number, departmentId?: number, values?: RequestValues, once = createOnce(), actions: ActionRow[] = []): Promise<ApprovalLevel[]> {
   const liteOf = (id: number) => once(`employee:${id}`, async () => employees.findLite(id));
   const workflow = (await once(`workflow:${workflowId}`, async () => repo.findWorkflow(workflowId))) ?? notFound('Quy trình duyệt');
   const employee = await liteOf(employeeId);
   const manager = employee?.managerId ? await liteOf(employee.managerId) : undefined;
   const departmentOfChain = departmentId ?? employee?.departmentId;
   const department = departmentOfChain ? await once(`department:${departmentOfChain}`, async () => org.findDepartment(departmentOfChain)) : undefined;
-  const fixed = workflow.levels.flatMap((l) => l.approvers.flatMap((a) => (a.kind === 'EMPLOYEE' && a.employeeId ? [a.employeeId] : [])));
-  const inactiveIds: number[] = [];
-  for (const id of fixed) if ((await liteOf(id))?.status !== 'ACTIVE') inactiveIds.push(id);
   const roleList = await once('roles', async () => repo.roleList());
   const roleIdOf = (code: string) => roleList.find((r) => r.code === code)!.id;
   return resolveLevels(workflow.levels, {
@@ -198,7 +197,8 @@ async function chainOf(workflowId: number, employeeId: number, departmentId?: nu
     managerId: employee?.managerId ?? null,
     upperManagerId: manager?.managerId ?? null,
     headId: department?.headEmployeeId ?? null,
-    inactiveIds,
+    inactiveIds: await once('away', employees.awayIds),
+    approvedAt: (level) => approvedSlots(actions, level),
     roles: await once('role-members', repo.roleMembers),
     hrRoleId: roleIdOf('HR'),
     boardRoleId: roleIdOf('BOARD'),
@@ -214,8 +214,8 @@ async function stateOf<R extends ApprovalRequest>(spec: ApprovalSpec<R>, request
   const values = { ...spec.values?.(request), ...(money ? { amount: money.value as number } : {}) };
   const typeId = request.requestTypeId ?? null;
   const workflowId = spec.workflowOf ? await spec.workflowOf(request, once) : await once(`workflow-of:${spec.type}:${typeId}`, () => workflowOfType(spec.type, typeId));
-  const levels = await chainOf(workflowId, request.employeeId, await spec.departmentOf?.(request), values, once);
   const actions = loaded?.actions ?? (await repo.actionsOf(spec.type, request.id));
+  const levels = await chainOf(workflowId, request.employeeId, await spec.departmentOf?.(request), values, once, actions);
   return { levels, actions, ...approvalProgress(levels, actions) };
 }
 
@@ -422,6 +422,22 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
     });
   }
 
+  const isOwner = (actor: Actor, request: R) => actor.employeeId === (request.createdById ?? request.employeeId);
+
+  // Nút Hủy hiện với người tạo đơn theo chính sách hủy của loại gốc, và với HR trên đơn đã duyệt khi kỳ công còn mở.
+  async function showsCancel(actor: Actor, request: R) {
+    if (!requestMachine.can(request.status, 'CANCEL') || !(await spec.canCancel(actor, request))) return false;
+    if (isOwner(actor, request)) return true;
+    if (!spec.hrCancelsApproved || request.status !== 'APPROVED' || !actsAsHr(actor)) return false;
+    try {
+      await spec.assertOpen(request);
+      return true;
+    } catch (error) {
+      if (error instanceof AppError) return false;
+      throw error;
+    }
+  }
+
   const canView = (actor: Actor, request: R) => canViewRequest(spec, actor, request);
 
   // Quy trình duyệt cho màn chi tiết: từng cấp, từng người duyệt trong cấp, trạng thái, nhật ký trao đổi.
@@ -440,13 +456,12 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
       needsInfo: request.status === 'PENDING' && state.needsInfo,
       canDecide,
       canSupplement: request.status === 'PENDING' && state.needsInfo && actor.employeeId === request.employeeId,
-      // Nút Hủy chỉ hiện với người tạo đơn, và theo chính sách hủy của loại gốc.
-      canCancel: actor.employeeId === (request.createdById ?? request.employeeId) && requestMachine.can(request.status, 'CANCEL') && (await spec.canCancel(actor, request)),
+      canCancel: await showsCancel(actor, request),
       steps: state.levels.map((level, index) => {
         const approvals = state.actions.filter((a) => a.action === 'APPROVE' && a.level === index);
         const rejected = state.actions.find((a) => a.action === 'REJECT' && a.level === index);
-        // Đơn duyệt trước khi có nhật ký nhiều cấp không có dòng APPROVE nào: coi mọi cấp là đã duyệt.
-        const complete = legacyApproved || isLevelDone(level, approvedSlots(state.actions, index));
+        // Đơn đã duyệt thì mọi cấp đã xong, kể cả khi người duyệt của cấp đổi sau đó.
+        const complete = request.status === 'APPROVED' || isLevelDone(level, approvedSlots(state.actions, index));
         const status = complete ? 'APPROVED' : rejected ? 'REJECTED' : request.status === 'PENDING' && index === state.level ? 'CURRENT' : 'WAITING';
         const decided = rejected ? [...approvals, rejected] : approvals;
         // Cấp lần lượt: chỉ người đang tới lượt là CURRENT.
@@ -519,6 +534,7 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
         const status = requestMachine.next(request.status, 'CANCEL');
         if (!(await spec.canCancel(actor, request))) forbidden('Yêu cầu không còn hủy được.');
         await spec.assertOpen(request);
+        if (spec.hrCancelsApproved && request.status === 'APPROVED' && !isOwner(actor, request) && !reason?.trim()) fail('VALIDATION', 'Hủy đơn đã duyệt của nhân viên bắt buộc nhập lý do.');
         await spec.setStatus(id, status, { reason });
         await spec.afterCancel?.(request, actor, reason);
         await log(actor, request, 0, 'CANCEL', reason);

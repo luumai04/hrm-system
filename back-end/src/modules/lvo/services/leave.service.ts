@@ -233,6 +233,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     canSeeFields: (actor: Actor, r: LeaveRequest): Promise<boolean> => canSeeReason(actor, r),
     setStatus: repo.setRequestStatus,
     assertOpen: async (r) => att.assertOpen(await dates(r)),
+    hrCancelsApproved: true,
     // BR-LVO-08.
     canCancel(actor, r) {
       // HR hủy được cả đơn còn chờ duyệt để sửa đơn tạo hộ nhầm.

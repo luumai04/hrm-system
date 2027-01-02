@@ -30,6 +30,7 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
       setStatus: repo.setStatus,
       assertOpen: async () => {},
       // Người gửi tự hủy khi đang chờ duyệt; HR hủy được cả đơn đã duyệt khi nhân viên đổi ý.
+      hrCancelsApproved: true,
       canCancel: (actor, r) => (actor.employeeId === r.employeeId && r.status === 'PENDING') || (actsAsHr(actor) && (r.status === 'PENDING' || r.status === 'APPROVED')),
       pending: async (ids) =>
         (await repo.pendingFor(ids)).map((r) => ({ ...pick(r.request), employeeName: r.employeeName, title: t('Xin nghỉ việc'), detail: t('Nghỉ việc từ {lastDate}', { lastDate: dmy(r.request.lastDate) }) })),

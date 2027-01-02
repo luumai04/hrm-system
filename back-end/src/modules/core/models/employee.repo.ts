@@ -196,6 +196,8 @@ const LITE = {
   workMode: employees.workMode,
 };
 
+// Người đang tạm nghỉ hoặc đã nghỉ việc, không duyệt đơn được.
+export const awayIds = async () => (await db().select({ id: employees.id }).from(employees).where(ne(employees.status, 'ACTIVE'))).map((e) => e.id);
 export const findLite = (id: number) => first(db().select(LITE).from(employees).where(eq(employees.id, id)));
 // Người chưa nghỉ việc kèm dữ kiện để kiểm tra hồ sơ đã đủ để vận hành chưa; mới vào làm xếp trước.
 export const listForSetup = () =>

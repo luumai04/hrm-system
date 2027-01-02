@@ -44,8 +44,10 @@ export interface ChainFacts {
   managerId: number | null;
   upperManagerId: number | null;
   headId: number | null;
-  // Người cụ thể đã nghỉ việc thì HR duyệt thay.
+  // Người đang tạm nghỉ hoặc đã nghỉ việc: HR duyệt thay, HR vắng hết thì Ban giám đốc (chủ dự án chốt 02/01/2027).
   inactiveIds?: number[];
+  // Phần đã duyệt ở từng cấp: người duyệt xong rồi mới tạm nghỉ thì lượt duyệt vẫn tính, không chuyển cho HR.
+  approvedAt?(level: number): Set<string>;
   // Vai trò -> nhân viên đang giữ vai trò.
   roles: Map<number, number[]>;
   hrRoleId: number;
@@ -83,29 +85,36 @@ const sameSlots = (a: ApprovalLevel, b: ApprovalLevel) => a.slots.length === 1 &
 // phần rơi vào người gửi bị bỏ; vai trò chỉ có người gửi giữ cũng bỏ, vai trò chưa ai giữ thì HR duyệt.
 // Cấp không còn ai thì bỏ; hai cấp liền nhau chỉ có cùng một người duyệt thì gộp làm một.
 export function resolveLevels(levels: WorkflowLevel[], f: ChainFacts): ApprovalLevel[] {
-  const roleSlot = (roleId: number, fallback: boolean): ApproverSlot | null => {
-    const members = f.roles.get(roleId) ?? [];
-    const others = members.filter((id) => id !== f.employeeId);
-    if (others.length) return { key: `R:${roleId}`, kind: 'ROLE', roleId, employeeId: null, employeeIds: others };
-    return members.length || !fallback ? null : roleSlot(f.hrRoleId, false);
+  const isAway = (id: number) => Boolean(f.inactiveIds?.includes(id));
+  const didApprove = (done: Set<string> | undefined, key: string) => Boolean(done?.has('*') || done?.has(key));
+  const othersIn = (roleId: number) => (f.roles.get(roleId) ?? []).filter((id) => id !== f.employeeId);
+  const roleSlot = (roleId: number, fallback: boolean, done?: Set<string>): ApproverSlot | null => {
+    const slot = (id: number, employeeIds: number[]): ApproverSlot => ({ key: `R:${id}`, kind: 'ROLE', roleId: id, employeeId: null, employeeIds });
+    const others = othersIn(roleId);
+    if (!others.length) return f.roles.get(roleId)?.length || !fallback ? null : roleSlot(f.hrRoleId, false);
+    const present = others.filter((id) => !isAway(id));
+    if (present.length) return slot(roleId, present);
+    if (didApprove(done, `R:${roleId}`)) return slot(roleId, others);
+    const standIn = [f.hrRoleId, f.boardRoleId].find((id) => id && othersIn(id).some((member) => !isAway(member)));
+    return standIn ? slot(standIn, othersIn(standIn).filter((id) => !isAway(id))) : slot(roleId, others);
   };
-  const slotOf = (a: ApproverRef): ApproverSlot | null => {
-    if (a.kind === 'ROLE') return roleSlot(a.roleId ?? f.hrRoleId, a.roleId !== f.hrRoleId);
+  const slotOf = (a: ApproverRef, done?: Set<string>): ApproverSlot | null => {
+    if (a.kind === 'ROLE') return roleSlot(a.roleId ?? f.hrRoleId, a.roleId !== f.hrRoleId, done);
     const id = a.kind === 'MANAGER' ? f.managerId : a.kind === 'UPPER_MANAGER' ? f.upperManagerId : a.kind === 'HEAD' ? f.headId : (a.employeeId ?? null);
     if (id === f.employeeId) return null;
-    if (id === null || f.inactiveIds?.includes(id)) return roleSlot(f.hrRoleId, false);
+    if (id === null || (isAway(id) && !didApprove(done, `E:${id}`))) return roleSlot(f.hrRoleId, false);
     return { key: `E:${id}`, kind: a.kind, roleId: null, employeeId: id, employeeIds: [id] };
   };
   // Đơn không có số liệu mà điều kiện cần thì vẫn qua cấp đó: thà duyệt thêm còn hơn bỏ sót.
   const applies = ({ when }: WorkflowLevel) => !when || (f.values?.[when.field] ?? Infinity) >= when.min;
-  const resolved = levels
-    .filter(applies)
-    .map((level) => {
-      const slots = level.approvers.map(slotOf).filter((s): s is ApproverSlot => s !== null);
-      return { mode: level.mode, slots: slots.filter((s, i) => slots.findIndex((o) => o.key === s.key) === i) };
-    })
-    .filter((level) => level.slots.length)
-    .filter((level, i, all) => i === 0 || !sameSlots(level, all[i - 1]));
+  const resolved: ApprovalLevel[] = [];
+  for (const level of levels.filter(applies)) {
+    const done = f.approvedAt?.(resolved.length);
+    const slots = level.approvers.map((a) => slotOf(a, done)).filter((s): s is ApproverSlot => s !== null);
+    const next = { mode: level.mode, slots: slots.filter((s, i) => slots.findIndex((o) => o.key === s.key) === i) };
+    const previous = resolved.at(-1);
+    if (next.slots.length && !(previous && sameSlots(next, previous))) resolved.push(next);
+  }
   if (resolved.length) return resolved;
   const last = roleSlot(f.hrRoleId, false) ?? (f.boardRoleId ? roleSlot(f.boardRoleId, false) : null);
   return [{ mode: 'ANY', slots: [last ?? { key: `R:${f.hrRoleId}`, kind: 'ROLE', roleId: f.hrRoleId, employeeId: null, employeeIds: [] }] }];
