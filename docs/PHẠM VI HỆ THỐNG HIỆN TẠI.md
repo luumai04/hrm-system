@@ -16,7 +16,7 @@ Hệ thống quản lý nhân sự cho doanh nghiệp vừa và nhỏ tại Vi�
 | HR | Hồ sơ nhân viên, tổ chức, chấm công, nghỉ phép, tuyển dụng, báo cáo. **[Bổ sung]** Hợp đồng lao động, loại đơn kèm quy trình duyệt của từng loại, tạo hộ đơn nghỉ cho nhân viên |
 | Manager | Quản lý nhân viên trong team: duyệt đơn, xem tình hình đội, tạo yêu cầu tuyển dụng. **[Bổ sung]** Trưởng phòng đang tuyển chốt kết quả vòng phỏng vấn cùng HR và mặc định là người duyệt thư mời nhận việc. Tạo yêu cầu tuyển dụng kèm JD nháp rồi xác nhận JD và tiêu chí do HR lập |
 | Employee | Hồ sơ cá nhân, chấm công, công, tạo đơn. **[Bổ sung]** Quỹ phép của tôi; xem hợp đồng của mình |
-| Interviewer | Xem hồ sơ ứng viên được phân công, nhận phiếu đánh giá phỏng vấn HR giao, sửa câu hỏi, chấm và nộp phiếu |
+| Người phỏng vấn (nhân viên được phân vào vòng, không phải vai trò riêng) | Xem hồ sơ ứng viên được phân công, nhận phiếu đánh giá phỏng vấn HR giao, sửa câu hỏi, chấm và nộp phiếu |
 | **Ban giám đốc** **[Bổ sung]** | Vai trò hệ thống thứ 6 (thay quy định "5 vai trò hệ thống"). Xem toàn công ty, chỉ đọc, đọc đủ dữ liệu nhạy cảm như HR. Duyệt đơn của người mình quản lý, là người duyệt khi quy trình chọn vai trò Ban giám đốc, duyệt yêu cầu tuyển dụng cùng HR. Có trang đầu riêng với số liệu theo kỳ công. Chỉ Admin gán được vai trò này |
 
 Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và phạm vi dữ liệu 4 mức (Cá nhân, Team, Phòng ban, Toàn hệ thống). Thay đổi quyền có hiệu lực ngay ở lần gọi tiếp theo. Một người có nhiều vai trò thì hợp quyền, phạm vi lấy mức rộng nhất.
@@ -83,7 +83,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 
 **Tài khoản và phân quyền**
 - Đăng nhập bằng email công ty, đăng xuất, đổi mật khẩu, quên mật khẩu, HR hoặc Admin đặt lại mật khẩu, khóa và mở khóa tài khoản, khóa tạm khi sai mật khẩu nhiều lần.
-- Vai trò: tạo, sửa, xóa vai trò tự tạo, gán và gỡ vai trò. **[Thay đổi]** 6 vai trò hệ thống, thêm Ban giám đốc.
+- Vai trò: tạo, sửa, xóa vai trò tự tạo, gán và gỡ vai trò. **[Thay đổi]** 5 vai trò hệ thống: thêm Ban giám đốc, bỏ Interviewer (02/01/2027).
 - Phân quyền chức năng và phạm vi dữ liệu theo từng vai trò.
 - Không cấu hình email gửi đi thì mật khẩu tạm và link đặt lại hiện trên màn hình để HR chuyển tay.
 
@@ -203,7 +203,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 - **[Thay đổi] Bảng tổng hợp ứng viên:** tab Xếp hạng AI tổng hợp mọi hồ sơ của vị trí, mỗi tiêu chí một cột mức đáp ứng, kèm kinh nghiệm, học vấn, công việc hiện tại; lọc giai đoạn, cảnh báo; xuất Excel. So sánh ngay trên bảng; bỏ hộp so sánh 2 đến 4 ứng viên.
 - **Giải thích:** tóm tắt, điểm mạnh, điểm yếu, tiêu chí chưa đáp ứng, bằng chứng trong CV.
 - **Xem xét của HR:** điều chỉnh mức đáp ứng kèm lý do, xác nhận, mở lại, xem lịch sử các lượt đánh giá. Kết quả chỉ để tham khảo, HR quyết định cuối cùng.
-- **[Bổ sung] Câu hỏi phỏng vấn riêng (AIE-03):** HR bấm Tạo câu hỏi; tiêu chí Một phần, Không đáp ứng, Không đủ thông tin được 1 đến 2 câu xác minh. HR chọn, sửa, gán vào vòng phỏng vấn; Interviewer thấy câu hỏi trong phiếu nhưng không biết do AI soạn.
+- **[Bổ sung] Câu hỏi phỏng vấn riêng (AIE-03):** HR bấm Tạo câu hỏi; tiêu chí Một phần, Không đáp ứng, Không đủ thông tin được 1 đến 2 câu xác minh. HR chọn, sửa, gán vào vòng phỏng vấn; người phỏng vấn thấy câu hỏi trong phiếu nhưng không biết do AI soạn.
 - **[Bổ sung] Gợi ý ứng viên từ kho hồ sơ (AIE-04):** HR bấm Tìm trong kho hồ sơ ở vị trí Đang tuyển; hệ thống lấy tối đa 5 ứng viên đã Loại hoặc Rút ở vị trí khác, chấm nhanh theo tiêu chí vị trí mới. Thêm vào vị trí phải được HR xác nhận ứng viên đồng ý.
 - **[Bổ sung] Tổng hợp phiếu đánh giá phỏng vấn (AIE-05):** HR bấm Tổng hợp theo một vòng hoặc mọi vòng; mô hình chỉ viết đoạn tóm tắt, người phỏng vấn được gọi bằng chữ cái. Tiêu chí chấm lệch nhau và so sánh với điểm AI chấm CV do code tính. Chỉ HR và Ban giám đốc xem.
 - **Cấu hình mô hình (Admin):** khai báo mô hình LLM, Embedding theo chuẩn OpenAI (Ollama, vLLM hoặc dịch vụ thương mại), kiểm tra kết nối, chọn mô hình đang dùng, nhật ký xử lý.
@@ -307,7 +307,7 @@ Tính chất chung:
 | Nhật ký thao tác | Ghi người thực hiện, thời điểm, IP, đối tượng, giá trị cũ và mới cho các thao tác quan trọng; có màn hình xem |
 | Quản lý file | Ảnh đại diện, logo, CV nhiều phiên bản, file import và kết quả, file scan hợp đồng, ảnh chấm công, đính kèm đơn nghỉ |
 | Cấu hình chung | Trang Cấu hình chung theo nhóm cho từng module |
-| Trang Tổng quan theo vai trò **[Bổ sung]** | Mỗi vai trò một phần riêng: Ban giám đốc (Tổng quan điều hành: 8 chỉ số gồm tổng nhân sự, tỷ lệ nghỉ việc, công / định mức, làm thêm giờ bình quân, tỷ lệ vắng, vị trí đang mở, hợp đồng hết hạn trong 90 ngày, đơn chờ duyệt quá hạn; so với kỳ trước và bảng phòng ban × chỉ số), HR (hôm nay, ai vắng, việc của HR, tuyển dụng), Manager (duyệt đơn, team hôm nay, cảnh báo quá tải), Interviewer (lịch phỏng vấn), Của tôi (chấm công, việc cần làm, công tháng), Admin (tài khoản, nhật ký). Người nhiều vai trò thấy các phần gộp trên một trang, sắp theo vai trò chính; khối dùng chung chỉ hiện một lần |
+| Trang Tổng quan theo vai trò **[Bổ sung]** | Mỗi vai trò một phần riêng: Ban giám đốc (Tổng quan điều hành: 8 chỉ số gồm tổng nhân sự, tỷ lệ nghỉ việc, công / định mức, làm thêm giờ bình quân, tỷ lệ vắng, vị trí đang mở, hợp đồng hết hạn trong 90 ngày, đơn chờ duyệt quá hạn; so với kỳ trước và bảng phòng ban × chỉ số), HR (hôm nay, ai vắng, việc của HR, tuyển dụng), Manager (duyệt đơn, team hôm nay, cảnh báo quá tải), người được phân phỏng vấn (lịch phỏng vấn của mình), Của tôi (chấm công, việc cần làm, công tháng), Admin (tài khoản, nhật ký). Người nhiều vai trò thấy các phần gộp trên một trang, sắp theo vai trò chính; khối dùng chung chỉ hiện một lần |
 | Bảng tin nội bộ (HOME-01) **[Bổ sung]** | HR đăng, sửa, gỡ, ghim tin; gửi cả công ty hoặc một số phòng ban; đặt ngày hết hiển thị; HR xem ai chưa đọc. Đính kèm ảnh, PDF, Word, Excel (tối đa 5 file, mỗi file 10 MB). Không xác nhận đã đọc từng người, không gửi riêng từng cá nhân |
 | Việc cần làm, ai vắng hôm nay, sinh nhật (HOME-02, 03, 04) **[Bổ sung]** | Việc cần làm của chính mình (ngày thiếu chấm công, đơn bị yêu cầu bổ sung, bảng công chờ xác nhận, phiếu đánh giá phỏng vấn chưa nộp). Ai vắng hôm nay theo phạm vi quyền. Sinh nhật, kỷ niệm năm làm việc, người mới 30 ngày, toàn công ty. Đều chạy bằng quy tắc, không dùng AI |
 | Cảnh báo quá tải (SHR-04) **[Bổ sung]** | Làm thêm giờ gần chạm giới hạn, làm liên tục nhiều ngày, phép năm trước sắp hết hạn; ngưỡng HR cấu hình. Hiện trên Tổng quan và báo nhân viên, quản lý trực tiếp một lần mỗi lần chạm ngưỡng |

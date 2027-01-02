@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import { findUserByEmail } from '../src/modules/core/index.ts';
 import { findTypeByCode } from '../src/modules/lvo/models/leave.repo.ts';
-import { buildIcs, fillTemplate, freeSlots, recruitmentReport } from '../src/modules/rec/models/policy.ts';
+import { applicationSubStatus, buildIcs, fillTemplate, freeSlots, recruitmentReport } from '../src/modules/rec/models/policy.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { db } from '../src/shared/db.ts';
 import { runInLanguage } from '../src/shared/language.ts';
@@ -37,7 +37,7 @@ before(async () => {
   setClock('2026-11-02 09:00:00');
   c = await boot();
   f = await orgFixture(c);
-  interviewer = await f.person('pv@test.vn', 'INTERVIEWER');
+  interviewer = await f.person('pv@test.vn', 'EMPLOYEE');
   const actor = await hr();
   await c.modules.core.services.org.updateDepartment(actor, f.department.id, { name: 'Kỹ thuật', parentId: null, headEmployeeId: f.manager.id, description: null });
   const request = await rec().hiring.createRequest(actor, { departmentId: f.department.id, positionId: f.position.id, quantity: 2, reason: 'NEW', replacedEmployeeId: null, neededBy: '2026-12-31', summary: 'Cần 2 lập trình viên' });
@@ -251,6 +251,32 @@ test('REC-06: đóng vị trí thì thư mời đang chờ bị hủy', async ()
   assert.equal(await offerStatus(id, offer.id), 'CANCELLED');
 });
 
+// Chốt 02/01/2027: trạng thái phụ suy ra từ dữ liệu có sẵn, giai đoạn Mới không có.
+test('Trạng thái phụ: mỗi giai đoạn cho biết hồ sơ đang chờ việc gì', () => {
+  const now = '2026-11-10 12:00:00';
+  const base = { stage: 'NEW' as const, outcome: null, employeeId: null };
+  const at = (app: Partial<Parameters<typeof applicationSubStatus>[0]>, rounds: { startAt: string; durationMinutes: number }[] = [], offer: Parameters<typeof applicationSubStatus>[2] = null) =>
+    applicationSubStatus({ ...base, ...app }, rounds, offer, now);
+  const past = { startAt: '2026-11-10 09:00:00', durationMinutes: 60 };
+  const soon = { startAt: '2026-11-12 09:00:00', durationMinutes: 60 };
+  const later = { startAt: '2026-11-15 09:00:00', durationMinutes: 60 };
+
+  assert.equal(at({}), null);
+  assert.equal(at({ stage: 'SCREENING' })?.code, 'WAIT_RESULT');
+  assert.equal(at({ stage: 'SCREENING', outcome: 'PASS' })?.code, 'PASS');
+  assert.equal(at({ stage: 'INTERVIEW' })?.code, 'NO_ROUND');
+  // Đã đạt vòng trước nhưng còn vòng sắp tới thì hiện lịch gần nhất.
+  assert.deepEqual(at({ stage: 'INTERVIEW', outcome: 'PASS' }, [later, soon]), { code: 'SCHEDULED', at: soon.startAt });
+  assert.equal(at({ stage: 'INTERVIEW' }, [soon, past])?.code, 'WAIT_CLOSING');
+  assert.equal(at({ stage: 'INTERVIEW', outcome: 'CONSIDER' })?.code, 'CONSIDER');
+  assert.equal(at({ stage: 'OFFER' })?.code, 'NO_OFFER');
+  assert.equal(at({ stage: 'OFFER' }, [], 'CANCELLED')?.code, 'NO_OFFER');
+  assert.equal(at({ stage: 'OFFER' }, [], 'APPROVED')?.code, 'APPROVED');
+  assert.equal(at({ stage: 'HIRED' })?.code, 'WAIT_EMPLOYEE');
+  assert.equal(at({ stage: 'HIRED', employeeId: 1 })?.code, 'EMPLOYEE');
+  assert.equal(at({ stage: 'REJECTED' }), null);
+});
+
 // Vị trí mới gắn một nhu cầu riêng, vì test trên đã đóng vị trí đầu.
 async function newJob(title: string, quantity: number) {
   const actor = await hr();
@@ -276,7 +302,12 @@ test('REC-06: trưởng phòng duyệt thư rồi HR mới gửi được; trả
   assert.match(letter.body, /Lương chính thức: 20\.000\.000 đồng/);
   assert.match(letter.body, /Lương thử việc: 17\.000\.000 đồng/);
 
+  const offerTag = async (who = actor) => (await rec().candidates.search(who, { id }))[0]?.subStatus?.code;
+  assert.equal(await offerTag(), 'NO_OFFER');
   const draft = await rec().offers.submitOffer(actor, id, { ...input, ...letter });
+  assert.equal(await offerTag(), 'PENDING');
+  assert.equal(await offerTag(await actorOf('manager@test.vn')), 'PENDING');
+  assert.equal(await offerTag(await actorOf('pv@test.vn')), undefined);
   assert.equal(draft.status, 'PENDING');
   await expectCode('INVALID_STATE', () => rec().offers.sendOffer(actor, draft.id));
   await assert.rejects(async () => rec().offers.approve(actor, draft.id));
@@ -286,11 +317,13 @@ test('REC-06: trưởng phòng duyệt thư rồi HR mới gửi được; trả
   assert.deepEqual([seen!.canDecide, seen!.salary], [true, 20_000_000]);
 
   await rec().offers.reject(manager, draft.id, 'Lương cao hơn khung');
+  assert.equal(await offerTag(), 'REJECTED');
   const [returned] = await offersOf(id);
   assert.deepEqual([returned!.status, returned!.decisionReason], ['REJECTED', 'Lương cao hơn khung']);
 
   const sent = await sendApproved(id, offerInput({ deadline: '2026-11-30', startDate: '2026-12-01', salary: 18_000_000 }));
   assert.equal(sent.offer.status, 'SENT');
+  assert.equal(await offerTag(), 'SENT');
   assert.equal((await rec().offers.publicView(sent.link!.split('/').at(-1)!)).salary, 18_000_000);
 });
 

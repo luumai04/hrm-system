@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, ChevronDown, MoreHorizontal } from 'lucide-react';
+import { ArrowDownWideNarrow, ChevronDown, MoreHorizontal, RefreshCw } from 'lucide-react';
 import { useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { t } from '@i18n';
@@ -11,7 +11,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { daysBetween, fmtDate, fmtNumber, initials, todayText } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
-import { BOARD_STAGES, ENDED_STAGES, OUTCOMES, stageLabel } from '@/lib/labels';
+import { BOARD_STAGES, ENDED_STAGES, OUTCOMES, stageLabel, SUB_STATUSES } from '@/lib/labels';
 import { cn } from '@/lib/utils';
 import { ConfirmQueue } from './AddCandidate';
 
@@ -26,6 +26,18 @@ export interface BoardCard {
   interviewScore: number | null;
   outcome: string | null;
   offerAccepted: boolean;
+  subStatus: SubStatus | null;
+}
+
+export interface SubStatus {
+  code: string;
+  at?: string;
+}
+
+export function SubStatusTag({ value }: { value: SubStatus | null }) {
+  if (!value) return null;
+  const { label, tone } = SUB_STATUSES[value.code];
+  return <StatusBadge tone={tone} label={value.at ? `${label} ${fmtDate(value.at.slice(0, 10)).slice(0, 5)}` : label} />;
 }
 
 export function OutcomeTag({ outcome }: { outcome: string | null }) {
@@ -69,11 +81,35 @@ export function AiScore({ score, stale, empty }: { score: number | null; stale: 
   );
 }
 
-function Score({ label, value }: { label: string; value: number | null }) {
+// Điểm trên thẻ: chưa có điểm thì không hiện. Điểm AI một màu cho mọi mức vì hệ thống không có ngưỡng đạt cho điểm tổng (chốt 02/01/2027).
+function ScoreTag({ label, value, tone, stale }: { label: string; value: number | null; tone: 'info' | 'off'; stale?: boolean }) {
+  if (value === null) return null;
+  const note = stale ? t('Cần đánh giá lại') : undefined;
   return (
-    <span className="num">
-      {label} {value === null ? <Dash /> : fmtNumber(value, 1)}
+    <span title={note} className={cn('num inline-flex h-6 flex-none items-center gap-1 rounded-full px-1.5 text-xs font-medium', `tone-${stale ? 'warn' : tone}`)}>
+      {label} {fmtNumber(value, 1)}
+      {stale ? <RefreshCw role="img" aria-label={note} className="size-3" /> : null}
     </span>
+  );
+}
+
+// Dòng trên là trạng thái phụ, dòng dưới là điểm; số ngày ở cuối dòng cuối cùng có nội dung.
+function CardTags({ card }: { card: BoardCard }) {
+  const scored = card.aiScore !== null || card.interviewScore !== null;
+  const days = (
+    <span className="num text-muted-foreground ml-auto flex-none text-xs" title={t('Vào giai đoạn ngày {stageAt}', { stageAt: fmtDate(card.stageAt.slice(0, 10)) })}>{t('{card} ngày', { card: daysIn(card) })}</span>
+  );
+  return (
+    <div className="mt-2 space-y-1">
+      {card.subStatus ? <div className="flex flex-wrap items-center gap-1"><SubStatusTag value={card.subStatus} />{scored ? null : days}</div> : null}
+      {scored || !card.subStatus ? (
+        <div className="flex items-center gap-1">
+          <ScoreTag label="AI" value={card.aiScore} tone="info" stale={card.aiStale} />
+          <ScoreTag label={t('PV')} value={card.interviewScore} tone="off" />
+          {days}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -164,7 +200,7 @@ export function PipelineBoard({ applications, showJob, sortAi, view = 'kanban', 
             { header: t('Họ tên'), cell: (r) => r.fullName, primary: true },
             ...(showJob ? [{ header: t('Vị trí'), cell: (r: BoardCard) => r.jobTitle }] : []),
             { header: t('Giai đoạn'), cell: (r) => <StatusBadge code={r.stage} label={stageLabel(r.stage)} /> },
-            { header: t('Kết quả'), cell: (r) => <OutcomeTag outcome={r.outcome} /> },
+            { header: t('Trạng thái'), cell: (r) => <SubStatusTag value={r.subStatus} /> },
             { header: t('Điểm AI'), cell: (r) => <AiScore score={r.aiScore} stale={r.aiStale} />, align: 'right' },
             { header: t('Điểm PV'), cell: (r) => (r.interviewScore === null ? <Dash /> : fmtNumber(r.interviewScore, 1)), align: 'right' },
             { header: t('Vào giai đoạn'), cell: (r) => <span className="num">{fmtDate(r.stageAt.slice(0, 10))}</span> },
@@ -205,23 +241,11 @@ export function PipelineBoard({ applications, showJob, sortAi, view = 'kanban', 
                           <span className="bg-muted text-muted-foreground flex size-7 flex-none items-center justify-center rounded-full text-xs font-medium">{initials(card.fullName)}</span>
                           <div className="min-w-0 flex-1">
                             <div className="line-clamp-2 font-medium">{card.fullName}</div>
-                            {showJob ? <div className="text-muted-foreground line-clamp-2 text-xs">{card.jobTitle}</div> : null}
+                            {showJob ? <div className="text-muted-foreground truncate text-xs" title={card.jobTitle}>{card.jobTitle}</div> : null}
                           </div>
                           {menu(card)}
                         </div>
-                        <div className="text-muted-foreground mt-1.5 flex justify-between gap-2 text-xs">
-                          <span className="flex gap-2">
-                            <Score label="AI" value={card.aiScore} />
-                            <Score label={t('PV')} value={card.interviewScore} />
-                          </span>
-                          <span className="num" title={t('Vào giai đoạn ngày {stageAt}', { stageAt: fmtDate(card.stageAt.slice(0, 10)) })}>{t('{card} ngày', { card: daysIn(card) })}</span>
-                        </div>
-                        {card.outcome || card.aiStale ? (
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            <OutcomeTag outcome={card.outcome} />
-                            {card.aiStale ? <StatusBadge tone="warn" label={t('Cần đánh giá lại')} /> : null}
-                          </div>
-                        ) : null}
+                        <CardTags card={card} />
                       </li>
                     ))}
                   </ul>

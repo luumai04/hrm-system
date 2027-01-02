@@ -2,9 +2,9 @@ import type { Action, Permission, Scope } from '../../../shared/actor.ts';
 
 // Danh mục chức năng và quyền mặc định khi cài đặt, lấy từ mục 2.2 của từng tài liệu module.
 // Quyền ghi dạng 'PHẠM VI:hành động' với v = Xem, c = Tạo, u = Sửa, d = Xóa, a = Duyệt.
-// EMP áp dụng cho cả Employee và Interviewer; INT chỉ cho Interviewer.
+// EMP là Employee.
 // System Admin không ghi ở đây: có mọi hành động của mọi chức năng, phạm vi toàn công ty (chủ dự án chốt 13/12/2026).
-type GrantKey = 'BOARD' | 'HR' | 'MANAGER' | 'EMP' | 'INT';
+type GrantKey = 'BOARD' | 'HR' | 'MANAGER' | 'EMP';
 
 interface FunctionDef {
   key: string;
@@ -84,11 +84,11 @@ export const FUNCTIONS: FunctionDef[] = [
 
   F('rec.settings', 'Cấu hình tuyển dụng', 'vu', { HR: 'ALL:vu' }),
   F('rec.request', 'Yêu cầu tuyển dụng', 'vcua', { BOARD: 'ALL:va', HR: 'ALL:vcua', MANAGER: 'DEPT:vcu' }),
-  F('rec.job', 'Vị trí tuyển dụng, JD', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'DEPT:v', INT: 'SELF:v' }),
-  F('rec.criteria', 'Bộ tiêu chí đánh giá', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'DEPT:v', INT: 'SELF:v' }),
-  F('rec.candidate', 'Ứng viên, CV', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'DEPT:v', INT: 'SELF:v' }),
-  F('rec.interview', 'Lịch phỏng vấn', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'DEPT:v', INT: 'SELF:v' }),
-  F('rec.evaluation', 'Phiếu đánh giá phỏng vấn', 'vc', { BOARD: 'ALL:v', HR: 'ALL:vc', MANAGER: 'DEPT:vc', INT: 'SELF:c' }),
+  F('rec.job', 'Vị trí tuyển dụng, JD', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'DEPT:v', EMP: 'SELF:v' }),
+  F('rec.criteria', 'Bộ tiêu chí đánh giá', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'DEPT:v', EMP: 'SELF:v' }),
+  F('rec.candidate', 'Ứng viên, CV', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'DEPT:v', EMP: 'SELF:v' }),
+  F('rec.interview', 'Lịch phỏng vấn', 'vcu', { BOARD: 'ALL:v', HR: 'ALL:vcu', MANAGER: 'DEPT:v', EMP: 'SELF:v' }),
+  F('rec.evaluation', 'Phiếu đánh giá phỏng vấn', 'vc', { BOARD: 'ALL:v', HR: 'ALL:vc', MANAGER: 'DEPT:vc', EMP: 'SELF:c' }),
   F('rec.pipeline', 'Quy trình tuyển dụng, kết luận hồ sơ', 'vu', { BOARD: 'ALL:v', HR: 'ALL:vu', MANAGER: 'DEPT:v' }),
   // REC-07: báo cáo hiệu quả tuyển dụng cho HR và Ban giám đốc.
   F('rec.report', 'Báo cáo tuyển dụng', 'v', { BOARD: 'ALL:v', HR: 'ALL:v' }),
@@ -105,22 +105,23 @@ export const FUNCTIONS: FunctionDef[] = [
   F('agt.settings', 'Thời hạn lưu hội thoại trợ lý', 'vu'),
 ];
 
+// Người phỏng vấn không phải vai trò (chủ dự án chốt 02/01/2027): với các chức năng này, phạm vi Cá nhân là phần được phân phỏng vấn,
+// nên quyền chỉ có hiệu lực khi người đó đã được phân vào một vòng.
+export const INTERVIEWER_FUNCTIONS = ['rec.job', 'rec.criteria', 'rec.candidate', 'rec.interview', 'rec.evaluation'];
+
 export const ROLES = [
   { code: 'ADMIN', name: 'System Admin', description: 'Toàn quyền hệ thống: mọi chức năng, toàn công ty.' },
   { code: 'BOARD', name: 'Ban giám đốc', description: 'Xem số liệu toàn công ty, duyệt đơn và yêu cầu tuyển dụng, không sửa dữ liệu.' },
   { code: 'HR', name: 'HR', description: 'Quản lý hồ sơ, tổ chức, chấm công, nghỉ phép và tuyển dụng.' },
   { code: 'MANAGER', name: 'Manager', description: 'Quản lý nhân viên dưới quyền, phê duyệt yêu cầu.' },
   { code: 'EMPLOYEE', name: 'Employee', description: 'Xem thông tin cá nhân, chấm công, tạo yêu cầu.' },
-  { code: 'INTERVIEWER', name: 'Interviewer', description: 'Phỏng vấn và đánh giá ứng viên được phân công.' },
 ];
 
 const LETTERS: Record<string, Action> = { v: 'view', c: 'create', u: 'update', d: 'delete', a: 'approve' };
 
 export function defaultGrant(fn: FunctionDef, roleCode: string): Permission | null {
   if (roleCode === 'ADMIN') return fullGrant(fn);
-  const inherited = ['EMPLOYEE', 'INTERVIEWER'].includes(roleCode) ? fn.grants.EMP : undefined;
-  const own = roleCode === 'INTERVIEWER' ? fn.grants.INT : fn.grants[roleCode as GrantKey];
-  const raw = own ?? inherited;
+  const raw = fn.grants[roleCode === 'EMPLOYEE' ? 'EMP' : (roleCode as GrantKey)];
   if (!raw) return null;
   const [scope, letters] = raw.split(':');
   return grantOf(scope as Scope, letters);

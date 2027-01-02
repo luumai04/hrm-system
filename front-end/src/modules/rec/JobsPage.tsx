@@ -1,4 +1,4 @@
-import { LayoutGrid, List, Plus } from 'lucide-react';
+import { CalendarClock, LayoutGrid, List, Plus, UserRound } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { t } from '@i18n';
@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { daysBetween, fmtDate, fmtSalaryRange, todayText } from '@/lib/format';
 import { useAction, useEmployeeOptions, useFetch, useOptions } from '@/lib/hooks';
 import { EDUCATION_LEVELS, JOB_STATUSES, jobStatusLabel, stageLabel, toOptions, WORK_TYPES } from '@/lib/labels';
+import { cn } from '@/lib/utils';
 import { RequestsPanel, waitingForJob, type RequestRow } from './RequestsPanel';
 
 export interface JobRow {
@@ -86,6 +87,16 @@ export function Deadline({ date, open }: { date: string | null; open: boolean })
   );
 }
 
+// Trên thẻ: ngày thường là chữ, chỉ quá hạn và sắp hết hạn mới có tag màu.
+const SOON_DAYS = 7;
+function DeadlineTag({ job }: { job: JobRow }) {
+  if (!job.deadline || job.status !== 'OPEN') return null;
+  const left = daysBetween(todayText(), job.deadline);
+  if (left < 0) return <StatusBadge tone="bad" label={t('Quá hạn')} />;
+  if (left === 0) return <StatusBadge tone="warn" label={t('Hết hạn hôm nay')} />;
+  return left <= SOON_DAYS ? <StatusBadge tone="warn" label={t('Còn {left} ngày', { left })} /> : null;
+}
+
 // REC F02.4: mỗi vị trí một thẻ, có số hồ sơ theo giai đoạn và tiến độ tuyển.
 function JobCard({ job, onOpen }: { job: JobRow; onOpen: () => void }) {
   const hired = job.stageCounts.HIRED ?? 0;
@@ -100,10 +111,13 @@ function JobCard({ job, onOpen }: { job: JobRow; onOpen: () => void }) {
         </div>
         <StatusBadge code={job.status} label={jobStatusLabel(job.status)} />
       </div>
-      <div className="text-muted-foreground w-full space-y-0.5 text-xs">
-        <div className="truncate">{WORK_TYPES[job.workType]}, {fmtSalaryRange(job.salaryMin, job.salaryMax)}</div>
-        <div className="truncate">{t('Phụ trách:')} {job.ownerName ?? t('chưa có')}</div>
-        <div className="truncate">{t('Hạn:')} <Deadline date={job.deadline} open={job.status === 'OPEN'} /></div>
+      <div className="flex w-full flex-wrap items-center gap-2">
+        <span className="tone-none inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium">{WORK_TYPES[job.workType]}</span>
+        <span className="font-medium">{fmtSalaryRange(job.salaryMin, job.salaryMax)}</span>
+      </div>
+      <div className="text-muted-foreground flex min-h-6 w-full flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+        {job.ownerName ? <span className="inline-flex min-w-0 items-center gap-1.5" title={t('Người phụ trách')}><UserRound aria-hidden className="size-3.5 flex-none" /><span className="truncate">{job.ownerName}</span></span> : null}
+        {job.deadline ? <span className="inline-flex items-center gap-1.5" title={t('Hạn nhận hồ sơ')}><CalendarClock aria-hidden className="size-3.5 flex-none" /><span className="num">{fmtDate(job.deadline)}</span><DeadlineTag job={job} /></span> : null}
       </div>
       <div className="w-full">
         <div className="mb-1 flex justify-between text-xs">
@@ -117,7 +131,7 @@ function JobCard({ job, onOpen }: { job: JobRow; onOpen: () => void }) {
       <ul className="mt-auto grid w-full grid-cols-4 gap-1 border-t pt-3">
         {ACTIVE_STAGES.map((stage) => (
           <li key={stage} className="min-w-0 text-center">
-            <div className="num text-lg">{job.stageCounts[stage] ?? 0}</div>
+            <div className={cn('num text-lg', job.stageCounts[stage] ? 'font-semibold' : 'text-muted-foreground/60')}>{job.stageCounts[stage] ?? 0}</div>
             <div className="text-muted-foreground truncate text-xs">{stageLabel(stage)}</div>
           </li>
         ))}

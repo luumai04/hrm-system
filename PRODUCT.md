@@ -8,7 +8,7 @@
 - **Manager:** ghé vài lần mỗi ngày để duyệt yêu cầu và xem tình hình đội.
 - **Ban giám đốc:** vài lần mỗi tuần xem số liệu toàn công ty và duyệt việc đang chờ; không sửa dữ liệu.
 - **Employee:** mở trên điện thoại vài chục giây để chấm công, xem công, xin nghỉ.
-- **Interviewer:** thỉnh thoảng vào xem lịch phỏng vấn và nộp phiếu đánh giá.
+- **Người phỏng vấn** (nhân viên được HR phân vào vòng, không phải vai trò riêng): thỉnh thoảng vào xem lịch phỏng vấn và nộp phiếu đánh giá.
 - **System Admin:** thỉnh thoảng cấu hình tài khoản, vai trò, mô hình AI; có toàn quyền hệ thống, làm được mọi việc của HR.
 
 ## Tính cách

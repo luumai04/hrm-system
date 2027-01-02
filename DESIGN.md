@@ -64,7 +64,8 @@ Không gradient trang trí, không glass, không chế độ tối. Không đặ
 - Màn theo tháng dùng chung `MonthNav` (tháng trước, tháng sau, Tháng này) và `EventCalendar`; điện thoại hiện danh sách theo ngày, không cuộn ngang. Lịch dài như Phân ca mở ra là thấy hôm nay.
 - Trục biểu đồ dùng `axisTicks`: 3 đến 5 khoảng tròn số, đỉnh trục sát số lớn nhất. Kỳ trước không có dữ liệu thì ghi "chưa có số kỳ trước", không so với 0. Báo cáo mở ở chế độ Bảng.
 - Danh sách giá trị trong Cấu hình (nguồn ứng viên, loại văn bản...) sửa từng dòng bằng `ListInput`, không nhập nhiều dòng trong một ô chữ.
-- Kanban: cột trống thu hẹp, mỗi cột cuộn riêng, tên vị trí tối đa 2 dòng.
+- Kanban: cột trống thu hẹp, mỗi cột cuộn riêng, tên vị trí 1 dòng (rê chuột xem đủ).
+- Thẻ (ứng viên, vị trí, nhân viên): tag có màu chỉ cho trạng thái, điểm và điều cần chú ý; thông tin thường là chữ, có icon khi cần phân biệt; mục trống thì ẩn, không hiện "–"; trạng thái bình thường (Đang làm việc, Chính thức) không gắn tag. Điểm AI một màu xanh dương cho mọi mức, chuyển vàng khi cần đánh giá lại (chốt 02/01/2027).
 - Sơ đồ tổ chức drill-down: mỗi lần một cấp, thẻ phòng ban bấm để đi sâu, breadcrumb để quay lên.
 - Không có dòng phụ hướng dẫn hay tả trang ("Bấm vào... để...", "Dùng để...") dưới tiêu đề, trong hộp thoại và khi danh sách rỗng (chốt 25/12/2026). Chỉ giữ dòng phụ mang thông tin: số liệu, kỳ, trạng thái, giới hạn nhập liệu, hệ quả trước khi xác nhận.
 - Lề trang 24px (16px trên điện thoại), khoảng cách khối 16–24px theo nhịp 4/8px.

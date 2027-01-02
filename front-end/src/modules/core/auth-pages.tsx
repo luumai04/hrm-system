@@ -22,9 +22,9 @@ const HIGHLIGHTS = [
 function AuthCard({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <main className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <aside className="bg-primary relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex">
+      <aside className="bg-rail relative hidden flex-col justify-between overflow-hidden p-10 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <span className="text-primary flex size-9 items-center justify-center rounded-lg bg-white text-sm font-bold">On</span>
+          <span className="text-rail flex size-9 items-center justify-center rounded-lg bg-white text-sm font-bold">On</span>
           <span className="text-lg font-semibold">Onroll</span>
         </div>
         <div className="max-w-md">
@@ -32,20 +32,20 @@ function AuthCard({ title, note, children }: { title: string; note?: string; chi
           <ul className="mt-8 space-y-4">
             {HIGHLIGHTS.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-start gap-3">
-                <span className="flex size-9 flex-none items-center justify-center rounded-lg bg-white/15">
+                <span className="flex size-9 flex-none items-center justify-center rounded-lg bg-rail-raised">
                   <Icon aria-hidden className="size-5" />
                 </span>
-                <span className="pt-1.5 text-white/90">{text}</span>
+                <span className="pt-1.5 text-rail-foreground">{text}</span>
               </li>
             ))}
           </ul>
         </div>
-        <p className="text-sm text-white/70">{t('Chấm công, nghỉ phép, công tác, tuyển dụng.')}</p>
+        <p className="text-sm text-rail-muted">{t('Chấm công, nghỉ phép, công tác, tuyển dụng.')}</p>
       </aside>
       <div className="flex items-center justify-center p-4 sm:p-8">
         <div className="bg-card w-full max-w-sm rounded-2xl border p-6 shadow-sm sm:p-8">
           <div className="mb-6 flex items-center gap-2 lg:hidden">
-            <span className="bg-primary flex size-8 items-center justify-center rounded-lg text-xs font-bold text-white">On</span>
+            <span className="bg-rail flex size-8 items-center justify-center rounded-lg text-xs font-bold text-white">On</span>
             <span className="font-semibold">Onroll</span>
           </div>
           <h1>{title}</h1>

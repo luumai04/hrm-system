@@ -13,6 +13,8 @@ export interface Interview {
   status: string;
   invitedAt: string | null;
   result: string | null;
+  // Người đang xem được phân phỏng vấn vòng này.
+  mine: boolean;
 }
 
 export interface ApplicationDetail {

@@ -44,7 +44,7 @@ export function createInterviewService({ core, notifier, candidates, availabilit
   async function assertInterviewers(interviewerIds: number[]) {
     if (!interviewerIds.length) fail('VALIDATION', 'Chọn ít nhất 1 người phỏng vấn.');
     const allowed = (await core.interviewerCandidates()).map((c) => c.employeeId);
-    if (interviewerIds.some((id) => !allowed.includes(id))) fail('VALIDATION', 'Người phỏng vấn phải là tài khoản hoạt động có vai trò Interviewer, Manager hoặc HR.');
+    if (interviewerIds.some((id) => !allowed.includes(id))) fail('VALIDATION', 'Người phỏng vấn phải là nhân viên đang làm việc và có tài khoản hoạt động.');
   }
 
   // REC-04: khung giờ cả nhóm interviewer cùng rảnh, dựa trên ca làm, đơn nghỉ, Onsite (cả đơn đang chờ) và các vòng đã có.

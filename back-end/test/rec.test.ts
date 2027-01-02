@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { criteriaProblem, interviewScore, scorecardCoverage, scorecardProblem, scorecardScore } from '../src/modules/rec/models/policy.ts';
+import { has } from '../src/modules/core/index.ts';
 import { setClock } from '../src/shared/clock.ts';
 import { actorOf, boot, closeDb, employeeInput, expectCode, orgFixture, SYSTEM_HR, sendOt } from './helpers.ts';
 
@@ -24,7 +25,7 @@ before(async () => {
   setClock('2026-11-02 09:00:00');
   c = await boot();
   f = await orgFixture(c);
-  interviewer = await f.person('pv@test.vn', 'INTERVIEWER');
+  interviewer = await f.person('pv@test.vn', 'EMPLOYEE');
 });
 after(async () => {
   setClock(null);
@@ -198,7 +199,37 @@ test('BR-REC-10: điểm phỏng vấn là trung bình phiếu đã nộp của 
   assert.equal(interviewScore([{ round: 1, score: 90 }, { round: 2, score: null }]), null);
 });
 
-test('REC mục 2.3: Interviewer chỉ thấy hồ sơ được phân công, không thấy liên hệ, điểm AI, đánh giá người khác', async () => {
+test('Chốt 02/01/2027: không có vai trò Interviewer; nhân viên có quyền phỏng vấn khi được phân vào vòng, bỏ phân công thì mất', async () => {
+  const roles = await c.modules.core.services.accounts.listRoles();
+  assert.ok(!roles.some((r) => r.code === 'INTERVIEWER'));
+  const RIGHTS = [['rec.job', 'view'], ['rec.candidate', 'view'], ['rec.interview', 'view'], ['rec.evaluation', 'create']] as const;
+  const rights = async (email: string) => {
+    const person = await actorOf(email);
+    return RIGHTS.map(([fn, action]) => has(person, fn, action));
+  };
+  const other = await f.person('pv2@test.vn', 'EMPLOYEE');
+  assert.deepEqual(await rights('pv@test.vn'), [true, true, true, true]);
+  assert.deepEqual(await rights('pv2@test.vn'), [false, false, false, false]);
+
+  const second = await rec().candidates.create(await hr(), jobId, candidate({ fullName: 'Người Phân Công', email: 'pc@ungvien.vn', phone: '0912345600' }), cv(), false);
+  for (const stage of ['SCREENING', 'INTERVIEW'] as const) await rec().pipeline.move(await hr(), second.id, stage);
+  const round = await rec().interviews.create(await hr(), second.id, interviewInput({ startAt: '2026-11-04 15:00:00', interviewerIds: [other.id], force: true }));
+  assert.deepEqual(await rights('pv2@test.vn'), [true, true, true, true]);
+  assert.equal((await rec().candidates.detail(await actorOf('pv2@test.vn'), second.id)).fullName, 'Người Phân Công');
+  await expectCode('FORBIDDEN', async () => rec().candidates.detail(await actorOf('pv2@test.vn'), applicationId));
+
+  // Chỉ vòng mình được phân mới có nút mở phiếu.
+  const next = await rec().interviews.create(await hr(), second.id, interviewInput({ name: 'Vòng 2', startAt: '2026-11-04 16:30:00', interviewerIds: [f.hr.id], force: true }));
+  assert.deepEqual((await rec().candidates.detail(await actorOf('pv2@test.vn'), second.id)).interviews.map((i) => i.mine), [true, false]);
+  await rec().interviews.cancel(await hr(), next.id, 'Dọn dữ liệu kiểm thử');
+
+  await rec().interviews.update(await hr(), round.id, interviewInput({ startAt: '2026-11-04 15:00:00', interviewerIds: [f.hr.id], force: true }));
+  assert.deepEqual(await rights('pv2@test.vn'), [false, false, false, false]);
+  await rec().interviews.cancel(await hr(), round.id, 'Dọn dữ liệu kiểm thử');
+  await rec().pipeline.conclude(await hr(), second.id, { stage: 'REJECTED', reason: 'Dọn dữ liệu kiểm thử', note: null });
+});
+
+test('REC mục 2.3: người phỏng vấn chỉ thấy hồ sơ được phân công, không thấy liên hệ, điểm AI, đánh giá người khác', async () => {
   const person = await actorOf('pv@test.vn');
   const detail = await rec().candidates.detail(person, applicationId);
   assert.deepEqual([detail.email, detail.phone, detail.note, detail.aiScore, detail.birthDate, detail.expectedSalary], [null, null, null, null, null, null]);

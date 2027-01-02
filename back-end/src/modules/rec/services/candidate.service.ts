@@ -9,7 +9,7 @@ import { checkFiles, deleteFile, readStoredFile, saveFile, type UploadedFile } f
 import { setting } from '../../../shared/settings.ts';
 import { actorDepartmentIds, has, hasRole, seesEverything } from '../../core/index.ts';
 import type { EducationLevel } from '../../core/models/schema.ts';
-import { interviewScore, isOpenStage, MAX_BULK_CV, offerMachine, STAGE_LABELS, type ApplicationStage, type Outcome } from '../models/policy.ts';
+import { applicationSubStatus, interviewScore, isOpenStage, MAX_BULK_CV, offerMachine, STAGE_LABELS, type ApplicationStage, type Outcome } from '../models/policy.ts';
 import * as repo from '../models/rec.repo.ts';
 import type { RecApplication } from '../models/schema.ts';
 import { recScope } from './scope.ts';
@@ -258,13 +258,14 @@ export function createCandidateService({ events }: { events: EventBus }) {
   }
 
   // Quyền xem theo REC mục 2.2 và 2.3.
-  const applicationScope = (actor: Actor) => recScope(actor, 'rec.candidate', { assigned: repo.applicationsAssignedTo(actor.employeeId ?? 0, `${addDays(today(), -30)} 00:00:00`) });
+  // Manager được phân phỏng vấn ở phòng khác cũng mở được hồ sơ của vòng đó (chốt 02/01/2027).
+  const applicationScope = (actor: Actor) => recScope(actor, 'rec.candidate', { assigned: repo.applicationsAssignedTo(actor.employeeId ?? 0, `${addDays(today(), -30)} 00:00:00`), withDepartment: true });
 
   // Chốt 13/12/2026: người còn phiếu phỏng vấn chưa nộp ở hồ sơ nào thì chưa thấy điểm AI và điểm phỏng vấn của hồ sơ đó.
   const blindIds = async (actor: Actor) => new Set(actor.employeeId ? await repo.draftScorecardApplications(actor.employeeId) : []);
   const isBlind = async (actor: Actor, applicationId: number) => (await blindIds(actor)).has(applicationId);
 
-  // Liên hệ, nguồn, ghi chú và thông tin cá nhân chỉ HR, Ban giám đốc thấy; Interviewer không thấy điểm AI, Manager chỉ thấy điểm đã xác nhận (BR-AIE-13).
+  // Liên hệ, nguồn, ghi chú và thông tin cá nhân chỉ HR, Ban giám đốc thấy; người phỏng vấn không thấy điểm AI, Manager chỉ thấy điểm đã xác nhận (BR-AIE-13).
   function visible<A extends { email: string | null; phone: string | null; source: string | null; note: string | null; aiScore: number | null; aiConfirmed: boolean }>(actor: Actor, row: A, blind = false): A & { aiHidden: boolean } {
     const full = seesEverything(actor);
     const seesAi = !blind && (full || (hasRole(actor, 'MANAGER') && row.aiConfirmed));
@@ -272,12 +273,15 @@ export function createCandidateService({ events }: { events: EventBus }) {
     return { ...row, ...hidden, aiScore: seesAi ? row.aiScore : null, aiHidden: blind } as A & { aiHidden: boolean };
   }
 
-  // Điểm phỏng vấn cùng phạm vi thấy như điểm AI (REC mục 2.3).
-  async function withScores<A extends Parameters<typeof visible>[1] & { id: number }>(actor: Actor, rows: A[]) {
+  // Điểm phỏng vấn cùng phạm vi thấy như điểm AI (REC mục 2.3); trạng thái thư mời cùng phạm vi thấy như thư mời.
+  async function withScores<A extends Parameters<typeof visible>[1] & Parameters<typeof applicationSubStatus>[0] & { id: number }>(actor: Actor, rows: A[]) {
     const seesScore = seesEverything(actor) || hasRole(actor, 'MANAGER');
     const scores = seesScore ? await repo.doneRoundScores(rows.map((r) => r.id)) : [];
     const blind = await blindIds(actor);
-    return rows.map((r) => ({ ...visible(actor, r, blind.has(r.id)), interviewScore: seesScore && !blind.has(r.id) ? interviewScore(scores.filter((s) => s.applicationId === r.id)) : null }));
+    const rounds = Map.groupBy(await repo.openRoundsOf(rows.filter((r) => r.stage === 'INTERVIEW').map((r) => r.id)), (r) => r.applicationId);
+    const offers = Map.groupBy(await repo.offerStatusesOf(seesScore ? rows.filter((r) => r.stage === 'OFFER').map((r) => r.id) : []), (o) => o.applicationId);
+    const subStatus = (r: A) => (r.stage === 'OFFER' && !seesScore ? null : applicationSubStatus(r, rounds.get(r.id) ?? [], offers.get(r.id)?.[0].status ?? null, nowStr()));
+    return rows.map((r) => ({ ...visible(actor, r, blind.has(r.id)), subStatus: subStatus(r), interviewScore: seesScore && !blind.has(r.id) ? interviewScore(scores.filter((s) => s.applicationId === r.id)) : null }));
   }
 
   // Tag kết quả ở giai đoạn Sàng lọc do HR tự đặt; ở giai đoạn Phỏng vấn lấy theo kết quả vòng (chốt 13/12/2026).
@@ -312,7 +316,7 @@ export function createCandidateService({ events }: { events: EventBus }) {
       canRecordResult: await canRecordResult(actor, row.jobId),
       cvs: await repo.cvsOf(applicationId),
       history: await repo.stageHistory(applicationId),
-      interviews: await repo.interviewsOf(applicationId),
+      interviews: await Promise.all((await repo.interviewsOf(applicationId)).map(async (i) => ({ ...i, mine: actor.employeeId !== null && (await repo.interviewerIds(i.id)).includes(actor.employeeId) }))),
       otherApplications: seesEverything(actor) ? (await repo.applicationsOfCandidate(row.candidateId)).filter((a) => a.id !== applicationId) : [],
     };
   }

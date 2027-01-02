@@ -182,6 +182,7 @@ export const deleteCandidate = (id: number) => db().delete(recCandidates).where(
 
 export const findInterview = (id: number) => first(db().select().from(recInterviews).where(eq(recInterviews.id, id)));
 export const interviewsOf = (applicationId: number) => db().select().from(recInterviews).where(eq(recInterviews.applicationId, applicationId)).orderBy(asc(recInterviews.round));
+export const isInterviewer = async (employeeId: number) => Boolean(await first(db().select({ id: recInterviewers.interviewId }).from(recInterviewers).where(eq(recInterviewers.employeeId, employeeId)).limit(1)));
 export const interviewerIds = async (interviewId: number) =>
   (await db().select({ id: recInterviewers.employeeId }).from(recInterviewers).where(eq(recInterviewers.interviewId, interviewId))).map((r) => r.id);
 export async function insertInterview(values: Omit<typeof recInterviews.$inferInsert, 'id' | 'createdAt'>, interviewers: number[]) {
@@ -303,6 +304,20 @@ export const doneRoundScores = (applicationIds: number[]) =>
     .from(recInterviews)
     .leftJoin(recScorecards, and(eq(recScorecards.interviewId, recInterviews.id), eq(recScorecards.status, 'SUBMITTED')))
     .where(and(applicationIds.length ? inArray(recInterviews.applicationId, applicationIds) : sql`false`, eq(recInterviews.status, 'DONE')));
+
+// Dữ liệu cho trạng thái phụ: vòng chưa chốt, và thư mời theo thứ tự mới nhất trước.
+export const openRoundsOf = (applicationIds: number[]) =>
+  db()
+    .select({ applicationId: recInterviews.applicationId, startAt: recInterviews.startAt, durationMinutes: recInterviews.durationMinutes })
+    .from(recInterviews)
+    .where(and(applicationIds.length ? inArray(recInterviews.applicationId, applicationIds) : sql`false`, eq(recInterviews.status, 'SCHEDULED')));
+export const offerStatusesOf = (applicationIds: number[]) =>
+  db()
+    .select({ applicationId: recOffers.applicationId, status: recOffers.status })
+    .from(recOffers)
+    .innerJoin(recApplications, eq(recApplications.id, recOffers.applicationId))
+    .where(and(applicationIds.length ? inArray(recOffers.applicationId, applicationIds) : sql`false`, gte(recOffers.createdAt, recApplications.stageAt)))
+    .orderBy(desc(recOffers.id));
 
 export const scorecardsOfApplication = (applicationId: number) =>
   db()

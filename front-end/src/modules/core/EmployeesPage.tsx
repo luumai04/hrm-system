@@ -93,16 +93,15 @@ function EmployeeCards({ rows, onOpen }: { rows: EmployeeRow[]; onOpen: (row: Em
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {rows.map((r) => (
         <li key={r.id}>
-          <button type="button" onClick={() => onOpen(r)} className="bg-card hover:border-primary/40 flex w-full items-start gap-3 rounded-xl border p-3 shadow-xs transition-[border-color,box-shadow] duration-150 hover:shadow-md text-left">
+          <button type="button" onClick={() => onOpen(r)} className="bg-card hover:border-primary/40 flex h-full w-full items-start gap-3 rounded-xl border p-3 shadow-xs transition-[border-color,box-shadow] duration-150 hover:shadow-md text-left">
             <PersonAvatar name={r.fullName} fileId={r.avatarFileId} className="size-12" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{r.fullName}</span>
               <span className="text-muted-foreground block truncate text-xs">{r.positionName}, {r.departmentName}</span>
-              <span className="text-muted-foreground block truncate text-xs">{r.workEmail}</span>
-              <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span className="code text-muted-foreground text-xs">{r.code}</span>
-                <EmployeeStatus status={r.status} joinDate={r.joinDate} />
-                {r.employeeType ? <StatusBadge label={EMPLOYEE_TYPES[r.employeeType]} tone={r.employeeType === 'OFFICIAL' ? 'good' : 'warn'} /> : null}
+              <span className="text-muted-foreground flex items-baseline gap-2 text-xs"><span className="code flex-none">{r.code}</span><span className="truncate">{r.workEmail}</span></span>
+              <span className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+                <EmployeeStatus status={r.status} joinDate={r.joinDate} unusualOnly />
+                {r.employeeType === 'PROBATION' ? <StatusBadge label={EMPLOYEE_TYPES.PROBATION} tone="warn" /> : null}
               </span>
             </span>
           </button>

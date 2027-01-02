@@ -113,7 +113,6 @@ export default {
   'Quản lý hồ sơ, tổ chức, chấm công, nghỉ phép và tuyển dụng.': 'Manages records, organization, attendance, leave and recruitment.',
   'Quản lý nhân viên dưới quyền, phê duyệt yêu cầu.': 'Manages direct reports and approves requests.',
   'Xem thông tin cá nhân, chấm công, tạo yêu cầu.': 'Views personal information and attendance, creates requests.',
-  'Phỏng vấn và đánh giá ứng viên được phân công.': 'Interviews and evaluates assigned candidates.',
   'Họ tên từ 2 đến 100 ký tự.': 'The full name must have 2 to 100 characters.',
   'Vui lòng chọn giới tính.': 'Please select a gender.',
   'Số CCCD gồm đúng 12 chữ số.': 'The citizen ID number must have exactly 12 digits.',

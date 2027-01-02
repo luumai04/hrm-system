@@ -10,7 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtDate, fmtNumber } from '@/lib/format';
 import { useFetch } from '@/lib/hooks';
 import { BOARD_STAGES, ENDED_STAGES, OUTCOMES, stageLabel } from '@/lib/labels';
-import { AiScore, OutcomeTag, PipelineBoard, SortByAi } from './PipelineBoard';
+import { AiScore, PipelineBoard, SortByAi, SubStatusTag, type SubStatus } from './PipelineBoard';
 
 interface ApplicationRow {
   id: number;
@@ -28,6 +28,7 @@ interface ApplicationRow {
   interviewScore: number | null;
   outcome: string | null;
   offerAccepted: boolean;
+  subStatus: SubStatus | null;
   createdAt: string;
 }
 
@@ -78,7 +79,7 @@ function ApplicationList({ rows, group }: { rows: ApplicationRow[]; group: strin
               <span className="num text-muted-foreground text-xs">{t('từ {date}', { date: fmtDate(r.stageAt.slice(0, 10)) })}</span>
             </span>
           ) },
-        { header: t('Kết quả'), cell: (r) => <OutcomeTag outcome={r.outcome} /> },
+        { header: t('Trạng thái'), cell: (r) => <SubStatusTag value={r.subStatus} /> },
       ]}
     />
   );

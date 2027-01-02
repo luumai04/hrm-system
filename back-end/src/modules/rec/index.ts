@@ -4,7 +4,7 @@ import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings } from '../../shared/settings.ts';
 import { nowStr } from '../../shared/clock.ts';
-import type { CoreApi } from '../core/index.ts';
+import type { CoreApi, InterviewPort } from '../core/index.ts';
 import { createCandidateService } from './services/candidate.service.ts';
 import { createHiringRequestService } from './services/hiring-request.service.ts';
 import { createInterviewService, type InterviewService } from './services/interview.service.ts';
@@ -105,6 +105,8 @@ export function createRecModule({ core, events, notifier, availability, question
       interview: createInterviewController({ interviews, scorecards }),
     }),
     publicRouter: createPublicRoutes(offer),
+    // Cài đặt port của CORE: quyền phỏng vấn đi theo việc được phân công.
+    interviewPort: { isInterviewer: repo.isInterviewer } satisfies InterviewPort,
     jobs,
     // REC mục 9.1: tool cho AI HR Agent.
     tools: createRecTools({ jobs: openings, candidates, pipeline, interviews, scorecards }),

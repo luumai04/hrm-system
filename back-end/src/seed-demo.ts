@@ -74,11 +74,11 @@ async function person(fullName: string, email: string, gender: string, departmen
 }
 
 const ceo = await person('Phan Thanh Tùng', 'tung.phan@future.vn', 'Nam', board.id, director.id, '2018-01-02', ['BOARD', 'EMPLOYEE']);
-const techLead = await person('Trần Quốc Bảo', 'bao.tran@future.vn', 'Nam', engineering.id, lead.id, '2019-05-06', ['MANAGER', 'INTERVIEWER', 'EMPLOYEE'], ceo.id);
+const techLead = await person('Trần Quốc Bảo', 'bao.tran@future.vn', 'Nam', engineering.id, lead.id, '2019-05-06', ['MANAGER', 'EMPLOYEE'], ceo.id);
 const salesLead = await person('Đỗ Khánh Linh', 'linh.do@future.vn', 'Nữ', sales.id, lead.id, '2021-03-01', ['MANAGER', 'EMPLOYEE'], ceo.id);
 const opsLead = await person('Mai Hồng Nhung', 'nhung.mai@future.vn', 'Nữ', operations.id, lead.id, '2019-09-16', ['MANAGER', 'EMPLOYEE'], ceo.id);
 const hr = await person('Lê Thu Hà', 'ha.le@future.vn', 'Nữ', people.id, hrOfficer.id, '2020-02-03', ['HR', 'EMPLOYEE'], opsLead.id);
-const devLead = await person('Ngô Thanh Sơn', 'son.ngo@future.vn', 'Nam', development.id, lead.id, '2020-07-20', ['MANAGER', 'INTERVIEWER', 'EMPLOYEE'], techLead.id);
+const devLead = await person('Ngô Thanh Sơn', 'son.ngo@future.vn', 'Nam', development.id, lead.id, '2020-07-20', ['MANAGER', 'EMPLOYEE'], techLead.id);
 
 const team = [
   await person('Nguyễn Minh Anh', 'anh.nguyen@future.vn', 'Nữ', development.id, developer.id, '2022-08-01', ['EMPLOYEE'], techLead.id),

@@ -290,15 +290,14 @@ export async function headcount(scope: SQL | undefined) {
   };
 }
 
-// Người có thể phân công phỏng vấn (BR-REC-07).
+// Người có thể phân công phỏng vấn (BR-REC-07): mọi nhân viên đang làm việc có tài khoản hoạt động (chủ dự án chốt 02/01/2027).
 export const interviewerCandidates = () =>
   db()
-    .selectDistinct({ userId: users.id, employeeId: employees.id, fullName: employees.fullName, code: employees.code })
+    .select({ employeeId: employees.id, fullName: employees.fullName, departmentName: departments.name })
     .from(users)
     .innerJoin(employees, eq(employees.id, users.employeeId))
-    .innerJoin(userRoles, eq(userRoles.userId, users.id))
-    .innerJoin(roles, eq(roles.id, userRoles.roleId))
-    .where(and(eq(users.status, 'ACTIVE'), inArray(roles.code, ['INTERVIEWER', 'MANAGER', 'HR'])))
+    .innerJoin(departments, eq(departments.id, employees.departmentId))
+    .where(and(eq(users.status, 'ACTIVE'), eq(employees.status, 'ACTIVE')))
     .orderBy(asc(employees.fullName));
 
 // HOME-04: người đang làm việc, đủ để tính sinh nhật và kỷ niệm; service chỉ trả ngày-tháng sinh.

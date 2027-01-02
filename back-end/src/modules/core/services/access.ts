@@ -8,7 +8,9 @@ import { setting } from '../../../shared/settings.ts';
 import * as accounts from '../models/account.repo.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as org from '../models/org.repo.ts';
+import { INTERVIEWER_FUNCTIONS } from '../models/catalog.ts';
 import type { User } from '../models/schema.ts';
+import type { InterviewPort } from '../ports.ts';
 
 const ACTIONS: Action[] = ['view', 'create', 'update', 'delete', 'approve'];
 const COLUMNS = { view: 'canView', create: 'canCreate', update: 'canUpdate', delete: 'canDelete', approve: 'canApprove' } as const;
@@ -16,11 +18,21 @@ const SCOPE_RANK: Record<Scope, number> = { SELF: 1, TEAM: 2, DEPT: 3, ALL: 4 };
 
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
+// Gán khi dựng module CORE; loadActor được gọi từ nhiều nơi nên không nhận port qua tham số.
+let interviews: InterviewPort;
+export const useInterviewPort = (port: InterviewPort) => {
+  interviews = port;
+};
+
 // Đọc mới ở mỗi request để đổi quyền có hiệu lực ngay (BR-CORE-21).
 // Nhiều vai trò: hợp quyền, phạm vi lấy rộng nhất (CORE mục 2.1).
-async function loadPermissions(userId: number) {
+async function loadPermissions({ id, employeeId }: User) {
   const perms: Record<string, Permission> = {};
-  for (const row of await accounts.permissionRowsOfUser(userId)) {
+  const rows = await accounts.permissionRowsOfUser(id);
+  const byAssignment = (row: (typeof rows)[number]) => row.scope === 'SELF' && INTERVIEWER_FUNCTIONS.includes(row.functionKey);
+  const isInterviewer = employeeId !== null && rows.some(byAssignment) && (await interviews.isInterviewer(employeeId));
+  for (const row of rows) {
+    if (byAssignment(row) && !isInterviewer) continue;
     const p = (perms[row.functionKey] ??= { view: false, create: false, update: false, delete: false, approve: false, scope: null });
     for (const action of ACTIONS) p[action] ||= row[COLUMNS[action]];
     if (!p.scope || SCOPE_RANK[row.scope] > SCOPE_RANK[p.scope]) p.scope = row.scope;
@@ -39,7 +51,7 @@ export async function loadActor(user: User, ip: string | null = null): Promise<A
     mustChangePassword: user.mustChangePassword,
     language: user.language,
     roles: await accounts.roleCodesOfUser(user.id),
-    perms: await loadPermissions(user.id),
+    perms: await loadPermissions(user),
     ip,
   };
 }

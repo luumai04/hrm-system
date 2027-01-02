@@ -1,5 +1,5 @@
 import { t } from '../../../shared/i18n/index.ts';
-import { round2 } from '../../../shared/clock.ts';
+import { addMinutes, round2 } from '../../../shared/clock.ts';
 import { createStateMachine } from '../../../shared/state-machine.ts';
 
 export type RequestReason = 'REPLACE' | 'EXPAND' | 'NEW';
@@ -177,6 +177,26 @@ export function freeSlots({ dates, employeeIds, windows, busy, durationMinutes, 
 export type OfferContract = 'PROBATION' | 'FIXED_TERM' | 'INDEFINITE';
 export type OfferStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'SENT' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED' | 'CANCELLED';
 export const OFFER_CONTRACTS: Record<OfferContract, string> = { PROBATION: 'Thử việc', FIXED_TERM: 'Xác định thời hạn', INDEFINITE: 'Không xác định thời hạn' };
+
+// Trạng thái phụ của hồ sơ, suy ra từ vòng phỏng vấn, thư mời và hồ sơ nhân viên (chốt 02/01/2027).
+// Giai đoạn Mới, Chờ xác nhận và hồ sơ đã kết thúc không có.
+export type SubStatusCode = Outcome | Exclude<OfferStatus, 'CANCELLED'> | 'WAIT_RESULT' | 'NO_ROUND' | 'SCHEDULED' | 'WAIT_CLOSING' | 'NO_OFFER' | 'WAIT_EMPLOYEE' | 'EMPLOYEE';
+export interface SubStatus {
+  code: SubStatusCode;
+  at?: string;
+}
+// openRounds: các vòng còn ở trạng thái Đã lên lịch; offer: thư mời mới nhất của lần Mời nhận việc hiện tại.
+export function applicationSubStatus(app: { stage: ApplicationStage; outcome: Outcome | null; employeeId: number | null }, openRounds: { startAt: string; durationMinutes: number }[], offer: OfferStatus | null, now: string): SubStatus | null {
+  if (app.stage === 'SCREENING') return { code: app.outcome ?? 'WAIT_RESULT' };
+  if (app.stage === 'INTERVIEW') {
+    if (openRounds.some((r) => addMinutes(r.startAt, r.durationMinutes) <= now)) return { code: 'WAIT_CLOSING' };
+    const next = openRounds.map((r) => r.startAt).sort()[0];
+    return next ? { code: 'SCHEDULED', at: next } : { code: app.outcome ?? 'NO_ROUND' };
+  }
+  if (app.stage === 'OFFER') return { code: !offer || offer === 'CANCELLED' ? 'NO_OFFER' : offer };
+  if (app.stage === 'HIRED') return { code: app.employeeId ? 'EMPLOYEE' : 'WAIT_EMPLOYEE' };
+  return null;
+}
 
 // Duyệt và trả lại đi qua bộ duyệt (core/approval.ts); ở đây là các bước sau đó.
 export const offerMachine = createStateMachine<OfferStatus, 'SEND' | 'ACCEPT' | 'DECLINE' | 'EXPIRE' | 'CANCEL'>('Thư mời nhận việc', {

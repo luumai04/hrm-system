@@ -29,8 +29,9 @@ import { defaultGrant, fullGrant, FUNCTIONS, ROLES } from './models/catalog.ts';
 import * as employeesRepo from './models/employee.repo.ts';
 import { newEmployeeSchema } from './models/employee.validation.ts';
 import * as orgRepo from './models/org.repo.ts';
-import type { AttendancePort, LeavePort, PunchProfilePort } from './ports.ts';
+import type { AttendancePort, InterviewPort, LeavePort, PunchProfilePort } from './ports.ts';
 import { createAuthRoutes, createCoreRoutes } from './routes.ts';
+import { useInterviewPort } from './services/access.ts';
 import { createAccountService, createUser } from './services/account.service.ts';
 import { createAnnouncementService } from './services/announcement.service.ts';
 import { createDocumentService } from './services/document.service.ts';
@@ -85,7 +86,7 @@ export type { ApprovalRequest, RequestStatus } from './services/approval.ts';
 export { createApprovalController, type ApprovalController } from './controllers/approval.controller.ts';
 export { levelsSchema } from './controllers/workflow.controller.ts';
 export { directory, findUserByEmail } from './models/account.repo.ts';
-export type { AttendancePort, LeavePort, PunchProfilePort } from './ports.ts';
+export type { AttendancePort, InterviewPort, LeavePort, PunchProfilePort } from './ports.ts';
 export type { ApprovalType } from './models/schema.ts';
 export { identityTemplate, options, templateField, type EffectDef, type FormTemplate } from './effects/types.ts';
 export { expiringContracts, headcountOf, turnoverRate } from './models/workforce.ts';
@@ -157,6 +158,7 @@ interface Deps {
   attendance: AttendancePort;
   punching: PunchProfilePort;
   leave: LeavePort;
+  interviews: InterviewPort;
   events: EventBus;
   notifier: Notifier;
 }
@@ -164,7 +166,8 @@ interface Deps {
 export type CoreApi = ReturnType<typeof createCoreModule>['api'];
 
 // Facade của module: bên ngoài chỉ thấy routers, jobs và api.
-export function createCoreModule({ attendance, punching, leave, events, notifier }: Deps) {
+export function createCoreModule({ attendance, punching, leave, interviews, events, notifier }: Deps) {
+  useInterviewPort(interviews);
   const auth = createAuthService({ notifier });
   const formVersions = createFormVersionService();
   const workflows = createWorkflowService({ formVersions });

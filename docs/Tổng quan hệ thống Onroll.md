@@ -22,7 +22,7 @@ Onroll là hệ thống quản trị nhân sự trên web cho **một doanh nghi
 | HR | Hồ sơ, hợp đồng, chấm công, phép, tuyển dụng, tài liệu | Toàn công ty |
 | Manager | Duyệt đơn, phân ca, theo dõi đội, tạo yêu cầu tuyển dụng | Nhân viên dưới quyền trực tiếp; tuyển dụng theo phòng ban |
 | Employee | Chấm công, gửi đơn, xem công, phép và hồ sơ của mình | Bản thân |
-| Interviewer | Phỏng vấn, nộp phiếu đánh giá | Hồ sơ được giao |
+| Người phỏng vấn (nhân viên được phân vào vòng) | Phỏng vấn, nộp phiếu đánh giá | Hồ sơ được giao |
 
 Một người có thể giữ nhiều vai trò. Doanh nghiệp tạo thêm vai trò và chỉnh quyền được, riêng quyền của System Admin bị khóa.
 

@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { fmtDate, fmtDateTime, fmtNumber, shiftDate, todayText } from '@/lib/format';
 import { useAction, useFetch } from '@/lib/hooks';
-import { CONTRACT_TYPES, toOptions, type Tone } from '@/lib/labels';
+import { CONTRACT_TYPES, OFFER_STATUSES, toOptions } from '@/lib/labels';
 
 // REC-06: HR xem thư dựng từ mẫu (Cấu hình / Tuyển dụng), sửa nếu cần rồi gửi.
 interface Letter {
@@ -156,16 +156,6 @@ interface Offer {
   approvers: string[];
 }
 
-const OFFER_STATUS: Record<Offer['status'], { label: string; tone: Tone }> = {
-  PENDING: { label: t('Chờ duyệt'), tone: 'warn' },
-  APPROVED: { label: t('Đã duyệt, chờ gửi'), tone: 'info' },
-  REJECTED: { label: t('Bị trả lại'), tone: 'bad' },
-  SENT: { label: t('Chờ ứng viên phản hồi'), tone: 'warn' },
-  ACCEPTED: { label: t('Đã nhận việc'), tone: 'good' },
-  DECLINED: { label: t('Đã từ chối'), tone: 'bad' },
-  EXPIRED: { label: t('Hết hạn'), tone: 'none' },
-  CANCELLED: { label: t('Đã hủy'), tone: 'none' },
-};
 const ACTIVE: Offer['status'][] = ['PENDING', 'APPROVED', 'SENT'];
 
 const money = (value: number) => t('{value} đ/tháng', { value: fmtNumber(value, 0) });
@@ -210,7 +200,7 @@ export function OfferPanel({ applicationId, stage, canEdit, defaultWorkplace }: 
             <ul className="divide-rule divide-y text-sm">
               {rows.map((o) => (
                 <li key={o.id} className="space-y-1 py-2 first:pt-0">
-                  <StatusBadge label={OFFER_STATUS[o.status].label} tone={OFFER_STATUS[o.status].tone} />
+                  <StatusBadge label={OFFER_STATUSES[o.status].label} tone={OFFER_STATUSES[o.status].tone} />
                   <p>
                     {t('Nhận việc')} <span className="num font-medium">{fmtDate(o.startDate)}</span>, {CONTRACT_TYPES[o.contractType]}
                   </p>

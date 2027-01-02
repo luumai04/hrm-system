@@ -86,6 +86,29 @@ export const CRITERION_KINDS: Record<string, string> = { REQUIRED: t('Bắt bu�
 export const RECOMMENDATIONS: Record<string, string> = { PASS: t('Đạt'), FAIL: t('Không đạt'), CONSIDER: t('Cân nhắc') };
 // Kết quả vòng phỏng vấn và tag kết quả của hồ sơ (tách khỏi giai đoạn, chốt 13/12/2026).
 export const OUTCOMES: Record<string, { label: string; tone: Tone }> = { PASS: { label: t('Đạt'), tone: 'good' }, FAIL: { label: t('Không đạt'), tone: 'bad' }, CONSIDER: { label: t('Cân nhắc'), tone: 'warn' } };
+export const OFFER_STATUSES: Record<string, { label: string; tone: Tone }> = {
+  PENDING: { label: t('Chờ duyệt'), tone: 'warn' },
+  APPROVED: { label: t('Đã duyệt, chờ gửi'), tone: 'info' },
+  REJECTED: { label: t('Bị trả lại'), tone: 'bad' },
+  SENT: { label: t('Chờ ứng viên phản hồi'), tone: 'warn' },
+  ACCEPTED: { label: t('Đã nhận việc'), tone: 'good' },
+  DECLINED: { label: t('Đã từ chối'), tone: 'bad' },
+  EXPIRED: { label: t('Hết hạn'), tone: 'none' },
+  CANCELLED: { label: t('Đã hủy'), tone: 'none' },
+};
+// Trạng thái phụ của hồ sơ trong từng giai đoạn, máy chủ suy ra (chốt 02/01/2027). Đã hẹn thì nhãn kèm ngày.
+export const SUB_STATUSES: Record<string, { label: string; tone: Tone }> = {
+  ...OUTCOMES,
+  ...OFFER_STATUSES,
+  PENDING: { label: t('Chờ duyệt thư'), tone: 'warn' },
+  WAIT_RESULT: { label: t('Chờ kết quả'), tone: 'warn' },
+  NO_ROUND: { label: t('Chưa xếp lịch'), tone: 'warn' },
+  SCHEDULED: { label: t('Đã hẹn'), tone: 'info' },
+  WAIT_CLOSING: { label: t('Chờ chốt kết quả'), tone: 'warn' },
+  NO_OFFER: { label: t('Chưa soạn thư'), tone: 'warn' },
+  WAIT_EMPLOYEE: { label: t('Chờ tạo hồ sơ nhân viên'), tone: 'warn' },
+  EMPLOYEE: { label: t('Đã là nhân viên'), tone: 'good' },
+};
 export const INTERVIEW_MODES: Record<string, string> = { ONSITE: t('Trực tiếp'), ONLINE: 'Online' };
 // Trạng thái phụ của nhu cầu tuyển dụng đang Chờ duyệt.
 export const JOB_STATUSES: Record<string, string> = { DRAFT: t('Nháp'), OPEN: t('Đang tuyển'), PAUSED: t('Tạm dừng@@trạng thái'), CLOSED: t('Đã đóng') };

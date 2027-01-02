@@ -21,7 +21,7 @@ export function ApplicationDialogs({ app, actions }: { app: ApplicationDetail; a
   const [slot, setSlot] = useState<FormValues | null>(null);
   const slots = <InterviewSlots interviewerIds={(draft.interviewerIds as string[] | undefined) ?? []} durationMinutes={Number(draft.durationMinutes) || 0} value={String(draft.startAt ?? '')} onPick={(startAt) => setSlot({ startAt })} />;
   const people = useEmployeeOptions();
-  const { data: interviewers } = useFetch<{ employeeId: number; fullName: string }[]>('/rec/interviewers');
+  const { data: interviewers } = useFetch<{ employeeId: number; fullName: string; departmentName: string }[]>(can('rec.interview', 'create') ? '/rec/interviewers' : null);
   const { data: settings } = useFetch<{ key: string; value: string[] }[]>(can('rec.settings') ? '/settings/rec' : null);
   const prefill = useFetch<FormValues>(dialog?.kind === 'convert' ? `/rec/applications/${app.id}/prefill` : null);
   const departments = useOptions('/departments', { status: 'ACTIVE' });
@@ -38,7 +38,7 @@ export function ApplicationDialogs({ app, actions }: { app: ApplicationDetail; a
     { name: 'mode', label: t('Hình thức@@phỏng vấn'), type: 'select', required: true, options: toOptions(INTERVIEW_MODES) },
     { name: 'location', label: t('Địa điểm'), when: (v) => v.mode === 'ONSITE' },
     { name: 'link', label: t('Đường dẫn họp'), when: (v) => v.mode === 'ONLINE' },
-    { name: 'interviewerIds', label: t('Người phỏng vấn'), type: 'multi', required: true, options: (interviewers ?? []).map((i) => ({ value: String(i.employeeId), label: i.fullName })) },
+    { name: 'interviewerIds', label: t('Người phỏng vấn'), type: 'multi', required: true, options: (interviewers ?? []).map((i) => ({ value: String(i.employeeId), label: `${i.fullName}, ${i.departmentName}` })) },
   ];
   const rejectReasons = (settings?.find((s) => s.key === 'rec.reject_reasons')?.value ?? []).map((value) => ({ value, label: t(value) }));
   const sources = (settings?.find((s) => s.key === 'rec.sources')?.value ?? []).map((value) => ({ value, label: t(value) }));

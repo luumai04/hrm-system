@@ -80,7 +80,7 @@ export function createRecRoutes(c: RecControllers) {
   router.get('/rec/applications/:id/evaluations', can('rec.evaluation'), c.interview.evaluations);
   router.post('/rec/applications/:id/interviews', can('rec.interview', 'create'), c.interview.create);
 
-  router.get('/rec/interviewers', can('rec.interview'), c.interview.interviewers);
+  router.get('/rec/interviewers', can('rec.interview', 'create'), c.interview.interviewers);
   router.get('/rec/report', can('rec.report'), c.pipeline.report);
 
   router.get('/rec/interviews/suggest', can('rec.interview', 'create'), c.interview.suggest);

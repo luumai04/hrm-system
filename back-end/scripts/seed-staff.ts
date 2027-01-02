@@ -152,17 +152,17 @@ const many = async (count: number, plan: Plan) => {
 const ceo = old('NV00001'), techLead = old('NV00002'), salesLead = old('NV00003'), opsLead = old('NV00004'), devLead = old('NV00006');
 const hired = [];
 hired.push(...(await many(2, { dept: 'BGD', position: 'Phó Giám đốc', managerId: ceo, roles: ['BOARD'], joined: ['2018-03-01', '2020-06-30'], school: 'biz' })));
-hired.push(await hire({ dept: 'KT', position: 'Chuyên viên phân tích nghiệp vụ', managerId: techLead, roles: ['INTERVIEWER'], joined: ['2021-01-04', '2022-12-30'], school: 'biz' }));
+hired.push(await hire({ dept: 'KT', position: 'Chuyên viên phân tích nghiệp vụ', managerId: techLead, joined: ['2021-01-04', '2022-12-30'], school: 'biz' }));
 hired.push(...(await many(2, { dept: 'KD', position: 'Chuyên viên chăm sóc khách hàng', managerId: salesLead, joined: ['2023-01-04', '2025-09-30'], school: 'biz2' })));
 hired.push(...(await many(3, { dept: 'VH', position: 'Nhân viên hành chính', managerId: opsLead, joined: ['2021-01-04', '2025-06-30'], school: ['biz', 'law'] })));
 
 // Phát triển phần mềm: 3 trưởng nhóm mới, mỗi nhóm 13 đến 14 người, cộng người thử việc và bán thời gian.
-const devLeads = await many(3, { dept: 'PTPM', position: 'Trưởng nhóm', managerId: techLead, roles: ['MANAGER', 'INTERVIEWER'], joined: ['2019-02-11', '2021-06-30'], school: ['tech', 'tech2'] });
+const devLeads = await many(3, { dept: 'PTPM', position: 'Trưởng nhóm', managerId: techLead, roles: ['MANAGER'], joined: ['2019-02-11', '2021-06-30'], school: ['tech', 'tech2'] });
 hired.push(...devLeads);
 const devTeams = [devLead, ...devLeads.map((l) => l.id)];
 for (const [i, managerId] of devTeams.entries()) {
   hired.push(...(await many(i === 0 ? 6 : 9, { dept: 'PTPM', position: 'Lập trình viên', managerId, joined: ['2020-03-02', '2025-11-28'], school: ['tech', 'tech2', 'tech3'] })));
-  hired.push(await hire({ dept: 'PTPM', position: 'Lập trình viên', managerId, roles: ['INTERVIEWER'], joined: ['2019-06-03', '2021-12-30'], school: ['tech', 'tech2'] }));
+  hired.push(await hire({ dept: 'PTPM', position: 'Lập trình viên', managerId, joined: ['2019-06-03', '2021-12-30'], school: ['tech', 'tech2'] }));
 }
 hired.push(...(await many(4, { dept: 'PTPM', position: 'Kỹ sư DevOps', managerId: devLead, joined: ['2021-03-01', '2025-05-30'], school: 'tech' })));
 hired.push(...(await many(4, { dept: 'PTPM', position: 'Chuyên viên phân tích nghiệp vụ', managerId: techLead, joined: ['2021-09-06', '2025-08-29'], school: ['biz', 'tech3'] })));
@@ -170,19 +170,19 @@ hired.push(...(await many(4, { dept: 'PTPM', position: 'Lập trình viên', man
 hired.push(...(await many(3, { dept: 'PTPM', position: 'Lập trình viên', managerId: devLeads[1].id, joined: ['2026-07-01', '2026-11-16'], school: 'tech3', kind: 'PART_TIME' })));
 
 // Kiểm thử chất lượng và Kinh doanh miền Nam đang trống Trưởng phòng: tuyển người làm trưởng nhóm.
-const qaLead = await hire({ dept: 'KTCL', position: 'Trưởng nhóm', managerId: techLead, roles: ['MANAGER', 'INTERVIEWER'], joined: ['2020-04-01', '2021-08-31'], school: 'tech3' });
+const qaLead = await hire({ dept: 'KTCL', position: 'Trưởng nhóm', managerId: techLead, roles: ['MANAGER'], joined: ['2020-04-01', '2021-08-31'], school: 'tech3' });
 hired.push(qaLead);
 hired.push(...(await many(12, { dept: 'KTCL', position: 'Kiểm thử viên', managerId: qaLead.id, joined: ['2021-05-04', '2026-06-30'], school: ['tech2', 'tech3'] })));
 hired.push(await hire({ dept: 'KTCL', position: 'Kiểm thử viên', managerId: qaLead.id, joined: ['2026-11-02', '2026-11-30'], school: 'tech3', kind: 'PROBATION' }));
 
 hired.push(...(await many(11, { dept: 'KDMB', position: 'Chuyên viên kinh doanh', managerId: salesLead, joined: ['2021-02-01', '2026-08-31'], school: ['biz', 'biz2'] })));
 hired.push(await hire({ dept: 'KDMB', position: 'Chuyên viên kinh doanh', managerId: salesLead, joined: ['2026-10-12', '2026-11-30'], school: 'biz2', kind: 'PROBATION' }));
-const southLead = await hire({ dept: 'KDMN', position: 'Trưởng nhóm', managerId: salesLead, roles: ['MANAGER', 'INTERVIEWER'], joined: ['2020-08-03', '2022-03-31'], school: 'biz' });
+const southLead = await hire({ dept: 'KDMN', position: 'Trưởng nhóm', managerId: salesLead, roles: ['MANAGER'], joined: ['2020-08-03', '2022-03-31'], school: 'biz' });
 hired.push(southLead);
 hired.push(...(await many(7, { dept: 'KDMN', position: 'Chuyên viên kinh doanh', managerId: southLead.id, joined: ['2022-01-04', '2026-09-30'], school: ['biz', 'biz2'] })));
 hired.push(...(await many(2, { dept: 'KDMN', position: 'Chuyên viên chăm sóc khách hàng', managerId: southLead.id, joined: ['2025-03-03', '2026-08-31'], school: 'biz2', kind: 'PART_TIME' })));
 
-hired.push(...(await many(2, { dept: 'NS', position: 'Chuyên viên nhân sự', managerId: opsLead, roles: ['HR', 'INTERVIEWER'], joined: ['2021-04-05', '2024-03-29'], school: 'hr' })));
+hired.push(...(await many(2, { dept: 'NS', position: 'Chuyên viên nhân sự', managerId: opsLead, roles: ['HR'], joined: ['2021-04-05', '2024-03-29'], school: 'hr' })));
 hired.push(...(await many(3, { dept: 'NS', position: 'Chuyên viên nhân sự', managerId: opsLead, joined: ['2023-02-06', '2026-04-30'], school: 'hr' })));
 hired.push(...(await many(5, { dept: 'TCKT', position: 'Kế toán viên', managerId: opsLead, joined: ['2020-05-04', '2026-03-31'], school: 'fin' })));
 

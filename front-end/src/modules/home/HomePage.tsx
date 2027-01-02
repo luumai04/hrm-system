@@ -249,7 +249,7 @@ export function HomePage() {
                   {personal ? <MyRequestsPanel /> : month}
                   {leader === 'BOARD' ? absent : null}
                   {me?.employeeId && (personal || leader === 'BOARD') ? <UpcomingPanel employeeId={me.employeeId} /> : null}
-                  {isHr || hasRole('INTERVIEWER') ? <InterviewsPanel items={data.interviews} title={t('Phỏng vấn 7 ngày tới')} /> : null}
+                  {isHr || data.interviews.length ? <InterviewsPanel items={data.interviews} title={t('Phỏng vấn 7 ngày tới')} /> : null}
                   {isHr ? <JobsPanel jobs={data.jobs} /> : null}
                   <CelebrationsBlock />
                 </>

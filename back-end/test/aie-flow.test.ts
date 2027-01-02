@@ -60,7 +60,7 @@ before(async () => {
   setClock('2026-11-02 09:00:00');
   c = await boot();
   f = await orgFixture(c);
-  interviewer = await f.person('pv@test.vn', 'INTERVIEWER');
+  interviewer = await f.person('pv@test.vn', 'EMPLOYEE');
   await f.person('board@test.vn', 'BOARD');
   await f.person('admin@test.vn', 'ADMIN');
   fake = await startFakeLlm();
@@ -382,7 +382,7 @@ test('AC-M.10: số lượt xử lý cùng lúc không vượt cấu hình', asy
   await saveSetting('aie.concurrency', 2);
 });
 
-test('AC-03.15, REC mục 2.2: Manager được phân công phỏng vấn ở phòng khác vẫn thấy vòng đó trong lịch', async () => {
+test('AC-03.15, REC mục 2.2: Manager được phân công phỏng vấn ở phòng khác thấy vòng đó trong lịch và mở được hồ sơ', async () => {
   const actor = await hr();
   const sales = (await c.modules.core.services.org.createDepartment(actor, { code: 'KD', name: 'Kinh doanh', parentId: null, headEmployeeId: null, description: null }))!;
   const outside = await f.person('pm@test.vn', 'MANAGER', { departmentId: sales.id });
@@ -392,6 +392,7 @@ test('AC-03.15, REC mục 2.2: Manager được phân công phỏng vấn ở ph
   const round = await rec().interviews.create(actor, row.id, { name: 'Vòng quản lý', startAt: '2026-11-04 09:00:00', durationMinutes: 60, mode: 'ONLINE', location: null, link: 'https://meet.example/2', interviewerIds: [outside.id], force: true });
   const listed = await rec().interviews.list(await actorOf('pm@test.vn'), '2026-11-01', '2026-11-30');
   assert.deepEqual(listed.map((i) => i.id), [round.id]);
+  assert.equal((await rec().candidates.detail(await actorOf('pm@test.vn'), row.id)).id, row.id);
 });
 
 test('AC-03.2: nhiều tiêu chí chưa đạt vẫn chỉ gọi mô hình một lần', async () => {

@@ -14,7 +14,7 @@ export const SEARCH_TOOL = 'search_company_documents';
 export const PROMPT_VERSION = 'agt-7';
 
 const WEEKDAYS = ['', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
-const ROLE_NAMES: Record<string, string> = { ADMIN: 'System Admin', BOARD: 'Ban giám đốc', HR: 'HR', MANAGER: 'Manager', EMPLOYEE: 'Nhân viên', INTERVIEWER: 'Interviewer' };
+const ROLE_NAMES: Record<string, string> = { ADMIN: 'System Admin', BOARD: 'Ban giám đốc', HR: 'HR', MANAGER: 'Manager', EMPLOYEE: 'Nhân viên' };
 
 interface Asker {
   name: string;

@@ -59,7 +59,7 @@ export function InterviewRounds({ app, actions }: { app: ApplicationDetail; acti
           ]}
           actions={(i) => {
             if (i.status !== 'SCHEDULED') return null;
-            const mine = can('rec.evaluation', 'create') && (!roundCards(i.id) || roundCards(i.id)!.some((c) => c.employeeId === me?.employeeId && c.status));
+            const mine = i.mine && can('rec.evaluation', 'create') && (!roundCards(i.id) || roundCards(i.id)!.some((c) => c.employeeId === me?.employeeId && c.status));
             if (!isHr) {
               return mine || app.canRecordResult ? (
                 <>

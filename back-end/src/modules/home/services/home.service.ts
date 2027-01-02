@@ -70,13 +70,15 @@ export function createHomeService({ core, att, lvo, rec, notifier }: Deps) {
     const year = Number(today().slice(0, 4));
     const canReview = has(actor, 'att.result') && actor.perms['att.result'].scope !== 'SELF';
     const isHr = hasRole(actor, 'HR');
+    // HR xem mọi vòng; người khác chỉ thấy vòng mình được phân phỏng vấn.
+    const interviews = has(actor, 'rec.interview') ? await rec.listInterviews(actor, today(), addDays(today(), 7)) : [];
     return {
       today: today(),
       me: actor.employeeId ? await att.myToday(actor) : null,
       balance: actor.employeeId ? await lvo.balance(actor, actor.employeeId, year) : null,
       attendance: canReview ? await att.todaySummary(actor) : null,
       inboxCount: (await waitingFor(actor)).length,
-      interviews: has(actor, 'rec.interview') ? (await rec.listInterviews(actor, today(), addDays(today(), 7))).slice(0, 5) : [],
+      interviews: interviews.filter((i) => isHr || (actor.employeeId !== null && i.interviewerIds.includes(actor.employeeId))).slice(0, 5),
       jobs: isHr ? (await rec.listJobs(actor)).filter((j) => j.status === 'OPEN').slice(0, 5) : [],
     };
   }

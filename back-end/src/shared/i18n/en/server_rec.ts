@@ -103,7 +103,7 @@ export default {
   'Yêu cầu tuyển dụng đang ở bước "{step}", chưa tới người duyệt.': 'The hiring request is at the step "{step}" and has not reached the approver.',
   'Yêu cầu tuyển dụng không còn chờ duyệt.': 'The hiring request is no longer pending.',
   'Hủy yêu cầu tuyển dụng đã duyệt bắt buộc nhập lý do.': 'A reason is required to cancel an approved hiring request.',
-  'Người phỏng vấn phải là tài khoản hoạt động có vai trò Interviewer, Manager hoặc HR.': 'An interviewer must have an active account with the Interviewer, Manager or HR role.',
+  'Người phỏng vấn phải là nhân viên đang làm việc và có tài khoản hoạt động.': 'An interviewer must be a current employee with an active account.',
   'Khoảng ngày không hợp lệ.': 'Invalid date range.',
   'Gợi ý trong tối đa {SUGGEST_MAX_DAYS} ngày.': 'Suggestions cover at most {SUGGEST_MAX_DAYS} days.',
   'Phỏng vấn trực tiếp bắt buộc có địa điểm.': 'An in-person interview needs a location.',

@@ -78,7 +78,7 @@ before(async () => {
   setClock('2026-11-02 09:00:00');
   c = await boot();
   f = await orgFixture(c);
-  await f.person('pv@test.vn', 'INTERVIEWER');
+  await f.person('pv@test.vn', 'EMPLOYEE');
   await f.person('admin@test.vn', 'ADMIN');
   await f.person('board@test.vn', 'BOARD');
   fake = await startFakeLlm();
