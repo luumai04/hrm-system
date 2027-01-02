@@ -3,12 +3,12 @@ import type { Actor } from '../../../shared/actor.ts';
 import { dmy, today } from '../../../shared/clock.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
-import { employeeIdOf, actsAsHr, scopeWhere } from './access.ts';
-import { createApprovalFlow, pendingPick as pick } from './approval.ts';
+import { employeeIdOf, actsAsHr } from './access.ts';
+import { createApprovalFlow, pendingPick as pick, requestScopeWhere } from './approval.ts';
 import { startSubmission } from './form-submit.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as repo from '../models/resignation.repo.ts';
-import { employees as employeesTable, type RequestStatus, type ResignationRequest } from '../models/schema.ts';
+import { resignationRequests, type RequestStatus, type ResignationRequest } from '../models/schema.ts';
 
 const FN = 'core.resignation';
 const NOTICE = 'NTF-CORE-09';
@@ -73,7 +73,7 @@ export function createResignationService({ notifier }: { notifier: Notifier }) {
   }
 
   async function list(actor: Actor, filter: { employeeId?: number; status?: RequestStatus }) {
-    return repo.list(await scopeWhere(actor, FN, employeesTable.id), filter);
+    return repo.list(await requestScopeWhere(actor, 'resignation', resignationRequests.employeeId, resignationRequests.id), filter);
   }
 
   return { ...flow, create, list, waitingForHr: async () => (await repo.approvedWaiting()).length };

@@ -106,7 +106,7 @@ const listView = () =>
     .innerJoin(employees, eq(employees.id, onsiteRequests.employeeId));
 
 // Người thấy yêu cầu: trong phạm vi theo người tạo hoặc là người tham gia.
-export const listOnsite = (scopeIds: number[] | null, status?: RequestStatus) =>
+export const listOnsite = (scopeIds: number[] | null, status?: RequestStatus, assignedIds: number[] = []) =>
   listView()
     .where(
       and(
@@ -114,6 +114,7 @@ export const listOnsite = (scopeIds: number[] | null, status?: RequestStatus) =>
         scopeIds
           ? or(
               inArray(onsiteRequests.employeeId, scopeIds),
+              inArray(onsiteRequests.id, assignedIds),
               sql`EXISTS (SELECT 1 FROM ${onsiteMembers} m WHERE m.request_id = ${onsiteRequests.id} AND m.employee_id IN (${sql.join(scopeIds.length ? scopeIds.map((i) => sql`${i}`) : [sql`0`], sql`, `)}))`,
             )
           : undefined,

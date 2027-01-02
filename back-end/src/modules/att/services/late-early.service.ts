@@ -4,7 +4,7 @@ import { diffDays, dm, dmy, today, toMin } from '../../../shared/clock.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { setting } from '../../../shared/settings.ts';
-import { createApprovalFlow, employeeIdOf, pendingPick, scopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { createApprovalFlow, employeeIdOf, pendingPick, requestScopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import * as repo from '../models/late-early.repo.ts';
 import type { LateEarlyKind } from '../models/policy.ts';
 import * as schedule from '../models/schedule.repo.ts';
@@ -109,7 +109,7 @@ export function createLateEarlyService({ core, periods, processing, notifier }: 
     });
   }
 
-  const list = async (actor: Actor, from: string, to?: string, status?: RequestStatus) => repo.list(await scopeWhere(actor, 'att.late_early', attLateEarly.employeeId), from, to, status);
+  const list = async (actor: Actor, from: string, to?: string, status?: RequestStatus) => repo.list(await requestScopeWhere(actor, 'late-early', attLateEarly.employeeId, attLateEarly.id), from, to, status);
 
   async function cancelAfterResignation(employeeId: number, resignDate: string) {
     for (const r of await repo.openOf(employeeId)) if (r.status === 'PENDING' || r.date > resignDate) await flow.cancelForResignation(r);

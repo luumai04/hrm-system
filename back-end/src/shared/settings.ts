@@ -16,6 +16,8 @@ export interface SettingDef {
   step?: number;
   unit?: string;
   help?: string;
+  // Kiểm tra thêm cho ô chữ có định dạng riêng.
+  check?: (value: string) => boolean;
   options?: { value: string | number; label: string }[];
 }
 
@@ -65,8 +67,10 @@ function validate(def: SettingDef, value: unknown) {
       return Array.isArray(value) ? value : bad();
     case 'list':
       return Array.isArray(value) ? value.map(String).filter(Boolean) : bad();
-    default:
-      return String(value ?? '');
+    default: {
+      const text = String(value ?? '').trim();
+      return def.check && !def.check(text) ? bad() : text;
+    }
   }
 }
 

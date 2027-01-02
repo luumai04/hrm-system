@@ -3,12 +3,12 @@ import type { Actor } from '../../../shared/actor.ts';
 import { fail } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { REQUEST_BASES } from '../../../shared/request-bases.ts';
-import { actsAsHr, employeeIdOf, scopeWhere } from './access.ts';
-import { createApprovalFlow, pendingPick } from './approval.ts';
+import { actsAsHr, employeeIdOf } from './access.ts';
+import { createApprovalFlow, pendingPick, requestScopeWhere } from './approval.ts';
 import { startSubmission } from './form-submit.ts';
 import * as hrServiceRepo from '../models/hr-service.repo.ts';
 import * as proposalRepo from '../models/proposal.repo.ts';
-import { employees, type HrServiceRequest, type ProposalRequest, type RequestStatus } from '../models/schema.ts';
+import { hrServiceRequests, proposalRequests, type HrServiceRequest, type ProposalRequest, type RequestStatus } from '../models/schema.ts';
 
 const LINK = '/don-tu?xem=cua-toi';
 
@@ -24,17 +24,18 @@ interface SimpleRequestKind {
   resultLabel: string;
   notice: string;
   prefix: string;
+  table: typeof proposalRequests | typeof hrServiceRequests;
   repo: Pick<typeof proposalRepo | typeof hrServiceRepo, 'find' | 'setStatus' | 'insert' | 'list' | 'pendingFor'>;
 }
 
 // Đơn đề xuất: mua thiết bị, công tác phí, đào tạo...
-const PROPOSAL: SimpleRequestKind = { type: 'proposal', fn: 'core.proposal', title: 'Đơn đề xuất', resultLabel: 'Đề xuất@@đơn', notice: 'NTF-CORE-10', prefix: 'DX', repo: proposalRepo };
+const PROPOSAL: SimpleRequestKind = { type: 'proposal', fn: 'core.proposal', title: 'Đơn đề xuất', resultLabel: 'Đề xuất@@đơn', notice: 'NTF-CORE-10', prefix: 'DX', table: proposalRequests, repo: proposalRepo };
 // Dịch vụ nhân sự (chủ dự án chốt 22/12/2026): giấy xác nhận, thiết bị, tài khoản, bảo hiểm, hành chính; HR xử lý việc thật ngoài hệ thống.
-const HR_SERVICE: SimpleRequestKind = { type: 'hr-service', fn: 'core.hr_service', title: 'Yêu cầu dịch vụ nhân sự', resultLabel: 'Yêu cầu dịch vụ', notice: 'NTF-CORE-11', prefix: 'DV', repo: hrServiceRepo };
+const HR_SERVICE: SimpleRequestKind = { type: 'hr-service', fn: 'core.hr_service', title: 'Yêu cầu dịch vụ nhân sự', resultLabel: 'Yêu cầu dịch vụ', notice: 'NTF-CORE-11', prefix: 'DV', table: hrServiceRequests, repo: hrServiceRepo };
 
 export type SimpleRequestService = ReturnType<typeof createSimpleRequestService>;
 
-function createSimpleRequestService(notifier: Notifier, { type, fn, title, resultLabel, notice, prefix, repo }: SimpleRequestKind) {
+function createSimpleRequestService(notifier: Notifier, { type, fn, title, resultLabel, notice, prefix, table, repo }: SimpleRequestKind) {
   const lower = title.charAt(0).toLowerCase() + title.slice(1);
   const result = (r: SimpleRequest, outcome: string, body?: string) =>
     notifier.toEmployees([r.employeeId], () => ({ code: notice, title: `${t(resultLabel)} ${r.code} ${t(outcome)}`, body, link: LINK, email: true }));
@@ -80,7 +81,7 @@ function createSimpleRequestService(notifier: Notifier, { type, fn, title, resul
     });
   }
 
-  const list = async (actor: Actor, filter: { status?: RequestStatus }) => repo.list(await scopeWhere(actor, fn, employees.id), filter);
+  const list = async (actor: Actor, filter: { status?: RequestStatus }) => repo.list(await requestScopeWhere(actor, type, table.employeeId, table.id), filter);
 
   async function cancelAfterResignation(employeeId: number) {
     for (const { request } of await repo.pendingFor([employeeId])) await flow.cancelForResignation(request);

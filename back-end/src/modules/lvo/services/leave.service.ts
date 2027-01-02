@@ -10,14 +10,13 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { setting } from '../../../shared/settings.ts';
 import { sessionOf, type AttApi, type DayType } from '../../att/index.ts';
-import { answersOf, assertInScope, createApprovalFlow, defaultWorkflowId, submissionOf, pendingPick, employeeIdOf, has, actsAsHr, isApproverOf, scopeIds, scopeWhere, seesEverything, type CoreApi } from '../../core/index.ts';
-import { employees } from '../../core/models/schema.ts';
+import { answersOf, createApprovalFlow, defaultWorkflowId, submissionOf, pendingPick, employeeIdOf, has, actsAsHr, isApproverOf, requestScopeWhere, scopeIds, seesEverything, type CoreApi } from '../../core/index.ts';
 import type { BalanceService } from './balance.service.ts';
 import * as forms from '../models/leave-form.repo.ts';
 import * as repo from '../models/leave.repo.ts';
 import * as onsite from '../models/onsite.repo.ts';
 import { overQuota, periodEnd, periodStart, sessionsClash, usedByPeriod, type DaySession, type QuotaPeriod } from '../models/policy.ts';
-import type { LeaveRequest, LeaveType } from '../models/schema.ts';
+import { leaveRequests, type LeaveRequest, type LeaveType } from '../models/schema.ts';
 
 export interface LeaveInput {
   typeId: number;
@@ -234,12 +233,13 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     setStatus: repo.setRequestStatus,
     assertOpen: async (r) => att.assertOpen(await dates(r)),
     hrCancelsApproved: true,
+    hrCancelsPending: (r) => repo.createdOnBehalf(r.id),
     // BR-LVO-08.
-    canCancel(actor, r) {
+    async canCancel(actor, r) {
       // Đơn của chính mình đã duyệt và đã đến ngày nghỉ thì HR, Admin cũng không tự hủy (chủ dự án chốt 02/01/2027).
       if (actor.employeeId === r.employeeId) return r.status === 'PENDING' || r.fromDate > today();
-      // HR hủy được cả đơn còn chờ duyệt để sửa đơn tạo hộ nhầm.
-      return actsAsHr(actor);
+      // Đơn còn chờ duyệt thì HR chỉ hủy đơn tạo hộ nhầm; đơn nhân viên tự gửi do người duyệt xử lý (chủ dự án chốt 02/01/2027).
+      return actsAsHr(actor) && (r.status !== 'PENDING' || (await repo.createdOnBehalf(r.id)));
     },
     pending: async (ids) =>
       (await repo.pendingFor(ids)).map((r) => ({ ...pendingPick(r.request), employeeName: r.employeeName, title: r.typeName, detail: t('{fromDate} đến {toDate}, {days} ngày', { fromDate: dmy(r.request.fromDate), toDate: dmy(r.request.toDate), days: r.request.days }) })),
@@ -260,8 +260,9 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       const type = (await repo.findType(r.typeId))!;
       if (r.status === 'APPROVED' && type.deductAnnual) await balance.refund(r.employeeId, await repo.requestDays(r.id), r.code);
       await repo.addHistory(r.id, actor.name, 'Hủy', reason);
-      if (r.status !== 'APPROVED') return;
-      await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
+      if (r.status === 'APPROVED') await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
+      // Đơn chờ duyệt chỉ báo khi HR hủy đơn tạo hộ: nhân viên và quản lý đã nhận thông báo lúc tạo.
+      else if (actor.employeeId === r.employeeId || !actsAsHr(actor)) return;
       const notice = () => ({ code: 'NTF-LVO-03', title: t('Đơn nghỉ {code} đã bị hủy', { code: r.code }), body: reason, link: '/don-tu' });
       const employee = await core.employee(r.employeeId);
       await notifier.toEmployees([r.deciderId, actor.employeeId === r.employeeId ? null : r.employeeId, employee?.managerId], notice);
@@ -314,12 +315,18 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
 
   // Lý do chỉ người tạo, người duyệt, HR, Ban giám đốc xem được (LVO mục 2.3, quyết định của chủ dự án).
   async function canSeeReason(actor: Actor, r: LeaveRequest): Promise<boolean> {
-    return seesEverything(actor) || actor.employeeId === r.employeeId || (await isApproverOf(actor, 'lvo.leave', r.employeeId)) || (await flow.isCurrentApprover(actor, r));
+    return seesEverything(actor) || actor.employeeId === r.employeeId || (await isApproverOf(actor, 'lvo.leave', r.employeeId)) || (await flow.isApproverIn(actor, r));
+  }
+
+  // File minh chứng kín như lý do nghỉ.
+  async function canReadFile(actor: Actor, id: number) {
+    const request = await repo.findRequest(id);
+    return Boolean(request) && (await canSeeReason(actor, request!));
   }
 
   async function detail(actor: Actor, id: number) {
     const row = (await repo.findRequestView(id)) ?? notFound('Đơn nghỉ');
-    await assertInScope(actor, 'lvo.leave', row.request.employeeId);
+    if (!(await flow.canView(actor, row.request))) forbidden();
     const showReason = await canSeeReason(actor, row.request);
     return {
       ...row,
@@ -332,7 +339,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
   }
 
   async function list(actor: Actor, filter: repo.RequestFilter) {
-    const rows = await repo.listRequests(await scopeWhere(actor, 'lvo.leave', employees.id), filter);
+    const rows = await repo.listRequests(await requestScopeWhere(actor, 'leave', leaveRequests.employeeId, leaveRequests.id), filter);
     return Promise.all(rows.map(async (r) => ({ ...r, request: { ...r.request, reason: (await canSeeReason(actor, r.request)) ? r.request.reason : null } })));
   }
 
@@ -390,6 +397,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     create,
     createDefault,
     detail,
+    canReadFile,
     list,
     calendar,
     recalcDays,

@@ -5,7 +5,7 @@ import { fail } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { setting } from '../../../shared/settings.ts';
-import { createApprovalFlow, employeeIdOf, pendingPick as pick, scopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { createApprovalFlow, employeeIdOf, pendingPick as pick, requestScopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import type { PeriodService } from './period.service.ts';
 import type { AbsencePort } from '../ports.ts';
 import type { ProcessingService } from './processing.service.ts';
@@ -87,7 +87,7 @@ export function createShiftChangeService({ core, absence, periods, processing, s
     });
   }
 
-  const list = async (actor: Actor, status?: RequestStatus) => repo.listShiftChanges(await scopeWhere(actor, 'att.shift_change', attShiftChanges.employeeId), status);
+  const list = async (actor: Actor, status?: RequestStatus) => repo.listShiftChanges(await requestScopeWhere(actor, 'shift-change', attShiftChanges.employeeId, attShiftChanges.id), status);
 
   // Đơn chờ duyệt hủy hết; đơn đã duyệt chỉ hủy khi mọi ngày đổi đều sau ngày nghỉ.
   async function cancelAfterResignation(employeeId: number, resignDate: string) {

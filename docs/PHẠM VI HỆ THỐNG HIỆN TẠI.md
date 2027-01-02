@@ -139,6 +139,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 
 **Loại đơn và chính sách**
 - **[Thay đổi]** Loại nghỉ gọi chung là **Loại đơn**. **[Bổ sung]** Thêm tùy chọn "Tính là đi làm": luôn có lương, không trừ phép; đơn được duyệt thì ca đó đủ công như ngày đi làm, không cần chấm công, cộng vào công đi làm; ô bảng công hiện mã loại đơn. Có sẵn WFH (Làm việc từ xa), DT (Đào tạo), HN (Hội nghị, hội thảo); HR thêm được loại khác. Công tác giữ cho trường hợp cần xác thực GPS tại địa điểm.
+- **[Bổ sung]** (02/01/2027) Có sẵn loại Nghỉ thai sản (TS): nghỉ dài ngày, không trừ phép năm, không tính công vì bảo hiểm xã hội chi trả, không nghỉ nửa ngày. Nghỉ việc riêng có lương và Nghỉ thai sản gửi lùi được trong 7 ngày, không bắt buộc đính kèm; người duyệt cần giấy tờ thì bấm Yêu cầu bổ sung.
 - **[Bổ sung]** (17/12/2026) Mỗi loại đơn có công tắc "Duyệt xong vẫn phải chấm công": Làm việc từ xa mặc định bật (chấm Online, không chấm thì vắng), Đào tạo và Hội nghị mặc định tắt. Công tắc "Là đơn làm việc từ xa" đánh dấu loại đơn làm từ xa. Đơn tạo trước khi đổi công tắc giữ cách tính cũ.
 - Chính sách phép năm: số ngày cơ bản, cộng theo thâm niên, cách cấp, dùng phép khi thử việc, dùng vượt số dư, chuyển phép sang năm và hạn dùng. Phần lẻ khi cộng dồn vào tháng 12.
 
@@ -148,7 +149,7 @@ Phân quyền gồm quyền chức năng (Xem, Tạo, Sửa, Xóa, Duyệt) và 
 
 **Đơn nghỉ**
 - Tạo đơn (hiển thị Working Calendar, ngày lễ, ca, lịch nghỉ của phòng), tính số ngày và số dư sau nghỉ, đính kèm tối đa 3 file, hủy đơn, duyệt hoặc từ chối, danh sách và lịch nghỉ theo tháng, chi tiết và lịch sử xử lý.
-- **[Bổ sung]** HR tạo hộ nhân viên và có thể duyệt luôn không qua quy trình (quy trình ghi "HR duyệt thay" ở mọi cấp); tạo hộ không xét hạn báo trước nhưng vẫn chặn khi không đủ số dư hoặc kỳ đã chốt; không tự duyệt đơn của mình. HR hủy được cả đơn chờ duyệt.
+- **[Bổ sung]** HR tạo hộ nhân viên và có thể duyệt luôn không qua quy trình (quy trình ghi "HR duyệt thay" ở mọi cấp); tạo hộ không xét hạn báo trước nhưng vẫn chặn khi không đủ số dư hoặc kỳ đã chốt; không tự duyệt đơn của mình. HR hủy được đơn tạo hộ nhầm còn chờ duyệt, bắt buộc lý do.
 - **[Thay đổi]** Nghỉ nửa ngày bị chặn nếu ngày có ca trên 0,5 công hoặc không có ca đúng buổi.
 
 **Hỗ trợ duyệt và lịch team [Bổ sung]**
@@ -292,7 +293,8 @@ Tính chất chung:
 
 - Bảng công và phép: tổng lấy đúng số HR sửa tay; không ai tự sửa công, phép của mình, kể cả Admin; ngày tạm nghỉ không trừ phép.
 - Hạn dùng phép năm trước chuyển sang xét theo ngày nghỉ, không theo ngày duyệt.
-- HR hủy được đơn nghỉ, điều chỉnh công, xin nghỉ việc đã duyệt khi kỳ công chưa chốt, bắt buộc lý do. Đơn đang chờ thì từ chối. Đơn nghỉ của chính mình đã đến ngày nghỉ thì HR và Admin không tự hủy, HR khác hoặc Admin hủy thay.
+- HR hủy được đơn nghỉ, điều chỉnh công, xin nghỉ việc đã duyệt khi kỳ công chưa chốt, bắt buộc lý do. Đơn đang chờ do người duyệt xử lý hoặc người gửi tự hủy; riêng đơn nghỉ HR tạo hộ nhầm thì HR hủy được. Đơn nghỉ của chính mình đã đến ngày nghỉ thì HR và Admin không tự hủy, HR khác hoặc Admin hủy thay.
+- Người có tên trong quy trình duyệt thấy đơn, lý do và tệp đính kèm của đơn giao cho mình dù không quản lý người gửi, và xem lại được đơn mình đã duyệt. Hạn dùng phép năm trước chỉ nhận ngày/tháng có thật (dd/mm).
 - Làm thêm giờ: không đăng ký được vào ngày nghỉ phép cả ngày hoặc đang tạm nghỉ; ngày lễ trừ giờ nghỉ trưa; giới hạn tối thiểu 1 giờ.
 - Nghỉ việc không ghi lùi được vào kỳ công đã chốt.
 - Tuyển dụng: đóng hết vị trí mới hủy được yêu cầu tuyển dụng; sang Đã tuyển cần thư mời ứng viên đã nhận, chưa có thì HR ghi lý do.
@@ -326,6 +328,7 @@ Tính chất chung:
 | --- | --- |
 | Lương, thuế, bảo hiểm, phiếu lương, tiền làm thêm giờ | Đề cương mục 3.3. Hồ sơ nhân viên và hợp đồng đều không có lương |
 | Phần cứng chấm công, nhận diện khuôn mặt, vân tay, tích hợp trực tiếp nhiều dòng máy | Máy chấm công vào hệ thống qua nhập tệp hoặc API thiết bị |
+| Ca qua đêm, tách giờ làm đêm | Giờ ra của ca và giờ kết thúc làm thêm phải sau giờ bắt đầu trong cùng ngày; làm thêm giờ chỉ chia ngày thường, ngày nghỉ, ngày lễ |
 | Theo dõi vị trí liên tục | Chỉ xác thực lúc bấm Check-in hoặc Check-out |
 | Workflow Builder, Rule Engine tổng quát | Mỗi loại đơn có quy trình duyệt nhiều cấp, rẽ nhánh chỉ bằng một ngưỡng số ngày hoặc số tiền; trình dựng form chỉ thêm trường và điều kiện hiện/ẩn, không tự định nghĩa tác động mới khi duyệt |
 | Theo dõi thanh toán, tài sản sau Đơn đề xuất; theo dõi xử lý Dịch vụ nhân sự | Đơn đề xuất và Dịch vụ nhân sự chỉ để duyệt, duyệt xong là xong |
@@ -357,7 +360,7 @@ Tính chất chung:
 
 Monolith TypeScript: một repo, một process, một database PostgreSQL. Back-end Express 5, Drizzle ORM; front-end React 19, Vite, shadcn/ui. Các module `core`, `att`, `lvo`, `rec`, `aie`, `home` phụ thuộc một chiều (`shared ← core ← att ← lvo`, `core ← rec ← aie`, `home` đọc từ tất cả); chiều ngược lại đi qua port và event trong process. AGT là module tầng trên: mỗi module khai báo công cụ của mình, AGT gọi các công cụ đó với quyền của người đang chat.
 
-**Bên trong mỗi module (back-end):** chia theo MVC: `models` (bảng Drizzle và repository), `services` (nghiệp vụ, kiểm tra quyền và phạm vi dữ liệu), `controllers` (kiểm tra dữ liệu vào bằng zod, gọi service). Module khác chỉ dùng phần module đó xuất ra ở `index.ts`. Lược đồ CSDL đổi qua migration của drizzle-kit (hiện tới 0039). Thông báo và email đi qua bộ notifier chung; chưa cấu hình SMTP (nodemailer) thì thư lưu ở `email_outbox`. CV, file scan hợp đồng và ảnh chấm công lưu trên S3 khi cấu hình trong `.env`, file khác lưu ở ổ đĩa. Xuất Excel bằng exceljs.
+**Bên trong mỗi module (back-end):** chia theo MVC: `models` (bảng Drizzle và repository), `services` (nghiệp vụ, kiểm tra quyền và phạm vi dữ liệu), `controllers` (kiểm tra dữ liệu vào bằng zod, gọi service). Module khác chỉ dùng phần module đó xuất ra ở `index.ts`. Lược đồ CSDL đổi qua migration của drizzle-kit (hiện tới 0048). Thông báo và email đi qua bộ notifier chung; chưa cấu hình SMTP (nodemailer) thì thư lưu ở `email_outbox`. CV, file scan hợp đồng và ảnh chấm công lưu trên S3 khi cấu hình trong `.env`, file khác lưu ở ổ đĩa. Xuất Excel bằng exceljs.
 
 **Đơn từ cấu hình được:**
 - Schema form và bộ kiểm tra câu trả lời nằm ở `back-end/src/shared/form/`, front-end dùng lại đúng mã này, nên trình duyệt và máy chủ kiểm tra cùng một luật. Điều kiện hiện/ẩn là một tập con nhỏ của json-logic do dự án tự viết, chỉ cho phép 11 phép so sánh, không chạy mã tùy ý.

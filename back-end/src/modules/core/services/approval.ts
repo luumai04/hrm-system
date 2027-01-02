@@ -1,3 +1,5 @@
+import { inArray, or, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { t } from '../../../shared/i18n/index.ts';
 import { SYSTEM, type Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
@@ -8,7 +10,7 @@ import type { Notice, Notifier } from '../../../shared/notifier.ts';
 import { REQUEST_BASES } from '../../../shared/request-bases.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { createStateMachine } from '../../../shared/state-machine.ts';
-import { actsAsHr, inScope } from './access.ts';
+import { actsAsHr, inScope, scopeIds } from './access.ts';
 import * as repo from '../models/approval.repo.ts';
 import * as employees from '../models/employee.repo.ts';
 import * as org from '../models/org.repo.ts';
@@ -104,6 +106,8 @@ export interface ApprovalSpec<R extends ApprovalRequest> {
   canCancel(actor: Actor, request: R): boolean | Promise<boolean>;
   // HR hủy được đơn đã duyệt của người khác khi thực tế đã đổi, bắt buộc lý do (chủ dự án chốt 02/01/2027).
   hrCancelsApproved?: boolean;
+  // Đơn đang chờ mà HR hủy được, vd. đơn nghỉ HR tạo hộ nhầm; cũng bắt buộc lý do (chủ dự án chốt 02/01/2027).
+  hrCancelsPending?(request: R): Promise<boolean>;
   // Đơn chờ duyệt của các nhân viên, cho hộp duyệt và nhắc đơn quá hạn.
   pending(employeeIds: number[]): Promise<PendingRow[]>;
   // Đơn còn chờ có ngày trong kỳ công: chốt kỳ thì hết hạn. Loại không gắn với kỳ công (xin nghỉ việc) bỏ trống.
@@ -287,11 +291,34 @@ async function notifyLevel(notifier: Notifier, slots: ApproverSlot[], notice: ()
   await notifier.toEmployees([...new Set(slots.flatMap((s) => s.employeeIds))], notice);
 }
 
-// Xem được đơn: trong phạm vi dữ liệu của chức năng, hoặc là một người duyệt trong quy trình của đơn.
+// Là một người duyệt trong quy trình của đơn, hoặc đã từng duyệt đơn này (quy trình có thể đã đổi sang người khác).
+async function isApproverIn<R extends ApprovalRequest>(spec: ApprovalSpec<R>, actor: Actor, request: R) {
+  const me = actor.employeeId;
+  if (me === null || me === request.employeeId) return false;
+  const { levels } = await stateOf(spec, request);
+  if (levels.some((l) => l.slots.some((s) => s.employeeIds.includes(me)))) return true;
+  return (await repo.decidedRequestIds(spec.type, me, request.id)).length > 0;
+}
+
+// Xem được đơn: trong phạm vi dữ liệu của chức năng, hoặc là người duyệt của đơn.
 async function canViewRequest<R extends ApprovalRequest>(spec: ApprovalSpec<R>, actor: Actor, request: R) {
-  if (await inScope(actor, spec.fn, request.employeeId)) return true;
-  const state = await stateOf(spec, request);
-  return state.levels.some((l) => l.slots.some((s) => actor.employeeId !== null && s.employeeIds.includes(actor.employeeId)));
+  return (await inScope(actor, spec.fn, request.employeeId)) || (await isApproverIn(spec, actor, request));
+}
+
+// Đơn giao cho người này duyệt dù người gửi nằm ngoài phạm vi dữ liệu của họ: đang chờ họ duyệt, hoặc họ đã duyệt
+// (chủ dự án chốt 02/01/2027). Thiếu phần này thì hộp duyệt đếm đơn mà danh sách không có.
+export async function assignedRequestIds(actor: Actor, type: ApprovalType): Promise<number[]> {
+  const me = actor.employeeId;
+  if (me === null) return [];
+  const others = (await employees.listActive()).map((e) => e.id).filter((id) => id !== me);
+  const waiting = await withProgress((await specs.get(type)!.pending(others)).map((r) => ({ type, id: r.id, employeeId: r.employeeId })));
+  return [...new Set([...waiting.filter((w) => w.approverIds.includes(me)).map((w) => w.row.id), ...(await repo.decidedRequestIds(type, me))])];
+}
+
+// Điều kiện lọc danh sách đơn: như scopeWhere, cộng thêm đơn giao cho người này duyệt.
+export async function requestScopeWhere(actor: Actor, type: ApprovalType, employeeColumn: AnyPgColumn, idColumn: AnyPgColumn): Promise<SQL | undefined> {
+  const ids = await scopeIds(actor, specs.get(type)!.fn);
+  return ids ? or(inArray(employeeColumn, ids), inArray(idColumn, await assignedRequestIds(actor, type))) : undefined;
 }
 
 const seesFields = async <R extends ApprovalRequest>(spec: ApprovalSpec<R>, actor: Actor, request: R) => !spec.canSeeFields || (await spec.canSeeFields(actor, request));
@@ -424,11 +451,14 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
 
   const isOwner = (actor: Actor, request: R) => actor.employeeId === (request.createdById ?? request.employeeId);
 
-  // Nút Hủy hiện với người tạo đơn theo chính sách hủy của loại gốc, và với HR trên đơn đã duyệt khi kỳ công còn mở.
+  // HR hủy đơn của người khác: đơn đã duyệt, hoặc đơn đang chờ mà loại gốc cho phép.
+  const hrCancels = async (request: R) => (request.status === 'APPROVED' ? Boolean(spec.hrCancelsApproved) : Boolean(await spec.hrCancelsPending?.(request)));
+
+  // Nút Hủy hiện với người tạo đơn theo chính sách hủy của loại gốc, và với HR trên đơn HR hủy được khi kỳ công còn mở.
   async function showsCancel(actor: Actor, request: R) {
     if (!requestMachine.can(request.status, 'CANCEL') || !(await spec.canCancel(actor, request))) return false;
     if (isOwner(actor, request)) return true;
-    if (!spec.hrCancelsApproved || request.status !== 'APPROVED' || !actsAsHr(actor)) return false;
+    if (!actsAsHr(actor) || !(await hrCancels(request))) return false;
     try {
       await spec.assertOpen(request);
       return true;
@@ -528,13 +558,14 @@ export function createApprovalFlow<R extends ApprovalRequest>(spec: ApprovalSpec
     canView,
     notifySubmitted,
     isCurrentApprover: (actor: Actor, request: R) => isCurrentApprover(actor, spec.type, request),
+    isApproverIn: (actor: Actor, request: R) => isApproverIn(spec, actor, request),
     cancel: (actor: Actor, id: number, reason: string | null = null) =>
       tx(async () => {
         const request = await load(id);
         const status = requestMachine.next(request.status, 'CANCEL');
         if (!(await spec.canCancel(actor, request))) forbidden('Yêu cầu không còn hủy được.');
         await spec.assertOpen(request);
-        if (spec.hrCancelsApproved && request.status === 'APPROVED' && !isOwner(actor, request) && !reason?.trim()) fail('VALIDATION', 'Hủy đơn đã duyệt của nhân viên bắt buộc nhập lý do.');
+        if (!isOwner(actor, request) && !reason?.trim() && (await hrCancels(request))) fail('VALIDATION', 'Hủy đơn của nhân viên bắt buộc nhập lý do.');
         await spec.setStatus(id, status, { reason });
         await spec.afterCancel?.(request, actor, reason);
         await log(actor, request, 0, 'CANCEL', reason);

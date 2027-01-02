@@ -8,7 +8,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { requestCode } from '../../../shared/sequence.ts';
 import { setting } from '../../../shared/settings.ts';
-import { actsAsHr, answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, scopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { actsAsHr, answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestScopeWhere, requestTypeFor, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import type { PeriodService } from './period.service.ts';
 import { windowOf, type AdjustmentKind } from '../models/policy.ts';
 import type { ProcessingService } from './processing.service.ts';
@@ -156,7 +156,7 @@ export function createAdjustmentService({ core, periods, processing, notifier }:
   }
 
   const list = async (actor: Actor, from: string, to?: string, status?: RequestStatus) =>
-    repo.listAdjustments(await scopeWhere(actor, 'att.adjustment', attAdjustments.employeeId), from, to, status);
+    repo.listAdjustments(await requestScopeWhere(actor, 'adjustment', attAdjustments.employeeId, attAdjustments.id), from, to, status);
 
   async function history(actor: Actor, employeeId: number, date: string) {
     await assertInScope(actor, 'att.adjustment', employeeId);

@@ -6,7 +6,7 @@ import { fail, forbidden } from '../../../shared/errors.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { setting } from '../../../shared/settings.ts';
-import { answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, scopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestScopeWhere, requestTypeFor, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import type { AbsencePort } from '../ports.ts';
 import type { CalendarService } from './calendar.service.ts';
 import type { PeriodService } from './period.service.ts';
@@ -179,7 +179,7 @@ export function createOtService({ core, absence, calendar, periods, processing, 
   }
 
   const list = async (actor: Actor, from: string, to?: string, status?: RequestStatus) =>
-    repo.listOt(await scopeWhere(actor, 'att.ot', attOtRequests.employeeId), from, to, status);
+    repo.listOt(await requestScopeWhere(actor, 'ot', attOtRequests.employeeId, attOtRequests.id), from, to, status);
 
   async function cancelAfterResignation(employeeId: number, resignDate: string) {
     for (const r of await repo.otToCancel(employeeId, resignDate)) await flow.cancelForResignation(r);

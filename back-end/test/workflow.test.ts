@@ -202,7 +202,7 @@ test('Cập nhật hồ sơ là loại đơn nhóm Đơn nhân sự: mặc đị
 
   await setDefaultLevels('profile', [level('ANY', { kind: 'MANAGER' }), level('ANY', { kind: 'ROLE', roleId: await roleIdOf('HR') })]);
   const second = await profiles.create(await leadActor(), await form({ school: 'ĐH Vinh' }), null, []);
-  assert.equal((await profiles.list(await manager(), {})).length, 0, 'Manager không thấy hồ sơ của nhân viên dưới quyền');
+  assert.deepEqual((await profiles.list(await manager(), {})).map((r) => r.id), [second.id], 'Manager chỉ thấy đề nghị giao cho mình duyệt');
   assert.ok((await c.modules.home.services.home.inbox(await manager())).some((i) => i.type === 'profile' && i.id === second.id && i.link === `/nhan-vien/${lead.id}`));
   await profiles.approve(await manager(), second.id);
   assert.equal((await detail()).school, 'ĐH Huế', 'Chưa duyệt xong cấp HR thì chưa cập nhật');

@@ -116,12 +116,14 @@ export function RequestsCenterPage() {
   const inboxOf = new Map((inbox.data ?? []).map((i) => [`${i.type}-${i.id}`, i]));
   const findInbox = (i: RequestItem) => inboxOf.get(keyOf(i));
   const seesOthers = ['lvo.leave', 'att.adjustment', 'att.ot', 'lvo.onsite', 'core.resignation'].some((fn) => me?.perms[fn]?.scope && me.perms[fn].scope !== 'SELF');
+  // Người được chỉ định trong quy trình xem lại được đơn mình đã duyệt dù không quản lý ai.
+  const hasOthers = seesOthers || Boolean(query.data?.some((i) => i.employeeId !== me?.employeeId));
   const todoCount = inbox.data?.filter(isRequestItem).length ?? 0;
   const tabs = [
     // Nhân viên không duyệt đơn của ai thì không có tab này; người được chỉ định trong quy trình thấy khi có đơn chờ.
     ...(seesOthers || todoCount ? [{ value: 'can-duyet', label: t('Cần duyệt'), count: todoCount }] : []),
     { value: 'cua-toi', label: t('Của tôi@@lọc'), count: 0 },
-    ...(seesOthers ? [{ value: 'tat-ca', label: t('Tất cả'), count: 0 }] : []),
+    ...(hasOthers ? [{ value: 'tat-ca', label: t('Tất cả'), count: 0 }] : []),
   ];
   const tab = tabs.some((item) => item.value === params.get('xem')) ? params.get('xem')! : todoCount ? 'can-duyet' : 'cua-toi';
   const selectedKey = params.get('don');

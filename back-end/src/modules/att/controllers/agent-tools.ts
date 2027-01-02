@@ -5,7 +5,7 @@ import type { Actor } from '../../../shared/actor.ts';
 import { addDays, diffDays, dm, dmy, lastDayOfMonth, toMin, today } from '../../../shared/clock.ts';
 import { fail, forbidden } from '../../../shared/errors.ts';
 import { dateStr, id, parse, reason, timeStr } from '../../../shared/http.ts';
-import { assertInScope, employeeIdOf, has, type CoreApi } from '../../core/index.ts';
+import { assertInScope, employeeIdOf, has, scopeIds, type CoreApi } from '../../core/index.ts';
 import type { AdjustmentService } from '../services/adjustment.service.ts';
 import type { OtService } from '../services/ot.service.ts';
 import type { ShiftChangeService } from '../services/shift-change.service.ts';
@@ -148,7 +148,9 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
       async run(actor, input) {
         const month = input.month ?? today().slice(0, 7);
         const [year, mm] = month.split('-').map(Number);
-        const all = await ot.list(actor, `${year}-01-01`, `${year}-12-31`);
+        // Danh sách đơn có cả đơn ngoài phạm vi được giao duyệt; tổng giờ chỉ tính người trong phạm vi.
+        const scope = await scopeIds(actor, 'att.ot');
+        const all = (await ot.list(actor, `${year}-01-01`, `${year}-12-31`)).filter((r) => !scope || scope.includes(r.request.employeeId));
         type Row = (typeof all)[number];
         const sum = (rows: Row[], status: string) => round1(rows.filter((r) => r.request.status === status).reduce((s, r) => s + hoursOf(r.request.startTime, r.request.endTime), 0));
         const registered = (rows: Row[]) => sum(rows, 'APPROVED') + sum(rows, 'PENDING');
@@ -167,7 +169,7 @@ export function createAttTools({ core, scheduleService, timesheet, periodReport,
           };
         }
         const monthRange = `${month}-01 đến ${month}-${lastDayOfMonth(year, mm)}`;
-        // Báo cáo nhanh cả nhóm (chủ dự án chốt 18/12/2026): danh sách đã cắt theo phạm vi quyền att.ot ở ot.list.
+        // Báo cáo nhanh cả nhóm (chủ dự án chốt 18/12/2026): danh sách đã cắt theo phạm vi quyền att.ot.
         if (input.team) {
           const people = [];
           for (const [employeeId, requests] of Map.groupBy(all, (r) => r.request.employeeId)) {

@@ -6,13 +6,13 @@ import { fail, forbidden, notFound } from '../../../shared/errors.ts';
 import { ATTACHMENT, checkFiles, filesOf, saveFile, type UploadedFile } from '../../../shared/files.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
 import { requestCode } from '../../../shared/sequence.ts';
-import { employeeIdOf, inScope, scopeWhere } from './access.ts';
-import { createApprovalFlow, requestTypeFor } from './approval.ts';
+import { employeeIdOf } from './access.ts';
+import { createApprovalFlow, requestScopeWhere, requestTypeFor } from './approval.ts';
 import * as employees from '../models/employee.repo.ts';
 import { FIELD_LABELS, type EmployeeService } from './employee.service.ts';
 import { profileChanges, type PersonalField } from '../models/policy.ts';
 import * as repo from '../models/profile-request.repo.ts';
-import { employees as employeesTable, type ProfileChange, type ProfileRequest, type ProfileRequestStatus } from '../models/schema.ts';
+import { profileRequests, type ProfileChange, type ProfileRequest, type ProfileRequestStatus } from '../models/schema.ts';
 
 const FN = 'core.profile_request';
 const FILE_OWNER = 'profile-request';
@@ -73,11 +73,7 @@ export function createProfileRequestService({ employeeService, notifier }: { emp
   });
 
   async function list(actor: Actor, filter: { employeeId?: number; status?: ProfileRequestStatus }) {
-    // Ngoài phạm vi dữ liệu thì chỉ thấy đề nghị đang đến lượt mình duyệt, vd. Ban giám đốc duyệt khi không còn HR nào duyệt được.
-    if (filter.employeeId && !(await inScope(actor, FN, filter.employeeId))) {
-      return (await Promise.all((await repo.listRequests(undefined, filter)).map(shape(actor)))).filter((r) => r.canDecide);
-    }
-    const rows = await repo.listRequests(await scopeWhere(actor, FN, employeesTable.id), filter);
+    const rows = await repo.listRequests(await requestScopeWhere(actor, 'profile', profileRequests.employeeId, profileRequests.id), filter);
     return Promise.all(rows.map(shape(actor)));
   }
 

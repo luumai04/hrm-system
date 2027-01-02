@@ -166,7 +166,7 @@ export default {
   'Đặt phòng họp': 'Book a meeting room',
   'Ngày cần': 'Date needed',
   'Tài khoản này không gắn với nhân viên.': 'This account is not linked to an employee.',
-  'Hủy đơn đã duyệt của nhân viên bắt buộc nhập lý do.': 'A reason is required to cancel an employee’s approved request.',
+  'Hủy đơn của nhân viên bắt buộc nhập lý do.': 'A reason is required to cancel an employee’s request.',
   'Không ai được tự duyệt yêu cầu của chính mình.': 'No one can approve their own request.',
   'Hệ thống phải luôn có ít nhất 1 tài khoản System Admin hoạt động.': 'The system must always have at least 1 active System Admin account.',
   'Không tạo tài khoản cho nhân viên đã nghỉ việc.': 'An account cannot be created for an employee who has left.',

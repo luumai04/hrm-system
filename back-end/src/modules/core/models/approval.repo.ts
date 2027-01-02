@@ -82,5 +82,21 @@ export async function actionsOfMany(type: ApprovalType, requestIds: number[]) {
   return Map.groupBy(await db().select().from(approvalActions).where(and(eq(approvalActions.requestType, type), inArray(approvalActions.requestId, requestIds))).orderBy(asc(approvalActions.id)), (a) => a.requestId);
 }
 
+// Đơn mà người này đã duyệt, từ chối hoặc hỏi thêm với tư cách người duyệt.
+export const decidedRequestIds = async (type: ApprovalType, employeeId: number, requestId?: number) =>
+  (
+    await db()
+      .selectDistinct({ id: approvalActions.requestId })
+      .from(approvalActions)
+      .where(
+        and(
+          eq(approvalActions.requestType, type),
+          eq(approvalActions.actorEmployeeId, employeeId),
+          inArray(approvalActions.action, ['APPROVE', 'REJECT', 'REQUEST_INFO']),
+          requestId ? eq(approvalActions.requestId, requestId) : undefined,
+        ),
+      )
+  ).map((r) => r.id);
+
 export const addAction = (values: { requestType: ApprovalType; requestId: number; level: number; action: ApprovalAction; actorEmployeeId: number | null; actorName: string; note: string | null; slots?: string[] | null }) =>
   db().insert(approvalActions).values({ ...values, at: nowStr() });

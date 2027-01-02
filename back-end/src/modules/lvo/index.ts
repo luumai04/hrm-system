@@ -5,7 +5,7 @@ import type { Notifier } from '../../shared/notifier.ts';
 import type { Job } from '../../shared/scheduler.ts';
 import { defineSettings } from '../../shared/settings.ts';
 import type { AbsencePort, AttApi, LocationPort } from '../att/index.ts';
-import { createApprovalController, defaultWorkflowId, inScope, requestTypeWorkflowIds, separateWorkflows, type ApprovalType, type CoreApi, type LeavePort } from '../core/index.ts';
+import { createApprovalController, defaultWorkflowId, requestTypeWorkflowIds, separateWorkflows, type ApprovalType, type CoreApi, type LeavePort } from '../core/index.ts';
 import { lvoEffects } from './effects/index.ts';
 import { createLvoTools } from './controllers/agent-tools.ts';
 import { createBalanceController } from './controllers/balance.controller.ts';
@@ -26,6 +26,7 @@ import { createStaffingController } from './controllers/staffing.controller.ts';
 import { createLvoRoutes } from './routes.ts';
 import { createBalanceService } from './services/balance.service.ts';
 import * as leaveRepo from './models/leave.repo.ts';
+import { isDayMonth } from './models/policy.ts';
 import { createLeaveTypeService } from './services/leave-type.service.ts';
 import { createLeaveService } from './services/leave.service.ts';
 import { createLocationService } from './services/location.service.ts';
@@ -45,7 +46,7 @@ defineSettings('lvo', [
   { key: 'lvo.probation_use', label: 'Được dùng phép năm khi thử việc', type: 'bool', group: LEAVE, default: false },
   { key: 'lvo.allow_overdraw', label: 'Cho phép dùng vượt số dư', type: 'bool', group: LEAVE, default: false },
   { key: 'lvo.carry_max', label: 'Số ngày chuyển phép tối đa', type: 'number', group: LEAVE, min: 0, max: 30, default: 5, unit: 'ngày' },
-  { key: 'lvo.carry_expiry', label: 'Hạn dùng phép năm trước chuyển sang', type: 'text', group: LEAVE, default: '30/06', help: 'Dạng ngày/tháng' },
+  { key: 'lvo.carry_expiry', label: 'Hạn dùng phép năm trước chuyển sang', type: 'text', group: LEAVE, default: '30/06', help: 'Dạng ngày/tháng, ví dụ 30/06', check: isDayMonth },
   { key: 'lvo.default_radius', label: 'Bán kính mặc định của địa điểm', type: 'number', group: ONSITE, min: 50, max: 1000, default: 200, unit: 'm' },
   { key: 'lvo.gps_accuracy', label: 'Độ chính xác GPS tối đa chấp nhận', type: 'number', group: ONSITE, min: 10, max: 500, default: 100, unit: 'm', help: 'Áp dụng cho cả chấm công hằng ngày và công tác' },
   { key: 'lvo.onsite_deadline', label: 'Hạn tạo đơn công tác', type: 'number', group: ONSITE, min: 0, max: 30, default: 1, unit: 'ngày trước' },
@@ -56,8 +57,10 @@ const ANNUAL_CODE = 'P';
 const SYSTEM_TYPES = [
   { code: 'P', name: 'Nghỉ phép năm', paid: true, deductAnnual: true, requireAttachment: false, backdateDays: 0, description: null },
   { code: 'KL', name: 'Nghỉ không lương', paid: false, deductAnnual: false, requireAttachment: false, backdateDays: 0, description: null },
-  { code: 'VR', name: 'Nghỉ việc riêng có lương', paid: true, deductAnnual: false, requireAttachment: true, backdateDays: 0, description: 'Kết hôn 3 ngày, con kết hôn 1 ngày, tang 3 ngày.' },
+  { code: 'VR', name: 'Nghỉ việc riêng có lương', paid: true, deductAnnual: false, requireAttachment: false, backdateDays: 7, description: 'Kết hôn 3 ngày, con kết hôn 1 ngày, tang 3 ngày.' },
   { code: 'OM', name: 'Nghỉ ốm', paid: false, deductAnnual: false, requireAttachment: true, backdateDays: 3, description: 'Đăng ký ngày đã qua tối đa 3 ngày.' },
+  // Ngày sinh không hẹn trước được nên cho gửi lùi; trợ cấp do bảo hiểm xã hội chi trả nên không tính công (chủ dự án chốt 02/01/2027).
+  { code: 'TS', name: 'Nghỉ thai sản', paid: false, deductAnnual: false, allowHalfDay: false, requireAttachment: false, backdateDays: 7, description: 'Bảo hiểm xã hội chi trả, không tính công.' },
   // Tính là đi làm. WFH vẫn phải chấm Online (công ty tắt được); đào tạo, hội nghị không cần chấm. Cần xác thực GPS tại địa điểm thì dùng Onsite.
   { code: 'WFH', name: 'Làm việc từ xa', paid: true, deductAnnual: false, countsAsWork: true, remoteWork: true, requirePunch: true, requireAttachment: false, backdateDays: 0, description: null },
   { code: 'DT', name: 'Đào tạo', paid: true, deductAnnual: false, countsAsWork: true, requireAttachment: false, backdateDays: 0, description: null },
@@ -98,10 +101,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   events.on('employee.anonymized', ({ employeeId }) => leaves.anonymize(employeeId));
   events.on('employee.anonymized', ({ employeeId }) => onsite.purgeLocations(employeeId));
 
-  guardFiles('leave', async (actor, requestId) => {
-    const request = await leaveRepo.findRequest(requestId);
-    return Boolean(request && (await inScope(actor, 'lvo.leave', request.employeeId)));
-  });
+  guardFiles('leave', leaves.canReadFile);
 
   const absence: AbsencePort = {
     absencesOn: leaveRepo.approvedDayOf,
@@ -133,7 +133,7 @@ export function createLvoModule({ core, att, events, notifier, geocoder }: Deps)
   return {
     seed: async () => {
       for (const type of SYSTEM_TYPES) {
-        if (!(await leaveRepo.findTypeByCode(type.code))) await leaveRepo.insertType(type);
+        if (!(await leaveRepo.typeTaken(type.code, type.name))) await leaveRepo.insertType(type);
       }
       await leaveRepo.markSystemType(ANNUAL_CODE);
       // Mỗi loại nghỉ có quy trình riêng (chốt 24/12/2026): quy trình đang dùng chung với loại đơn hay loại nghỉ khác thì chép ra.

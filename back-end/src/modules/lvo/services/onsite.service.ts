@@ -12,7 +12,7 @@ import { firstViolation, type Rule, type Violation } from '../../../shared/rules
 import { claimOnce } from '../../../shared/scheduler.ts';
 import { setting } from '../../../shared/settings.ts';
 import { windowOf, type AttApi } from '../../att/index.ts';
-import { answersFromParams, createApprovalFlow, editForm as editFormOf, prepareEdit, employeeIdOf, actsAsHr, requestTypeFor, scopeIds, scopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import { answersFromParams, assignedRequestIds, createApprovalFlow, editForm as editFormOf, prepareEdit, employeeIdOf, actsAsHr, requestTypeFor, scopeIds, scopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
 import * as leaves from '../models/leave.repo.ts';
 import * as repo from '../models/onsite.repo.ts';
@@ -318,7 +318,8 @@ export function createOnsiteService({ core, att, events, notifier }: Deps) {
   const evidence = async (actor: Actor, onsiteId?: number) => repo.evidenceList(await scopeWhere(actor, 'lvo.gps', employees.id), onsiteId);
 
   async function list(actor: Actor, status?: RequestStatus) {
-    return repo.listOnsite(await scopeIds(actor, 'lvo.onsite'), status);
+    const scope = await scopeIds(actor, 'lvo.onsite');
+    return repo.listOnsite(scope, status, scope ? await assignedRequestIds(actor, 'onsite') : []);
   }
 
   // Người nghỉ việc đi cùng người khác thì chỉ bớt khỏi đợt Onsite; đi một mình thì hủy cả đợt.

@@ -1,5 +1,5 @@
 import { t } from '../../../shared/i18n/index.ts';
-import { addDays, roundHalf, weekday } from '../../../shared/clock.ts';
+import { addDays, lastDayOfMonth, roundHalf, weekday } from '../../../shared/clock.ts';
 
 export type DaySession = 'ALL' | 'AM' | 'PM';
 
@@ -156,4 +156,10 @@ export function shiftWindows(shift: { startTime: string; endTime: string; breakS
     { start: shift.startTime, end: shift.breakStart },
     { start: shift.breakEnd, end: shift.endTime },
   ];
+}
+
+// Hạn dùng phép năm trước, dạng dd/mm và phải có ở mọi năm nên 29/02 không nhận.
+export function isDayMonth(text: string) {
+  const [, day, month] = /^(\d{2})\/(\d{2})$/.exec(text) ?? [];
+  return Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1 && Number(day) <= lastDayOfMonth(2027, Number(month));
 }

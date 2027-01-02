@@ -110,6 +110,10 @@ export const addHistory = (requestId: number, actorName: string, action: string,
   db().insert(leaveHistory).values({ requestId, actorName, action, reason, at: nowStr() });
 export const historyOf = (requestId: number) => db().select().from(leaveHistory).where(eq(leaveHistory.requestId, requestId)).orderBy(asc(leaveHistory.id));
 
+// Đơn HR tạo hộ: dòng đầu của lịch sử ghi "Tạo hộ" thay cho "Gửi đơn".
+export const createdOnBehalf = async (requestId: number) =>
+  Boolean(await first(db().select({ id: leaveHistory.id }).from(leaveHistory).where(and(eq(leaveHistory.requestId, requestId), eq(leaveHistory.action, 'Tạo hộ')))));
+
 // Các ngày đã đăng ký của một nhân viên, phục vụ kiểm tra trùng (BR-LVO-06).
 export const activeDaysInRange = (employeeId: number, from: string, to: string, exceptRequestId?: number) =>
   db()
