@@ -4,7 +4,7 @@ import { audit } from '../../../shared/audit.ts';
 import { addDays, dmy, round2, roundHalf, today } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import type { Notifier } from '../../../shared/notifier.ts';
-import { notFound } from '../../../shared/errors.ts';
+import { forbidden, notFound } from '../../../shared/errors.ts';
 import { setting } from '../../../shared/settings.ts';
 import { assertInScope, scopeWhere, type CoreApi } from '../../core/index.ts';
 import { employees } from '../../core/models/schema.ts';
@@ -198,6 +198,7 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
 
   // F03.3: HR điều chỉnh được làm số dư âm, bắt buộc lý do (BR-LVO-04).
   function adjust(actor: Actor, input: { employeeId: number; year: number; delta: number; reason: string }) {
+    if (actor.employeeId === input.employeeId) forbidden('Không ai được tự điều chỉnh số dư phép của chính mình.');
     return tx(async () => {
       const balance = await ensureBalance(input.employeeId, input.year);
       await repo.updateBalance(balance.id, { adjusted: balance.adjusted + input.delta });

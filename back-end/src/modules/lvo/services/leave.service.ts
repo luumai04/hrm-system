@@ -69,6 +69,7 @@ export type LeaveService = ReturnType<typeof createLeaveService>;
 export function createLeaveService({ core, att, balance, events, notifier }: Deps) {
   // BR-LVO-05: chỉ tính ngày Làm việc, Làm bù có ca theo lịch hiệu lực.
   // Bán thời gian: mỗi ngày nghỉ là một ngày có ca của họ, kể cả ca rơi vào ngày nghỉ hằng tuần (chủ dự án chốt 30/12/2026).
+  // Ngày tạm nghỉ đã là nghỉ không lương nên không tính vào đơn (chủ dự án chốt 02/01/2027).
   async function computeDays(employeeId: number, input: Pick<LeaveInput, 'fromDate' | 'toDate' | 'firstSession' | 'lastSession'>) {
     const typeOf = await att.dayTypeResolver(input.fromDate, input.toDate);
     const days: LeaveContext['days'] = [];
@@ -76,6 +77,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     for (const date of eachDay(input.fromDate, input.toDate)) {
       if (!counted.includes(typeOf(date))) continue;
       if (!(await att.effectiveShifts(employeeId, date)).length) continue;
+      if (await core.isSuspended(employeeId, date)) continue;
       const session: DaySession = date === input.fromDate ? input.firstSession : date === input.toDate ? input.lastSession : 'ALL';
       days.push({ date, session, value: session === 'ALL' ? 1 : 0.5 });
     }
@@ -341,7 +343,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     return repo.calendarRows(from, to, [...new Set([...scope, ...department])]);
   }
 
-  // BR-LVO-09: lịch hoặc ngày lễ đổi, hay lịch sinh thêm (đơn nghỉ dài) thì tính lại số ngày; đơn đã duyệt hoàn, trừ phần chênh lệch
+  // BR-LVO-09: lịch hoặc ngày lễ đổi, hay lịch sinh thêm (đơn nghỉ dài), có hoặc hủy tạm nghỉ thì tính lại số ngày; đơn đã duyệt hoàn, trừ phần chênh lệch
   // và tính lại công. Ngày thuộc kỳ công đã chốt giữ nguyên, ngày sau khi nghỉ việc không tính.
   async function recalcDays(touched: string[], employeeId?: number) {
     if (!touched.length) return;

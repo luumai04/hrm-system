@@ -138,4 +138,5 @@ export default {
   'Phòng ban này đã có ngưỡng cho ca đó, hãy sửa ngưỡng đang có.': 'This department already has a threshold for that shift. Edit the existing one.',
   'Thiếu người: {date} ca {code} còn {remaining}/{min} người': 'Understaffed: {date} shift {code} has {remaining}/{min} people',
   'Xem tối đa {MAX_CALENDAR_DAYS} ngày.': 'View at most {MAX_CALENDAR_DAYS} days.',
+  'Không ai được tự điều chỉnh số dư phép của chính mình.': 'No one can adjust their own leave balance.',
 } satisfies Dictionary;

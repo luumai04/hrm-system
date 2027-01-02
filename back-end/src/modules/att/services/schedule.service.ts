@@ -145,9 +145,9 @@ export function createScheduleService({ core, absence, calendar, periods, proces
     if (employee.resignDate) await repo.deleteAutoFrom([employeeId], addDays(employee.resignDate, 1));
     const { start } = periods.rangeOf(today());
     await generateFixed([employeeId], employee.joinDate > start ? employee.joinDate : start, horizon());
-    // Có hoặc hủy ngày nghỉ việc thì đơn nghỉ kéo dài qua ngày đó cũng bỏ hoặc thêm lại phần sau.
-    await events.emit('schedule.changed', { employeeId, dates: [start, '9999-12-31'] });
     const from = [changedFrom && changedFrom < start ? changedFrom : start, employee.joinDate].toSorted().at(-1)!;
+    // Có hoặc hủy ngày nghỉ việc, đợt tạm nghỉ thì đơn nghỉ trùng thời gian đó cũng bỏ hoặc thêm lại ngày.
+    await events.emit('schedule.changed', { employeeId, dates: [from, '9999-12-31'] });
     await processing.processDays(employeeId, eachDay(from, today()));
   }
 

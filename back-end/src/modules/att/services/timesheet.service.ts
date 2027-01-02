@@ -3,7 +3,7 @@ import type { Actor } from '../../../shared/actor.ts';
 import { buildWorkbook } from '../../../shared/adapters/spreadsheet.ts';
 import { audit } from '../../../shared/audit.ts';
 import { eachDay, round2, today } from '../../../shared/clock.ts';
-import { fail } from '../../../shared/errors.ts';
+import { fail, forbidden } from '../../../shared/errors.ts';
 import { setting } from '../../../shared/settings.ts';
 import { assertInScope, departmentTree, scopeIds, type CoreApi } from '../../core/index.ts';
 import type { CalendarService } from './calendar.service.ts';
@@ -11,7 +11,7 @@ import * as periodRepo from '../models/period.repo.ts';
 import type { OnlineService } from './online.service.ts';
 import type { PeriodService } from './period.service.ts';
 import type { WorkType } from '../../core/models/schema.ts';
-import { dayToneOf, dedupePunches, liveLateMinutes, NEEDS_ATTENTION, PRESENT, requiredPunches, shiftCount, webPunchOn, paidShift, type OtType } from '../models/policy.ts';
+import { dayToneOf, dedupePunches, liveLateMinutes, NEEDS_ATTENTION, otTypeOf, PRESENT, requiredPunches, shiftCount, webPunchOn, paidShift, type OtType } from '../models/policy.ts';
 import type { AbsencePort } from '../ports.ts';
 import * as punches from '../models/punch.repo.ts';
 import * as lateEarly from '../models/late-early.repo.ts';
@@ -95,9 +95,18 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
       row.standardShifts += 1;
     }
 
+    // Số hệ thống hiện tại của từng ngày, để ngày HR đã sửa tay lấy đúng số HR nhập dù số hệ thống đổi sau đó.
+    const system = new Map<string, { work: number; shifts: number; otMinutes: number; otType?: OtType }>();
+    const systemOf = (employeeId: number, date: string) => {
+      const key = `${employeeId}:${date}`;
+      return system.get(key) ?? system.set(key, { work: 0, shifts: 0, otMinutes: 0 }).get(key)!;
+    };
     for (const { result: r } of await punches.resultsInRange(ids, filter.from, filter.to)) {
       const row = rows.get(r.employeeId);
       if (!row) continue;
+      const day = systemOf(r.employeeId, r.date);
+      day.work += r.workValue;
+      if (paidShift(r)) day.shifts += 1;
       if (PRESENT.includes(r.status)) row.worked += r.workValue;
       if (paidShift(r)) row.workedShifts += 1;
       if (r.status === 'HOLIDAY') row.holiday += r.normValue;
@@ -120,15 +129,20 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
     }
     for (const a of await punches.otActualsInRange(ids, filter.from, filter.to)) {
       const row = rows.get(a.employeeId);
-      if (row) row.ot[a.otType] += a.minutes;
+      if (!row) continue;
+      row.ot[a.otType] += a.minutes;
+      const day = systemOf(a.employeeId, a.date);
+      day.otMinutes += a.minutes;
+      day.otType = a.otType;
     }
-    const edits = await periodRepo.editsInRange(ids, filter.from, filter.to);
-    for (const e of edits) {
+    const typeOf = await calendar.resolver(filter.from, filter.to);
+    for (const e of await periodRepo.editsInRange(ids, filter.from, filter.to)) {
       const row = rows.get(e.employeeId);
       if (!row) continue;
-      if (e.field === 'WORK' && row.workType === 'PART_TIME') row.workedShifts += e.value - e.systemValue;
-      else if (e.field === 'WORK') row.worked += e.value - e.systemValue;
-      else row.ot.WORKDAY += (e.value - e.systemValue) * 60;
+      const day = systemOf(e.employeeId, e.date);
+      if (e.field === 'OT') row.ot[day.otType ?? otTypeOf(typeOf(e.date))] += e.value * 60 - day.otMinutes;
+      else if (row.workType === 'PART_TIME') row.workedShifts += e.value - day.shifts;
+      else row.worked += e.value - day.work;
       row.needsReview ||= e.needsReview;
     }
     // Công chỉ tính cho toàn thời gian, ca chỉ tính cho bán thời gian, để dòng tổng cộng riêng hai đơn vị.
@@ -228,6 +242,7 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
 
   // F17.4, BR-ATT-18: không ghi đè kết quả gốc.
   async function editCell(actor: Actor, input: { employeeId: number; date: string; field: 'WORK' | 'OT'; value: number; reason: string }) {
+    if (actor.employeeId === input.employeeId) forbidden('Không ai được tự sửa bảng công của chính mình.');
     await periods.assertOpen(input.date);
     const results = await punches.resultsOfDay(input.employeeId, input.date);
     const ot = await punches.otActualsInRange([input.employeeId], input.date, input.date);

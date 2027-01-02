@@ -20,7 +20,7 @@ interface BalanceRow {
 }
 
 function Balances() {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const year = Number(todayText().slice(0, 4));
   const [adjusting, setAdjusting] = useState<BalanceRow | null>(null);
   const [history, setHistory] = useState<BalanceRow | null>(null);
@@ -71,7 +71,7 @@ function Balances() {
                 label={r.fullName}
                 items={[
                   { label: t('Lịch sử'), onSelect: () => setHistory(r) },
-                  can('lvo.balance', 'update') && { label: t('Điều chỉnh'), onSelect: () => setAdjusting(r) },
+                  can('lvo.balance', 'update') && r.balance.employeeId !== me?.employeeId && { label: t('Điều chỉnh'), onSelect: () => setAdjusting(r) },
                 ]}
               />
             )}

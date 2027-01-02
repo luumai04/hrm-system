@@ -45,7 +45,7 @@ if (oldBase !== ANNUAL_DAYS) {
     if (employee.workType === 'PART_TIME') continue;
     const first = firstGrantMonth(employee.joinDate, year);
     const delta = proratedTotal(fullYearGrant(employee.joinDate, year, ANNUAL_DAYS, ...seniority), first) - proratedTotal(fullYearGrant(employee.joinDate, year, oldBase, ...seniority), first);
-    if (delta > 0) await lvo.services.balance.adjust(hr, { employeeId: employee.id, year, delta, reason: REASON });
+    if (delta > 0) await lvo.services.balance.adjust(employee.id === hr.employeeId ? admin : hr, { employeeId: employee.id, year, delta, reason: REASON });
     console.log(`  ${employee.fullName}: +${delta} ngày`);
   }
 }

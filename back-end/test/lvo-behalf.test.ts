@@ -17,6 +17,7 @@ const MONDAY = '2026-11-02';
 const staff = () => actorOf('staff@test.vn');
 const hr = () => actorOf('hr@test.vn');
 const manager = () => actorOf('manager@test.vn');
+const admin = () => actorOf('admin2@test.vn');
 
 const input = async (date: string, code = 'P') => ({
   typeId: (await lvo().leaves.types()).find((t) => t.code === code)!.id,
@@ -38,6 +39,7 @@ before(async () => {
   setClock('2026-10-05 09:00:00');
   c = await boot();
   f = await orgFixture(c);
+  await f.person('admin2@test.vn', 'ADMIN');
   setClock(`${MONDAY} 09:00:00`);
   await lvo().balance.runDailyJobs();
   await lvo().balance.adjust(await hr(), { employeeId: f.staff.id, year: 2026, delta: 3, reason: 'Số dư đầu kỳ' });
@@ -110,7 +112,7 @@ test('HR hủy được đơn chờ duyệt đã tạo nhầm, hoàn chờ duy�
 });
 
 test('Không ai tự duyệt đơn của mình: HR đánh dấu duyệt luôn cho chính mình thì đơn vẫn chờ duyệt', async () => {
-  await lvo().balance.adjust(await hr(), { employeeId: f.hr.id, year: 2026, delta: 2, reason: 'Số dư đầu kỳ' });
+  await lvo().balance.adjust(await admin(), { employeeId: f.hr.id, year: 2026, delta: 2, reason: 'Số dư đầu kỳ' });
   const own = await lvo().leaves.createDefault(await hr(), await input('2026-11-18'), { employeeId: f.hr.id, autoApprove: true });
   assert.deepEqual([own.employeeId, own.status], [f.hr.id, 'PENDING']);
 });

@@ -240,4 +240,5 @@ export default {
   'tháng@@giới hạn': 'per month',
   'năm@@giới hạn': 'per year',
   'Mỗi lần gửi tối đa 1000 lượt chấm.': 'Each call can send at most 1000 punches.',
+  'Không ai được tự sửa bảng công của chính mình.': 'No one can edit their own timesheet.',
 } satisfies Dictionary;

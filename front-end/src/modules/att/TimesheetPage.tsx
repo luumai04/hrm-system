@@ -63,7 +63,7 @@ const VIEWS = [
 
 // F17.3, F17.4: chi tiết một ngày kèm thao tác sửa của HR, mở từ bảng chấm công hoặc lịch của nhân viên.
 function TimesheetDay({ employeeId, date, onClose }: { employeeId: number; date: string | null; onClose: () => void }) {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const [editing, setEditing] = useState(false);
   const [adjusting, setAdjusting] = useState<DayDetail | null>(null);
   const edit = useAction((values: FormValues) => api.put('/att/timesheet/cell', { ...values, employeeId, date }), {
@@ -83,7 +83,7 @@ function TimesheetDay({ employeeId, date, onClose }: { employeeId: number; date:
         date={date}
         onClose={onClose}
         actions={(detail) =>
-          can('att.timesheet', 'update') ? (
+          can('att.timesheet', 'update') && employeeId !== me?.employeeId ? (
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" onClick={() => setEditing(true)}>{t('Sửa ô bảng công')}</Button>
               {can('att.adjustment', 'update') && detail.shifts.length ? <Button variant="outline" onClick={() => setAdjusting(detail)}>{t('Điều chỉnh trực tiếp')}</Button> : null}
