@@ -18,7 +18,7 @@ const container = createContainer();
 await container.seed();
 
 const { org, employees } = container.modules.core.services;
-const { calendar, processing, ot, adjustments } = container.modules.att.services;
+const { calendar, scheduleService, processing, ot, adjustments } = container.modules.att.services;
 const { balance, leaves, locations, onsite } = container.modules.lvo.services;
 const { hiring, candidates, interviews, pipeline } = container.modules.rec.services;
 
@@ -122,9 +122,11 @@ await balance.runDailyJobs();
 
 const headOffice = await locations.create(actor, { name: 'Văn phòng Future', address: '12 Duy Tân, Cầu Giấy, Hà Nội', lat: 21.0306, lng: 105.7839, radius: 150, forAttendance: true });
 
-// Lượt chấm giả lập từ đầu tháng đến hôm qua, có vài ngày đi muộn và quên chấm cho giống thực tế.
-const monthStart = `${today().slice(0, 7)}-01`;
-for (const date of eachDay(monthStart, addDays(today(), -1))) {
+// Lượt chấm giả lập từ đầu tháng (ít nhất 14 ngày, để biểu đồ 14 ngày luôn có số liệu) đến hôm qua, có vài ngày đi muộn và quên chấm cho giống thực tế.
+const [punchStart] = [`${today().slice(0, 7)}-01`, addDays(today(), -14)].sort();
+// Lịch tự sinh từ đầu kỳ công hiện tại; phần trước đó sinh thêm ở đây.
+await scheduleService.generateFixed(null, punchStart, addDays(today(), -1));
+for (const date of eachDay(punchStart, addDays(today(), -1))) {
   if (weekday(date) > 5) continue;
   for (const [index, employee] of staff.entries()) {
     const seed = (index * 7 + Number(date.slice(8))) % 11;
@@ -152,6 +154,8 @@ const long = await actorOf('long.pham@future.vn');
 const yen = await actorOf('yen.vu@future.vn');
 const bao = await actorOf('bao.tran@future.vn');
 const ha = await actorOf('ha.le@future.vn');
+// Phép cộng dồn theo tháng nên đầu năm gần như chưa có; cộng số dư đầu kỳ để nạp dữ liệu vào tháng nào cũng gửi được đơn phép năm.
+for (const employee of staff) await balance.adjust(actor, { employeeId: employee.id, year: Number(today().slice(0, 4)), delta: 5, reason: 'Số dư đầu kỳ' });
 // Ngày làm việc thứ n tính từ hôm nay.
 const nextWorkday = (count: number) => {
   let date = today();

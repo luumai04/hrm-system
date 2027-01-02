@@ -4,7 +4,7 @@ import { ACCOUNTS, login, workday } from './helpers';
 // Người duyệt không quản lý người gửi (chốt 02/01/2027): thấy đơn để duyệt và xem lại được sau khi duyệt.
 test('người được chỉ định trong quy trình duyệt đơn nghỉ của người ngoài phạm vi, duyệt xong vẫn xem lại được', async ({ browser }) => {
   test.setTimeout(90_000);
-  const day = workday(20);
+  const day = workday(25);
 
   const approver = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await login(approver, ACCOUNTS.employee2);

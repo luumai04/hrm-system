@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ACCOUNTS, login } from './helpers';
+import { ACCOUNTS, login, todayIsWorkday } from './helpers';
 
 test.describe('Tổng quan theo vai trò', () => {
   test('HR: số Đi muộn trên biểu đồ khớp danh sách ai vắng; lối tắt Thêm nhân viên mở thẳng biểu mẫu', async ({ page }) => {
@@ -7,8 +7,11 @@ test.describe('Tổng quan theo vai trò', () => {
     await expect(page.getByRole('region', { name: 'Số liệu nhân sự' }).getByRole('link')).toHaveCount(4);
     const panel = page.locator('section', { has: page.getByRole('heading', { name: 'Tình hình chấm công' }) });
     const late = Number(await panel.locator('dl > div').filter({ hasText: 'Đi muộn' }).locator('dd').innerText());
-    expect(late).toBeGreaterThan(0);
-    await expect(page.getByText(`Đi muộn · ${late}`)).toBeVisible();
+    // Cuối tuần và ngày lễ không ai có ca nên không có người đi muộn.
+    if (todayIsWorkday()) {
+      expect(late).toBeGreaterThan(0);
+      await expect(page.getByText(`Đi muộn · ${late}`)).toBeVisible();
+    } else expect(late).toBe(0);
     await expect(page.getByRole('heading', { name: /^Bảng tin/ })).toBeVisible();
     await page.getByRole('link', { name: 'Thêm nhân viên' }).click();
     await expect(page.getByRole('dialog', { name: 'Thêm nhân viên' })).toBeVisible();

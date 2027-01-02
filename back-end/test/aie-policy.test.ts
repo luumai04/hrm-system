@@ -172,6 +172,14 @@ test('Che trước khi gửi ra ngoài: tìm họ tên bằng code, che CCCD, kh
   assert.ok(masked.includes('Backend developer, Node.js 5 năm'));
 });
 
+test('BR-AIE-05: che ngày sinh và nơi ở không có nhãn ở phần đầu CV, giữ mốc thời gian làm việc', () => {
+  const text = ['HOÀNG THỊ MAI', 'Senior Manual Tester', 'mai@ungvien.vn 0900000107 Hoàn Kiếm, Hà Nội 09/01/1996', 'Kinh nghiệm', '01/03/2010 - 15/06/2015: Công ty ABC, Hà Nội', 'Chứng chỉ ISTQB cấp 20/08/2019'].join('\n');
+  const masked = maskPersonal(text, []);
+  for (const secret of ['09/01/1996', 'Hoàn Kiếm', 'mai@']) assert.ok(!masked.includes(secret), secret);
+  for (const kept of ['Senior Manual Tester', '01/03/2010 - 15/06/2015: Công ty ABC, Hà Nội', 'cấp 20/08/2019']) assert.ok(masked.includes(kept), kept);
+  assert.ok(maskPersonal('LÊ AN\nBackend Developer | an@x.vn | 02-09-1998', []).includes('Backend Developer'));
+});
+
 test('BR-AIE-02: email, SĐT sai định dạng để trống; SĐT đưa về đúng dạng REC yêu cầu', () => {
   assert.equal(validEmail(' an@x.vn '), 'an@x.vn');
   assert.equal(validEmail('an@x'), null);

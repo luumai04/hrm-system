@@ -204,9 +204,25 @@ export function normalizeLanguage({ language, level }: { language: string; level
   return { language: LANGUAGE_NAMES.find(([pattern]) => pattern.test(name))?.[1] ?? name, level };
 }
 
+// Nhiều CV ghi ngày sinh và nơi ở không nhãn, chung dòng với email, SĐT ở đầu trang.
+const HEADER_LINES = 10;
+const BIRTH_DATE = /(?<![\d/.-]|[-–]\s*)\d{1,2}[/.-]\d{1,2}[/.-](?:19[5-9]\d|200\d|201[01])(?![\d/.-]|\s*[-–])/g;
+const PLACE = /^(?:[\p{Lu}\d][\p{L}\d./-]*\s*)+(?:,\s*(?:[\p{Lu}\d][\p{L}\d./-]*\s*)+)+$/u;
+function maskHeader(text: string) {
+  return text
+    .split('\n')
+    .map((line, i) => {
+      if (i >= HEADER_LINES) return line;
+      const masked = line.replace(BIRTH_DATE, HIDDEN);
+      const rest = masked.replaceAll(HIDDEN, '').replace(/[|•·]/g, ' ').trim();
+      return masked.includes(HIDDEN) && PLACE.test(rest) && !NOT_NAME.test(rest.replace(/\d/g, '')) ? HIDDEN : masked;
+    })
+    .join('\n');
+}
+
 // BR-AIE-05. Ảnh không có trong văn bản nên không cần xử lý ở đây. names: họ tên đã biết (HR nhập, AI trích); thêm tên code tự tìm.
 export function maskPersonal(text: string, names: (string | null | undefined)[]) {
-  const masked = maskContacts(text.replace(ID_NUMBER, HIDDEN)).replace(SOCIAL, HIDDEN).replace(PERSONAL_LINE, `$1$2${HIDDEN}`).replace(AGE, HIDDEN);
+  const masked = maskHeader(maskContacts(text.replace(ID_NUMBER, HIDDEN)).replace(SOCIAL, HIDDEN).replace(PERSONAL_LINE, `$1$2${HIDDEN}`).replace(AGE, HIDDEN));
   const known = [...new Set([...names, findName(text)].map((n) => n?.trim()).filter((n): n is string => Boolean(n) && n !== HIDDEN))];
   return known.reduce((out, name) => out.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu'), HIDDEN), masked);
 }

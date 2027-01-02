@@ -130,7 +130,7 @@ Một ứng dụng TypeScript, một cơ sở dữ liệu PostgreSQL. Back-end E
 
 Trạng thái và quyền duyệt đi qua một bộ duyệt chung. Phép, công và làm thêm giờ cùng đọc một lịch, một kỳ công. Điều chuyển, tạm nghỉ, nghỉ việc đều kéo theo đơn, lịch và hợp đồng. Các quyết định nghiệp vụ gần nhất (HR duyệt thay, hạn phép theo ngày nghỉ, điều kiện Đã tuyển) khớp với mã nguồn.
 
-Kiểm tra tự động: back-end 597/597, front-end 89/89 đều đạt. Kiểm thử giao diện phần Đơn từ đạt, trừ một ca thử gửi đơn phép năm: dữ liệu mẫu đầu tháng 1 chưa đủ số dư phép. Chưa chạy lại các phần khác.
+Kiểm tra tự động: back-end 598/598, front-end 89/89, kiểm thử giao diện 59/59 đều đạt. Đã đi thử kịch bản demo trên bản sao dữ liệu thật với Gemini: hỏi trợ lý AI, tạo đơn nghỉ qua trợ lý, duyệt đơn, chấm lại một CV.
 
 ### Đã sửa trong đợt này
 
@@ -138,6 +138,7 @@ Kiểm tra tự động: back-end 597/597, front-end 89/89 đều đạt. Kiểm
 - Hạn dùng phép năm trước chỉ nhận ngày/tháng có thật. Trước đó gõ sai dạng làm dừng việc tính phép đầu năm.
 - HR hủy được đơn nghỉ tạo hộ nhầm khi còn chờ duyệt, bắt buộc lý do.
 - Nghỉ việc riêng có lương gửi lùi được trong 7 ngày, không bắt buộc đính kèm.
+- Ngày sinh và nơi ở không có nhãn ở đầu CV, chung dòng với email hoặc số điện thoại, được che trước khi gửi ra dịch vụ AI. Tên quận, thành phố đứng riêng một dòng vẫn được giữ.
 - Có sẵn loại Nghỉ thai sản.
 - README và tài liệu phạm vi khớp lại với hệ thống.
 
