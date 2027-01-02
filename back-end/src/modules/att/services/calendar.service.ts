@@ -1,7 +1,7 @@
 import { t } from '../../../shared/i18n/index.ts';
 import type { Actor } from '../../../shared/actor.ts';
 import { audit } from '../../../shared/audit.ts';
-import { dm, eachDay, weekday } from '../../../shared/clock.ts';
+import { addDays, dm, eachDay, today, weekday } from '../../../shared/clock.ts';
 import { tx } from '../../../shared/db.ts';
 import { fail, notFound } from '../../../shared/errors.ts';
 import type { EventBus } from '../../../shared/events.ts';
@@ -86,14 +86,51 @@ export function createCalendarService({ events }: { events: EventBus }) {
     });
   }
 
+  // Ngày lễ trùng ngày nghỉ hằng tuần được nghỉ bù vào ngày làm việc kế tiếp. Ngày Nghỉ đặc biệt HR đã đặt ngay sau lễ được coi là nghỉ bù.
+  async function missingCompensations(year: number) {
+    const all = await repo.periodsOverlapping(`${year}-01-01`, `${year + 1}-01-31`);
+    const off = weeklyOff();
+    if (off.length === 7) return [];
+    const claimed = new Set<string>();
+    const missing: { holiday: string; fromDate: string; toDate: string }[] = [];
+    for (const holiday of all.filter((p) => p.type === 'HOLIDAY').sort((a, b) => a.fromDate.localeCompare(b.fromDate))) {
+      const dates = [];
+      for (const lost of eachDay(holiday.fromDate, holiday.toDate).filter((d) => d.startsWith(String(year)) && off.includes(weekday(d)))) {
+        let date = lost;
+        let type: DayType;
+        do {
+          date = addDays(date, 1);
+          type = all.find((p) => p.fromDate <= date && p.toDate >= date)?.type ?? (off.includes(weekday(date)) ? 'WEEKLY_OFF' : 'WORK');
+        } while (claimed.has(date) || (type !== 'WORK' && type !== 'SPECIAL_OFF'));
+        claimed.add(date);
+        if (type === 'WORK' && date > today()) dates.push(date);
+      }
+      for (const date of dates) {
+        const last = missing.at(-1);
+        if (last?.holiday === holiday.name && addDays(last.toDate, 1) === date) last.toDate = date;
+        else missing.push({ holiday: holiday.name, fromDate: date, toDate: date });
+      }
+    }
+    return missing;
+  }
+
+  function addCompensations(actor: Actor, year: number) {
+    return tx(async () => {
+      const missing = await missingCompensations(year);
+      if (!missing.length) fail('VALIDATION', t('Năm {year} không còn ngày nghỉ bù nào cần thêm.', { year }));
+      for (const { holiday, fromDate, toDate } of missing) await createPeriod(actor, { name: `Nghỉ bù ${holiday}`.slice(0, 100), type: 'SPECIAL_OFF', fromDate, toDate, note: null });
+    });
+  }
+
   async function view(year: number) {
     return {
       weeklyOff: weeklyOff(),
       initialized: (setting<number[]>('att.holiday_years') ?? []).includes(year),
       periods: await repo.periodsOverlapping(`${year}-01-01`, `${year}-12-31`),
       missing: (await missingHolidays(year)).map((h) => h.name),
+      compensations: await missingCompensations(year),
     };
   }
 
-  return { resolver, dayType, view, createPeriod, updatePeriod, deletePeriod, initYear };
+  return { resolver, dayType, view, createPeriod, updatePeriod, deletePeriod, initYear, addCompensations };
 }

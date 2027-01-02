@@ -28,8 +28,9 @@ const carryExpiryOf = (year: number) => {
 export function createBalanceService({ core, notifier }: { core: CoreApi; notifier: Notifier }) {
   const yearOf = (date: string) => Number(date.slice(0, 4));
   const thisYear = () => yearOf(today());
+  const sumOf = (days: LeaveDay[]) => days.reduce((sum, d) => sum + d.value, 0);
   const splitByYear = (days: LeaveDay[]) =>
-    [...Map.groupBy(days, (d) => yearOf(d.date))].map(([year, list]) => ({ year, days: list.reduce((sum, d) => sum + d.value, 0) })).sort((a, b) => a.year - b.year);
+    [...Map.groupBy(days, (d) => yearOf(d.date))].map(([year, list]) => ({ year, list, days: sumOf(list) })).sort((a, b) => a.year - b.year);
 
   // Phép còn lại cuối năm trước được chuyển sang (BR-LVO-03); vào làm trong năm (kể cả tuyển lại) thì không có gì để chuyển.
   async function carryInto(employeeId: number, year: number, held: number): Promise<number> {
@@ -46,6 +47,22 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     return { ...balance, carry, carryExpiry: carryExpiryOf(balance.year) };
   }
 
+  // BR-LVO-03: phép chuyển năm trừ trước, nhưng chỉ cho ngày nghỉ đến hết hạn dùng, không kể đơn duyệt lúc nào (chủ dự án chốt 02/01/2027).
+  // Phần đã ghi hết hạn mà ngày nghỉ trước hạn cần đến thì được tính lại.
+  async function allocate(balance: LeaveBalance, total: number) {
+    const { joinDate } = (await core.employee(balance.employeeId)) ?? notFound('Nhân viên');
+    const from = joinDate > `${balance.year}-01-01` ? joinDate : `${balance.year}-01-01`;
+    const covered = balance.carry && balance.carryExpiry ? await repo.annualDaysBetween(balance.employeeId, 'APPROVED', from, balance.carryExpiry) : 0;
+    const carryUsed = Math.max(0, Math.min(balance.carry, total, covered));
+    return { carryUsed, used: total - carryUsed, carryExpired: Math.min(balance.carryExpired, balance.carry - carryUsed) };
+  }
+
+  // Năm chưa tới chưa chốt phép chuyển, nên số đã dùng cũng phải chia tạm.
+  async function allocated(balance: LeaveBalance, taken = 0): Promise<LeaveBalance> {
+    const shown = await figures(balance, taken);
+    return balance.year <= thisYear() ? shown : { ...shown, ...(await allocate(shown, shown.used + shown.carryUsed)) };
+  }
+
   // Ngày nghỉ năm sau đã đăng ký bằng phép sắp chuyển sang: giữ lại ở năm nay để không dùng hai lần.
   async function heldOf(balance: LeaveBalance) {
     const held = await repo.heldDays(balance.employeeId, balance.year);
@@ -58,9 +75,9 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     return availableBalance(await figures(balance, taken), await heldOf(balance), today());
   }
 
-  async function record(balance: LeaveBalance, kind: LedgerKind, delta: number, reference?: string | null, note?: string | null) {
+  async function record(balance: LeaveBalance, kind: LedgerKind, delta: number, reference?: string | null, note?: string | null, offset = 0) {
     const fresh = (await repo.findBalance(balance.employeeId, balance.year))!;
-    await repo.insertLedger({ employeeId: balance.employeeId, year: balance.year, kind, delta, balanceAfter: await available(fresh), reference, note });
+    await repo.insertLedger({ employeeId: balance.employeeId, year: balance.year, kind, delta, balanceAfter: (await available(fresh)) + offset, reference, note });
   }
 
   // Tổng phép cả năm theo ngày vào làm; bán thời gian như toàn thời gian (chủ dự án chốt 30/12/2026).
@@ -73,9 +90,10 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     if (!balance || year > thisYear()) return;
     const carry = Math.max(await carryInto(employeeId, year, 0), balance.carryUsed + balance.carryExpired);
     // Đơn của năm nay duyệt từ năm trước đã ghi vào phép năm: chuyển sang trừ phép năm trước còn hạn trước.
-    const moved = balance.accruedMonth ? 0 : Math.max(0, Math.min(balance.used, carry - balance.carryUsed));
-    if (carry === balance.carry && !moved) return;
-    await repo.updateBalance(balance.id, { carry, carryExpiry: carry ? carryExpiryOf(year) : null, carryUsed: balance.carryUsed + moved, used: balance.used - moved });
+    const settled = { ...balance, carry, carryExpiry: carry === balance.carry ? balance.carryExpiry : carry ? carryExpiryOf(year) : null };
+    const split = await allocate(settled, balance.used + balance.carryUsed);
+    if (carry === balance.carry && split.carryUsed === balance.carryUsed) return;
+    await repo.updateBalance(balance.id, { carry, carryExpiry: settled.carryExpiry, ...split });
     if (carry !== balance.carry) await record(balance, 'CARRY', carry - balance.carry, null, `Chuyển từ năm ${year - 1}`);
   }
 
@@ -136,40 +154,46 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
     }
   }
 
-  // BR-LVO-03: duyệt đơn trừ phép chuyển năm còn hạn trước. Ngày thuộc năm nào trừ phép năm đó (chủ dự án chốt 30/12/2026).
+  // Ngày thuộc năm nào trừ phép năm đó (chủ dự án chốt 30/12/2026).
   async function consume(employeeId: number, days: LeaveDay[], reference: string) {
-    let carryDays = 0;
     for (const part of splitByYear(days)) {
       const balance = await ensureBalance(employeeId, part.year);
-      const fromCarry = Math.min(part.days, Math.max(0, validCarry(balance, today())));
-      await repo.updateBalance(balance.id, { carryUsed: balance.carryUsed + fromCarry, used: balance.used + part.days - fromCarry });
+      const split = await allocate(balance, balance.used + balance.carryUsed + part.days);
+      await repo.updateBalance(balance.id, split);
+      const restored = balance.carryExpired - split.carryExpired;
+      if (restored) await record(balance, 'CARRY', restored, reference, 'Ngày nghỉ trước hạn, được dùng lại phép năm trước', part.days);
       await record(balance, 'APPROVE', -part.days, reference);
       await settleCarry(employeeId, part.year + 1);
-      carryDays += fromCarry;
     }
-    return carryDays;
   }
 
-  // carry: số ngày đã lấy từ phép năm trước lúc duyệt, thuộc năm duyệt đơn.
-  async function refund(employeeId: number, days: LeaveDay[], carry: { year: number; days: number } | null, reference: string) {
+  async function refund(employeeId: number, days: LeaveDay[], reference: string) {
     for (const part of splitByYear(days)) {
       const balance = await ensureBalance(employeeId, part.year);
-      const toCarry = carry?.year === part.year ? Math.min(carry.days, part.days) : 0;
-      const used = balance.used - (part.days - toCarry);
-      // Phần đã chuyển sang trừ phép năm trước lúc chốt năm thì trả lại đúng chỗ đó.
-      const back = Math.min(Math.max(0, -used), balance.carryUsed - toCarry);
-      await repo.updateBalance(balance.id, { carryUsed: balance.carryUsed - toCarry - back, used: used + back });
+      await repo.updateBalance(balance.id, await allocate(balance, balance.used + balance.carryUsed - part.days));
       await record(balance, 'CANCEL', part.days, reference);
       await settleCarry(employeeId, part.year + 1);
     }
   }
 
-  // Số ngày một đơn cần và số còn dùng được của từng năm.
+  // Số ngày một đơn cần và số còn dùng được của từng năm. Ngày nghỉ sau hạn không dùng được phép năm trước.
+  async function freeFor(employeeId: number, year: number, days: LeaveDay[], taken: number) {
+    const balance = await ensureBalance(employeeId, year);
+    const b = await allocated(balance, taken);
+    const early = b.carryExpiry ? sumOf(days.filter((d) => d.date <= b.carryExpiry!)) : 0;
+    const heldEarly = b.carryExpiry ? await repo.annualDaysBetween(employeeId, 'PENDING', `${year}-01-01`, b.carryExpiry) : 0;
+    const carry = b.carry - b.carryUsed;
+    const annual = b.granted + b.adjusted - b.used - (await heldOf(balance)) + Math.min(heldEarly, carry);
+    const left = Math.max(0, carry - heldEarly);
+    const allEarly = early === sumOf(days) && b.carryExpiry && today() <= b.carryExpiry;
+    return annual + (allEarly ? left : Math.min(left, early));
+  }
+
   async function quote(employeeId: number, days: LeaveDay[]) {
     const parts = [];
     let taken = 0;
     for (const part of splitByYear(days)) {
-      const free = await available(await ensureBalance(employeeId, part.year), taken);
+      const free = await freeFor(employeeId, part.year, part.list, taken);
       parts.push({ year: part.year, days: part.days, available: free, afterLeave: free - part.days });
       taken = part.days;
     }
@@ -178,11 +202,11 @@ export function createBalanceService({ core, notifier }: { core: CoreApi; notifi
 
   // Số ngày phép chưa nghỉ tính đến ngày nghỉ việc, để HR thanh toán: phép theo số tháng đã làm (làm đến ngày 15 trở đi tính đủ tháng).
   async function leftOnResign(employeeId: number, date: string) {
-    const balance = await figures(await ensureBalance(employeeId, yearOf(date)));
+    const balance = await allocated(await ensureBalance(employeeId, yearOf(date)));
     const employee = (await core.employee(employeeId))!;
     const months = Number(date.slice(5, 7)) - (Number(date.slice(8, 10)) < 15 ? 1 : 0);
     const earned = await grantedBy(balance, employee.joinDate, months, 'MONTHLY');
-    return round2(earned + validCarry(balance, date) + balance.adjusted - balance.used + (await repo.approvedAnnualAfter(employeeId, date)));
+    return round2(earned + validCarry(balance, date) + balance.adjusted - balance.used + (await repo.annualDaysBetween(employeeId, 'APPROVED', addDays(date, 1), `${yearOf(date)}-12-31`)));
   }
 
   // Tuyển lại: phép tính lại từ ngày vào làm mới, phần của lần làm trước đã thanh toán khi nghỉ.

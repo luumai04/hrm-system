@@ -247,7 +247,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     pendingInRange: repo.pendingInRange,
     async afterApprove(r, actor) {
       const type = (await repo.findType(r.typeId))!;
-      if (type.deductAnnual) await repo.setRequestCarry(r.id, await balance.consume(r.employeeId, await repo.requestDays(r.id), r.code));
+      if (type.deductAnnual) await balance.consume(r.employeeId, await repo.requestDays(r.id), r.code);
       await repo.addHistory(r.id, actor.name, 'Duyệt');
       await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
       await notifier.toEmployees([r.employeeId], () => ({ code: 'NTF-LVO-02', title: t('Đơn nghỉ {code} đã được duyệt', { code: r.code }), link: '/don-tu', email: true }));
@@ -258,7 +258,7 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     },
     async afterCancel(r, actor, reason) {
       const type = (await repo.findType(r.typeId))!;
-      if (r.status === 'APPROVED' && type.deductAnnual) await balance.refund(r.employeeId, await repo.requestDays(r.id), { year: Number((r.decidedAt ?? r.fromDate).slice(0, 4)), days: r.carryDays }, r.code);
+      if (r.status === 'APPROVED' && type.deductAnnual) await balance.refund(r.employeeId, await repo.requestDays(r.id), r.code);
       await repo.addHistory(r.id, actor.name, 'Hủy', reason);
       if (r.status !== 'APPROVED') return;
       await events.emit('leave.changed', { employeeId: r.employeeId, dates: await dates(r) });
@@ -363,8 +363,8 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
       if (total !== r.days) await repo.addHistory(r.id, 'Hệ thống', 'Tính lại số ngày', `${r.days} ngày thành ${total} ngày`);
       if (r.status !== 'APPROVED') continue;
       if ((await repo.findType(r.typeId))!.deductAnnual) {
-        if (removed.length) await balance.refund(r.employeeId, removed, null, r.code);
-        if (added.length) await repo.setRequestCarry(r.id, r.carryDays + (await balance.consume(r.employeeId, added, r.code)));
+        if (removed.length) await balance.refund(r.employeeId, removed, r.code);
+        if (added.length) await balance.consume(r.employeeId, added, r.code);
       }
       await events.emit('leave.changed', { employeeId: r.employeeId, dates: [...removed, ...added].map((d) => d.date) });
     }

@@ -65,7 +65,7 @@ export function createProcessingService({ core, absence, calendar, notifier }: D
     const approved = await requests.approvedOtOfDay(employeeId, date);
     const strategy = OT_STRATEGIES[setting<boolean>('att.ot_pre_approval') ? 'PRE_APPROVED' : 'PRESENCE'];
     // Ngày lễ công đã tính đủ mà không cần chấm, nên giờ đi làm trong ca cũng là làm thêm (chủ dự án chốt 30/12/2026).
-    const gross = strategy({ punches: dayPunches, shifts: dayType === 'HOLIDAY' ? [] : shifts, approved, roundStep: setting('att.ot_round'), minMinutes: setting('att.ot_min') });
+    const gross = strategy({ punches: dayPunches, shifts, holiday: dayType === 'HOLIDAY', approved, roundStep: setting('att.ot_round'), minMinutes: setting('att.ot_min') });
     // OT làm bù: phần bù không quá số phút đi muộn, về sớm còn lại của ngày được bù; phần còn lại mới tính OT.
     const left = new Map<string, number>();
     const actuals = [];

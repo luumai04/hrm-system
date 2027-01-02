@@ -28,12 +28,14 @@ export function CalendarPage() {
   const canEdit = can('att.calendar', 'update');
   const [year, setYear] = useState(Number(todayText().slice(0, 4)));
   const [editing, setEditing] = useState<Partial<Period> | null>(null);
-  const query = useFetch<{ initialized: boolean; missing: string[]; periods: Period[] }>('/att/calendar', { year });
+  const query = useFetch<{ initialized: boolean; missing: string[]; compensations: { holiday: string; fromDate: string; toDate: string }[]; periods: Period[] }>('/att/calendar', { year });
   const refresh = '/att';
   const close = () => setEditing(null);
   const save = useAction((v: FormValues) => (editing?.id ? api.put(`/att/calendar/periods/${editing.id}`, v) : api.post('/att/calendar/periods', v)), { refresh, success: t('Đã lưu kỳ nghỉ.'), onDone: close });
   const removing = useRemoveDialog<Period>({ noun: t('kỳ nghỉ'), name: (r) => r.name, path: (r) => `/att/calendar/periods/${r.id}`, refresh });
   const init = useAction(() => api.post('/att/calendar/init-year', { year }), { refresh, success: t('Đã khởi tạo ngày lễ. Hãy kiểm tra lại ngày âm lịch.') });
+  const compensate = useAction(() => api.post('/att/calendar/compensations', { year }), { refresh, success: t('Đã thêm ngày nghỉ bù.') });
+  const missingDays = (query.data?.compensations ?? []).map((p) => `${t(p.holiday)} (${p.fromDate === p.toDate ? fmtDate(p.fromDate) : `${fmtDate(p.fromDate)}–${fmtDate(p.toDate)}`})`);
   return (
     <>
       <PageHeader
@@ -49,6 +51,12 @@ export function CalendarPage() {
           </>
         }
       />
+      {canEdit && missingDays.length ? (
+        <div className="tone-warn mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3">
+          <p>{t('Ngày lễ trùng ngày nghỉ hằng tuần, chưa có nghỉ bù: {days}.', { days: missingDays.join('; ') })}</p>
+          <Button size="sm" variant="outline" disabled={compensate.isPending} onClick={() => compensate.mutate()}>{t('Thêm nghỉ bù')}</Button>
+        </div>
+      ) : null}
       <Panel>
         <DataBlock query={query}>
           {(data) => (

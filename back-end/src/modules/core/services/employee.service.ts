@@ -396,6 +396,9 @@ export function createEmployeeService({ attendance, events, notifier }: Deps) {
     },
     async RESIGN(actor, employee, data) {
       if (data.date < employee.joinDate) fail('VALIDATION', 'Ngày nghỉ việc phải từ ngày vào làm trở đi.');
+      // Ngày nghỉ việc vẫn tính công, nên chỉ xét từ ngày kế tiếp.
+      const firstOff = addDays(data.date, 1);
+      if (await attendance.isDateClosed(firstOff)) fail('MSG-CORE-08', t('Kỳ công chứa ngày {date} đã chốt, không thể áp dụng.', { date: dmy(firstOff) }));
       await handOver(actor, employee, data.headReplacementId, data.managerReplacementId);
       await repo.updateEmployee(employee.id, { resignDate: data.date, resignReason: data.reason });
       await resignations.settleOnResign(employee.id);

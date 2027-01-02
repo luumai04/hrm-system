@@ -216,7 +216,7 @@ export function dayToneOf(statuses: ResultStatus[], scheduled: boolean): DayTone
   return 'good';
 }
 
-// Báo cáo chấm công: mức OT lũy kế so với giới hạn tháng, năm. NEAR từ ngưỡng cảnh báo (% giới hạn), OVER từ 100%; giới hạn 0 là không giới hạn.
+// Báo cáo chấm công: mức OT lũy kế so với giới hạn tháng, năm. NEAR từ ngưỡng cảnh báo (% giới hạn), OVER từ 100%.
 export type OtLevel = 'OK' | 'NEAR' | 'OVER';
 
 export function otLevel(figures: { monthHours: number; yearHours: number }, limits: { month: number; year: number; percent: number }): OtLevel {
@@ -241,7 +241,20 @@ export interface OtContext {
   approved: { id: number; startTime: string; endTime: string }[];
   roundStep: number;
   minMinutes: number;
+  // Ngày lễ làm trong giờ ca cũng là làm thêm, nên phải bỏ giờ nghỉ trưa.
+  holiday?: boolean;
 }
+
+// Giờ nghỉ của một ngày: nghỉ trong ca và khoảng giữa hai ca. Khoảng trống trên 2 giờ là ngoài giờ làm, không phải giờ nghỉ.
+function breaksOf(shifts: ShiftTimes[]): [number, number][] {
+  const sorted = [...shifts].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const inside = sorted.flatMap((s): [number, number][] => (s.breakStart && s.breakEnd ? [[toMin(s.breakStart), toMin(s.breakEnd)]] : []));
+  const between = sorted.slice(1).map((s, i): [number, number] => [toMin(sorted[i].endTime), toMin(s.startTime)]);
+  return [...inside, ...between.filter(([from, to]) => to - from <= 120)];
+}
+
+const workedMinutes = (ctx: OtContext, from: number, to: number) =>
+  Math.max(0, to - from) - (ctx.holiday ? breaksOf(ctx.shifts).reduce((sum, [start, end]) => sum + overlap(from, to, start, end), 0) : 0);
 
 export interface OtActual {
   requestId: number | null;
@@ -256,7 +269,7 @@ export const OT_STRATEGIES: Record<'PRE_APPROVED' | 'PRESENCE', (ctx: OtContext)
     const last = minuteOf(ctx.punches.at(-1)!.at);
     return ctx.approved.map((r) => ({
       requestId: r.id,
-      minutes: roundDown(overlap(first, last, toMin(r.startTime), toMin(r.endTime)), ctx.roundStep, ctx.minMinutes),
+      minutes: roundDown(workedMinutes(ctx, Math.max(first, toMin(r.startTime)), Math.min(last, toMin(r.endTime))), ctx.roundStep, ctx.minMinutes),
     }));
   },
   PRESENCE(ctx) {
@@ -266,7 +279,7 @@ export const OT_STRATEGIES: Record<'PRE_APPROVED' | 'PRESENCE', (ctx: OtContext)
     // Giờ nghỉ giữa hai ca không tính OT: chỉ lấy phần trước ca đầu và sau ca cuối.
     const starts = ctx.shifts.map((s) => toMin(s.startTime));
     const ends = ctx.shifts.map((s) => toMin(s.endTime));
-    const outside = ctx.shifts.length ? Math.max(0, Math.min(...starts) - first) + Math.max(0, last - Math.max(...ends)) : last - first;
+    const outside = ctx.shifts.length && !ctx.holiday ? Math.max(0, Math.min(...starts) - first) + Math.max(0, last - Math.max(...ends)) : workedMinutes(ctx, first, last);
     const minutes = roundDown(outside, ctx.roundStep, ctx.minMinutes);
     return minutes ? [{ requestId: null, minutes }] : [];
   },

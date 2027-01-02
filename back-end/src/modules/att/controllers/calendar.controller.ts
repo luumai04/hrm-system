@@ -32,6 +32,10 @@ export function createCalendarController({ calendar }: { calendar: CalendarServi
     async initYear(req, res) {
       res.json(await calendar.initYear(req.user, parse(yearSchema, req.body).year));
     },
+    async addCompensations(req, res) {
+      await calendar.addCompensations(req.user, parse(yearSchema, req.body).year);
+      res.json({ ok: true });
+    },
   });
 }
 

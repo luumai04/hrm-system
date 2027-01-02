@@ -46,7 +46,7 @@ interface SheetRow {
 }
 
 interface Preview {
-  pending: { shiftChanges: number; adjustments: number; ot: number; leaveOnsite: number };
+  pending: { shiftChanges: number; adjustments: number; ot: number; lateEarly: number; leaveOnsite: number };
   missingShifts: number;
   confirmation: { opened: boolean; total: number; counts: Record<'CONFIRMED' | 'FEEDBACK' | 'WAITING' | 'AUTO', number>; openFeedback: number };
 }
@@ -265,7 +265,7 @@ export function TimesheetPage() {
         description={
           preview.data ? (
             <ul className="list-outside list-disc space-y-1 pl-5 text-left">
-              <li>{t('{shiftChanges} yêu cầu đang chờ duyệt sẽ chuyển sang Hết hạn.', { shiftChanges: preview.data.pending.shiftChanges + preview.data.pending.adjustments + preview.data.pending.ot + preview.data.pending.leaveOnsite })}</li>
+              <li>{t('{shiftChanges} yêu cầu đang chờ duyệt sẽ chuyển sang Hết hạn.', { shiftChanges: preview.data.pending.shiftChanges + preview.data.pending.adjustments + preview.data.pending.ot + preview.data.pending.lateEarly + preview.data.pending.leaveOnsite })}</li>
               <li>{t('{missingShifts} ca còn thiếu chấm công hoặc vắng mặt.', { missingShifts: preview.data.missingShifts })}</li>
               {preview.data.confirmation.opened ? (
                 <li>

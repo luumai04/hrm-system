@@ -72,8 +72,8 @@ export const heldDays = async (employeeId: number, year: number) =>
     )[0].n ?? 0,
   );
 
-// Ngày phép năm đã duyệt nằm sau một ngày, trong cùng năm.
-export const approvedAnnualAfter = async (employeeId: number, date: string) =>
+// Ngày phép năm của các đơn đang chờ hoặc đã duyệt, trong một khoảng ngày.
+export const annualDaysBetween = async (employeeId: number, status: 'PENDING' | 'APPROVED', from: string, to: string) =>
   Number(
     (
       await db()
@@ -81,7 +81,7 @@ export const approvedAnnualAfter = async (employeeId: number, date: string) =>
         .from(leaveRequestDays)
         .innerJoin(leaveRequests, eq(leaveRequests.id, leaveRequestDays.requestId))
         .innerJoin(leaveTypes, eq(leaveTypes.id, leaveRequests.typeId))
-        .where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.status, 'APPROVED'), eq(leaveTypes.deductAnnual, true), gt(leaveRequestDays.date, date), lte(leaveRequestDays.date, `${date.slice(0, 4)}-12-31`)))
+        .where(and(eq(leaveRequests.employeeId, employeeId), eq(leaveRequests.status, status), eq(leaveTypes.deductAnnual, true), between(leaveRequestDays.date, from, to)))
     )[0].n ?? 0,
   );
 
@@ -96,7 +96,6 @@ export async function insertRequest(values: Omit<typeof leaveRequests.$inferInse
 }
 export const setRequestStatus = (id: number, status: RequestStatus, d: Decision) =>
   db().update(leaveRequests).set({ status, deciderId: d.deciderId, decidedAt: d.decidedAt, decisionReason: d.reason }).where(eq(leaveRequests.id, id));
-export const setRequestCarry = (id: number, carryDays: number) => db().update(leaveRequests).set({ carryDays }).where(eq(leaveRequests.id, id));
 export const requestDays = (requestId: number) => db().select().from(leaveRequestDays).where(eq(leaveRequestDays.requestId, requestId)).orderBy(asc(leaveRequestDays.date));
 export async function replaceRequestDays(id: number, days: { date: string; session: DaySession; value: number }[], total: number) {
   await db().delete(leaveRequestDays).where(eq(leaveRequestDays.requestId, id));

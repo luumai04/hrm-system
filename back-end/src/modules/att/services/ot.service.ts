@@ -7,6 +7,7 @@ import type { Notifier } from '../../../shared/notifier.ts';
 import { assertRules, type Rule } from '../../../shared/rules.ts';
 import { setting } from '../../../shared/settings.ts';
 import { answersFromParams, assertInScope, createApprovalFlow, employeeIdOf, pendingPick as pick, prepareSubmission, requestTypeFor, scopeWhere, startSubmission, type CoreApi, type RequestStatus } from '../../core/index.ts';
+import type { AbsencePort } from '../ports.ts';
 import type { CalendarService } from './calendar.service.ts';
 import type { PeriodService } from './period.service.ts';
 import type { ProcessingService } from './processing.service.ts';
@@ -18,6 +19,7 @@ import { newRequestNotice, resultNotice } from './request-notice.ts';
 
 interface Deps {
   core: CoreApi;
+  absence: AbsencePort;
   calendar: CalendarService;
   periods: PeriodService;
   processing: ProcessingService;
@@ -26,7 +28,7 @@ interface Deps {
 
 export type OtService = ReturnType<typeof createOtService>;
 
-export function createOtService({ core, calendar, periods, processing, notifier }: Deps) {
+export function createOtService({ core, absence, calendar, periods, processing, notifier }: Deps) {
   const minutesOf = (r: { startTime: string; endTime: string }) => toMin(r.endTime) - toMin(r.startTime);
 
   const flow = createApprovalFlow<OtRequest>({
@@ -82,6 +84,12 @@ export function createOtService({ core, calendar, periods, processing, notifier 
       if (!setting<boolean>('att.ot_pre_approval')) return null;
       const late = minutesBetween(`${c.date} ${c.startTime}:00`, nowStr()) > 0 && diffDays(c.date, today()) > setting<number>('att.ot_late_days');
       return late ? { code: 'VALIDATION', message: t('Đơn làm thêm giờ phải tạo trước giờ bắt đầu hoặc tối đa {n} ngày sau.', { n: setting('att.ot_late_days') }) } : null;
+    },
+    async (c) => {
+      if (await core.isSuspended(c.employeeId, c.date)) return { code: 'MSG-ATT-04', message: t('Ngày {date} đang trong thời gian tạm nghỉ, không đăng ký làm thêm giờ được.', { date: dmy(c.date) }) };
+      const sessions = (await absence.absencesOn(c.employeeId, c.date)).filter((a) => !a.work).map((a) => a.session);
+      const wholeDay = sessions.includes('ALL') || (sessions.includes('AM') && sessions.includes('PM'));
+      return wholeDay ? { code: 'MSG-ATT-04', message: t('Ngày {date} đã nghỉ phép cả ngày, không đăng ký làm thêm giờ được.', { date: dmy(c.date) }) } : null;
     },
     async (c) => {
       // Ngày lễ không phải đi làm nên giờ làm trong ca vẫn là làm thêm giờ ngày lễ.

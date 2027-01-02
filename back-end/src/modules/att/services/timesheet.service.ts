@@ -210,6 +210,7 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
       const day = results.filter((r) => r.result.date === date).sort((a, b) => a.shift.startTime.localeCompare(b.shift.startTime));
       const shiftsOfDay = planned.filter((p) => p.date === date).map((p) => p.shift);
       const edit = edits.find((e) => e.date === date && e.field === 'WORK');
+      const otEdit = edits.find((e) => e.date === date && e.field === 'OT');
       return {
         date,
         type: typeOf(date),
@@ -217,7 +218,7 @@ export function createTimesheetService({ core, absence, calendar, periods, onlin
         plannedShifts: shiftsOfDay.map((s) => s.code),
         plannedTime: shiftsOfDay.length ? { start: shiftsOfDay.map((s) => s.startTime).sort()[0], end: shiftsOfDay.map((s) => s.endTime).sort().at(-1)! } : null,
         shifts: day.map(({ result: r, shift }) => ({ code: shift.code, checkIn: r.checkIn, checkOut: r.checkOut, status: r.status, final: r.final, onsite: r.onsite, adjusted: r.adjusted, leaveCode: r.leaveCode })),
-        otHours: round2(ot.filter((o) => o.date === date).reduce((sum, o) => sum + o.minutes, 0) / 60),
+        otHours: otEdit?.value ?? round2(ot.filter((o) => o.date === date).reduce((sum, o) => sum + o.minutes, 0) / 60),
         ...dayOutcome(date, day, edit, partTime, shiftsOfDay.length > 0),
       };
     });

@@ -82,12 +82,12 @@ defineSettings('att', [
   { key: 'att.ot_round', label: 'Làm tròn xuống theo bội số', type: 'select', group: OT, default: 15, options: [
     { value: 1, label: '1 phút' }, { value: 15, label: '15 phút' }, { value: 30, label: '30 phút' }, { value: 60, label: '60 phút' },
   ] },
-  { key: 'att.ot_limit_workday', label: 'Giới hạn giờ làm thêm ngày làm việc', type: 'number', group: OT, min: 0, max: 12, default: 4, unit: 'giờ' },
-  { key: 'att.ot_limit_offday', label: 'Giới hạn giờ làm thêm ngày nghỉ', type: 'number', group: OT, min: 0, max: 12, default: 12, unit: 'giờ' },
-  { key: 'att.ot_limit_month', label: 'Giới hạn giờ làm thêm tháng', type: 'number', group: OT, min: 0, max: 60, default: 40, unit: 'giờ' },
-  { key: 'att.ot_limit_year', label: 'Giới hạn giờ làm thêm năm', type: 'number', group: OT, min: 0, max: 300, default: 200, unit: 'giờ' },
-  { key: 'att.ot_limit_month_part', label: 'Giới hạn giờ làm thêm tháng (bán thời gian)', type: 'number', group: OT, min: 0, max: 60, default: 40, unit: 'giờ' },
-  { key: 'att.ot_limit_year_part', label: 'Giới hạn giờ làm thêm năm (bán thời gian)', type: 'number', group: OT, min: 0, max: 300, default: 200, unit: 'giờ' },
+  { key: 'att.ot_limit_workday', label: 'Giới hạn giờ làm thêm ngày làm việc', type: 'number', group: OT, min: 1, max: 12, default: 4, unit: 'giờ' },
+  { key: 'att.ot_limit_offday', label: 'Giới hạn giờ làm thêm ngày nghỉ', type: 'number', group: OT, min: 1, max: 12, default: 12, unit: 'giờ' },
+  { key: 'att.ot_limit_month', label: 'Giới hạn giờ làm thêm tháng', type: 'number', group: OT, min: 1, max: 60, default: 40, unit: 'giờ' },
+  { key: 'att.ot_limit_year', label: 'Giới hạn giờ làm thêm năm', type: 'number', group: OT, min: 1, max: 300, default: 200, unit: 'giờ' },
+  { key: 'att.ot_limit_month_part', label: 'Giới hạn giờ làm thêm tháng (bán thời gian)', type: 'number', group: OT, min: 1, max: 60, default: 40, unit: 'giờ' },
+  { key: 'att.ot_limit_year_part', label: 'Giới hạn giờ làm thêm năm (bán thời gian)', type: 'number', group: OT, min: 1, max: 300, default: 200, unit: 'giờ' },
 ]);
 
 // Cài sẵn lịch "Hành chính". Cửa sổ chấm công giữa trưa là 30 phút vì 60/60 làm hai ca chồng nhau (BR-ATT-03).

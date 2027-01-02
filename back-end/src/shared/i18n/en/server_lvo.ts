@@ -50,6 +50,7 @@ export default {
   'Làm việc từ xa': 'Remote work',
   'Đào tạo': 'Training',
   'Hội nghị, hội thảo': 'Conferences and seminars',
+  'Ngày nghỉ trước hạn, được dùng lại phép năm trước': 'Leave taken before the deadline, last year\'s leave restored',
   'Phép năm trước chuyển sang hết hạn': 'Last year\'s carried-over leave expired',
   '{remaining} ngày phép năm trước chuyển sang đã hết hạn': '{remaining} {remaining?day|days} of last year\'s carried-over leave expired',
   'Hạn dùng đến {carryExpiry}.': 'Use by {carryExpiry}.',

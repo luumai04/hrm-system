@@ -93,6 +93,7 @@ export const leaveRequests = pgTable(
     firstSession: text('first_session').$type<DaySession>().notNull().default('ALL'),
     lastSession: text('last_session').$type<DaySession>().notNull().default('ALL'),
     days: doublePrecision('days').notNull(),
+    // Không còn dùng: phép chuyển năm tính lại từ ngày nghỉ của các đơn (chủ dự án chốt 02/01/2027).
     carryDays: doublePrecision('carry_days').notNull().default(0),
     reason: text('reason').notNull(),
     // Chép từ loại đơn lúc gửi, để HR đổi loại đơn không làm ngày đã qua bị tính lại.

@@ -10,6 +10,7 @@ import { expirePendingInRange } from '../../core/index.ts';
 import * as repo from '../models/period.repo.ts';
 import { confirmationOpen, NEEDS_ATTENTION, periodRange } from '../models/policy.ts';
 import type { AbsencePort } from '../ports.ts';
+import * as lateEarlyRepo from '../models/late-early.repo.ts';
 import * as requests from '../models/request.repo.ts';
 
 export type PeriodService = ReturnType<typeof createPeriodService>;
@@ -43,12 +44,13 @@ export function createPeriodService({ absence, notifier, activeEmployeeIds }: { 
   }
 
   async function pendingCounts(from: string, to: string) {
-    const [changes, adjustments, ot] = await Promise.all([
+    const [changes, adjustments, ot, lateEarly] = await Promise.all([
       requests.pendingShiftChangesInRange(from, to),
       requests.pendingAdjustmentsInRange(from, to),
       requests.pendingOtInRange(from, to),
+      lateEarlyRepo.pendingInRange(from, to),
     ]);
-    return { shiftChanges: changes.length, adjustments: adjustments.length, ot: ot.length, leaveOnsite: await absence.countPendingInRange(from, to) };
+    return { shiftChanges: changes.length, adjustments: adjustments.length, ot: ot.length, lateEarly: lateEarly.length, leaveOnsite: await absence.countPendingInRange(from, to) };
   }
 
   async function preview(id: number) {

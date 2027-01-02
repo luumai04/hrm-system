@@ -42,6 +42,7 @@ export function createAttRoutes(c: AttControllers) {
   router.put('/att/calendar/periods/:id', can('att.calendar', 'update'), c.calendar.updatePeriod);
   router.delete('/att/calendar/periods/:id', can('att.calendar', 'update'), c.calendar.deletePeriod);
   router.post('/att/calendar/init-year', can('att.calendar', 'update'), c.calendar.initYear);
+  router.post('/att/calendar/compensations', can('att.calendar', 'update'), c.calendar.addCompensations);
 
   router.get('/att/shifts', can('att.setup'), c.shift.listShifts);
   router.post('/att/shifts', can('att.setup', 'create'), c.shift.createShift);
