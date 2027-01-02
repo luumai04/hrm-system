@@ -17,7 +17,7 @@ const MIME: Record<string, string> = { '.pdf': 'application/pdf', '.docx': 'appl
 const DEMO_TITLE = 'Nội quy lao động';
 // --version: văn bản trùng tên thì thêm phiên bản mới, hiệu lực hôm nay.
 const NEW_VERSION = process.argv.includes('--version');
-const VERSION_NOTE = 'Điền thông tin Công ty Cổ phần Future, khớp cấu hình hệ thống HRM.';
+const VERSION_NOTE = 'Cập nhật cho khớp cách hệ thống tính công, phép, làm thêm giờ và lưu dữ liệu chấm công.';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('Thiếu thư mục chứa tài liệu.');

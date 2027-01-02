@@ -292,7 +292,7 @@ Tính chất chung:
 
 - Bảng công và phép: tổng lấy đúng số HR sửa tay; không ai tự sửa công, phép của mình, kể cả Admin; ngày tạm nghỉ không trừ phép.
 - Hạn dùng phép năm trước chuyển sang xét theo ngày nghỉ, không theo ngày duyệt.
-- HR hủy được đơn nghỉ, điều chỉnh công, xin nghỉ việc đã duyệt khi kỳ công chưa chốt, bắt buộc lý do. Đơn đang chờ thì từ chối.
+- HR hủy được đơn nghỉ, điều chỉnh công, xin nghỉ việc đã duyệt khi kỳ công chưa chốt, bắt buộc lý do. Đơn đang chờ thì từ chối. Đơn nghỉ của chính mình đã đến ngày nghỉ thì HR và Admin không tự hủy, HR khác hoặc Admin hủy thay.
 - Làm thêm giờ: không đăng ký được vào ngày nghỉ phép cả ngày hoặc đang tạm nghỉ; ngày lễ trừ giờ nghỉ trưa; giới hạn tối thiểu 1 giờ.
 - Nghỉ việc không ghi lùi được vào kỳ công đã chốt.
 - Tuyển dụng: đóng hết vị trí mới hủy được yêu cầu tuyển dụng; sang Đã tuyển cần thư mời ứng viên đã nhận, chưa có thì HR ghi lý do.

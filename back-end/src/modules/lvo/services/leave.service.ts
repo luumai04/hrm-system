@@ -236,10 +236,10 @@ export function createLeaveService({ core, att, balance, events, notifier }: Dep
     hrCancelsApproved: true,
     // BR-LVO-08.
     canCancel(actor, r) {
+      // Đơn của chính mình đã duyệt và đã đến ngày nghỉ thì HR, Admin cũng không tự hủy (chủ dự án chốt 02/01/2027).
+      if (actor.employeeId === r.employeeId) return r.status === 'PENDING' || r.fromDate > today();
       // HR hủy được cả đơn còn chờ duyệt để sửa đơn tạo hộ nhầm.
-      if (actsAsHr(actor)) return true;
-      if (actor.employeeId !== r.employeeId) return false;
-      return r.status === 'PENDING' || r.fromDate > today();
+      return actsAsHr(actor);
     },
     pending: async (ids) =>
       (await repo.pendingFor(ids)).map((r) => ({ ...pendingPick(r.request), employeeName: r.employeeName, title: r.typeName, detail: t('{fromDate} đến {toDate}, {days} ngày', { fromDate: dmy(r.request.fromDate), toDate: dmy(r.request.toDate), days: r.request.days }) })),

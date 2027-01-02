@@ -108,6 +108,26 @@ test('HR hủy đơn nghỉ đã duyệt của nhân viên: có nút, bắt bu�
   setClock('2026-11-02 09:00:00');
 });
 
+test('HR không tự hủy đơn nghỉ đã duyệt của mình khi ngày nghỉ đã bắt đầu; chưa tới ngày thì hủy được, Admin hủy thay được', async () => {
+  await f.person('admin2@test.vn', 'ADMIN');
+  await setDefaultLevels('leave', [level('ANY', { kind: 'ROLE', roleId: await roleIdOf('MANAGER') })]);
+  const typeId = (await lvo().leaves.types()).find((t) => t.code === 'KL')!.id;
+  const own = async (date: string) => {
+    const row = await lvo().leaves.createDefault(await hr(), { typeId, fromDate: date, toDate: date, firstSession: 'ALL', lastSession: 'ALL', reason: 'Việc riêng' });
+    await lvo().leaves.approve(await manager(), row.id);
+    return row;
+  };
+  const past = await own('2026-11-12');
+  const future = await own('2026-11-20');
+  setClock('2026-11-12 09:00:00');
+  assert.equal((await lvo().leaves.trail(await hr(), past.id)).canCancel, false);
+  await expectCode('FORBIDDEN', async () => lvo().leaves.cancel(await hr(), past.id, 'Vẫn đi làm'));
+  assert.equal((await lvo().leaves.cancel(await hr(), future.id))?.status, 'CANCELLED');
+  assert.equal((await lvo().leaves.cancel(await actorOf('admin2@test.vn'), past.id, 'Vẫn đi làm'))?.status, 'CANCELLED');
+  setClock('2026-11-02 09:00:00');
+  await setDefaultLevels('leave', [level('ANY', { kind: 'MANAGER' })]);
+});
+
 test('HR có nút hủy đơn xin nghỉ việc đã duyệt; đơn làm thêm giờ đã duyệt thì không', async () => {
   await setDefaultLevels('resignation', [level('ANY', { kind: 'MANAGER' })]);
   const resignation = await sendResignation(core(), await staff(), '2026-12-15', 'Chuyển chỗ ở');
