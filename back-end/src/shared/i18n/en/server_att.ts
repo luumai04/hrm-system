@@ -112,6 +112,7 @@ export default {
   'Kỳ nghỉ': 'Holiday',
   'Năm {year} không còn ngày nghỉ bù nào cần thêm.': 'No substitute days off left to add for {year}.',
   'Năm {year} đã có đủ bộ ngày lễ.': 'All holidays for {year} have already been created.',
+  'Ngày Tổ quốc tri ân': 'National Gratitude Day',
   'Ngày Văn hóa Việt Nam': 'Vietnam Culture Day',
   'Thời gian giữ ảnh và vị trí chấm công': 'How long to keep punch photos and locations',
   'Quá hạn thì ảnh và tọa độ tự xóa, giờ vào ra và công vẫn giữ': 'Photos and coordinates are deleted after this time. Punch times and timesheets are kept',

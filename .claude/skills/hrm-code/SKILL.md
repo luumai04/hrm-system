@@ -1,7 +1,7 @@
 ---
 name: hrm-code
 description: >-
-  Quy tắc viết code cho hệ thống HRM trong repo này (monolith TypeScript gồm Express 5, Drizzle, PostgreSQL và React 19, module CORE, ATT, LVO, REC, sau này AIE, AGT). Dùng skill này cho MỌI việc đụng tới code của dự án: thêm tính năng, sửa lỗi, tạo API, bảng dữ liệu, màn hình, form, phân quyền, chấm công, nghỉ phép, Onsite, tuyển dụng, kể cả khi người dùng chỉ nói "code tiếp", "làm màn X", "thêm chức năng Y", "fix bug", "implement F05", "BR-ATT-12" mà không nhắc tên skill. Giữ code clean, cấu trúc monolith, nghĩ trước khi code nhưng không nghĩ quá xa, và luôn đúng người dùng mục tiêu.
+  Quy tắc viết code cho hệ thống HRM trong repo này (monolith TypeScript gồm Express 5, Drizzle, PostgreSQL và React 19, module CORE, ATT, LVO, REC, AIE, AGT). Dùng skill này cho MỌI việc đụng tới code của dự án: thêm tính năng, sửa lỗi, tạo API, bảng dữ liệu, màn hình, form, phân quyền, chấm công, nghỉ phép, Onsite, tuyển dụng, kể cả khi người dùng chỉ nói "code tiếp", "làm màn X", "thêm chức năng Y", "fix bug", "implement F05", "BR-ATT-12" mà không nhắc tên skill. Giữ code clean, cấu trúc monolith, nghĩ trước khi code nhưng không nghĩ quá xa, và luôn đúng người dùng mục tiêu.
 ---
 
 # HRM code

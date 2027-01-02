@@ -347,6 +347,8 @@ export function defaultHolidays(year: number) {
     { name: 'Quốc khánh', fromDate: `${year}-09-02`, toDate: `${year}-09-03` },
     // Nghị quyết 28/2026/QH16: nghỉ hưởng lương từ năm 2026.
     ...(year >= 2026 ? [{ name: 'Ngày Văn hóa Việt Nam', fromDate: `${year}-11-24`, toDate: `${year}-11-24` }] : []),
+    // Luật sửa đổi Bộ luật Lao động thông qua 21/11/2026, hiệu lực 01/03/2027.
+    ...(year >= 2027 ? [{ name: 'Ngày Tổ quốc tri ân', fromDate: `${year}-07-27`, toDate: `${year}-07-27` }] : []),
   ];
   const lunar = LUNAR[year];
   if (!lunar) return fixed;

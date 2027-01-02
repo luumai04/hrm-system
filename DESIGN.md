@@ -1,6 +1,6 @@
 # Design
 
-Bản chốt giao diện HRM, rút từ skill `ui-ux-pro-max` (`.claude/skills/ui-ux-pro-max`): style **Minimalism & Swiss**, palette **Professional blue** (nhóm "CRM & Client Management"), mật độ dày cho dashboard, chuyển động nhẹ. Component lấy từ shadcn; file này quyết định chúng trông thế nào.
+Bản chốt giao diện Onroll, rút từ skill `ui-ux-pro-max` (`.claude/skills/ui-ux-pro-max`): style **Minimalism & Swiss**, palette **Professional blue** (nhóm "CRM & Client Management"), mật độ dày cho dashboard, chuyển động nhẹ. Component lấy từ shadcn; file này quyết định chúng trông thế nào.
 
 ## Hướng đi
 
