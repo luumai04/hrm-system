@@ -316,6 +316,7 @@ export default {
   'Phản hồi lúc {respondedAt}': 'Replied {respondedAt}',
   'Ứng viên đang ở mức Cân nhắc': 'This candidate is at the Consider level',
   'Vòng phỏng vấn gần nhất có kết quả Cân nhắc, chưa phải Đạt. Bạn vẫn muốn chuyển sang Mời nhận việc?': 'The latest interview round result is Consider, not Pass. Do you still want to move to Offer?',
+  'Ứng viên chưa nhận thư mời nhận việc': 'The candidate has not accepted the offer letter',
   'Vẫn chuyển': 'Move anyway',
   'Cần đánh giá lại': 'Needs re-evaluation',
   'Thao tác với {fullName}': 'Actions for {fullName}',

@@ -124,6 +124,16 @@ test('Hủy yêu cầu tuyển dụng ở mọi bước trước khi hoàn thàn
   assert.equal((await hiring().cancelRequest(await hr(), approved.id, 'Đổi kế hoạch'))?.status, 'CANCELLED');
 });
 
+test('Chốt 02/01/2027: còn vị trí chưa đóng thì không hủy được yêu cầu tuyển dụng, thông báo nêu tên vị trí; đóng hết thì hủy được', async () => {
+  const row = await request('APPROVED');
+  const job = await hiring().createJob(await hr(), { title: 'Kỹ sư hệ thống', departmentId: f.department.id, positionId: f.position.id, quantity: 1, description: null, requirements: null, benefits: null, deadline: null, ownerId: f.hr.id, requestId: row.id });
+  await assert.rejects(async () => hiring().cancelRequest(await hr(), row.id, 'Đổi kế hoạch'), /Kỹ sư hệ thống/);
+  await hiring().changeJobStatus(await hr(), job.id, 'OPEN');
+  await expectCode('VALIDATION', async () => hiring().cancelRequest(await hr(), row.id, 'Đổi kế hoạch'));
+  await hiring().changeJobStatus(await hr(), job.id, 'CLOSE');
+  assert.equal((await hiring().cancelRequest(await hr(), row.id, 'Đổi kế hoạch'))?.status, 'CANCELLED');
+});
+
 test('Mở vị trí từ yêu cầu tuyển dụng đã duyệt: JD và tiêu chí chép sang sẵn; yêu cầu tuyển dụng cũ chưa có JD vẫn mở như trước', async () => {
   const row = await request('APPROVED');
   const job = { title: 'Lập trình viên Backend', departmentId: f.department.id, positionId: f.position.id, quantity: 1, description: null, requirements: null, benefits: null, deadline: null, ownerId: f.hr.id, requestId: row.id };

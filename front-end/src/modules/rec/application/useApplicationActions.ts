@@ -9,7 +9,7 @@ import type { Evaluation, Interview } from './types';
 
 // Mỗi lúc chỉ mở một hộp thoại, nên một trạng thái là đủ và không có hai hộp cùng mở.
 export type ApplicationDialog =
-  | { kind: 'edit' | 'confirm' | 'interview' | 'reject' | 'withdraw' | 'reopen' | 'convert' | 'back' | 'consider' | 'tag' | 'rejectionMail' }
+  | { kind: 'edit' | 'confirm' | 'interview' | 'reject' | 'withdraw' | 'reopen' | 'convert' | 'back' | 'consider' | 'hire' | 'tag' | 'rejectionMail' }
   | { kind: 'result' | 'reschedule' | 'cancelRound'; interview: Interview }
   | { kind: 'invite'; interviewId: number };
 

@@ -233,7 +233,9 @@ test('REC-06: hồ sơ rời Mời nhận việc thì thư đang chờ bị hủ
 
   await rec().pipeline.reopen(actor, id, 'Tuyển lại');
   const third = await sendOfferTo(id);
-  await rec().pipeline.move(actor, id, 'HIRED');
+  // Thư mới gửi, ứng viên chưa nhận: sang Đã tuyển phải có lý do.
+  await expectCode('MSG-REC-05', () => rec().pipeline.move(actor, id, 'HIRED'));
+  await rec().pipeline.move(actor, id, 'HIRED', 'Ứng viên đồng ý qua điện thoại');
   assert.equal((await rec().offers.respond(third.token, { accept: true, note: null })).status, 'ACCEPTED');
   const notices = await db().select().from(notifications).where(eq(notifications.userId, (await findUserByEmail('hr@test.vn'))!.id));
   assert.equal(notices.some((n) => n.body?.includes('Chưa chuyển được')), false);
@@ -386,4 +388,23 @@ test('REC-06: thư mời nhận việc tiếng Anh nhớ ngôn ngữ đến lúc
   const rejection = await rec().offers.previewRejection(actor, id, 'en');
   assert.match(rejection.body, /Dear Anna Le/);
   assert.doesNotMatch(withoutData(rejection.subject + rejection.body, company, actor.name), VIETNAMESE);
+});
+
+test('Chốt 02/01/2027: thư đã nhận của lần mời trước không dùng lại khi hồ sơ mở lại; không đến rồi mời lại phải có thư mới hoặc lý do', async () => {
+  const actor = await hr();
+  setClock('2026-11-14 08:00:00');
+  const { jobId: ownJob } = await newJob('Kỹ sư kiểm thử tự động', 1);
+  const { id } = await rec().candidates.create(actor, ownJob, { fullName: 'Lý Thanh Sơn', email: 'son@ungvien.vn', phone: '0911000099', source: 'LinkedIn', referrerId: null, consent: true, note: null }, cv(), false);
+  for (const stage of ['SCREENING', 'INTERVIEW'] as const) await rec().pipeline.move(actor, id, stage);
+  await round(id, '2026-11-14', 'PASS');
+  await rec().pipeline.move(actor, id, 'OFFER');
+  const offer = await sendOfferTo(id);
+  await rec().offers.respond(offer.token, { accept: true, note: null });
+  assert.equal((await rec().candidates.detail(actor, id)).stage, 'HIRED');
+  await rec().pipeline.conclude(actor, id, { stage: 'WITHDRAWN', reason: 'Không đến nhận việc', note: null });
+  setClock('2026-11-15 09:00:00');
+  await rec().pipeline.reopen(actor, id, 'Ứng viên xin quay lại');
+  assert.equal((await rec().candidates.detail(actor, id)).offerAccepted, false);
+  await expectCode('MSG-REC-05', () => rec().pipeline.move(actor, id, 'HIRED'));
+  assert.equal((await rec().pipeline.move(actor, id, 'HIRED', 'Đã nhận lại qua điện thoại'))!.stage, 'HIRED');
 });

@@ -108,6 +108,9 @@ export const hiredCount = async (jobId: number) => (await db().select({ n: count
 export const openApplicationsOfJob = (jobId: number) =>
   db().select().from(recApplications).where(and(eq(recApplications.jobId, jobId), inArray(recApplications.stage, ['CONFIRMING', 'NEW', 'SCREENING', 'INTERVIEW', 'OFFER'])));
 
+// Ứng viên đã nhận thư mời của lần Mời nhận việc hiện tại; thư nhận ở lần trước (không đến, mở lại) không tính.
+const offerAccepted = sql<boolean>`EXISTS (SELECT 1 FROM ${recOffers} o WHERE o.application_id = ${recApplications.id} AND o.status = 'ACCEPTED' AND o.created_at >= ${recApplications.stageAt})`;
+
 const applicationColumns = {
   ...getTableColumns(recApplications),
   fullName: recCandidates.fullName,
@@ -130,6 +133,7 @@ const applicationColumns = {
   profileLink: recCandidates.profileLink,
   jobTitle: recJobs.title,
   departmentId: recJobs.departmentId,
+  offerAccepted,
 };
 const applicationView = () =>
   db().select(applicationColumns).from(recApplications).innerJoin(recCandidates, eq(recCandidates.id, recApplications.candidateId)).innerJoin(recJobs, eq(recJobs.id, recApplications.jobId));

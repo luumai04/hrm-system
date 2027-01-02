@@ -8,7 +8,7 @@ import { employeeFields } from '@/modules/core/EmployeesPage';
 import { CONSENT_FIELD, candidateProfileFields, RETAIN_FIELD } from '../candidateFields';
 import { InterviewSlots } from '../InterviewSlots';
 import { InviteDialog, RejectionDialog } from '../Letters';
-import { ConsiderDialog } from '../PipelineBoard';
+import { ConsiderDialog, HireDialog } from '../PipelineBoard';
 import { NEXT, profileOf, type ApplicationDetail } from './types';
 import { useRoundCards, type ApplicationActions } from './useApplicationActions';
 
@@ -79,6 +79,7 @@ export function ApplicationDialogs({ app, actions }: { app: ApplicationDetail; a
       </FormDialog>
       <ReasonDialog open={Boolean(cancelling)} onOpenChange={close} title={t('Hủy vòng phỏng vấn')} submitLabel={t('Hủy vòng')} danger busy={cancelRound.isPending} onSubmit={(reason) => cancelRound.mutate({ interviewId: cancelling!.id, reason })} />
       <ConsiderDialog open={dialog?.kind === 'consider'} onClose={close} busy={move.isPending} onConfirm={() => move.mutate({ to: 'OFFER' })} />
+      <HireDialog open={dialog?.kind === 'hire'} onClose={close} busy={move.isPending} onSubmit={(reason) => move.mutate({ to: 'HIRED', reason })} />
       <ReasonDialog open={dialog?.kind === 'back'} onOpenChange={close} title={t('Lùi giai đoạn')} busy={move.isPending} onSubmit={(reason) => move.mutate({ to: Object.keys(NEXT).find((k) => NEXT[k] === app.stage), reason })} />
       <FormDialog open={dialog?.kind === 'reject'} onOpenChange={close} title={t('Đánh dấu không trúng tuyển')} submitLabel={t('Không trúng tuyển')} danger busy={conclude.isPending} fields={[{ name: 'reason', label: t('Lý do'), type: 'select', required: true, options: rejectReasons }, { name: 'note', label: t('Ghi chú'), type: 'textarea' }]} onSubmit={(v) => conclude.mutate({ ...v, stage: 'REJECTED' })} />
       <ReasonDialog open={dialog?.kind === 'withdraw'} onOpenChange={close} title={t('Ứng viên rút hồ sơ')} danger busy={conclude.isPending} onSubmit={(reason) => conclude.mutate({ stage: 'WITHDRAWN', reason })} />

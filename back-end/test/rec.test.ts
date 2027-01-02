@@ -213,7 +213,10 @@ test('REC mục 2.3: Interviewer chỉ thấy hồ sơ được phân công, kh�
 test('BR-REC-13, 14: tuyển đủ thì chặn; yêu cầu tuyển dụng hoàn thành; chuyển thành nhân viên đúng một lần', async () => {
   const actor = await hr();
   await rec().pipeline.move(actor, applicationId, 'OFFER');
-  await rec().pipeline.move(actor, applicationId, 'HIRED');
+  // Chốt 02/01/2027: chưa có thư mời được nhận thì phải ghi lý do.
+  await expectCode('MSG-REC-05', () => rec().pipeline.move(actor, applicationId, 'HIRED'));
+  await rec().pipeline.move(actor, applicationId, 'HIRED', 'Nhận việc qua điện thoại');
+  assert.ok((await rec().candidates.detail(actor, applicationId)).history.some((h) => h.toStage === 'HIRED' && h.reason === 'Nhận việc qua điện thoại'));
 
   const second = await rec().candidates.create(actor, jobId, candidate({ fullName: 'Người Thứ Hai', email: 'hai@ungvien.vn', phone: '0912345679' }), cv(), false);
   for (const stage of ['SCREENING', 'INTERVIEW'] as const) await rec().pipeline.move(actor, second.id, stage);

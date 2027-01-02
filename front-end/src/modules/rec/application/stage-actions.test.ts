@@ -31,6 +31,16 @@ describe('nút theo giai đoạn của hồ sơ', () => {
     expect(moveTo).not.toHaveBeenCalled();
   });
 
+  it('ứng viên chưa nhận thư mời thì hỏi lý do trước khi sang Đã tuyển; đã nhận thì chuyển thẳng', () => {
+    const waiting = run({ stage: 'OFFER', offerAccepted: false });
+    waiting.primary!.run();
+    expect(waiting.open).toHaveBeenCalledWith({ kind: 'hire' });
+    expect(waiting.moveTo).not.toHaveBeenCalled();
+    const accepted = run({ stage: 'OFFER', offerAccepted: true });
+    accepted.primary!.run();
+    expect(accepted.moveTo).toHaveBeenCalledWith('HIRED');
+  });
+
   it('hồ sơ bị loại chưa gửi email thì nút chính là gửi email từ chối', () => {
     expect(run({ stage: 'REJECTED' }).primary?.label).toBe('Gửi email từ chối');
     expect(run({ stage: 'REJECTED' }, false).primary?.label).toBe('Mở lại hồ sơ');

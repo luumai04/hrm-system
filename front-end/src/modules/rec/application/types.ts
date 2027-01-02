@@ -41,6 +41,7 @@ export interface ApplicationDetail {
   stage: string;
   // Tag kết quả theo giai đoạn hiện tại (chốt 13/12/2026).
   outcome: string | null;
+  offerAccepted: boolean;
   aiScore: number | null;
   aiHidden: boolean;
   aiStale: boolean;

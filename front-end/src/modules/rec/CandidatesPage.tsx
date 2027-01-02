@@ -27,6 +27,7 @@ interface ApplicationRow {
   aiStale: boolean;
   interviewScore: number | null;
   outcome: string | null;
+  offerAccepted: boolean;
   createdAt: string;
 }
 

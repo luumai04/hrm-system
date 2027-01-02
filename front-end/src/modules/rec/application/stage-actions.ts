@@ -1,6 +1,6 @@
 import { t } from '@i18n';
 import { statusLabel } from '@/lib/labels';
-import { needsConsiderWarning } from '../PipelineBoard';
+import { needsConsiderWarning, needsHireReason } from '../PipelineBoard';
 import { NEXT, OPEN_STAGES, type ApplicationDetail } from './types';
 import type { ApplicationDialog } from './useApplicationActions';
 
@@ -17,7 +17,7 @@ export const canEnd = (app: ApplicationDetail) => OPEN_STAGES.includes(app.stage
 
 // Đầu trang chỉ có một nút chính theo giai đoạn (và nút Loại); việc ít dùng vào menu ⋯ (chốt 15/12/2026).
 export function stageActions(app: ApplicationDetail, { open, moveTo: go, canMail }: Handlers): { primary: StageAction | null; more: StageAction[] } {
-  const moveTo = (to: string): StageAction => ({ label: t('Chuyển sang {to}', { to: statusLabel(to) }), run: () => (needsConsiderWarning(app.outcome, to) ? open({ kind: 'consider' }) : go(to)) });
+  const moveTo = (to: string): StageAction => ({ label: t('Chuyển sang {to}', { to: statusLabel(to) }), run: () => (needsConsiderWarning(app.outcome, to) ? open({ kind: 'consider' }) : needsHireReason(app.offerAccepted, to) ? open({ kind: 'hire' }) : go(to)) });
   const scheduleStep: StageAction = { label: t('Tạo lịch phỏng vấn'), run: () => open({ kind: 'interview' }) };
   const next = NEXT[app.stage];
   const more: StageAction[] = [];

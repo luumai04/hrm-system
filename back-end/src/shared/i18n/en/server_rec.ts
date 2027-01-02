@@ -158,6 +158,8 @@ export default {
   'đã từ chối': 'declined',
   'Thư mời nhận việc của {fullName} ({title}) đã hết hạn chưa phản hồi': 'The offer to {fullName} ({title}) expired without a response',
   'Không thể chuyển từ {from} sang {to}: {why}.': 'Cannot move from {from} to {to}: {why}.',
+  'ứng viên chưa nhận thư mời nhận việc, cần ghi lý do': 'the candidate has not accepted the offer letter, a reason is required',
+  'Yêu cầu tuyển dụng còn vị trí chưa đóng: {jobs}. Hãy đóng vị trí trước khi hủy.': 'This hiring request still has open positions: {jobs}. Close them before cancelling.',
   'vòng phỏng vấn gần nhất phải có kết quả Đạt hoặc Cân nhắc': 'the latest interview round must have a Pass or Consider result',
   'còn vòng phỏng vấn chưa diễn ra': 'some interview rounds have not taken place',
   'Vị trí đã tuyển đủ {quantity} / {quantity} người.': 'The job has filled {quantity} / {quantity} positions.',

@@ -25,6 +25,7 @@ export interface BoardCard {
   aiStale: boolean;
   interviewScore: number | null;
   outcome: string | null;
+  offerAccepted: boolean;
 }
 
 export function OutcomeTag({ outcome }: { outcome: string | null }) {
@@ -38,13 +39,20 @@ export function ConsiderDialog({ open, onClose, busy, onConfirm }: { open: boole
   return <ConfirmDialog open={open} onOpenChange={onClose} title={t('Ứng viên đang ở mức Cân nhắc')} description={t('Vòng phỏng vấn gần nhất có kết quả Cân nhắc, chưa phải Đạt. Bạn vẫn muốn chuyển sang Mời nhận việc?')} confirmLabel={t('Vẫn chuyển')} busy={busy} onConfirm={onConfirm} />;
 }
 
+// Chốt 02/01/2027: ứng viên chưa nhận thư mời thì sang Đã tuyển phải ghi lý do.
+export const needsHireReason = (offerAccepted: boolean | undefined, to: string) => to === 'HIRED' && !offerAccepted;
+
+export function HireDialog({ open, onClose, busy, onSubmit }: { open: boolean; onClose: () => void; busy: boolean; onSubmit: (reason: string) => void }) {
+  return <ReasonDialog open={open} onOpenChange={onClose} title={t('Ứng viên chưa nhận thư mời nhận việc')} submitLabel={t('Vẫn chuyển')} busy={busy} onSubmit={onSubmit} />;
+}
+
 // BR-REC-11: chỉ tiến hoặc lùi 1 bước trong Mới → Đã tuyển; Chờ xác nhận phải xác nhận ở hồ sơ, Đã tuyển không lùi.
 const PIPELINE = BOARD_STAGES.slice(1);
 const nextOf = (stage: string) => (PIPELINE.includes(stage) ? PIPELINE[PIPELINE.indexOf(stage) + 1] : undefined);
 const prevOf = (stage: string) => (PIPELINE.includes(stage) && stage !== 'HIRED' ? PIPELINE[PIPELINE.indexOf(stage) - 1] : undefined);
 const daysIn = (card: BoardCard) => daysBetween(card.stageAt.slice(0, 10), todayText());
 
-type Pending = { kind: 'back'; id: number; to: string } | { kind: 'consider' | 'REJECTED' | 'WITHDRAWN'; id: number } | null;
+type Pending = { kind: 'back'; id: number; to: string } | { kind: 'consider' | 'hire' | 'REJECTED' | 'WITHDRAWN'; id: number } | null;
 
 export function sortByAi<T extends { aiScore: number | null }>(rows: T[]) {
   return [...rows].sort((a, b) => (b.aiScore ?? -1) - (a.aiScore ?? -1));
@@ -131,7 +139,9 @@ export function PipelineBoard({ applications, showJob, sortAi, view = 'kanban', 
   }
 
   function advance(id: number, to: string) {
-    if (needsConsiderWarning(applications.find((a) => a.id === id)?.outcome ?? null, to)) setPending({ kind: 'consider', id });
+    const card = applications.find((a) => a.id === id);
+    if (needsConsiderWarning(card?.outcome ?? null, to)) setPending({ kind: 'consider', id });
+    else if (card?.stage === 'OFFER' && needsHireReason(card.offerAccepted, to)) setPending({ kind: 'hire', id });
     else move.mutate({ id, to });
   }
 
@@ -249,6 +259,7 @@ export function PipelineBoard({ applications, showJob, sortAi, view = 'kanban', 
       ) : null}
       {confirming ? <ConfirmQueue ids={confirming} onClose={() => setConfirming(null)} /> : null}
       <ConsiderDialog open={pending?.kind === 'consider'} onClose={close} busy={move.isPending} onConfirm={() => pending?.kind === 'consider' && move.mutate({ id: pending.id, to: 'OFFER' })} />
+      <HireDialog open={pending?.kind === 'hire'} onClose={close} busy={move.isPending} onSubmit={(reason) => pending?.kind === 'hire' && move.mutate({ id: pending.id, to: 'HIRED', reason })} />
       <ReasonDialog open={pending?.kind === 'back'} onOpenChange={close} title={t('Lùi giai đoạn')} submitLabel={t('Lùi')} busy={move.isPending} onSubmit={(reason) => pending?.kind === 'back' && move.mutate({ id: pending.id, to: pending.to, reason })} />
       <FormDialog
         open={pending?.kind === 'REJECTED'}

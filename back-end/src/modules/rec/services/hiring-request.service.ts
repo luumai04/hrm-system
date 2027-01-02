@@ -189,6 +189,10 @@ export function createHiringRequestService({ core, notifier, jdAssist }: Deps) {
     if (!canCancel(actor, row)) forbidden();
     if (row.status === 'APPROVED' && !reason) fail('VALIDATION', 'Hủy yêu cầu tuyển dụng đã duyệt bắt buộc nhập lý do.');
     const status = requestMachine.next(row.status, 'CANCEL');
+    // Hủy yêu cầu thì không còn cơ sở để tuyển tiếp, nên phải đóng hết vị trí trước (chủ dự án chốt 02/01/2027).
+    const [{ jobs }] = await repo.listRequests(undefined, id);
+    const active = jobs.filter((j) => j.status !== 'CLOSED').map((j) => j.title);
+    if (active.length) fail('VALIDATION', t('Yêu cầu tuyển dụng còn vị trí chưa đóng: {jobs}. Hãy đóng vị trí trước khi hủy.', { jobs: active.join(', ') }));
     await repo.updateRequest(id, { status, subStatus: null, decisionReason: reason ?? null });
     await audit(actor, 'Hủy yêu cầu tuyển dụng', 'rec.request', id, row.status, { status, reason });
     return repo.findRequest(id);

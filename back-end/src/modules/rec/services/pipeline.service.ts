@@ -39,11 +39,13 @@ export function createPipelineService({ core, candidates, interviews }: Deps) {
       if (rounds.some((r) => r.status === 'SCHEDULED')) return stageError(application.stage, to, 'còn vòng phỏng vấn chưa diễn ra');
       return null;
     },
-    // BR-REC-13.
-    async HIRED({ application }) {
+    // BR-REC-13; từ 02/01/2027 ứng viên phải đã nhận thư mời, chưa nhận thì HR ghi lý do.
+    async HIRED({ application, to, reason }) {
       const job = (await repo.findJob(application.jobId))!;
       const hired = await repo.hiredCount(job.id);
-      return hired >= job.quantity ? { code: 'MSG-REC-06', message: t('Vị trí đã tuyển đủ {quantity} / {quantity} người.', { quantity: job.quantity }) } : null;
+      if (hired >= job.quantity) return { code: 'MSG-REC-06', message: t('Vị trí đã tuyển đủ {quantity} / {quantity} người.', { quantity: job.quantity }) };
+      const accepted = (await repo.findApplicationView(application.id))!.offerAccepted;
+      return accepted || reason?.trim() ? null : stageError(application.stage, to, 'ứng viên chưa nhận thư mời nhận việc, cần ghi lý do');
     },
   };
 
@@ -69,7 +71,7 @@ export function createPipelineService({ core, candidates, interviews }: Deps) {
     const job = (await repo.findJob(jobId))!;
     if (!job.requestId) return;
     const request = (await repo.findRequest(job.requestId))!;
-    if ((await repo.requestHiredCount(job.requestId)) >= request.quantity) await repo.updateRequest(job.requestId, { status: 'COMPLETED' });
+    if (request.status === 'APPROVED' && (await repo.requestHiredCount(job.requestId)) >= request.quantity) await repo.updateRequest(job.requestId, { status: 'COMPLETED' });
   }
 
   async function reopenRequestIfShort(jobId: number) {
